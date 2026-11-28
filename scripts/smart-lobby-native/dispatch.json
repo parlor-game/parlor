@@ -1,11 +1,12 @@
 {
   "pairing": "android",
-  "candidate": "026c71c4066c30131bcfec33c72d7a918b2fc97f",
-  "word_scoring_android": true,
+  "candidate": "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca",
+  "mafia_scoring_android": true,
   "token_digests": [
-    "8de51ac39a36b08cc12b0e77d2c21bfdc73ea90d91f2343a4edf448eed9ffc6a",
-    "b4957d92b6e4b1de282b75971256747f10098e61c1b22dded2e1162071d4e705",
-    "124009a54e2503a3088ad0c2660aa1646be27541360d478eaeb7312317a8c5bb"
-  ],
-  "reuse_candidate": true
+    "bf51ba7224b8ca171df049f5999cc7f77637df6b484ce2f0db108f0ca920bdf3",
+    "5a6b4b467094fd356cbf8ba881e2e0e9a2dc9fb26cb300b428dd3133b8b7c338",
+    "2995671896919c7ce99a83c096120ca4919f107fab65d02a719bef515ebef870",
+    "270f91e4c7e084bae83bb9e0839569f1c900c40b4245758e28e506467aebaae1",
+    "e79b4042149adfece6e9d965d92bb294d2c35aca1b61a1288db027d9376cd2dc"
+  ]
 }
