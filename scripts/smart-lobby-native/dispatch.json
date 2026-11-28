@@ -1,12 +1,20 @@
 {
-  "pairing": "android",
+  "pairing": "distributed",
+  "platforms": [
+    "ios",
+    "android",
+    "android",
+    "android",
+    "android"
+  ],
   "candidate": "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca",
-  "mafia_scoring_android": true,
+  "retained_mafia_android": true,
+  "require_native_ios": true,
   "token_digests": [
-    "bf51ba7224b8ca171df049f5999cc7f77637df6b484ce2f0db108f0ca920bdf3",
-    "5a6b4b467094fd356cbf8ba881e2e0e9a2dc9fb26cb300b428dd3133b8b7c338",
-    "2995671896919c7ce99a83c096120ca4919f107fab65d02a719bef515ebef870",
-    "270f91e4c7e084bae83bb9e0839569f1c900c40b4245758e28e506467aebaae1",
-    "e79b4042149adfece6e9d965d92bb294d2c35aca1b61a1288db027d9376cd2dc"
+    "e1f422ce66d15a7c10410df39258acde63900678e5cf3dd39b44eee8eb7e2006",
+    "5afdc7b66bf316c46c22f7e9ea3dc35e8fcd6955cb58e96d3df6a8ac844fbc1d",
+    "a747cf96da8726fdcaa3e1c540c1484e84e61949382130e97ed12809c8eceefa",
+    "10652410309dc2c0ac205f233e7ebc5f98de04a1065fa83fbc325c8402e8059a",
+    "98c44e2a4c12407b60b8f95b8503de8d3545922603ca817e9a6f14d46a7808b4"
   ]
 }
