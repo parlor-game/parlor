@@ -1,0 +1,9 @@
+branch	sha	disposition
+main	39e9a7c0f357105c225bb7b9c0c106f2ccc45339	qualified Production 46179448769
+archive/branches-2026-11-20	0a83e09fd2a91e804b9a746d6b6deec934c9d448	parent of updated archive
+feat/party-scoring-outcomes	026c71c4066c30131bcfec33c72d7a918b2fc97f	merged by PR 370; eligible for retirement
+feat/party-mafia-scoring	2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca	focused and five-Android verified; protected integration active
+test/smart-lobby-native-ui	45ebd788ee913c3ee750e0cfd5ec2b8bdf43d012	exact v4.1 harness preserved; reuse for native qualification
+fix/ios-complete-protection-readback-2026-11-04	7d4907ecea59741c3e81e1bdf4a897c64118501a	held for issue 258 physical protection qualification
+release	bc6043c9d0acb9e9441e17b2be6bbb2fb094fbe3	protected release branch
+testing	bc6043c9d0acb9e9441e17b2be6bbb2fb094fbe3	protected testing branch
