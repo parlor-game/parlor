@@ -1,20 +1,19 @@
 {
   "pairing": "distributed",
   "platforms": [
-    "ios",
-    "android",
-    "android",
     "android",
     "android"
   ],
+  "reuse_candidate": true,
   "candidate": "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca",
-  "retained_mafia_android": true,
-  "require_native_ios": true,
+  "external_producers": {
+    "android": {
+      "run": 46182909930,
+      "harness_sha": "45ebd788ee913c3ee750e0cfd5ec2b8bdf43d012"
+    }
+  },
   "token_digests": [
-    "daa1cdab80bdfc6a27e59319e81389ad1a0f04e3d18b6248ed38b3e6c049b859",
-    "7037d178809adffe492a8753daa8099c48833cd52f2c501f237e1b1d3217e07f",
-    "11cf0ef9ee52feaff3fc4d2ae8f15d6b8822ee4b11d143904abe6bcb8ad361c3",
-    "1b90dcf85b0c06e34e6d54c18e83c8c5385b6b4a7051e21d60e039b9e681893c",
-    "20b555c1fb2db666e2663732b80b346144aa94b219f0b81a64e8209cd885671e"
+    "230c074481d34c673b949bf7152077e73ca01507753c3898e8fa6ce7a42e075e",
+    "8cbb536634d012fa9ad16ef74be747f62b4ced2360fbe4e1d41a41a50845ea16"
   ]
 }
