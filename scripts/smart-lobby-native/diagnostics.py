@@ -1,10 +1,11 @@
 """Capture synchronized, allowlisted transport events from independently installed apps."""
+from collections import deque
 import datetime as dt
 import json
 import os
 from pathlib import Path
 import re
-import signal
+import select
 import statistics
 import subprocess
 import sys
@@ -30,6 +31,7 @@ EVENTS = frozenset("""
     credential_invalidation_failed cleanup_started cleanup_completed cleanup_failed frame_dropped
     peer_rate_limited
 """.split())
+STREAM_EVENTS = EVENTS | {"capture_unavailable"}
 REASONS = frozenset("""
     none transport native_permission native_no_route native_refused native_timeout native_dns
     permission wrong_room wrong_game approval_expired stale_room room_full session_started
@@ -38,10 +40,18 @@ REASONS = frozenset("""
     disconnected lifecycle internal pinned_host_absent advertisement_scope_mismatch
     host_acceptor_active host_acceptor_stopped host_kit_not_running
 """.split())
+REASON_CODES = {reason: code for code, reason in enumerate(sorted(REASONS))}
 ANDROID_LINE = re.compile(r"^(?P<epoch>[0-9]{9,11}\.[0-9]+)\s+.*?\bParlorP2p\s*:\s*(?P<message>seq=.*)$")
 APPLE_LINE = re.compile(r"\bParlorP2p\s+(?P<message>seq=.*)$")
-APPLE_PREDICATE = 'eventMessage CONTAINS "ParlorP2p seq="'
-IOS_STREAM_EVENT_LIMIT = 20_000
+IOS_DEBUG_BUNDLE = "me.parlor.ios.debug"
+CRASH_TOKEN = re.compile(r"[A-Z][A-Z0-9_]{0,47}")
+CRASH_UUID = re.compile(r"[a-fA-F0-9-]{36}")
+KOTLIN_EXCEPTION_CLASS = r"[A-Za-z_][A-Za-z0-9_.$]{0,199}"
+UNHANDLED_KOTLIN = re.compile(
+    rf"^(?:Uncaught|Unhandled) Kotlin exception:[ \t]*({KOTLIN_EXCEPTION_CLASS})(?=$|[: \t])", re.M,
+)
+PRINTED_THROWABLE = re.compile(rf"^({KOTLIN_EXCEPTION_CLASS})(?::[^\n]*)?\n[ \t]+at ", re.M)
+PARLOR_STACK_SYMBOL = re.compile(r"\bkfun:(com\.parlor\.[A-Za-z0-9_.$]+(?:#[A-Za-z0-9_.$<>-]+)?)")
 
 
 def parse_event(line, platform):
@@ -122,36 +132,147 @@ def read_events(platform, device):
         retained_minutes = int(os.environ.get("PARLOR_UI_DURATION", "80")) + 5
         cmd = guest_command(platform, device) + ["log", "show", "--style", "ndjson", "--last", f"{retained_minutes}m",
                                                "--info", "--debug", "--predicate",
-                                               APPLE_PREDICATE]
+                                               'eventMessage CONTAINS "ParlorP2p seq="']
     return [event for line in shell_output(cmd, 80).splitlines()
             if (event := parse_event(line, platform)) is not None]
 
 
-def stop_stream(signum, frame):
-    raise SystemExit(0)
+def safe_native_frames(callstack, images):
+    frames = []
+    for frame in callstack[:24]:
+        image_index, offset = frame.get("imageIndex"), frame.get("imageOffset")
+        if type(image_index) is not int or not 0 <= image_index < len(images) or type(offset) is not int:
+            continue
+        uuid = images[image_index].get("uuid", "")
+        if isinstance(uuid, str) and CRASH_UUID.fullmatch(uuid):
+            frames.append({"image_uuid": uuid, "image_offset": offset})
+    return frames
 
 
-def stream_ios_events(device, proof):
-    command = guest_command("ios", device) + ["log", "stream", "--style", "ndjson", "--level", "debug",
-                                              "--predicate", APPLE_PREDICATE]
-    signal.signal(signal.SIGTERM, stop_stream)
-    destination = proof / "diagnostics-live.jsonl"
-    with destination.open("w", buffering=1) as output, subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True, encoding="utf-8", errors="replace",
-    ) as child:
+def summarize_ios_crash(contents, device):
+    header, report = contents.split("\n", 1)
+    metadata = json.loads(header)
+    crash = json.loads(report)
+    if (metadata.get("bug_type") != "309" or metadata.get("platform") not in (None, 7)
+            or metadata.get("bundleID") != IOS_DEBUG_BUNDLE
+            or crash.get("bundleInfo", {}).get("CFBundleIdentifier") != IOS_DEBUG_BUNDLE
+            or f"/devices/{device.lower()}/" not in crash.get("procPath", "").lower()):
+        return None
+    output = {}
+    try:
+        stamp = re.sub(r" (?=[+-][0-9]{4}$)", "", crash["captureTime"])
+        output["capture_utc"] = dt.datetime.fromisoformat(stamp).astimezone(dt.timezone.utc).isoformat()
+    except (TypeError, ValueError, KeyError):
+        pass
+    for source, keys in (("exception", ("type", "signal")), ("termination", ("namespace", "code"))):
+        for key in keys:
+            value = crash.get(source, {}).get(key)
+            if type(value) is int or isinstance(value, str) and CRASH_TOKEN.fullmatch(value):
+                output[f"{source}_{key}"] = value
+    threads = crash.get("threads", [])
+    images = crash.get("usedImages", [])
+    thread_index = crash.get("faultingThread")
+    if type(thread_index) is int and 0 <= thread_index < len(threads):
+        output["faulting_frames"] = safe_native_frames(threads[thread_index].get("frames", []), images)
+    if report_frames := crash.get("lastExceptionBacktrace"):
+        output["exception_frames"] = safe_native_frames(report_frames, images)
+    return output
+
+
+def ios_crash_reports(device):
+    logs = Path.home() / "Library" / "Logs" / "DiagnosticReports"
+    since = time.time() - (int(os.environ.get("PARLOR_UI_DURATION", "80")) + 25) * 60
+    candidates = []
+    for path in logs.glob("*.ips"):
         try:
-            event_count = 0
-            for line in child.stdout:
-                event = parse_event(line, "ios")
-                if event is not None:
-                    output.write(json.dumps(event) + "\n")
-                    event_count += 1
-                    if event_count == IOS_STREAM_EVENT_LIMIT:
-                        break
+            info = path.stat()
+        except OSError:
+            continue
+        if info.st_mtime >= since and info.st_size <= 2_000_000 and not path.is_symlink():
+            candidates.append((info.st_mtime, path))
+    reports = []
+    for _, path in sorted(candidates, reverse=True)[:80]:
+        try:
+            summary = summarize_ios_crash(path.read_text(), device)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            continue
+        if summary is not None:
+            reports.append(summary)
+            if len(reports) == 4:
+                break
+    return reports
+
+
+def ios_kotlin_failure(process_logs):
+    streams = {}
+    failures = []
+    for stream in ("stderr", "stdout"):
+        path = process_logs / stream
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open("rb") as log:
+            log.seek(max(0, path.stat().st_size - 131_072))
+            streams[stream] = log.read(131_072).decode(errors="replace")
+    for stream, recent in streams.items():
+        for match in list(UNHANDLED_KOTLIN.finditer(recent))[-4:]:
+            excerpt = "\n".join(recent[match.end():].splitlines()[1:49])
+            failures.append({"exception_class": match[1], "stream": stream,
+                             "app_symbols": PARLOR_STACK_SYMBOL.findall(excerpt)[:20]})
+    # Kotlin/Native prints the exception prefix to stdout and its stack to stderr.
+    if not failures and "Uncaught Kotlin exception:" in streams.get("stdout", ""):
+        stderr = streams.get("stderr", "")
+        if match := PRINTED_THROWABLE.search(stderr):
+            excerpt = "\n".join(stderr[match.start():].splitlines()[1:49])
+            failures.append({"exception_class": match[1], "stream": "stderr",
+                             "app_symbols": PARLOR_STACK_SYMBOL.findall(excerpt)[:20]})
+    return failures
+
+
+def stream_events(platform, device, destination, outcome):
+    guest = guest_command(platform, device)
+    if platform == "android":
+        command = ["adb", "-s", device, "logcat", "-T", "1", "-v", "epoch", "-s", "ParlorP2p:I", "*:S"]
+    else:
+        command = guest + [
+            "log", "stream", "--style", "ndjson", "--level", "debug", "--predicate",
+            'eventMessage CONTAINS "ParlorP2p seq="',
+        ]
+    recent = deque(maxlen=80)
+    pending = b""
+    temporary = destination.with_suffix(".tmp")
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as source:
+        try:
+            while not outcome.exists():
+                if not select.select([source.stdout], [], [], 1)[0]:
+                    continue
+                data = os.read(source.stdout.fileno(), 4096)
+                if not data:
+                    if not outcome.exists():
+                        recent.append({"event": "capture_unavailable", "level": "warning"})
+                        temporary.write_text("".join(json.dumps(event) + "\n" for event in recent))
+                        temporary.replace(destination)
+                    break
+                lines = (pending + data).split(b"\n")
+                pending = lines.pop()
+                if len(pending) > 65536:
+                    pending = b""
+                added = False
+                for line in lines:
+                    if event := parse_event(line.decode(errors="replace"), platform):
+                        recent.append({"event": event["event"], "epoch_ms": event["guest_epoch_ms"],
+                                       "code": REASON_CODES[event["reason"]],
+                                       "level": "error" if event["result"] in {"failure", "timeout"} else "info"})
+                        added = True
+                if added:
+                    temporary.write_text("".join(json.dumps(event) + "\n" for event in recent))
+                    temporary.replace(destination)
         finally:
-            if child.poll() is None:
-                child.kill()
+            if source.poll() is None:
+                source.terminate()
+                try:
+                    source.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    source.kill()
 
 
 def main(operation):
@@ -161,35 +282,32 @@ def main(operation):
     for device in devices:
         proof = temp / "parlor-proof" / device
         proof.mkdir(exist_ok=True)
-        if operation == "stream-ios":
-            if platform != "ios" or len(devices) != 1:
-                raise ValueError("Live diagnostics require a single job-owned iOS guest")
-            stream_ios_events(device, proof)
-            return
         try:
             result = clock(platform, device)
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             result = {"error": type(error).__name__}
         (proof / f"{operation}.json").write_text(json.dumps(result, indent=2) + "\n")
         if operation == "capture":
-            live_proof = proof / "diagnostics-live.jsonl"
-            live_lines = live_proof.read_bytes().splitlines(keepends=True) if live_proof.is_file() else []
-            events = [json.loads(line) for line in live_lines if line.endswith(b"\n")]
-            source = "stream" if events else "history"
+            if platform == "ios":
+                reports = ios_crash_reports(device)
+                (proof / "ios-process-reports.json").write_text(json.dumps(reports, indent=2) + "\n")
+                failures = ios_kotlin_failure(temp / "parlor-process-logs" / device)
+                (proof / "ios-kotlin-failures.json").write_text(json.dumps(failures, indent=2) + "\n")
+                print(f"Retained {len(reports)} redacted crash summaries for this iOS debug app.")
             try:
-                if not events:
-                    events = read_events(platform, device)
+                events = read_events(platform, device)
             except (OSError, subprocess.SubprocessError, ValueError) as error:
                 (proof / "diagnostics-status.json").write_text(json.dumps({"error": type(error).__name__}) + "\n")
                 continue
             (proof / "diagnostics.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
-            status = {"event_count": len(events), "source": source,
-                      "stream_limit_reached": source == "stream" and len(events) == IOS_STREAM_EVENT_LIMIT}
-            (proof / "diagnostics-status.json").write_text(json.dumps(status) + "\n")
+            (proof / "diagnostics-status.json").write_text(json.dumps({"event_count": len(events)}) + "\n")
             print(f"Retained {len(events)} bounded ParlorP2p events on {platform}.")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in {"clock-before", "capture", "stream-ios"}:
-        raise SystemExit("Use clock-before, capture, or stream-ios")
-    main(sys.argv[1])
+    if len(sys.argv) == 6 and sys.argv[1] == "stream":
+        stream_events(sys.argv[2], sys.argv[3], Path(sys.argv[4]), Path(sys.argv[5]))
+    elif len(sys.argv) == 2 and sys.argv[1] in {"clock-before", "capture"}:
+        main(sys.argv[1])
+    else:
+        raise SystemExit("Use clock-before, capture or stream")

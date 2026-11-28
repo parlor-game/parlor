@@ -6,28 +6,23 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import struct
 import plistlib
 import sys
 import time
+from math import isfinite
 from urllib.parse import urlsplit
 
-CONFIG = Path("scripts/smart-lobby-native/dispatch.json")
+from diagnostics import STREAM_EVENTS
+
+CONFIG = Path(os.environ.get("PARLOR_NATIVE_CONFIG", "scripts/smart-lobby-native/dispatch.json"))
 DURATION = os.environ.get("PARLOR_UI_DURATION", "80")
-CONTROLLER_PIN = "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951"
+CONTROLLER_PIN = "0c818c5d72e8c30c59bd1287c330a40392bf8e89"
 RETAINED_CANDIDATE = "e4e2b73a6286212c9f8c19ec3e421238fbbf4deb"
 DUAL_IOS_SOURCE = "0438fc6ff53780e87fa111f68352b15dd44a3ec3"
 DUAL_IOS_PRODUCER = 45121464371
-PARTY_NIGHT_SOURCE = "3154ed26fe18831c5b5a08f1bfa31faa353cbda0"
-PARTY_NIGHT_PRODUCER = 45343614595
-PRESETS_CANDIDATE = "0b13c7892fd84dae800a095985a6db6b321a2281"
-PLAYLIST_EDIT_CANDIDATE = "eddc1b1f773be8499e05464e08e2b51937f3957a"
-STANDINGS_CANDIDATE = "dec09061e310b84054a6bebb23f9532e8e66c398"
-PARTY_INTEGRATION_CANDIDATE = "a357b16cdf4034b22ffbbc8968526363f8c530cd"
-WORD_SCORING_CANDIDATE = "026c71c4066c30131bcfec33c72d7a918b2fc97f"
-MAFIA_SCORING_CANDIDATE = "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca"
-PARTY_RECOVERY_CANDIDATE = "ecb4c9f7544ec37886fc877c14e3d442cc4ca494"
 
 
 def configuration():
@@ -37,9 +32,9 @@ def configuration():
     else:
         pairing = os.environ["PAIRING"]
         digests = json.loads(os.environ["DIGESTS"])
-    if pairing not in {"android", "ios", "mixed"} or not isinstance(digests, list):
+    if pairing not in {"android", "ios", "mixed", "distributed"} or not isinstance(digests, list):
         raise ValueError("Invalid pairing or credential digest array")
-    counts = {2} if pairing == "mixed" else {2, 3, 5, 6}
+    counts = {"mixed": {2}, "distributed": set(range(2, 7))}.get(pairing, {2, 3, 5, 6})
     if (
         len(digests) not in counts
         or any(not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
@@ -60,125 +55,106 @@ def plan():
     extended_match = payload.get("extended_match") is True
     if not isinstance(candidate, str) or not re.fullmatch(r"[0-9a-f]{40}", candidate):
         raise ValueError("Candidate must be an exact commit SHA")
-    rules_restore_android = payload.get("rules_restore_android") is True
-    if rules_restore_android and (
-        candidate != "758fa763168c643df8d86267cc1d0b7f0d1322f4"
-        or pairing != "android" or len(digests) != 5 or reuse_candidate or observe_reconnect
-    ):
-        raise ValueError("The rules restore trial requires five Android installs of the exact candidate")
-    word_scoring_android = payload.get("word_scoring_android") is True
-    if word_scoring_android and (
-        candidate != WORD_SCORING_CANDIDATE or pairing != "android" or len(digests) != 3
-        or observe_reconnect
-    ):
-        raise ValueError("Word Impostor scoring requires three fresh Android installs of the exact candidate")
-    mafia_scoring_android = payload.get("mafia_scoring_android") is True
-    if mafia_scoring_android and (
-        candidate != MAFIA_SCORING_CANDIDATE or pairing != "android" or len(digests) != 5
-        or reuse_candidate or observe_reconnect
-    ):
-        raise ValueError("Mafia scoring requires five independent Android installs of the exact candidate")
-    fresh_android = rules_restore_android or word_scoring_android or mafia_scoring_android
-    reuse_presets_android = payload.get("reuse_exact_presets_android") is True
-    if reuse_presets_android and (
-        candidate != PRESETS_CANDIDATE or pairing != "android" or len(digests) != 2 or not reuse_candidate
-    ):
-        raise ValueError("The saved presets fallback requires the verified retained APK and two Android installs")
-    reuse_party_night = reuse_candidate and candidate == PARTY_NIGHT_SOURCE
-    reuse_playlist_edit = (
-        candidate == PLAYLIST_EDIT_CANDIDATE and pairing == "mixed"
-        and reuse_candidate and observe_reconnect and not extended_match
-    )
-    visible_ios = payload.get("visible_ios_window") is True
-    if reuse_party_night and (pairing != "mixed" or not observe_reconnect or extended_match):
-        raise ValueError("The retained Party Night builds require the mixed reconnect topology")
-    fresh_playlist = (
-        candidate in {PRESETS_CANDIDATE, PLAYLIST_EDIT_CANDIDATE, STANDINGS_CANDIDATE, PARTY_RECOVERY_CANDIDATE}
-        and pairing == "mixed" and not reuse_candidate and observe_reconnect
-    )
-    reuse_standings_android = payload.get("reuse_standings_android") is True
-    reuse_party_recovery = (
-        candidate == PARTY_RECOVERY_CANDIDATE and pairing == "mixed" and reuse_candidate and observe_reconnect
-        and not visible_ios and payload.get("require_native_ios") is True
-    )
-    standings_mixed = fresh_playlist and visible_ios
-    standings_android_pair = (
-        pairing == "android" and len(digests) == 2 and reuse_candidate and not observe_reconnect and not visible_ios
-    )
-    if reuse_standings_android and (
-        candidate != STANDINGS_CANDIDATE or not (standings_mixed or standings_android_pair)
-    ):
-        raise ValueError("The retained standings APK requires the matching mixed or two-Android trial")
-    exact_pr355 = (
-        candidate == "d2a55eb5f4880798b6e07377df249e370dd2ff11"
-        and pairing == "mixed" and observe_reconnect
-    )
-    exact_pr356 = (
-        candidate == "08c09f72f267b3fa7d83c381d813d1297e59f3c4"
-        and pairing == "mixed" and observe_reconnect
-    )
-    build_only = payload.get("build_only") is True
-    party_integration_packages = (
-        build_only and candidate == PARTY_INTEGRATION_CANDIDATE and pairing == "mixed"
-        and not reuse_candidate and not observe_reconnect
-    )
-    party_integration_pair = (
-        not build_only and candidate == PARTY_INTEGRATION_CANDIDATE and pairing == "mixed"
-        and reuse_candidate and observe_reconnect and visible_ios and payload.get("require_native_ios") is False
-    )
-    if build_only and (not (exact_pr356 or party_integration_packages) or reuse_candidate):
-        raise ValueError("Package-only qualification requires a pinned mixed-platform candidate")
-    if visible_ios and not (
-        (reuse_party_night or reuse_playlist_edit or fresh_playlist or exact_pr355 or exact_pr356 or party_integration_pair) and payload.get("require_native_ios") is False
-    ):
-        raise ValueError("The visible Simulator controller requires a pinned mixed-platform trial")
-    if extended_match and not fresh_playlist and (pairing != "mixed" or not reuse_candidate or
+    if extended_match and (pairing != "mixed" or not reuse_candidate or
                            not observe_reconnect or candidate != DUAL_IOS_SOURCE):
         raise ValueError("The extended match requires the exact retained mixed-platform builds")
-    if observe_reconnect and not (reuse_party_recovery or fresh_playlist or reuse_playlist_edit or exact_pr355 or exact_pr356 or party_integration_pair) and (pairing != "mixed" or reuse_candidate != (extended_match or reuse_party_night) or
-                              candidate == RETAINED_CANDIDATE):
+    if observe_reconnect and (pairing != "mixed" or reuse_candidate != extended_match or candidate == RETAINED_CANDIDATE):
         raise ValueError("Reconnect observations require a verified mixed pair")
     if staged_ios_pair and (pairing != "ios" or len(digests) != 2 or not reuse_candidate or
                             observe_reconnect or candidate != DUAL_IOS_SOURCE):
         raise ValueError("The staged simulator pair requires the pinned two-iOS build")
-    if candidate != RETAINED_CANDIDATE and not (
-        observe_reconnect or staged_ios_pair or reuse_presets_android or fresh_android or reuse_standings_android
-        or party_integration_packages
+    distributed = pairing == "distributed"
+    layout = payload.get("platforms")
+    producers = payload.get("external_producers")
+    ios_runner = payload.get("ios_lab_runner", "macos-26")
+    if ios_runner not in ("macos-26", "macos-15") or (ios_runner != "macos-26" and not distributed):
+        raise ValueError("Unsupported iOS lab image")
+    if distributed and (not isinstance(layout, list) or len(layout) != len(digests) or
+                        any(platform not in ("android", "ios") for platform in layout) or
+                        layout.count("ios") > 5 or
+                        (reuse_candidate and candidate != DUAL_IOS_SOURCE and producers is None)):
+        raise ValueError("Distributed jobs require a supported roster and an exact build source")
+    if producers is not None and (
+        not distributed or not reuse_candidate or not isinstance(producers, dict) or set(producers) != set(layout)
+        or any(not isinstance(item, dict) or set(item) != {"run", "harness_sha"}
+               or type(item["run"]) is not int or item["run"] <= 0
+               or not isinstance(item["harness_sha"], str) or not re.fullmatch(r"[0-9a-f]{40}", item["harness_sha"])
+               for item in producers.values())
     ):
+        raise ValueError("Expected one exact verified build producer per platform")
+    if candidate != RETAINED_CANDIDATE and not (observe_reconnect or staged_ios_pair or distributed):
         raise ValueError("An alternate candidate is only used for the reconnect experiment")
+    runners = {"android": "ubuntu-24.04", "ios": "macos-26"}
     targets = ("android", "ios") if pairing == "mixed" else (pairing,)
-    ios_runner = "macos-15" if reuse_standings_android else "macos-26"
-    runners = {"android": "ubuntu-24.04", "ios": ios_runner}
-    builds = [
-        {"target": target, "runner": runners[target]} for target in targets
-        if target == "ios" or ((observe_reconnect or fresh_android or party_integration_packages) and not reuse_standings_android)
-    ]
-    labs = [
-        {"target": target, "runner": runners[target], "pairing": pairing, "count": 1 if pairing == "mixed" else len(digests)}
-        for target in targets
-    ]
+    if distributed:
+        targets = tuple(dict.fromkeys(layout))
+        labs = [{"target": platform, "runner": ios_runner if platform == "ios" else runners[platform],
+                 "pairing": pairing, "count": 1, "seat": seat} for seat, platform in enumerate(layout, 1)]
+    else:
+        labs = [{"target": target, "runner": runners[target], "pairing": pairing,
+                 "count": 1 if pairing == "mixed" else len(digests)} for target in targets]
+    retained_mafia_android = payload.get("retained_mafia_android") is True
+    if retained_mafia_android and (
+        candidate != "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca"
+        or not distributed or layout != ["ios", "android", "android", "android", "android"]
+        or reuse_candidate or observe_reconnect or producers is not None
+    ):
+        raise ValueError("Retained Mafia APK requires the reviewed five-seat iOS-hosted route")
+    builds = [{"target": target, "runner": runners[target]} for target in targets
+              if (distributed or observe_reconnect or target == "ios")
+              and not (retained_mafia_android and target == "android")]
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as stream:
+        print(f"layout={json.dumps(layout, separators=(',', ':'))}", file=stream)
         print(f"build={json.dumps(builds, separators=(',', ':'))}", file=stream)
         print(f"lab={json.dumps(labs, separators=(',', ':'))}", file=stream)
-        print(f"reuse_standings_android={str(reuse_standings_android).lower()}", file=stream)
-        print(f"rules_restore_android={str(rules_restore_android).lower()}", file=stream)
-        print(f"fresh_android={str(fresh_android).lower()}", file=stream)
-        print(f"reuse_word_scoring={str(word_scoring_android and reuse_candidate).lower()}", file=stream)
-        print(f"reuse_presets_android={str(reuse_presets_android).lower()}", file=stream)
         print(f"reuse_candidate={str(reuse_candidate).lower()}", file=stream)
+        print(f"retained_mafia_android={str(retained_mafia_android).lower()}", file=stream)
+        print(f"external_producers={str(producers is not None).lower()}", file=stream)
         print(f"observe_reconnect={str(observe_reconnect).lower()}", file=stream)
         print(f"staged_ios_pair={str(staged_ios_pair).lower()}", file=stream)
         print(f"extended_match={str(extended_match).lower()}", file=stream)
         print(f"ios_retained_run={DUAL_IOS_PRODUCER if staged_ios_pair else 45082889009}", file=stream)
-        print(f"retained_party_night_run={PARTY_NIGHT_PRODUCER if reuse_party_night else ''}", file=stream)
-        print(f"reuse_party_recovery={str(reuse_party_recovery).lower()}", file=stream)
-        print(f"reuse_party_integration={str(party_integration_pair).lower()}", file=stream)
-        print(f"build_only={str(build_only).lower()}", file=stream)
-        print(f"reuse_pr356={str(exact_pr356 and reuse_candidate).lower()}", file=stream)
-        print(f"reuse_playlist_edit={str(reuse_playlist_edit).lower()}", file=stream)
-        print(f"reuse_pr355={str(exact_pr355 and reuse_candidate).lower()}", file=stream)
-        print(f"visible_ios_window={str(visible_ios).lower()}", file=stream)
         print(f"candidate={candidate}", file=stream)
+
+
+def external_producer():
+    target = os.environ["TARGET"]
+    expected = {
+        "android": {"native-android-macos-build.yml": {"build", "build (android)"}},
+        "ios": {"smart-lobby-native-ui.yml": {"build (ios, macos-26)"},
+                "native-android-macos-build.yml": {"build (ios)"}},
+    }
+    payload = json.loads(CONFIG.read_text())
+    producer = payload["external_producers"][target]
+    run_id = producer["run"]
+    if type(run_id) is not int or run_id <= 0 or payload["candidate"] != os.environ["CANDIDATE"]:
+        raise ValueError("Invalid external build producer request")
+    repo = "parlor-game/parlor"
+    route = f"repos/{repo}/actions/runs/{run_id}"
+
+    def read(suffix=""):
+        return json.loads(subprocess.check_output(["gh", "api", route + suffix], text=True))
+
+    run = read()
+    workflow_path = run["path"].split("@", 1)[0]
+    allowed_jobs = expected[target].get(workflow_path.removeprefix(".github/workflows/"), set())
+    if (run["id"] != run_id or run["event"] != "push" or run["status"] != "completed"
+            or run["repository"]["full_name"] != repo or run["head_repository"]["full_name"] != repo
+            or run["head_branch"] != "test/distributed-smart-lobby"
+            or not workflow_path.startswith(".github/workflows/") or not allowed_jobs
+            or run["head_sha"] != producer["harness_sha"]):
+        raise ValueError("External build is outside the expected workflow and revision")
+    jobs = read("/jobs?per_page=60")["jobs"]
+    if not any(job["name"] in allowed_jobs and job["status"] == "completed" and job["conclusion"] == "success"
+               for job in jobs):
+        raise ValueError("The original exact build job has no successful result")
+    name = f"candidate-{target}-1"
+    matches = [item for item in read("/artifacts?per_page=60")["artifacts"]
+               if item["name"] == name and not item["expired"] and item["workflow_run"]["id"] == run_id]
+    if len(matches) != 1:
+        raise ValueError("Expected one unexpired artifact from the original build")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as stream:
+        print(f"run={run_id}", file=stream)
 
 
 def manifest():
@@ -196,12 +172,52 @@ def manifest():
     print(json.dumps(files, indent=2))
 
 
+def ios_home_launch():
+    device, bundle_label = sys.argv[2:]
+    if not re.fullmatch(r"[0-9A-Fa-f-]{36}", device) or not 1 <= len(bundle_label) <= 60:
+        raise ValueError("Expected an owned Simulator and the verified application display name")
+    binary = (Path(os.environ["RUNNER_TEMP"]) / "parlor-axe-path").read_text().strip()
+    observation = subprocess.run([binary, "describe-ui", "--udid", device], capture_output=True, check=True,
+                                 timeout=30)
+    if len(observation.stdout) > 4_000_000:
+        raise ValueError("Unexpectedly large Simulator home observation")
+    pending = json.loads(observation.stdout)
+    if not isinstance(pending, list):
+        raise ValueError("Missing native accessibility inspection")
+    points = set()
+    while pending:
+        item = pending.pop()
+        if not isinstance(item, dict):
+            continue
+        if isinstance(item.get("children"), list):
+            pending.extend(item["children"])
+        role = str(item.get("role") or item.get("type") or "").lower()
+        frame = item.get("frame")
+        if (item.get("AXLabel") or item.get("title")) != bundle_label or not isinstance(frame, dict):
+            continue
+        if "icon" not in role and "button" not in role:
+            continue
+        geometry = [frame.get(key) for key in ("x", "y", "width", "height")]
+        if not all(type(value) in (float, int) and isfinite(value) for value in geometry):
+            continue
+        x, y, width, height = geometry
+        if 0 <= x < 600 and 0 <= y < 1100 and 24 <= width <= 180 and 24 <= height <= 180:
+            points.add((round(x + width / 2), round(y + height / 2)))
+    if len(points) != 1:
+        raise ValueError("Installed app icon was not uniquely visible in this owned Simulator")
+    [(x, y)] = points
+    subprocess.run([binary, "tap", "-x", str(x), "-y", str(y), "--udid", device], capture_output=True,
+                   check=True, timeout=30)
+
+
 def check_ios_entitlement():
     binary = Path(sys.argv[2]).read_bytes()
     expected = sys.argv[3]
     magic, architecture, _, _, command_count, _, _, _ = struct.unpack_from("<8I", binary)
-    if (magic, architecture) != (0xfeedfacf, 0x0100000c):
-        raise ValueError("Expected an arm64 Mach-O simulator executable")
+    expected_architecture = {"arm64": 0x0100000c, "x86_64": 0x01000007}[
+        os.environ.get("PARLOR_IOS_BUILD_ARCH", "arm64")]
+    if (magic, architecture) != (0xfeedfacf, expected_architecture):
+        raise ValueError("Simulator executable architecture does not match the expected Mach-O slice")
     cursor = 32
     for _ in range(command_count):
         command, size = struct.unpack_from("<2I", binary, cursor)
@@ -243,8 +259,8 @@ def wait_for_wifi_addresses(devices, seconds=35):
     while True:
         try:
             return current_wifi_addresses(devices)
-        except (ValueError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
-            # DHCP and adb can take a moment to settle after reassociation.
+        except ValueError as error:
+            # DHCP can briefly have no address after reconnecting an emulator.
             if time.monotonic() >= deadline:
                 raise ValueError("Distinct guest Wi-Fi addresses did not settle") from error
             time.sleep(2)
@@ -256,21 +272,13 @@ def probe_wifi(addresses):
         for peer in addresses:
             if source == peer:
                 continue
-            probe = {"from": source, "to": peer, "sent": 3, "received": 0}
-            try:
-                reply = subprocess.run(
-                    ["adb", "-s", source, "shell", "ping", "-I", "wlan0", "-c", "3", "-W", "2",
-                     str(addresses[peer].ip)], capture_output=True, text=True, timeout=12,
-                )
-            except subprocess.TimeoutExpired:
-                # A silent adb probe is a missed direction. Keep the evidence
-                # and let the existing single reassociation handle it.
-                probe["status"] = "ADB_TIMEOUT"
-            else:
-                match = re.search(r"3 packets transmitted, (\d+) (?:packets )?received", reply.stdout)
-                probe["received"] = int(match[1]) if match else 0
-                probe["status"] = "COMPLETE" if match else "NO_PING_SUMMARY"
-            probes.append(probe)
+            reply = subprocess.run(
+                ["adb", "-s", source, "shell", "ping", "-I", "wlan0", "-c", "3", "-W", "2",
+                 str(addresses[peer].ip)], capture_output=True, text=True, timeout=12,
+            )
+            match = re.search(r"3 packets transmitted, (\d+) (?:packets )?received", reply.stdout)
+            probes.append({"from": source, "to": peer, "sent": 3,
+                           "received": int(match[1]) if match else 0})
     return probes
 
 
@@ -288,18 +296,7 @@ def wifi():
     devices = (temp / "parlor-devices").read_text().splitlines()
     evidence = temp / "parlor-proof"
     for attempt in (1, 2):
-        try:
-            addresses = wait_for_wifi_addresses(devices)
-        except ValueError as error:
-            cause = type(error.__cause__).__name__ if error.__cause__ else type(error).__name__
-            (evidence / f"wifi-address-failure-{attempt}.json").write_text(
-                json.dumps({"phase": "address readiness", "attempt": attempt, "cause": cause}, indent=2) + "\n"
-            )
-            if attempt != 1:
-                raise
-            print("Wi-Fi address readiness failed; reassociating the owned guests once", flush=True)
-            reassociate_wifi(devices)
-            continue
+        addresses = wait_for_wifi_addresses(devices)
         probes = probe_wifi(addresses)
         missing = sorted({probe["to"] for probe in probes if probe["received"] != 3})
         report = evidence / ("shared-wifi.json" if not missing else f"shared-wifi-incomplete-{attempt}.json")
@@ -329,6 +326,17 @@ def start_one(temp, index, device, digest, pairing):
     root = temp / "parlor-controllers" / f"device-{index}"
     root.mkdir(mode=0o700, parents=True)
     package = "me.parlor.android.debug" if target == "android" else "me.parlor.ios.debug"
+    diagnostic_events = pairing == "distributed" or os.environ.get("PARLOR_NATIVE_DIAGNOSTICS") == "1"
+    launch = []
+    if target == "ios" and re.fullmatch(r"[0-9a-fA-F-]{36}", device):
+        if pairing == "distributed":
+            # The exact installed app is already running in this guest.
+            # Starting the controller need not launch it a second time.
+            receipt = temp / "parlor-proof" / device / "app-launch.txt"
+            if not re.fullmatch(rf"{re.escape(package)}:\s+[1-9][0-9]*", receipt.read_text().strip()):
+                raise ValueError("Missing verified native app process")
+        else:
+            launch = ["xcrun", "simctl", "launch", device, package]
     environment = {
         **os.environ,
         "UI_TEST_TARGET": target,
@@ -344,9 +352,8 @@ def start_one(temp, index, device, digest, pairing):
         "UI_TEST_DEVICE_ISOLATION": "1",
         "UI_TEST_AGENT_ID": f"parlor-{target}-{index}",
         "UI_TEST_IOS_AXE": (temp / "parlor-axe-path").read_text().strip()
-        if target == "ios" and os.environ.get("VISIBLE_IOS_WINDOW") != "true" else "",
-        "UI_TEST_LAUNCH": f"xcrun simctl launch {device} me.parlor.ios.debug"
-        if target == "ios" and re.fullmatch(r"[0-9a-fA-F-]{36}", device) else "",
+        if target == "ios" else "",
+        "UI_TEST_LAUNCH": shlex.join(launch),
     }
     lifecycle = Path(os.environ["LAN_UI_DIR"]) / "lifecycle.py"
     if target == "android" and pairing == "mixed" and os.environ.get("LAN_FAULTS") == "1":
@@ -371,6 +378,12 @@ def start_one(temp, index, device, digest, pairing):
         attempt_root.mkdir(mode=0o700)
         environment.update(RUNNER_TEMP=str(attempt_root), GITHUB_OUTPUT=str(attempt_root / "output"),
                            GITHUB_STEP_SUMMARY=str(attempt_root / "summary"))
+        if diagnostic_events:
+            events_file = attempt_root / "live-parlor-events.jsonl"
+            events_file.touch(mode=0o600)
+            environment["UI_TEST_DIAGNOSTIC_LOGS"] = json.dumps({
+                "parlor_transport": {"path": events_file.name, "events": sorted(STREAM_EVENTS)},
+            })
         logfile = attempt_root / "start.log"
         try:
             with logfile.open("wb") as log:
@@ -389,7 +402,7 @@ def start_one(temp, index, device, digest, pairing):
             if attempt == 2 or any((s / "connection.json").exists() or not (s / "outcome").exists()
                                    for s in sessions):
                 raise
-            if target == "ios" and pairing == "mixed" and visual_fallback and any(
+            if target == "ios" and pairing in ("mixed", "distributed") and visual_fallback and any(
                 marker in lines for marker in ("axe", "screen capture", "accessibility", "out of alignment")
             ):
                 environment["UI_TEST_IOS_AXE"] = ""
@@ -407,6 +420,11 @@ def start_one(temp, index, device, digest, pairing):
     safe = {key: data[key] for key in ("url", "target", "transport", "session_id", "expires_unix")}
     safe.update(device=device, device_index=index, controller_pin=CONTROLLER_PIN)
     (temp / "parlor-connections" / f"{target}-{index}.json").write_text(json.dumps(safe, indent=2))
+    if diagnostic_events:
+        subprocess.Popen([sys.executable, str(Path(__file__).with_name("diagnostics.py")),
+                          "stream", target, device, str(events_file), str(connection.with_name("outcome"))],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
     # Start the lease immediately. The public artifact upload runs in the next step.
     environment.update(UI_TEST_CONNECTION_FILE=str(connection), UI_TEST_PUBLISH_OUTCOME="success")
     with (root / "hold.log").open("wb") as log:
@@ -421,12 +439,18 @@ def start():
     devices = (temp / "parlor-devices").read_text().splitlines()
     if pairing == "mixed":
         digests = [digests[0 if target == "android" else 1]]
+    offset = 1
+    if pairing == "distributed":
+        offset = int(os.environ["LAB_SEAT"])
+        if not 1 <= offset <= len(digests):
+            raise ValueError("Invalid distributed seat")
+        digests = [digests[offset - 1]]
     if len(devices) != len(digests) or len(set(devices)) != len(devices):
         raise ValueError("Independent device allocations do not match the operator roster")
     (temp / "parlor-connections").mkdir()
     with ThreadPoolExecutor(max_workers=1 if pairing == "ios" else min(2, len(devices))) as pool:
         jobs = [pool.submit(start_one, temp, index, device, digest, pairing)
-                for index, (device, digest) in enumerate(zip(devices, digests), 1)]
+                for index, (device, digest) in enumerate(zip(devices, digests), offset)]
         for job in jobs:
             job.result()
     print(f"Opened {len(devices)} independent {target} UI controllers", flush=True)
@@ -457,8 +481,10 @@ if __name__ == "__main__":
     try:
         {
             "plan": plan,
+            "external-producer": external_producer,
             "pairing": lambda: print(configuration()[0]),
             "manifest": manifest,
+            "ios-home-launch": ios_home_launch,
             "check-ios-entitlement": check_ios_entitlement,
             "wifi": wifi,
             "start": start,

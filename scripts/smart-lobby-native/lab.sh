@@ -19,11 +19,14 @@ build() {
   if [[ "$TARGET" == android ]]; then
     ./gradlew :composeApp:assembleDebug --dependency-verification=strict --no-configuration-cache
     cp composeApp/build/outputs/apk/debug/composeApp-debug.apk "$package/parlor.apk"
-    (cd "$package" && sha256sum parlor.apk > SHA256SUMS)
+    (cd "$package" && shasum -a 256 parlor.apk > SHA256SUMS)
     "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
     "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$package/parlor.apk" > "$package/signature.txt"
   else
-    [[ "$(uname -m)" == arm64 ]]
+    local architecture="${PARLOR_IOS_BUILD_ARCH:-arm64}"
+    [[ "$architecture" == arm64 || "$architecture" == x86_64 ]]
+    [[ "$(uname -m)" == "$architecture" ]]
+    printf '%s\n' "$architecture" > "$package/simulator-architecture.txt"
     xcodebuild -version | tee "$package/xcode.txt"
     grep -Fxq 'Build version 17C529' "$package/xcode.txt"
     local identity="UITEST0001.$bundle" entitlements="$work/parlor-lab.entitlements"
@@ -36,7 +39,7 @@ PYPLIST
     xcodebuild -quiet -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
       -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath "$work/parlor-xcode" \
-      ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
+      ARCHS="$architecture" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
       CODE_SIGN_STYLE=Manual CODE_SIGN_ENTITLEMENTS="$entitlements" build
     app="$work/parlor-xcode/Build/Products/Debug-iphonesimulator/Parlor.app"
     if [[ ! -d "$app" ]]; then
@@ -72,7 +75,6 @@ boot_android_group() {
   IFS=. read -r major minor _ < <(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_HOME/emulator/source.properties")
   (( major > 36 || (major == 36 && minor >= 5) ))
   local memory_mib=2048 cpu_cores=2 gpu=swiftshader_indirect
-  if [[ "${PARLOR_SERIAL_WIFI:-false}" == true ]]; then cpu_cores=1; fi
   local display=()
   if (( DEVICE_COUNT > 3 )); then
     # Bound guest CPU pressure on the four-core Linux runner. The last
@@ -154,7 +156,7 @@ six_seat_boot_memory() {
 bounded_simctl() {
   local deadline="$1"
   shift
-  python3 - "$proof" "$deadline" "$@" <<'SIMCTL'
+  python3 - "${PARLOR_NATIVE_IOS_PROOF:-$proof}" "$deadline" "$@" <<'SIMCTL'
 import json
 from pathlib import Path
 import subprocess
@@ -177,13 +179,70 @@ raise SystemExit(status)
 SIMCTL
 }
 
+list_distributed_ios_devices() {
+  local inventory
+  if inventory=$(bounded_simctl 60 list devices available -j); then
+    printf '%s\n' "$inventory"
+    return 0
+  else
+    [[ "$?" == 124 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${LAB_SEAT:-}" =~ ^[1-6]$ ]] || return 1
+  fi
+  # Inventory runs before this job claims a guest. Inside the disposable
+  # hosted VM, restart only the runner user's own CoreSimulator service.
+  python3 - "$PARLOR_NATIVE_IOS_PROOF" <<'RECOVER'
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+record = {"result": "service-not-found"}
+for domain in ("gui", "user"):
+    label = f"{domain}/{os.getuid()}/com.apple.CoreSimulator.CoreSimulatorService"
+    try:
+        response = subprocess.run(["/bin/launchctl", "print", label], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=8, check=False)
+        if response.returncode != 0:
+            continue
+        response = subprocess.run(["/bin/launchctl", "kickstart", "-k", label], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=15, check=False)
+        record = {"domain": domain, "result": "started" if response.returncode == 0 else "launchd-rejected",
+                  "exit_code": response.returncode}
+        break
+    except subprocess.TimeoutExpired:
+        record = {"domain": domain, "result": "launchd-timeout"}
+        break
+(Path(sys.argv[1]) / "coresimulator-inventory-recovery.json").write_text(json.dumps(record) + "\n")
+RECOVER
+  bounded_simctl 90 list devices available -j
+}
+
 boot_ios_group() {
   local runtime index device model=com.apple.CoreSimulator.SimDeviceType.iPhone-16
-  [[ "$(uname -m)" == arm64 ]]
+  local architecture="${PARLOR_IOS_BUILD_ARCH:-arm64}"
+  local create_timeout=90
+  [[ "$(uname -m)" == "$architecture" ]]
   xcodebuild -version | tee "$proof/xcode.txt"
   grep -Fxq 'Build version 17C529' "$proof/xcode.txt"
-  bounded_simctl 90 list runtimes -j > "$proof/runtime-inventory.json"
-  runtime=$(python3 - "$proof/runtime-inventory.json" <<'RUNTIME'
+  if [[ "$architecture" == x86_64 ]]; then
+    [[ "${STAGED_IOS_PAIR:-false}" == true && "$DEVICE_COUNT" == 2 ]]
+    runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+    model=com.apple.CoreSimulator.SimDeviceType.iPhone-16e
+    # Record whether the CoreSimulator service responds before allocating a
+    # guest. A prior Intel lab stalled on its very first create request.
+    bounded_simctl 45 list devicetypes -j > "$proof/intel-device-types.json"
+    python3 - "$proof/intel-device-types.json" "$model" <<'DEVICE_TYPE'
+import json
+import sys
+
+with open(sys.argv[1]) as inventory:
+    assert any(device["identifier"] == sys.argv[2] for device in json.load(inventory)["devicetypes"])
+DEVICE_TYPE
+    create_timeout=150
+  else
+    [[ "$architecture" == arm64 ]]
+    bounded_simctl 90 list runtimes -j > "$proof/runtime-inventory.json"
+    runtime=$(python3 - "$proof/runtime-inventory.json" <<'RUNTIME'
 import json
 import sys
 
@@ -196,18 +255,23 @@ pin = next((runtime for runtime in available if runtime["version"] == "26.3"), N
 selected = pin or max(available, key=lambda value: tuple(map(int, value["version"].split("."))))
 print(selected["identifier"])
 RUNTIME
-  )
+    )
+  fi
   printf '%s\n' "$runtime" > "$proof/selected-runtime.txt"
-  if [[ "${STAGED_IOS_PAIR:-false}" == true ]]; then
+  if [[ "$architecture" == arm64 && "${STAGED_IOS_PAIR:-false}" == true ]]; then
     [[ "$DEVICE_COUNT" == 2 ]]
     model=com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
   fi
   printf '%s\n' "$model" > "$proof/selected-device-model.txt"
   for ((index=0; index<DEVICE_COUNT; index++)); do
     printf 'Allocating simulator %s of %s\n' "$((index + 1))" "$DEVICE_COUNT"
-    device=$(bounded_simctl 90 create "Parlor Smart Lobby $index" "$model" "$runtime")
+    device=$(bounded_simctl "$create_timeout" create "Parlor Smart Lobby $index" "$model" "$runtime")
     printf '%s\n' "$device" >> "$devices"
-    if [[ "${STAGED_IOS_PAIR:-false}" != true ]]; then
+    if [[ "$architecture" == x86_64 ]]; then
+      # Reproduce the proven serial allocation/boot sequence for Intel.
+      bounded_simctl 75 boot "$device"
+      await_owned_springboard "$device"
+    elif [[ "${STAGED_IOS_PAIR:-false}" != true ]]; then
       bounded_simctl 240 bootstatus "$device" -b
     fi
   done
@@ -215,10 +279,10 @@ RUNTIME
 
 await_owned_springboard() {
   local device="$1" deadline=$((SECONDS + 240))
+  local receipt="${2:-$proof/simulator-$device-services.txt}"
   while (( SECONDS < deadline )); do
-    if bounded_simctl 12 spawn "$device" launchctl list > "$proof/simulator-$device-services.txt" 2>/dev/null &&
-       awk '$1 ~ /^[0-9]+$/ && $NF == "com.apple.SpringBoard" { found = 1 } END { exit !found }' \
-         "$proof/simulator-$device-services.txt"; then
+    if bounded_simctl 15 spawn "$device" launchctl list com.apple.SpringBoard > "$receipt" 2>/dev/null &&
+       grep -Eq '^[[:space:]]*"PID"[[:space:]]*=[[:space:]]*[1-9][0-9]*;' "$receipt"; then
       printf 'Boot confirmed by a live SpringBoard on the owned simulator.\n'
       return 0
     fi
@@ -231,7 +295,8 @@ await_owned_springboard() {
 install_ios_controller() {
   local asset=AXe-macOS-v2.1.1-universal.tar.gz
   mkdir -p "$work/parlor-axe"
-  curl -fsSL --retry 3 "https://github.com/cameroncooke/AXe/releases/download/v2.1.1/$asset" -o "$work/$asset"
+  curl -fsSL --connect-timeout 15 --max-time 75 --retry 3 --retry-max-time 120 \
+    "https://github.com/cameroncooke/AXe/releases/download/v2.1.1/$asset" -o "$work/$asset"
   printf '%s  %s\n' 8788838b1b32059d143cf06541b72fcaead85c16274457cdbff086510a5b17fa "$work/$asset" | shasum -a 256 -c -
   tar -xzf "$work/$asset" -C "$work/parlor-axe"
   find "$work/parlor-axe" -name axe -type f -print > "$work/parlor-axe-path"
@@ -287,9 +352,24 @@ install_android() {
   done 3< "$devices"
 }
 
+ios_app_process() {
+  local services
+  services=$(bounded_simctl 30 spawn "$1" launchctl list) || return 2
+  awk -v bundle="$bundle" '
+    $1 ~ /^[1-9][0-9]*$/ && index($NF, "UIKitApplication:" bundle "[") == 1 {
+      print bundle ": " $1; alive = 1
+    }
+    END { if (!alive) exit 1 }
+  ' <<< "$services"
+}
+
 install_ios() {
   local device installed app launch_timeout=60
   (cd "$package" && shasum -a 256 -c SHA256SUMS)
+  if [[ "${PARLOR_IOS_BUILD_ARCH:-arm64}" == x86_64 ]]; then
+    [[ "$(cat "$package/simulator-architecture.txt")" == x86_64 ]]
+    cp "$package/simulator-architecture.txt" "$proof/"
+  fi
   ditto -x -k "$package/parlor-simulator.zip" "$work/parlor-extracted"
   local apps=("$work"/parlor-extracted/*.app)
   [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
@@ -301,11 +381,13 @@ install_ios() {
   while IFS= read -r device <&3; do
     local record="$proof/$device"
     mkdir -p "$record"
-    if [[ "${STAGED_IOS_PAIR:-false}" == true ]]; then
+    if [[ "${STAGED_IOS_PAIR:-false}" == true && "${PARLOR_IOS_BUILD_ARCH:-arm64}" == arm64 ]]; then
       # Fully install and launch each SE before booting the next one. The
       # simultaneous-boot trial reached both SpringBoards but stalled the first launch.
       bounded_simctl 60 boot "$device"
       await_owned_springboard "$device"
+      launch_timeout=120
+    elif [[ "${PARLOR_IOS_BUILD_ARCH:-arm64}" == x86_64 ]]; then
       launch_timeout=120
     fi
     bounded_simctl 90 install "$device" "$app"
@@ -345,13 +427,53 @@ BUNDLE
     cmp "$package/app-manifest.json" "$record/installed-app-manifest.json"
     if [[ "${STAGED_IOS_PAIR:-false}" == true ]]; then
       cp "$proof/simulator-$device-services.txt" "$record/runtime-processes.txt"
+    elif [[ "$PAIRING_NAME" == distributed ]]; then
+      cp "$work/mobile-lan-preflight/simulator-processes.txt" "$record/runtime-processes.txt"
     else
       bounded_simctl 45 spawn "$device" launchctl list > "$record/runtime-processes.txt"
     fi
-    if [[ "$PAIRING_NAME" == mixed ]]; then
+    if [[ "$PAIRING_NAME" == mixed || "$PAIRING_NAME" == distributed ]]; then
       open -a Simulator --args -CurrentDeviceUDID "$device"
     fi
-    bounded_simctl "$launch_timeout" launch "$device" "$bundle" > "$record/app-launch.txt"
+    if [[ "$PAIRING_NAME" == distributed ]]; then
+      local process_log="$work/parlor-process-logs/$device"
+      (umask 077 && mkdir -p "$process_log" && touch "$process_log/stdout" "$process_log/stderr")
+      # A fully booted, verified guest can take longer than 60 seconds to
+      # answer the launch request. Reconcile a timed-out request with the
+      # owned Simulator before opening its separate UI controller.
+      if bounded_simctl 120 launch --stdout="$process_log/stdout" --stderr="$process_log/stderr" \
+        "$device" "$bundle" > "$record/app-launch.txt"; then
+        :
+      else
+        [[ "$?" == 124 ]]
+        if ios_app_process "$device" > "$record/app-launch.txt"; then
+          printf '%s\n' 'reconciled-with-owned-simulator' > "$record/app-launch-source.txt"
+        else
+          [[ "$?" == 1 ]]
+          # Retry without console redirection after confirming the verified
+          # app has no process in this owned guest. No UI operation has run.
+          if bounded_simctl 90 launch "$device" "$bundle" > "$record/app-launch.txt"; then
+            printf '%s\n' 'native-launch-without-console-redirection' > "$record/app-launch-source.txt"
+          else
+            [[ "$?" == 124 ]]
+            local label
+            label=$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$app/Info.plist" 2>/dev/null ||
+              /usr/libexec/PlistBuddy -c 'Print CFBundleName' "$app/Info.plist")
+            if ios_app_process "$device" > "$record/app-launch.txt"; then
+              :
+            else
+              [[ "$?" == 1 ]]
+              python3 "$verification" ios-home-launch "$device" "$label"
+              sleep 3
+              ios_app_process "$device" > "$record/app-launch.txt"
+            fi
+            printf '%s\n' 'verified-native-process-after-home-recovery' > "$record/app-launch-source.txt"
+          fi
+        fi
+      fi
+    else
+      bounded_simctl "$launch_timeout" launch "$device" "$bundle" > "$record/app-launch.txt"
+    fi
   done 3< "$devices"
 }
 
@@ -363,7 +485,7 @@ install() {
   git rev-parse HEAD > "$proof/harness-sha.txt"
   git -C "$LAN_UI_DIR" rev-parse HEAD > "$proof/controller-sha.txt"
   printf '%s\t%s\t%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > "$proof/workflow-run.tsv"
-  if [[ "$PAIRING_NAME" == mixed ]]; then
+  if [[ "$PAIRING_NAME" == mixed || "$PAIRING_NAME" == distributed ]]; then
     if [[ "$TARGET" == android ]]; then
       python3 - "$LAN_UI_DIR/verification/mobile-lan/preflight-android.sh" <<'SDK_RETRY'
 from pathlib import Path
@@ -387,6 +509,48 @@ if text.count(command) != 1:
 path.write_text(text.replace(command, retry))
 SDK_RETRY
     fi
+    if [[ "$PAIRING_NAME" == distributed ]]; then
+      [[ "$LAB_SEAT" =~ ^[1-6]$ ]]
+      if [[ "$TARGET" == android ]]; then
+        python3 - "$LAN_UI_DIR/verification/mobile-lan/preflight-android.sh" "$LAB_SEAT" <<'PY_ADDRESS'
+from pathlib import Path
+import sys
+
+path, seat = Path(sys.argv[1]), int(sys.argv[2])
+script = path.read_text()
+lease = "192.168.137.10,192.168.137.10"
+old_check = r"192\.168\.137\.(1[0-9]|20)"
+assert script.count(lease) == 1 and script.count(old_check) == 2
+address = f"192.168.137.{9 + seat}"
+path.write_text(script.replace(lease, f"{address},{address}").replace(old_check, address.replace(".", r"\.")))
+PY_ADDRESS
+      else
+        sudo scutil --set LocalHostName "parlor-lab-$GITHUB_RUN_ID-$LAB_SEAT"
+        python3 - "$LAN_UI_DIR/verification/mobile-lan/preflight-ios.sh" "$LAB_SEAT" <<'PY_ADDRESS'
+from pathlib import Path
+import sys
+
+path, seat = Path(sys.argv[1]), int(sys.argv[2])
+script = path.read_text()
+replacements = {
+    "192.168.137.2 netmask": f"192.168.137.{19 + seat} netmask",
+    "xcrun simctl list devices available -j": "list_distributed_ios_devices",
+    'xcrun simctl bootstatus "$device" -b': 'bounded_simctl 240 bootstatus "$device" -b',
+    'xcrun simctl spawn "$device" launchctl list > "$out/simulator-processes.txt"':
+        'await_owned_springboard "$device" "$out/simulator-processes.txt"',
+}
+for command, replacement in replacements.items():
+    if script.count(command) != 1:
+        raise SystemExit("The pinned iOS lab preflight changed")
+    script = script.replace(command, replacement)
+path.write_text(script)
+PY_ADDRESS
+        export -f bounded_simctl
+        export -f list_distributed_ios_devices
+        export -f await_owned_springboard
+        export PARLOR_NATIVE_IOS_PROOF="$proof"
+      fi
+    fi
     (cd "$LAN_UI_DIR" && bash "verification/mobile-lan/preflight-$TARGET.sh")
     if [[ "$TARGET" == android ]]; then
       printf 'emulator-5554\n' > "$devices"
@@ -404,6 +568,11 @@ SDK_RETRY
     fi
   elif [[ "$TARGET" == android ]]; then
     boot_android_group
+  elif [[ "${PARLOR_PREBOOTED_INTEL:-0}" == 1 ]]; then
+    [[ "${PARLOR_IOS_BUILD_ARCH:-arm64}" == x86_64 && "$DEVICE_COUNT" == 2 ]]
+    [[ "$(sort -u "$devices" | wc -l | tr -d ' ')" == 2 ]]
+    jq -e '.architecture == "x86_64" and (.concurrent_pids | unique | length) == 2' \
+      "$proof/native-intel-simulator-capacity.json" >/dev/null
   else
     boot_ios_group
   fi
@@ -412,8 +581,9 @@ SDK_RETRY
     install_android
     if [[ "$PAIRING_NAME" == android ]]; then python3 "$verification" wifi; fi
   else
+    if [[ "$PAIRING_NAME" == distributed ]]; then install_ios_controller; fi
     install_ios
-    install_ios_controller
+    if [[ "$PAIRING_NAME" != distributed ]]; then install_ios_controller; fi
     open -a Simulator --args -CurrentDeviceUDID "$(head -n 1 "$devices")"
   fi
 }
@@ -423,26 +593,19 @@ SDK_RETRY
 # from an application session transition. This output carries no packet data.
 mixed_lan_probe() {
   local sent completed delivered
-  local -a probe
-  if [[ "$TARGET" == ios ]]; then
-    probe=(ping -S 192.168.137.2 -c 1 -W 3000 192.168.137.10)
-  else
-    probe=(timeout 4 adb -s emulator-5554 shell ping -I wlan0 -c 1 -W 2 192.168.137.2)
-  fi
   while [[ -f "$work/mobile-lan/ready" ]]; do
-    sent="$(python3 -c 'import time; print(time.time_ns() // 1000000)')"
+    sent="$(date -u +%s%3N)"
     delivered=0
-    if "${probe[@]}" >/dev/null 2>&1; then delivered=1; fi
-    completed="$(python3 -c 'import time; print(time.time_ns() // 1000000)')"
+    if timeout 4 adb -s emulator-5554 shell ping -I wlan0 -c 1 -W 2 192.168.137.2 >/dev/null 2>&1; then
+      delivered=1
+    fi
+    completed="$(date -u +%s%3N)"
     printf '{"send_epoch_ms":%s,"complete_epoch_ms":%s,"delivered":%s}\n' "$sent" "$completed" "$delivered"
     sleep 3
   done
 }
 
 cleanup() {
-  if [[ -s "$work/parlor-ios-diagnostics.pid" ]]; then
-    kill "$(cat "$work/parlor-ios-diagnostics.pid")" 2>/dev/null || true
-  fi
   if [[ -s "$work/mobile-lan/trace.pid" ]]; then
     kill "$(cat "$work/mobile-lan/trace.pid")" 2>/dev/null || true
   fi
@@ -453,7 +616,7 @@ cleanup() {
       grep -Ei '(^|: )(ERROR|PANIC|FATAL)( |:)' "$emulator_log" | tail -50         > "$proof/${emulator_log##*/}.errors.txt" || true
     done
   fi
-  if [[ "$LAB_PAIRING" == mixed ]]; then
+  if [[ "$LAB_PAIRING" == mixed || "$LAB_PAIRING" == distributed ]]; then
     (cd "$LAN_UI_DIR" && bash verification/mobile-lan/trial.sh cleanup "$TARGET")
   elif [[ -f "$devices" ]]; then
     while IFS= read -r device <&3; do
