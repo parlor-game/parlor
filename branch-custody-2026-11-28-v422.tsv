@@ -1,0 +1,3 @@
+ref	sha	location
+refs/heads/feat/party-mafia-scoring	2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca	retired; merge 3cc71bb07ab0819611110096857f1c76968670bb and archive
+refs/heads/test/smart-lobby-native-ui	0244b76be867dd00a0ebbed1d8a05a4afc862a76	active v4.2.2 lab 46199369156; archive parent
