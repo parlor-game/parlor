@@ -1,0 +1,6 @@
+ref	sha	custody
+refs/heads/feat/party-scoring-outcomes	026c71c4066c30131bcfec33c72d7a918b2fc97f	remote retired; PR 370 merged into main
+local:feat/party-scoring-outcomes	39e9a7c0f357105c225bb7b9c0c106f2ccc45339	local retired; protected main
+refs/heads/fix/ios-complete-protection-readback-2026-11-04	7d4907ecea59741c3e81e1bdf4a897c64118501a	archive; issue 258 candidate awaiting physical iOS acceptance
+local:fix/ios-complete-protection-readback-2026-11-04	c3406ec36bec5d8a06e9bd21c583e6e846d48fe6	archive; original focused compile point
+refs/heads/test/smart-lobby-native-ui	73e53a83dcafb7a610a4cd5a38392895662abc15	active iOS-hosted distributed lab 46188493129; archive parent
