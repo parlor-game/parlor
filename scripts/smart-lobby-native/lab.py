@@ -19,7 +19,7 @@ from diagnostics import STREAM_EVENTS
 
 CONFIG = Path(os.environ.get("PARLOR_NATIVE_CONFIG", "scripts/smart-lobby-native/dispatch.json"))
 DURATION = os.environ.get("PARLOR_UI_DURATION", "80")
-CONTROLLER_PIN = "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951"
+CONTROLLER_PIN = "92b60e169c5a5b4919c57cc5f83b00e5992e9167"
 RETAINED_CANDIDATE = "e4e2b73a6286212c9f8c19ec3e421238fbbf4deb"
 DUAL_IOS_SOURCE = "0438fc6ff53780e87fa111f68352b15dd44a3ec3"
 DUAL_IOS_PRODUCER = 45121464371
@@ -137,10 +137,24 @@ def external_producer():
 
     run = read()
     workflow_path = run["path"].split("@", 1)[0]
+    retained = {
+        "android": (46182909930, "45ebd788ee913c3ee750e0cfd5ec2b8bdf43d012",
+                    15278542056, "sha256:1c214351f45b27770aaa9b68c379578aad8bbe52d89811b1c9bfffe750460f93",
+                    "build (android, ubuntu-24.04)"),
+        "ios": (46188493129, "73e53a83dcafb7a610a4cd5a38392895662abc15",
+                15281147952, "sha256:9e280b9a2cedbac99717e69dc77be0a7ea3c6d30a3856488eeba6a3369b8dcfe",
+                "build (ios, macos-26)"),
+    }
+    pinned_run, pinned_harness, pinned_artifact, pinned_digest, pinned_job = retained[target]
+    reuse_pinned = (run_id == pinned_run and producer["harness_sha"] == pinned_harness
+                    and payload["candidate"] == "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca")
+    allowed_branch = "test/smart-lobby-native-ui" if reuse_pinned else "test/distributed-smart-lobby"
     allowed_jobs = expected[target].get(workflow_path.removeprefix(".github/workflows/"), set())
+    if reuse_pinned and workflow_path == ".github/workflows/smart-lobby-native-ui.yml":
+        allowed_jobs = {pinned_job}
     if (run["id"] != run_id or run["event"] != "push" or run["status"] != "completed"
             or run["repository"]["full_name"] != repo or run["head_repository"]["full_name"] != repo
-            or run["head_branch"] != "test/distributed-smart-lobby"
+            or run["head_branch"] != allowed_branch
             or not workflow_path.startswith(".github/workflows/") or not allowed_jobs
             or run["head_sha"] != producer["harness_sha"]):
         raise ValueError("External build is outside the expected workflow and revision")
@@ -151,7 +165,8 @@ def external_producer():
     name = f"candidate-{target}-1"
     matches = [item for item in read("/artifacts?per_page=60")["artifacts"]
                if item["name"] == name and not item["expired"] and item["workflow_run"]["id"] == run_id]
-    if len(matches) != 1:
+    if len(matches) != 1 or (reuse_pinned and
+                            (matches[0]["id"], matches[0]["digest"]) != (pinned_artifact, pinned_digest)):
         raise ValueError("Expected one unexpired artifact from the original build")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as stream:
         print(f"run={run_id}", file=stream)
