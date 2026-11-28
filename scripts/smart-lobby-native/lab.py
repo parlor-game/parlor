@@ -26,6 +26,7 @@ PLAYLIST_EDIT_CANDIDATE = "eddc1b1f773be8499e05464e08e2b51937f3957a"
 STANDINGS_CANDIDATE = "dec09061e310b84054a6bebb23f9532e8e66c398"
 PARTY_INTEGRATION_CANDIDATE = "a357b16cdf4034b22ffbbc8968526363f8c530cd"
 WORD_SCORING_CANDIDATE = "026c71c4066c30131bcfec33c72d7a918b2fc97f"
+MAFIA_SCORING_CANDIDATE = "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca"
 PARTY_RECOVERY_CANDIDATE = "ecb4c9f7544ec37886fc877c14e3d442cc4ca494"
 
 
@@ -71,7 +72,13 @@ def plan():
         or observe_reconnect
     ):
         raise ValueError("Word Impostor scoring requires three fresh Android installs of the exact candidate")
-    fresh_android = rules_restore_android or word_scoring_android
+    mafia_scoring_android = payload.get("mafia_scoring_android") is True
+    if mafia_scoring_android and (
+        candidate != MAFIA_SCORING_CANDIDATE or pairing != "android" or len(digests) != 5
+        or reuse_candidate or observe_reconnect
+    ):
+        raise ValueError("Mafia scoring requires five independent Android installs of the exact candidate")
+    fresh_android = rules_restore_android or word_scoring_android or mafia_scoring_android
     reuse_presets_android = payload.get("reuse_exact_presets_android") is True
     if reuse_presets_android and (
         candidate != PRESETS_CANDIDATE or pairing != "android" or len(digests) != 2 or not reuse_candidate
