@@ -30,6 +30,7 @@ jobs:
       LAN_UI_DIR: ${{ github.workspace }}/ui-client
       PYTHONPATH: ${{ github.workspace }}/ui-client
       DEVICE_COUNT: '1'
+      RULES_SCOPE: minimum-roster
     defaults:
       run:
         shell: bash
@@ -113,7 +114,11 @@ jobs:
       - name: Require the installed consumer assertions
         run: |
           set -euo pipefail
-          jq -e '.status == "PASS"' "$RUNNER_TEMP/parlor-proof/consumer-result.json"
+          jq -e '
+            .status == "PASS" and
+            [.journeys[].game] == ["Ghamza", "Word Impostor"] and
+            all(.journeys[]; .steps == ["saved", "persisted_after_restart", "load_disabled_for_one_player", "deleted"])
+          ' "$RUNNER_TEMP/parlor-proof/consumer-result.json"
       - name: Retire the owned guest
         if: always()
         env:

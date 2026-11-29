@@ -1,4 +1,4 @@
-"""Verify the exact installed Android preset flow across a process restart."""
+"""Verify installed Android preset flows across process restarts."""
 import json
 import os
 from pathlib import Path
@@ -73,8 +73,9 @@ def press_visible_control(ui, label):
     action(ui, 'pointer.click', {'x': x, 'y': y, 'settle': 'fast', 'return_diff': True})
 
 
-def open_dominoes(ui):
-    press(ui, 'Egyptian Dominoes|Open Egyptian Dominoes', scroll_count=7)
+def open_host_lobby(ui, title):
+    game = re.escape(title)
+    press(ui, f'{game}|Open {game}', scroll_count=7)
     wait(ui, 'GAME SETUP')
     press(ui, 'Host a room', scroll_count=3)
     for _ in range(10):
@@ -93,10 +94,18 @@ def open_dominoes(ui):
     wait(ui, 'Hosted by AndroidQA')
 
 
-def run(ui):
-    assert ui.identify()['target'] == 'android'
-    REPORT['driver'] = action(ui, 'device.info')['driver']
-    open_dominoes(ui)
+def restart(ui):
+    before = action(ui, 'app.status', {'id': APP})['pid']
+    action(ui, 'app.restart', {'id': APP})
+    ready = ui.wait_ready(APP, timeout_ms=30000, require_tree=True)
+    assert ready['ok'] and ready['result']['ready']
+    after = action(ui, 'app.status', {'id': APP})['pid']
+    assert before and after and before != after
+    return {'before': before, 'after': after}
+
+
+def run_dominoes(ui):
+    open_host_lobby(ui, 'Egyptian Dominoes')
     REPORT['milestones'].append('Opened the Egyptian Dominoes host lobby')
     wait(ui, 'Draw', scroll_count=8)
     press_visible_control(ui, 'Draw')
@@ -106,14 +115,8 @@ def run(ui):
     wait(ui, 'Load saved rules')
     (PROOF / 'saved-draw-rules.png').write_bytes(ui.screenshot())
     REPORT['milestones'].append('Saved Draw rules from the installed lobby')
-    before = action(ui, 'app.status', {'id': APP})['pid']
-    action(ui, 'app.restart', {'id': APP})
-    ready = ui.wait_ready(APP, timeout_ms=30000, require_tree=True)
-    assert ready['ok'] and ready['result']['ready']
-    after = action(ui, 'app.status', {'id': APP})['pid']
-    assert before and after and before != after
-    REPORT['process'] = {'before': before, 'after': after}
-    open_dominoes(ui)
+    REPORT['process'] = restart(ui)
+    open_host_lobby(ui, 'Egyptian Dominoes')
     action(ui, 'element.scroll_to_end', {'selector': {'role': 'scrollarea'}, 'direction': 'vertical', 'max_scrolls': 6})
     wait(ui, 'Load saved rules')
     view = observe(ui)['nodes']
@@ -123,6 +126,65 @@ def run(ui):
     press_visible_control(ui, 'Delete saved rules')
     assert not any(matches(node, 'Load saved rules') for node in observe(ui)['nodes'])
     REPORT['milestones'].append('Deleting the saved rules removed the Load control')
+
+
+def wait_for_absence(ui, label):
+    for _ in range(10):
+        if not any(matches(node, label) for node in observe(ui)['nodes']):
+            return
+    raise AssertionError(f'Unexpected visible control: {label}')
+
+
+def go_to_rules_end(ui):
+    action(ui, 'element.scroll_to_end', {'selector': {'role': 'scrollarea'}, 'direction': 'vertical', 'max_scrolls': 8})
+
+
+def run_minimum_roster_presets(ui):
+    REPORT['journeys'] = []
+    for title, choice in (('Ghamza', '2 lives'), ('Word Impostor', 'Movies')):
+        if REPORT['journeys']:
+            restart(ui)
+        case = {'game': title, 'nondefault_option': choice, 'steps': []}
+        REPORT['journeys'].append(case)
+        open_host_lobby(ui, title)
+        wait(ui, re.escape(choice), scroll_count=8)
+        press_visible_control(ui, choice)
+        go_to_rules_end(ui)
+        wait(ui, 'Restore default rules')
+        wait_for_absence(ui, 'Load saved rules')
+        press_visible_control(ui, 'Save these rules')
+        wait(ui, 'Delete saved rules')
+        case['steps'].append('saved')
+
+        case['process'] = restart(ui)
+        open_host_lobby(ui, title)
+        go_to_rules_end(ui)
+        wait(ui, 'Delete saved rules')
+        wait_for_absence(ui, 'Restore default rules')
+        case['steps'].append('persisted_after_restart')
+
+        explanation = r'Saved rules aren.t available for this game version or number of players\.'
+        wait(ui, explanation)
+        load_controls = [node for node in observe(ui, layout=True)['nodes']
+                         if matches(node, 'Load saved rules') and node.get('visible')]
+        assert load_controls and all(node.get('enabled') is False for node in load_controls), (
+            f'{title} should disable Load when only the host is present'
+        )
+        case['steps'].append('load_disabled_for_one_player')
+
+        press_visible_control(ui, 'Delete saved rules')
+        wait_for_absence(ui, 'Load saved rules')
+        wait_for_absence(ui, 'Delete saved rules')
+        case['steps'].append('deleted')
+
+
+def run(ui):
+    assert ui.identify()['target'] == 'android'
+    REPORT['driver'] = action(ui, 'device.info')['driver']
+    if os.environ.get('RULES_SCOPE') == 'minimum-roster':
+        run_minimum_roster_presets(ui)
+    else:
+        run_dominoes(ui)
     REPORT['status'] = 'PASS'
 
 
