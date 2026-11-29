@@ -50,16 +50,28 @@ internal fun IosDynamicType(content: @Composable () -> Unit) {
 // Match the Compose iOS category scale at launch so live and cold layouts agree.
 // Remove this bridge when the Compose scene itself propagates live font scale.
 private fun fontScaleForCategory(category: String): Float = when (category) {
-    UIContentSizeCategoryExtraSmall -> 0.8f
-    UIContentSizeCategorySmall -> 0.85f
-    UIContentSizeCategoryMedium -> 0.9f
-    UIContentSizeCategoryExtraLarge -> 1.1f
-    UIContentSizeCategoryExtraExtraLarge -> 1.2f
-    UIContentSizeCategoryExtraExtraExtraLarge -> 1.3f
-    UIContentSizeCategoryAccessibilityMedium -> 1.4f
-    UIContentSizeCategoryAccessibilityLarge -> 1.5f
-    UIContentSizeCategoryAccessibilityExtraLarge -> 1.6f
-    UIContentSizeCategoryAccessibilityExtraExtraLarge -> 1.7f
-    UIContentSizeCategoryAccessibilityExtraExtraExtraLarge -> 1.8f
+    UIContentSizeCategoryExtraSmall -> EXTRA_SMALL_FONT_SCALE
+    UIContentSizeCategorySmall -> SMALL_FONT_SCALE
+    UIContentSizeCategoryMedium -> MEDIUM_FONT_SCALE
+    UIContentSizeCategoryExtraLarge -> EXTRA_LARGE_FONT_SCALE
+    UIContentSizeCategoryExtraExtraLarge -> EXTRA_EXTRA_LARGE_FONT_SCALE
+    UIContentSizeCategoryExtraExtraExtraLarge -> EXTRA_EXTRA_EXTRA_LARGE_FONT_SCALE
+    UIContentSizeCategoryAccessibilityMedium -> ACCESSIBILITY_MEDIUM_FONT_SCALE
+    UIContentSizeCategoryAccessibilityLarge -> ACCESSIBILITY_LARGE_FONT_SCALE
+    UIContentSizeCategoryAccessibilityExtraLarge -> ACCESSIBILITY_EXTRA_LARGE_FONT_SCALE
+    UIContentSizeCategoryAccessibilityExtraExtraLarge -> ACCESSIBILITY_EXTRA_EXTRA_LARGE_FONT_SCALE
+    UIContentSizeCategoryAccessibilityExtraExtraExtraLarge -> ACCESSIBILITY_EXTRA_EXTRA_EXTRA_LARGE_FONT_SCALE
     else -> 1f
 }
+
+private const val EXTRA_SMALL_FONT_SCALE = 0.8f
+private const val SMALL_FONT_SCALE = 0.85f
+private const val MEDIUM_FONT_SCALE = 0.9f
+private const val EXTRA_LARGE_FONT_SCALE = 1.1f
+private const val EXTRA_EXTRA_LARGE_FONT_SCALE = 1.2f
+private const val EXTRA_EXTRA_EXTRA_LARGE_FONT_SCALE = 1.3f
+private const val ACCESSIBILITY_MEDIUM_FONT_SCALE = 1.4f
+private const val ACCESSIBILITY_LARGE_FONT_SCALE = 1.5f
+private const val ACCESSIBILITY_EXTRA_LARGE_FONT_SCALE = 1.6f
+private const val ACCESSIBILITY_EXTRA_EXTRA_LARGE_FONT_SCALE = 1.7f
+private const val ACCESSIBILITY_EXTRA_EXTRA_EXTRA_LARGE_FONT_SCALE = 1.8f
