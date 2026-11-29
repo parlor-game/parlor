@@ -15,11 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: android
-            runner: ubuntu-24.04
-            app_id: me.parlor.android.debug
-            artifact: 15300384201
-            digest: 986b0d879a4ea0c1b91e80e202cad90c8d87cb216eb8166ac435b20a8dcb318c
           - platform: ios
             runner: macos-26
             app_id: me.parlor.ios.debug

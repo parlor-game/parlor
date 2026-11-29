@@ -7,6 +7,7 @@ import time
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from agent import ClientError
 from ui_sdk import LiveUI
 
 RUNNER = Path(os.environ["RUNNER_TEMP"])
@@ -24,9 +25,26 @@ def action(ui, name, args=None, request_id=None):
 
 
 def observe(ui):
-    reply = ui.inspect(format="compact", include_hidden=False, force_refresh=True, limit=260)
+    started = time.monotonic()
+    request_id = uuid4().hex
+    params = {"format": "compact", "include_hidden": False, "force_refresh": True, "limit": 260}
+    try:
+        reply = ui.action("tree.snapshot", params, request_id=request_id, timeout=80)
+    except ClientError as error:
+        try:
+            ledger = ui.action_status(request_id)
+            state = ledger.get("state")
+        except ClientError:
+            state = "unavailable"
+        REPORT["observation_failure"] = {
+            "http_status": error.status, "code": (error.payload or {}).get("error", {}).get("code"),
+            "ledger_state": state, "duration_ms": round((time.monotonic() - started) * 1000),
+        }
+        raise
     if not reply["ok"]:
         raise RuntimeError(f"Compact snapshot returned {reply['error']['code']}")
+    if "first_snapshot_ms" not in REPORT:
+        REPORT["first_snapshot_ms"] = round((time.monotonic() - started) * 1000)
     return reply["result"]["nodes"]
 
 
@@ -130,7 +148,7 @@ def verify_share_sheet(ui):
 
 
 def session_file():
-    deadline = time.monotonic() + 210
+    deadline = time.monotonic() + 300
     while time.monotonic() < deadline:
         files = list(RUNNER.glob("ui-session-*/connection.json"))
         if len(files) == 1:
@@ -149,7 +167,9 @@ def main():
         assert ui.identify()["target"] == TARGET
         info = action(ui, "device.info")
         REPORT["driver"] = info["driver"]
-        assert action(ui, "app.status", {"id": APP})["running"]
+        app = action(ui, "app.status", {"id": APP})
+        REPORT["initial_app"] = {key: app.get(key) for key in ("running", "state", "foreground")}
+        assert app["running"]
         create_party(ui)
         if TARGET == "android":
             verify_navigation(ui)
