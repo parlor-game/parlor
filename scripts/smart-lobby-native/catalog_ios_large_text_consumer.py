@@ -6,18 +6,36 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from uuid import uuid4
 
+from agent import ClientError
 from ui_sdk import LiveUI
 
 
 ROOT = Path(os.environ["RUNNER_TEMP"])
 PROOF = ROOT / "parlor-proof"
-PIN = "ba613cfd496c4bac706ce012fa6f0672e6cb7890"
+PIN = "fc67fd7fbd1b89953f3eccd76a2871fe3f50e157"
 REPORT = {"status": "FAIL", "journeys": [], "controller_sha": PIN}
 
 
 def action(ui, command, params):
-    response = ui.action(command, params)
+    request_id = uuid4().hex
+    started = time.monotonic()
+    try:
+        response = ui.action(command, params, request_id=request_id, timeout=55)
+    except ClientError as error:
+        failure = {"command": command, "request_id": request_id, "code": error.code,
+                   "seconds": round(time.monotonic() - started, 2)}
+        if error.code == "action_outcome_unknown":
+            try:
+                ledger = ui.action_status(request_id)
+                failure["ledger"] = {key: ledger[key] for key in ("state", "status", "ok") if key in ledger}
+                if isinstance(ledger.get("error"), dict):
+                    failure["ledger"]["error_code"] = ledger["error"].get("code")
+            except ClientError as lookup:
+                failure["ledger_error_code"] = lookup.code
+        REPORT["action_failure"] = failure
+        raise
     if not response["ok"]:
         raise RuntimeError(f"{command}: {response['error']['code']}")
     return response["result"]
