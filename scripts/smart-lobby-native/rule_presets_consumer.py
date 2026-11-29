@@ -92,7 +92,8 @@ def open_host_lobby(ui, title):
     action(ui, 'keyboard.dismiss')
     wait(ui, 'AndroidQA')
     press(ui, 'Continue to Table', scroll_count=3)
-    wait(ui, 'Hosted by AndroidQA')
+    action(ui, 'element.wait', {'selector': {'name': 'Start with 1 player'},
+                                'state': 'visible', 'timeout_ms': 25000})
 
 
 def restart(ui):
