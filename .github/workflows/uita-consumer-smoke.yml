@@ -122,7 +122,7 @@ jobs:
           nohup python3 -B -u scripts/smart-lobby-native/uita_consumer_smoke.py \
             > "$RUNNER_TEMP/parlor-proof/consumer.log" 2>&1 </dev/null &
           printf '%s\n' "$!" > "$RUNNER_TEMP/uita-consumer.pid"
-      - uses: ui-test-actions/ui-test-actions@v4.2.4
+      - uses: ./ui-client
         with:
           target: ${{ matrix.platform }}
           device: ${{ steps.install.outputs.device }}
