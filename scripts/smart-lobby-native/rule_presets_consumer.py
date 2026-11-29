@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 
+from agent import ClientError
 from ui_sdk import LiveUI
 
 ROOT = Path(os.environ['RUNNER_TEMP'])
@@ -97,10 +98,28 @@ def open_host_lobby(ui, title):
 def restart(ui):
     before = action(ui, 'app.status', {'id': APP})['pid']
     action(ui, 'app.restart', {'id': APP})
-    ready = ui.wait_ready(APP, timeout_ms=30000, require_tree=True)
-    assert ready['ok'] and ready['result']['ready']
+    probe = {'before': before, 'readiness_errors': []}
+    REPORT.setdefault('restart_probes', []).append(probe)
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        try:
+            ready = ui.wait_ready(APP, timeout_ms=5000, require_tree=True)
+        except ClientError as error:
+            if error.code not in {'app_not_ready', 'driver_not_ready'} or not error.retryable:
+                raise
+            probe['readiness_errors'].append(error.code)
+            time.sleep(0.25)
+        else:
+            assert ready['ok'] and ready['result']['ready']
+            break
+    else:
+        status = action(ui, 'app.status', {'id': APP})
+        probe['last_pid'] = status.get('pid')
+        probe['last_snapshot_package'] = observe(ui).get('package')
+        raise TimeoutError('Android app did not report a ready accessibility tree after restart')
     after = action(ui, 'app.status', {'id': APP})['pid']
     assert before and after and before != after
+    probe['after'] = after
     return {'before': before, 'after': after}
 
 
@@ -213,6 +232,8 @@ try:
     main()
 except Exception as error:
     REPORT['failure_type'] = type(error).__name__
+    if isinstance(error, ClientError):
+        REPORT['failure_code'] = error.code
     if isinstance(error, (AssertionError, RuntimeError, TimeoutError)):
         REPORT['failure'] = str(error)
     raise
