@@ -140,6 +140,8 @@ jobs:
           jq -e '.status == "PASS"' "$RUNNER_TEMP/parlor-proof/consumer-result.json"
       - name: Retire the owned guest
         if: always()
+        env:
+          LAB_PAIRING: ${{ matrix.platform }}
         run: bash scripts/smart-lobby-native/lab.sh cleanup
       - name: Retain exact source, installed bytes, and redacted UI evidence
         if: always()
