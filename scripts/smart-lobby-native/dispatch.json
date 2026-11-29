@@ -3,14 +3,18 @@
   "platforms": [
     "ios",
     "android",
+    "android",
+    "android",
     "android"
   ],
   "candidate": "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
   "require_native_ios": true,
   "token_digests": [
-    "eb3976f87cd8169a92bb46d5d87b62815b18c249ec2012bc0cda3c027b837455",
-    "744011d5f4a787cbe8bbe68a352ab90b3422075523f65675932f27b7d246d43e",
-    "d224e484725cd43597dc81ae4ea9473022102e55390ad01425a324a02f6db341"
+    "9b4af7387c61bba29150b1c855fc0ef28128ef0dbbdf91e136daa7efa6b3e16b",
+    "3a7b04cf400a273721e5394cc63c44735864d593d47353520b5f63af86fcbef2",
+    "4a9da7dfb9780a923eadc1aa843e519ea0f9c4b3547473b9da5c34a4f0b42404",
+    "86405ba26dcb08950619aede1c6db099821498246c32e55c419e929d1c4dfdf5",
+    "753ee55022e407f171ac4d0af9977ae6dc67981b3376952ed5c5b7c03de1d5b2"
   ],
   "reuse_candidate": true,
   "external_producers": {
