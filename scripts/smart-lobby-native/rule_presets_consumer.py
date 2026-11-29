@@ -159,6 +159,18 @@ def go_to_rules_end(ui):
     action(ui, 'element.scroll_to_end', {'selector': {'role': 'scrollarea'}, 'direction': 'vertical', 'max_scrolls': 8})
 
 
+def observe_load_disabled(ui):
+    for _ in range(5):
+        controls = [node for node in observe(ui)['nodes'] if matches(node, 'Load saved rules')]
+        if controls:
+            states = [node.get('states', []) for node in controls]
+            assert all('disabled' in flags for flags in states), f'Expected a disabled Load control, saw {states}'
+            return states
+        action(ui, 'element.scroll', {'selector': {'role': 'scrollarea'}, 'direction': 'up',
+                                      'distance': 0.22, 'settle': 'fast'})
+    raise AssertionError('The saved rules Load control was not observed')
+
+
 def run_minimum_roster_presets(ui):
     REPORT['journeys'] = []
     for title, choice in (('Ghamza', '2 lives'), ('Word Impostor', 'Movies')):
@@ -187,13 +199,10 @@ def run_minimum_roster_presets(ui):
 
         explanation = r'Saved rules aren.t available for this game version or number of players\.'
         wait(ui, explanation)
-        load_controls = [node for node in observe(ui, layout=True)['nodes']
-                         if matches(node, 'Load saved rules') and node.get('visible')]
-        assert load_controls and all(node.get('enabled') is False for node in load_controls), (
-            f'{title} should disable Load when only the host is present'
-        )
+        case['load_control_states'] = observe_load_disabled(ui)
         case['steps'].append('load_disabled_for_one_player')
 
+        go_to_rules_end(ui)
         press_visible_control(ui, 'Delete saved rules')
         wait_for_absence(ui, 'Load saved rules')
         wait_for_absence(ui, 'Delete saved rules')
