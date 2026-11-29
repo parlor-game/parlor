@@ -36,8 +36,12 @@ final class CatalogDynamicTypeTests: XCTestCase {
         let game = try reachableButton(app, label: openLabel)
         game.tap()
 
-        let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        // Compose exposes the semantic heading label on iOS. XCTest need not
+        // classify that accessibility element as a UIKit static text.
+        let headings = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title))
+        let heading = headings.firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 15))
+        XCTAssertEqual(headings.count, 1, "Expected one setup heading for " + language)
         let frame = heading.frame
         XCTAssertGreaterThan(frame.height, 0)
         XCTAssertGreaterThan(frame.width, 0)
