@@ -1,0 +1,149 @@
+name: Installed iOS cold Dynamic Type geometry
+on:
+  push:
+    branches: [archive/branches-2026-11-20]
+    paths: [.github/workflows/catalog-ios-cold-dynamic-type.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    name: Installed UI regression (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            runner: macos-15
+            app_id: me.parlor.ios.debug
+            artifact: 15305684202
+            digest: 0af8a8bdbcb28c739d4b1526f2dd542dff9acd54403452b072d332fd8f17d6d7
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 27
+    env:
+      TARGET: ${{ matrix.platform }}
+      APP_ID: ${{ matrix.app_id }}
+      CANDIDATE: ee3f92539e405f4562e3f3a1ea516c6ae4572823
+      CANDIDATE_TREE: bb1dc3b20d31b3513a1a919c938b32c1930d8182
+      LAN_UI_DIR: ${{ github.workspace }}/ui-client
+      PYTHONPATH: ${{ github.workspace }}/ui-client
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVICE_COUNT: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5076c6642451167f6aab51e68ec47d374d1e9fc7
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: fc67fd7fbd1b89953f3eccd76a2871fe3f50e157 # v4.4.0
+          path: ui-client
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify the retained package and its source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          ARTIFACT_DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          api=repos/parlor-game/parlor/actions
+          gh api "$api/artifacts/$ARTIFACT" | jq -e --arg digest "sha256:$ARTIFACT_DIGEST" '
+            .workflow_run.id == 46249910260 and
+            .workflow_run.head_sha == "1434f42ca00cb51f91b68d69b2a9d754c2d480e5" and
+            .digest == $digest and .expired == false' >/dev/null
+          gh api "$api/jobs/141305643264" | jq -e '
+            .run_id == 46249910260 and .name == "build (ios, macos-26)" and .conclusion == "success"' >/dev/null
+          archive="$RUNNER_TEMP/pinned-package.zip"
+          gh api "$api/artifacts/$ARTIFACT/zip" > "$archive"
+          printf '%s  %s\n' "$ARTIFACT_DIGEST" "$archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/parlor-package"
+          unzip -q "$archive" -d "$RUNNER_TEMP/parlor-package"
+          diff -u <(printf '%s\n' "$CANDIDATE" "$CANDIDATE_TREE") "$RUNNER_TEMP/parlor-package/source.txt"
+      - name: Prepare the owned simulator and verify the installed app
+        run: |
+          set -euo pipefail
+          export PARLOR_COMPONENT_SMOKE=1 PARLOR_XCTEST_OWNS_FIRST_LAUNCH=1
+          export PARLOR_NATIVE_CONFIG="$RUNNER_TEMP/catalog-native-config.json"
+          umask 077
+          python3 -c 'import json, secrets; print(json.dumps({"pairing": "ios", "token_digests": [secrets.token_hex(32)]}))' > "$PARLOR_NATIVE_CONFIG"
+          bash scripts/smart-lobby-native/lab.sh install
+      - name: Build only the standalone XCTest runner
+        run: |
+          set -euo pipefail
+          runner="$LAN_UI_DIR/ios_xctest"
+          cp scripts/smart-lobby-native/CatalogDynamicTypeTests.swift "$runner/RunnerTests/UitaXCTestRunner.swift"
+          device="$(cat "$RUNNER_TEMP/parlor-devices")"
+          xcodebuild -project "$runner/UitaXCTestRunner.xcodeproj" \
+              -scheme UitaRunnerUITests -sdk iphonesimulator \
+              -destination "platform=iOS Simulator,id=$device" \
+              -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/catalog-xctest" \
+              build-for-testing | tee "$RUNNER_TEMP/parlor-proof/xcodebuild.log"
+      - name: Compare separately launched apps at two real OS text sizes
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/parlor-proof"
+          device="$(cat "$RUNNER_TEMP/parlor-devices")"
+          test_run=("$RUNNER_TEMP"/catalog-xctest/Build/Products/*.xctestrun)
+          test "${#test_run[@]}" -eq 1
+          test -f "${test_run[0]}"
+          for size in medium accessibility-extra-large; do
+            xcrun simctl ui "$device" content_size "$size"
+            xcrun simctl ui "$device" content_size > "$proof/content-size-$size.txt"
+            grep -Fxq "$size" "$proof/content-size-$size.txt"
+            result="$proof/$size.xcresult"
+            xcodebuild test-without-building -xctestrun "${test_run[0]}"   \
+              -destination "platform=iOS Simulator,id=$device"   \
+              -parallel-testing-enabled NO -resultBundlePath "$result"   \
+              | tee "$proof/xctest-$size.log"
+            xcrun xcresulttool export attachments --path "$result" --output-path "$proof/$size"
+          done
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import json
+          import os
+
+          proof = Path(os.environ["RUNNER_TEMP"]) / "parlor-proof"
+          readings = {}
+          for size in ("medium", "accessibility-extra-large"):
+              receipts = {}
+              for item in (proof / size).glob("*.json"):
+                  value = json.loads(item.read_text())
+                  if isinstance(value, dict) and "headingHeightPoints" in value:
+                      language = value["language"]
+                      assert language not in receipts
+                      assert value["hostEnabled"] and value["joinEnabled"]
+                      receipts[language] = value
+              assert set(receipts) == {"en", "ar"}, list(receipts)
+              readings[size] = receipts
+          growth = {
+              language: readings["accessibility-extra-large"][language]["headingHeightPoints"]
+              - readings["medium"][language]["headingHeightPoints"]
+              for language in ("en", "ar")
+          }
+          (proof / "geometry-comparison.json").write_text(
+              json.dumps({"readings": readings, "growthPoints": growth}, indent=2) + "\n"
+          )
+          assert min(growth.values()) > 0, f"Installed heading did not grow in both languages: {growth}"
+          PY
+      - name: Retire the owned simulator
+        if: always()
+        env:
+          LAB_PAIRING: ios
+        run: bash scripts/smart-lobby-native/lab.sh cleanup
+      - name: Retain native assertions, source, and installed bytes
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cold-dynamic-type-ios-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/parlor-proof
+          if-no-files-found: error
+          retention-days: 7
