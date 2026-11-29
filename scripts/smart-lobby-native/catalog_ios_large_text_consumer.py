@@ -66,19 +66,29 @@ def check_game(ui, language, nearby, game, host, join):
     (PROOF / f"{language}-ghamza-setup.png").write_bytes(ui.screenshot())
 
 
-def run(ui):
-    assert ui.identify()["target"] == "ios"
-    applied = action(ui, "device.configure", {"font_scale": 2.0})
-    category = "accessibility-extra-large"
+def apply_category(ui, scale, category):
+    applied = action(ui, "device.configure", {"font_scale": scale})
     device = (ROOT / "parlor-devices").read_text().strip()
     readback = subprocess.check_output(
         ["xcrun", "simctl", "ui", device, "content_size"], text=True, timeout=20,
     ).strip()
     assert category in readback.lower(), readback
-    (PROOF / "content-size.txt").write_text(readback + "\n")
-    REPORT["configured"] = applied
-    REPORT["content_size"] = category
+    (PROOF / f"content-size-{category}.txt").write_text(readback + "\n")
+    action(ui, "app.restart", {"id": os.environ["APP_ID"]})
+    find(ui, r"Open the game library\.|Game library")
+    return applied
+
+
+def run(ui):
+    assert ui.identify()["target"] == "ios"
     REPORT["driver"] = action(ui, "device.info", {})["driver"]
+    REPORT["baseline_configured"] = apply_category(ui, 1.0, "medium")
+    check_game(ui, "en", "Nearby", "Ghamza|Open Ghamza", "Host a room", "Join with a code|Join a room")
+    REPORT["baseline"] = REPORT["journeys"].pop()
+    (PROOF / "en-ghamza-setup.png").rename(PROOF / "en-ghamza-medium.png")
+    category = "accessibility-extra-large"
+    REPORT["configured"] = apply_category(ui, 2.0, category)
+    REPORT["content_size"] = category
     check_game(ui, "en", "Nearby", "Ghamza|Open Ghamza", "Host a room", "Join with a code|Join a room")
     find(ui, r"Back|Return to the home screen\.", click=True)
     find(ui, r"Open settings\.|Settings", click=True)
