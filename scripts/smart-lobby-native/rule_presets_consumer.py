@@ -153,6 +153,8 @@ def run_minimum_roster_presets(ui):
         wait(ui, 'Restore default rules')
         wait_for_absence(ui, 'Load saved rules')
         press_visible_control(ui, 'Save these rules')
+        wait(ui, 'Load saved rules')
+        go_to_rules_end(ui)
         wait(ui, 'Delete saved rules')
         case['steps'].append('saved')
 
