@@ -20,6 +20,8 @@ from diagnostics import STREAM_EVENTS
 CONFIG = Path(os.environ.get("PARLOR_NATIVE_CONFIG", "scripts/smart-lobby-native/dispatch.json"))
 DURATION = os.environ.get("PARLOR_UI_DURATION", "80")
 CONTROLLER_PIN = "ba613cfd496c4bac706ce012fa6f0672e6cb7890"
+ANDROID_PRESET_CONTROLLER_PIN = "adf005cbd7adb3c150e1eaa326b145e4aa85d939"
+PRESET_CANDIDATE = "ee3f92539e405f4562e3f3a1ea516c6ae4572823"
 RETAINED_CANDIDATE = "e4e2b73a6286212c9f8c19ec3e421238fbbf4deb"
 DUAL_IOS_SOURCE = "0438fc6ff53780e87fa111f68352b15dd44a3ec3"
 DUAL_IOS_PRODUCER = 45121464371
@@ -400,6 +402,9 @@ def start_one(temp, index, device, digest, pairing):
         "device not found", "no devices/emulators found", "cannot connect", "permission denied",
         "temporary failure", "address already in use", "screenshot", "http 429", "status 429",
         "ui server exited with status", "could not confirm cleanup", "startup was cancelled",
+        "no matching distribution found", "could not find a version", "certificate_verify_failed",
+        "failed to establish a new connection", "externally-managed-environment", "returned non-zero exit status",
+        "jsondecodeerror", "filenotfounderror", "brokenpipeerror", "traceback",
     )
     for attempt in range(1, 3):
         attempt_root = root / f"attempt-{attempt}"
@@ -446,7 +451,14 @@ def start_one(temp, index, device, digest, pairing):
         raise ValueError("Unexpected UI connection format")
     # Publish only bearer-free connection fields. The caller keeps all raw tokens.
     safe = {key: data[key] for key in ("url", "target", "transport", "session_id", "expires_unix")}
-    safe.update(device=device, device_index=index, controller_pin=CONTROLLER_PIN)
+    controller_pin = (
+        ANDROID_PRESET_CONTROLLER_PIN
+        if target == "android" and os.environ["CANDIDATE"] == PRESET_CANDIDATE else CONTROLLER_PIN
+    )
+    actual_pin = subprocess.check_output(["git", "-C", os.environ["LAN_UI_DIR"], "rev-parse", "HEAD"], text=True).strip()
+    if actual_pin != controller_pin:
+        raise ValueError("UI controller checkout does not match the expected revision")
+    safe.update(device=device, device_index=index, controller_pin=controller_pin)
     (temp / "parlor-connections" / f"{target}-{index}.json").write_text(json.dumps(safe, indent=2))
     if diagnostic_events:
         subprocess.Popen([sys.executable, str(Path(__file__).with_name("diagnostics.py")),
