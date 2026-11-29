@@ -1,0 +1,3 @@
+branch	tip	restore	hosted_run
+test/smart-lobby-native-ui	62dafafba7c5ae31dd1903039a75d0cbe3b464c5	git branch test/smart-lobby-native-ui 62dafafba7c5ae31dd1903039a75d0cbe3b464c5	46296659058
+test/smart-lobby-native-ui	ca42088c0fb8f9cadf6abb16f40ad06aa168e9ce	git branch test/smart-lobby-native-ui ca42088c0fb8f9cadf6abb16f40ad06aa168e9ce	46297546380
