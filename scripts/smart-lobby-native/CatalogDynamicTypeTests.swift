@@ -10,11 +10,13 @@ final class CatalogDynamicTypeTests: XCTestCase {
     func testGhamzaSetupInEnglishAndArabic() throws {
         try measure(
             language: "en", locale: "en_US", openLabel: "Open Ghamza", title: "Ghamza",
+            back: "Return to the home screen.",
             host: "Open a room and show a code your friends can join.",
             join: "Enter the host's room code to join their table."
         )
         try measure(
             language: "ar", locale: "ar_EG", openLabel: "افتح غمزة", title: "غمزة",
+            back: "العودة إلى الشاشة الرئيسية.",
             host: "افتح غرفة وأظهر الرمز لأصدقائك للانضمام.",
             join: "أدخل رمز المضيف للدخول إلى طاولته."
         )
@@ -22,7 +24,7 @@ final class CatalogDynamicTypeTests: XCTestCase {
 
     @MainActor
     private func measure(
-        language: String, locale: String, openLabel: String, title: String, host: String, join: String
+        language: String, locale: String, openLabel: String, title: String, back: String, host: String, join: String
     ) throws {
         let app = XCUIApplication(bundleIdentifier: "me.parlor.ios.debug")
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
@@ -34,7 +36,23 @@ final class CatalogDynamicTypeTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 25))
 
         let game = try reachableButton(app, label: openLabel)
+        var previousFrame = CGRect.null
+        var unchangedSamples = 0
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = game.frame
+            if frame.isEmpty || !game.isHittable || frame != previousFrame {
+                unchangedSamples = 0
+            } else {
+                unchangedSamples += 1
+            }
+            previousFrame = frame
+            return unchangedSamples >= 3
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 12), .completed, "Catalog card did not settle")
         game.tap()
+
+        let setupBack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", back)).firstMatch
+        XCTAssertTrue(setupBack.waitForExistence(timeout: 15), "Expected the setup screen after the catalog tap")
 
         // Compose exposes the semantic heading label on iOS. XCTest need not
         // classify that accessibility element as a UIKit static text.
