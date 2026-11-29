@@ -1,0 +1,56 @@
+{
+  "run": 46312579159,
+  "job": 141502112908,
+  "conclusion": "success",
+  "candidate": "728c018031528d78b4ffe80d810ac6d60ba60320",
+  "tree": "aa09464e155cf2056cad1453b8d057e68aa0cdbc",
+  "native_artifact": 15331032153,
+  "package_artifact": 15330907768,
+  "native_digest": "sha256:b342ad686ed5c0ada2e9a310b47cb215954398566958edfbd930aa6005219fd7",
+  "cold_geometry": {
+    "readings": {
+      "medium": {
+        "en": {
+          "headingHeightPoints": 22.666671752929688,
+          "headingWidthPoints": 73.33334350585938,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "en"
+        },
+        "ar": {
+          "headingHeightPoints": 25.666671752929688,
+          "headingWidthPoints": 37.66667175292969,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "ar"
+        }
+      },
+      "accessibility-extra-large": {
+        "en": {
+          "headingHeightPoints": 40.33332824707031,
+          "headingWidthPoints": 130.3333282470703,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "en"
+        },
+        "ar": {
+          "headingHeightPoints": 45.66667175292969,
+          "headingWidthPoints": 66.66665649414062,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "ar"
+        }
+      }
+    },
+    "growthPoints": {
+      "en": 17.666656494140625,
+      "ar": 20.0
+    }
+  },
+  "live_before_after": [
+    22.666671752929688,
+    40.33332824707031
+  ],
+  "applied": "accessibility-extra-large",
+  "simulator_cleanup": "success"
+}
