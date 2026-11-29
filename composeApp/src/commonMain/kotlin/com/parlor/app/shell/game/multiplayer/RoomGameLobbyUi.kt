@@ -62,6 +62,7 @@ import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.RoomMember
+import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -73,7 +74,7 @@ private val LobbyStickyMinimumHeight = 480.dp
 internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     spec: MultiplayerGameSpec<S, A, E>, room: LocalRoom, setup: GameHostSetupCheckpoint,
     onStart: () -> Unit, onLeave: () -> Unit, operationInFlight: Boolean, modifier: Modifier,
-    presentation: GameCatalogPresentation? = null,
+    settings: SettingsStore, presentation: GameCatalogPresentation? = null,
 ) {
     val info by room.info.collectAsState()
     val members by room.members.collectAsState()
@@ -167,6 +168,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 secondary = true,
             )
         }
+        GameRulePresetControls(spec, room, settings, state.caseId, count, enabled, setup::select)
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight

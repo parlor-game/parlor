@@ -35,6 +35,7 @@ import com.parlor.session.multidevice.MultiplayerSessionRoute
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.session.multidevice.RetainedValueResult
+import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -46,6 +47,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
     presentation: GameCatalogPresentation, actionsReady: Boolean,
 ) {
     val owner: ProcessMultiplayerSessionOwner = koinInject()
+    val settings: SettingsStore = koinInject()
     val route = remember(spec.definition.id, name) { MultiplayerSessionRoute.host(spec.definition.id, name) }
     val ownerState by owner.state.collectAsState()
     val session = (ownerState as? ProcessMultiplayerState.Active)?.session?.takeIf { it.route == route }
@@ -122,7 +124,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
             )
             frozen == null -> HostRoomControls(
                 spec, session.room, setup, { setup.freeze(session) }, requestLeave, busy || !actionsReady, modifier,
-                presentation = presentation,
+                presentation = presentation, settings = settings,
             )
             else -> HostedGamePanel(spec, session, checkNotNull(frozen), setup.state.value.caseId, requestLeave, retry, busy, modifier)
         }

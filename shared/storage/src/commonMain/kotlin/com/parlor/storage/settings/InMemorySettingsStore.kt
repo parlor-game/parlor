@@ -1,5 +1,6 @@
 package com.parlor.storage.settings
 
+import com.parlor.core.ids.GameId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,6 +23,7 @@ class InMemorySettingsStore(
         SettingsPolicy.canonicalStoredTheme(initialThemeMode),
     )
     private val _partyPlaylistPresets = MutableStateFlow(emptyList<PartyPlaylistPreset>())
+    private val _savedGameRules = MutableStateFlow(emptyMap<GameId, SavedGameRules>())
 
     private val _preferredDisplayName = MutableStateFlow(SettingsPolicy.canonicalStoredDisplayName(initialPreferredDisplayName))
 
@@ -30,6 +32,7 @@ class InMemorySettingsStore(
     override val themeMode = _themeMode.asStateFlow()
     override val preferredDisplayName = _preferredDisplayName.asStateFlow()
     override val partyPlaylistPresets = _partyPlaylistPresets.asStateFlow()
+    override val savedGameRules = _savedGameRules.asStateFlow()
 
     override suspend fun setReducedMotion(enabled: Boolean) { _reducedMotion.value = enabled }
     override suspend fun setLanguageOverride(language: String?) {
@@ -48,5 +51,9 @@ class InMemorySettingsStore(
 
     override suspend fun removePartyPlaylistPreset(preset: PartyPlaylistPreset) {
         _partyPlaylistPresets.update { it - preset }
+    }
+
+    override suspend fun setSavedGameRules(gameId: GameId, rules: SavedGameRules?) {
+        _savedGameRules.update { SavedGameRulesPolicy.update(it, gameId, rules) }
     }
 }

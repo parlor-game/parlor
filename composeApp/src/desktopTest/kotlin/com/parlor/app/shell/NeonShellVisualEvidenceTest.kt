@@ -149,7 +149,7 @@ class NeonShellVisualEvidenceTest {
                                             waitingGame.catalogPresentation(), RoomOpeningPhase.Approval, {},
                                         )
                                         "lobby" -> HostRoomControls(
-                                            spec, room, setup, {}, {}, false, Modifier, spec.catalogPresentation(),
+                                            spec, room, setup, {}, {}, false, Modifier, settings, spec.catalogPresentation(),
                                         )
                                     }
                                 }

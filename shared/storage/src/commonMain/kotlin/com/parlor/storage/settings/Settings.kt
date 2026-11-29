@@ -1,5 +1,6 @@
 package com.parlor.storage.settings
 
+import com.parlor.core.ids.GameId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -29,6 +30,7 @@ interface SettingsStore {
      */
     val themeMode: Flow<String>
     val partyPlaylistPresets: Flow<List<PartyPlaylistPreset>>
+    val savedGameRules: StateFlow<Map<GameId, SavedGameRules>>
 
     suspend fun setReducedMotion(enabled: Boolean)
     suspend fun setLanguageOverride(language: String?)
@@ -36,4 +38,5 @@ interface SettingsStore {
     suspend fun setPreferredDisplayName(name: String?)
     suspend fun savePartyPlaylistPreset(preset: PartyPlaylistPreset)
     suspend fun removePartyPlaylistPreset(preset: PartyPlaylistPreset)
+    suspend fun setSavedGameRules(gameId: GameId, rules: SavedGameRules?)
 }

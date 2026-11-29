@@ -1,5 +1,6 @@
 package com.parlor.storage.settings
 
+import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +47,7 @@ class PersistentSettingsStore(
     private val _partyPlaylistPresets = MutableStateFlow(
         PartyPlaylistPresetPolicy.decode(backing.readString(KEY_PARTY_PLAYLIST_PRESETS)),
     )
+    private val _savedGameRules = MutableStateFlow(SavedGameRulesPolicy.decode(backing.readString(KEY_SAVED_GAME_RULES)))
 
     private val _preferredDisplayName = MutableStateFlow(
         SettingsPolicy.canonicalStoredDisplayName(backing.readString(KEY_DISPLAY_NAME)),
@@ -56,6 +58,7 @@ class PersistentSettingsStore(
     override val themeMode = _themeMode.asStateFlow()
     override val preferredDisplayName = _preferredDisplayName.asStateFlow()
     override val partyPlaylistPresets = _partyPlaylistPresets.asStateFlow()
+    override val savedGameRules = _savedGameRules.asStateFlow()
 
     override suspend fun setReducedMotion(enabled: Boolean) {
         writes.withLock {
@@ -105,12 +108,24 @@ class PersistentSettingsStore(
         }
     }
 
+    override suspend fun setSavedGameRules(gameId: GameId, rules: SavedGameRules?) {
+        writes.withLock {
+            val current = _savedGameRules.value
+            val updated = SavedGameRulesPolicy.update(current, gameId, rules)
+            if (updated != current) {
+                backing.writeString(KEY_SAVED_GAME_RULES, updated.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) })
+                _savedGameRules.value = updated
+            }
+        }
+    }
+
     private companion object {
         const val KEY_REDUCED_MOTION = "reduced_motion"
         const val KEY_LANGUAGE = "language_override"
         const val KEY_THEME = "theme_mode"
         const val KEY_DISPLAY_NAME = "preferred_display_name"
         const val KEY_PARTY_PLAYLIST_PRESETS = "party_playlist_presets_v1"
+        const val KEY_SAVED_GAME_RULES = "saved_game_rules_v1"
 
         const val DEFAULT_REDUCED_MOTION = false
     }

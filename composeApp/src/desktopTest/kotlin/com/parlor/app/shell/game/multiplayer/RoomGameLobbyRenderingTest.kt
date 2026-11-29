@@ -41,6 +41,8 @@ import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomMember
 import com.parlor.networking.testing.InMemoryHostRoom
 import com.parlor.networking.testing.InMemoryRoomBus
+import com.parlor.storage.settings.InMemorySettingsStore
+import com.parlor.storage.settings.SavedGameRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,12 +85,13 @@ class RoomGameLobbyRenderingTest {
         var started = 0
         var left = 0
         val toast = ParlorToastState()
+        val settings = InMemorySettingsStore()
         setContent {
             CompositionLocalProvider(LocalParlorToastState provides toast) {
                 ProvideAppLanguage(AppLanguage.English) {
                     ParlorTheme(reducedMotion = true) {
                         Box(Modifier.size(390.dp, 740.dp)) {
-                            HostRoomControls(spec, room, setup, { started++ }, { left++ }, false, Modifier)
+                            HostRoomControls(spec, room, setup, { started++ }, { left++ }, false, Modifier, settings)
                         }
                     }
                 }
@@ -122,6 +125,7 @@ class RoomGameLobbyRenderingTest {
                 val setup = GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId)
                 setup.select(DominoSettings(competition = DominoCompetition.Teams).caseId)
                 val toast = ParlorToastState()
+                val settings = InMemorySettingsStore()
                 var startedWith: CaseId? = null
                 setContent {
                     CompositionLocalProvider(LocalParlorToastState provides toast) {
@@ -130,7 +134,7 @@ class RoomGameLobbyRenderingTest {
                                 Box(Modifier.size(390.dp, 740.dp)) {
                                     HostRoomControls(
                                         spec, room, setup, { startedWith = setup.state.value.caseId },
-                                        {}, false, Modifier,
+                                        {}, false, Modifier, settings,
                                     )
                                 }
                             }
@@ -151,6 +155,57 @@ class RoomGameLobbyRenderingTest {
         }
     }
 
+    @Test
+    fun saved_team_rules_load_only_for_a_compatible_roster_and_delete_without_altering_the_current_rules() =
+        runComposeUiTest {
+            val spec = DominoGameShellBinding(DominoDefinition())
+            val teams = DominoSettings(competition = DominoCompetition.Teams).caseId
+            val fourSeats = (1..3).map { RoomMember(PlayerId("guest-$it"), "Player $it", true) }
+            val members = MutableStateFlow(fourSeats)
+            val room = object : LocalRoom by InMemoryHostRoom(InMemoryRoomBus(), PlayerId("host"), "Host") {
+                override val members = members
+            }
+            val setup = GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId)
+            val settings = InMemorySettingsStore()
+            val toast = ParlorToastState()
+            setup.select(teams)
+            var startedWith: CaseId? = null
+            setContent {
+                CompositionLocalProvider(LocalParlorToastState provides toast) {
+                    ProvideAppLanguage(AppLanguage.English) {
+                        ParlorTheme(reducedMotion = true) {
+                            Box(Modifier.size(390.dp, 740.dp)) {
+                                HostRoomControls(spec, room, setup, { startedWith = setup.state.value.caseId },
+                                    {}, false, Modifier, settings)
+                            }
+                        }
+                    }
+                }
+            }
+
+            onNodeWithText("Save these rules").performScrollTo().assertIsEnabled().performClick()
+            runOnIdle {
+                assertEquals(SavedGameRules(spec.version, teams), settings.savedGameRules.value[spec.definition.id])
+                members.value = fourSeats.take(1)
+            }
+            onNodeWithText("Restore default rules").performScrollTo().performClick()
+            onNodeWithText("Load saved rules").performScrollTo().assertIsNotEnabled()
+            onNodeWithText("Saved rules aren’t available for this game version or number of players.")
+                .performScrollTo().assertIsDisplayed()
+            runOnIdle {
+                assertEquals(spec.defaultCaseId, setup.state.value.caseId)
+                members.value = fourSeats
+            }
+            onNodeWithText("Load saved rules").performScrollTo().assertIsEnabled().performClick()
+            onNodeWithText("Delete saved rules").performScrollTo().performClick()
+            onNodeWithText("Load saved rules").assertDoesNotExist()
+            onNodeWithText(startLabel(false, 4)).assertIsEnabled().performClick()
+            runOnIdle {
+                assertEquals(emptyMap(), settings.savedGameRules.value)
+                assertEquals(teams, startedWith)
+            }
+        }
+
     private fun <S : GameState, A : GameAction, E : GameEvent> verifyLobby(
         spec: MultiplayerGameSpec<S, A, E>, language: AppLanguage,
     ) = runComposeUiTest {
@@ -163,13 +218,14 @@ class RoomGameLobbyRenderingTest {
         }
         val setup = GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId)
         val toast = ParlorToastState()
+        val settings = InMemorySettingsStore()
         var starts = 0
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 2f), LocalParlorToastState provides toast) {
                 ProvideAppLanguage(language) {
                     ParlorTheme(reducedMotion = true) {
                         Box(Modifier.size(320.dp, 740.dp)) {
-                            HostRoomControls(spec, room, setup, { starts++ }, {}, false, Modifier)
+                            HostRoomControls(spec, room, setup, { starts++ }, {}, false, Modifier, settings)
                         }
                     }
                 }
