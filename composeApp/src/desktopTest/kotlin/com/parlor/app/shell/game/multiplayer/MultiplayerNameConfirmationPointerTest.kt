@@ -51,6 +51,8 @@ import com.parlor.networking.transport.RoomTransport
 import com.parlor.networking.transport.TransportCapability
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerState
+import com.parlor.storage.settings.InMemorySettingsStore
+import com.parlor.storage.settings.SettingsStore
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -177,6 +179,7 @@ class MultiplayerNameConfirmationPointerTest {
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val owner = ProcessMultiplayerSessionOwner(CoroutineScope(job + dispatcher))
         val transport = FailedConfirmationHost()
+        val settings = InMemorySettingsStore()
         val arabic = language == AppLanguage.Arabic
         val host = if (arabic) "افتح غرفة وأظهر الرمز لأصدقائك للانضمام." else "Open a room and show a code your friends can join."
         val confirm = if (arabic) "احفظ اسمك وتابع لإعداد طاولتك." else "Save your name and continue to set up your table."
@@ -190,6 +193,7 @@ class MultiplayerNameConfirmationPointerTest {
                     KoinApplication(application = { modules(module {
                         single<RoomTransport> { transport }
                         single { owner }
+                        single<SettingsStore> { settings }
                     }) }) {
                         CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                             ProvideAppLanguage(language) {

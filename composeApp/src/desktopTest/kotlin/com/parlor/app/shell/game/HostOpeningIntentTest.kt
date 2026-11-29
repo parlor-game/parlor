@@ -38,6 +38,7 @@ import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.storage.settings.InMemorySettingsStore
+import com.parlor.storage.settings.SettingsStore
 import com.parlor.storage.snapshot.InMemorySnapshotStore
 import com.parlor.storage.snapshot.SnapshotStore
 import java.util.concurrent.Executors
@@ -102,6 +103,7 @@ class HostOpeningIntentTest {
                                 single { ProcessPartySessionOwner(transport, CoroutineScope(job + dispatcher)) }
                                 single { StartupMultiplayerRecoveryGate() }
                                 single<SnapshotStore> { InMemorySnapshotStore() }
+                                single<SettingsStore> { settings }
                                 single { AppLifecycleCoordinator(transport).apply { notifyActive() } }
                             })
                     }) {
