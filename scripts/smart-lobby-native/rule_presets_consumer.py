@@ -51,6 +51,9 @@ def wait(ui, pattern, *, scroll_count=0, actionable=False):
                 return node
         if attempt < scroll_count:
             scroll(ui)
+    codes = re.compile(r"\b[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}\b")
+    text = observe(ui).get("text", "")
+    (PROOF / 'last-observation.txt').write_text(codes.sub('[room-code]', text))
     raise AssertionError(f'Visible control did not settle: {pattern}')
 
 
@@ -94,8 +97,8 @@ def run(ui):
     assert ui.identify()['target'] == 'android'
     REPORT['driver'] = action(ui, 'device.info')['driver']
     open_dominoes(ui)
-    action(ui, 'element.scroll_into_view', {'selector': {'label': 'Draw'}, 'container_selector': {'role': 'scrollarea'},
-                                             'direction': 'down', 'max_scrolls': 6, 'step_distance': 0.4})
+    REPORT['milestones'].append('Opened the Egyptian Dominoes host lobby')
+    wait(ui, 'Draw', scroll_count=8)
     press_visible_control(ui, 'Draw')
     action(ui, 'element.scroll_to_end', {'selector': {'role': 'scrollarea'}, 'direction': 'vertical', 'max_scrolls': 6})
     wait(ui, 'Restore default rules')
