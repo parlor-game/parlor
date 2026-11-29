@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      CANDIDATE: '6c30c90629e1dfb4e6e55704f4e5a0f481683ea5'
-      CANDIDATE_TREE: 'a9f429e668f22f8f569720424d47ad52bca96384'
+      CANDIDATE: 'ee3f92539e405f4562e3f3a1ea516c6ae4572823'
+      CANDIDATE_TREE: 'bb1dc3b20d31b3513a1a919c938b32c1930d8182'
       GRADLE_OPTS: -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
