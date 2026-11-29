@@ -60,6 +60,7 @@ def back():
 def check_game(ui, language, nearby, game, host, join):
     row = {"language": language, "steps": []}
     REPORT["journeys"].append(row)
+    action(ui, "element.scroll_to_start", {"selector": {"role": "scrollarea"}, "direction": "vertical", "max_scrolls": 8})
     find(ui, nearby, click=True, scrolls=8)
     row["steps"].append("nearby_filter")
     find(ui, game, click=True, scrolls=8)
@@ -77,7 +78,7 @@ def run(ui):
     REPORT["driver"] = action(ui, "device.info", {})["driver"]
     check_game(ui, "en", "Nearby", "Ghamza|Open Ghamza", "Host a room", "Join with a code|Join a room")
     back()
-    find(ui, "Settings", click=True, scrolls=4)
+    find(ui, r"Open settings\.|Settings", click=True)
     find(ui, "العربية", click=True, scrolls=7)
     find(ui, "الإعدادات")
     back()
