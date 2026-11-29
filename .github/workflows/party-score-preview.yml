@@ -1,4 +1,4 @@
-name: Party scoring focused preview
+name: Standalone rule presets focused preview
 on:
   push:
     branches: [test/smart-lobby-native-ui]
@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      CANDIDATE: '516d68d9f9c5d4bcdd0e206d4db29391704fd383'
-      CANDIDATE_TREE: '44da9007a4d8c3d9d284e14dd4dcd49e25789da7'
+      CANDIDATE: 'bb2a7cfc2f5f1b598c972b64f2d6f613cf02181d'
+      CANDIDATE_TREE: '99eb1c59bb9c25e1b81838ddf85e3692d4116c5c'
       GRADLE_OPTS: -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -31,28 +31,27 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-      - name: Run exact-source Whodunit and Party regression suites
+      - name: Run exact-source storage and standalone rules checks
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
-          mkdir -p build/party-score
-          printf '%s\n' "$CANDIDATE" "$CANDIDATE_TREE" > build/party-score/source.txt
+          mkdir -p build/rule-presets
+          printf '%s\n' "$CANDIDATE" "$CANDIDATE_TREE" > build/rule-presets/source.txt
           python3 scripts/generate_review_inventory.py --check
           ./gradlew --dependency-verification=strict --no-daemon --console=plain \
-            :game-modes:whodunit:desktopTest :shared:session:desktopTest \
-            :composeApp:desktopTest --tests '*PartyPlaylistJourneyTest' --tests '*PartyLobbyRenderingTest' \
-            staticAnalysis 2>&1 | tee build/party-score/verification.log
+            :shared:storage:desktopTest --tests '*PersistentSettingsStoreTest' \
+            :composeApp:desktopTest --tests '*RoomGameLobbyRenderingTest' \
+            verifyGameShellDispatch staticAnalysis 2>&1 | tee build/rule-presets/verification.log
       - name: Retain reports and source identity
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: party-score-${{ env.CANDIDATE }}
+          name: rule-presets-${{ env.CANDIDATE }}
           path: |
-            build/party-score/
-            game-modes/whodunit/build/test-results/desktopTest/
-            shared/session/build/test-results/desktopTest/
+            build/rule-presets/
+            shared/storage/build/test-results/desktopTest/
             composeApp/build/test-results/desktopTest/
             build/reports/detekt/
           if-no-files-found: error
