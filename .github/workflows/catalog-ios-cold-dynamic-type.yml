@@ -1,4 +1,4 @@
-name: Installed iOS cold Dynamic Type geometry
+name: Installed iOS live Dynamic Type geometry
 on:
   push:
     branches: [archive/branches-2026-11-20]
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 5076c6642451167f6aab51e68ec47d374d1e9fc7
+          ref: 183887d37fc334c920549f3b1b208c1f07b922a0
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -87,53 +87,50 @@ jobs:
               -destination "platform=iOS Simulator,id=$device" \
               -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/catalog-xctest" \
               build-for-testing | tee "$RUNNER_TEMP/parlor-proof/xcodebuild.log"
-      - name: Compare separately launched apps at two real OS text sizes
+      - name: Apply the OS category while Ghamza setup stays open
         run: |
           set -euo pipefail
           proof="$RUNNER_TEMP/parlor-proof"
           device="$(cat "$RUNNER_TEMP/parlor-devices")"
           test_run=("$RUNNER_TEMP"/catalog-xctest/Build/Products/*.xctestrun)
-          test "${#test_run[@]}" -eq 1
           test -f "${test_run[0]}"
-          for size in medium accessibility-extra-large; do
-            xcrun simctl ui "$device" content_size "$size"
-            xcrun simctl ui "$device" content_size > "$proof/content-size-$size.txt"
-            grep -Fxq "$size" "$proof/content-size-$size.txt"
-            result="$proof/$size.xcresult"
-            xcodebuild test-without-building -xctestrun "${test_run[0]}"   \
-              -destination "platform=iOS Simulator,id=$device"   \
-              -parallel-testing-enabled NO -resultBundlePath "$result"   \
-              | tee "$proof/xctest-$size.log"
-            xcrun xcresulttool export attachments --path "$result" --output-path "$proof/$size"
-          done
-          python3 -B - <<'PY'
+          xcrun simctl ui "$device" content_size medium
+          xcrun simctl ui "$device" content_size > "$proof/content-size-medium.txt"
+          grep -Fxq medium "$proof/content-size-medium.txt"
+          log="$proof/xctest-live.log"
+          result="$proof/live.xcresult"
+          python3 -B - "$device" "$log" "$proof" <<'PYTHON' &
+          import subprocess
+          import sys
+          import time
           from pathlib import Path
-          import json
-          import os
 
-          proof = Path(os.environ["RUNNER_TEMP"]) / "parlor-proof"
-          readings = {}
-          for size in ("medium", "accessibility-extra-large"):
-              receipts = {}
-              for item in (proof / size).glob("*.json"):
-                  value = json.loads(item.read_text())
-                  if isinstance(value, dict) and "headingHeightPoints" in value:
-                      language = value["language"]
-                      assert language not in receipts
-                      assert value["hostEnabled"] and value["joinEnabled"]
-                      receipts[language] = value
-              assert set(receipts) == {"en", "ar"}, list(receipts)
-              readings[size] = receipts
-          growth = {
-              language: readings["accessibility-extra-large"][language]["headingHeightPoints"]
-              - readings["medium"][language]["headingHeightPoints"]
-              for language in ("en", "ar")
-          }
-          (proof / "geometry-comparison.json").write_text(
-              json.dumps({"readings": readings, "growthPoints": growth}, indent=2) + "\n"
-          )
-          assert min(growth.values()) > 0, f"Installed heading did not grow in both languages: {growth}"
-          PY
+          device, log, proof = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+          deadline = time.monotonic() + 160
+          while time.monotonic() < deadline:
+              if log.exists() and "PARLOR_LIVE_TEXT_WINDOW_READY" in log.read_text(errors="replace"):
+                  args = ["xcrun", "simctl", "ui", device, "content_size"]
+                  subprocess.run([*args, "accessibility-extra-large"], check=True, timeout=15)
+                  category = subprocess.check_output(args, timeout=10, text=True).strip()
+                  (proof / "content-size-live.txt").write_text(category + "\n")
+                  assert category == "accessibility-extra-large", category
+                  break
+              time.sleep(0.25)
+          else:
+              raise SystemExit("XCTest did not reach the live-change window")
+          PYTHON
+          switch_pid=$!
+          trap 'kill "$switch_pid" 2>/dev/null || true' EXIT
+          status=0
+          xcodebuild test-without-building -xctestrun "${test_run[0]}" \
+              -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+              -only-testing:UitaRunnerUITests/CatalogDynamicTypeTests/testLiveTextSizeChangeWhileSetupRemainsOpen \
+              -resultBundlePath "$result" | tee "$log" || status=$?
+          if [[ -d "$result" ]]; then
+            xcrun xcresulttool export attachments --path "$result" --output-path "$proof/live"
+          fi
+          wait "$switch_pid"
+          exit "$status"
       - name: Retire the owned simulator
         if: always()
         env:
@@ -143,7 +140,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cold-dynamic-type-ios-${{ github.run_attempt }}
+          name: live-dynamic-type-ios-${{ github.run_attempt }}
           path: ${{ runner.temp }}/parlor-proof
           if-no-files-found: error
           retention-days: 7
