@@ -5,15 +5,13 @@ import com.parlor.core.ids.GameId
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+private val ruleId = Regex("[a-z0-9][a-z0-9-]{0,127}")
+
 /** Public rule choices only. The owning game validates them again before use. */
 @Serializable
 data class SavedGameRules(val gameVersion: Int, val caseId: CaseId) {
     init {
-        require(gameVersion > 0 && RuleId.matches(caseId.raw)) { "Invalid saved game rules" }
-    }
-
-    private companion object {
-        val RuleId = Regex("[a-z0-9][a-z0-9-]{0,127}")
+        require(gameVersion > 0 && ruleId.matches(caseId.raw)) { "Invalid saved game rules" }
     }
 }
 
