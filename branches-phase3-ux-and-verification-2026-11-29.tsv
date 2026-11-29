@@ -1,0 +1,6 @@
+kind	branch	tip	restore	purpose
+local	ux/mafia-night-decision	369b7eee88ebb68777bf1916eaab8742323d23ad	git branch ux/mafia-night-decision 369b7eee88ebb68777bf1916eaab8742323d23ad	reviewed UX prototype
+local	ux/mobile-game-results	c377ceb85a0a709c71de730487c3b9a2567007b5	git branch ux/mobile-game-results c377ceb85a0a709c71de730487c3b9a2567007b5	reviewed UX prototype
+local	ux/mobile-room-continuity	2a7a97db479cb3e41c8bc01ad56a2fd4b75d27d9	git branch ux/mobile-room-continuity 2a7a97db479cb3e41c8bc01ad56a2fd4b75d27d9	reviewed UX prototype
+local	wip/smart-lobby-peer-progress	2b443c7ab23d01e03e253542a534a1758e859543	git branch wip/smart-lobby-peer-progress 2b443c7ab23d01e03e253542a534a1758e859543	reviewed UX prototype
+remote	test/smart-lobby-native-ui	756a92910773e6400b0b8d48ce74ab2aabb69855	git branch test/smart-lobby-native-ui 756a92910773e6400b0b8d48ce74ab2aabb69855	installed Phase 3 verification and catalog run 46296037924
