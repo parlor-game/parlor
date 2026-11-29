@@ -1,0 +1,2 @@
+branch	tip	restore	hosted_run
+test/ios-cold-dynamic-type	ef70d9c9b3be36a1f1466e9e10fc2f3d42928d49	git branch restored/ios-cold-dynamic-type-heading ef70d9c9b3be36a1f1466e9e10fc2f3d42928d49	46305552051
