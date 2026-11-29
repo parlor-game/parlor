@@ -7,8 +7,8 @@
   "candidate": "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
   "require_native_ios": true,
   "token_digests": [
-    "e1e52fb4849379b2d3b62fe35343068504ff0c06237aaf75afe482217cd41f23",
-    "5f2c4ddff41a2e5dc50ef28354634c34aeef9489b00c567b2e2057fcfbfae089"
+    "6822528f221b51775093465f7d04f761d955e4eabae525635582d7b01402fff0",
+    "40bd841058b32e7607480d3bb7b3046f0f78edd2a5300f2a2ce9ae0669812b6e"
   ],
   "reuse_candidate": true,
   "external_producers": {
