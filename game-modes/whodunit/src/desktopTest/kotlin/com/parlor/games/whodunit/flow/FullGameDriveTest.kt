@@ -3,6 +3,7 @@ package com.parlor.games.whodunit.flow
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.parlor.content.datasource.InMemoryCachedCaseDataSource
 import com.parlor.content.datasource.KtorRemoteCaseDataSource
@@ -35,6 +36,7 @@ import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
+import com.parlor.games.whodunit.domain.state.partyMatchWinners
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.session.passandplay.PassAndPlaySessionController
 import io.ktor.client.HttpClient
@@ -208,10 +210,13 @@ class FullGameDriveTest {
         assertThat((final.public.voteState as VoteState.Resolved).wasKiller).isTrue()
         val verdict = events.filterIsInstance<WhodunitEvent.WinnerDecided>().last().winner
         assertThat(verdict).isInstanceOf(Verdict.PlayersWin::class)
+        assertThat(hostState(session).partyMatchWinners()).isNull()
 
         // AcknowledgeReveal → PostGame
         session.submit(WhodunitAction.AcknowledgeReveal)
         assertThat(phaseOf(session)).isInstanceOf(WhodunitPhase.PostGame::class)
+        assertThat(hostState(session).partyMatchWinners()).isEqualTo(players.map { it.id }.toSet() - killerId)
+        assertThat(stateOf(session).partyMatchWinners()).isNull()
 
         collector.cancel()
         session.close()
@@ -249,6 +254,8 @@ class FullGameDriveTest {
 
         val verdict = events.filterIsInstance<WhodunitEvent.WinnerDecided>().last().winner
         assertThat(verdict).isInstanceOf(Verdict.KillerWins::class)
+        session.submit(WhodunitAction.AcknowledgeReveal)
+        assertThat(hostState(session).partyMatchWinners()).isEqualTo(setOf(killerId))
 
         collector.cancel()
         session.close()
@@ -350,6 +357,15 @@ class FullGameDriveTest {
         assertThat(advanced.public.voteState).isEqualTo(VoteState.Idle)
         // The innocent stays in eliminatedPlayers — they are audience now.
         assertThat(advanced.public.eliminatedPlayers.contains(innocent)).isTrue()
+
+        session.submit(WhodunitAction.RevealNextClue)
+        session.submit(WhodunitAction.StartDiscussionTimer(180))
+        session.submit(WhodunitAction.AdvanceFromDiscussion)
+        val nextBallot = (stateOf(session).public.voteState as VoteState.Collecting).ballotPlayerIds
+        session.accuseWithAllOtherVoters(nextBallot, killerId)
+        session.submit(WhodunitAction.CloseVote)
+        session.submit(WhodunitAction.AcknowledgeReveal)
+        assertThat(hostState(session).partyMatchWinners()).isEqualTo(players.map { it.id }.toSet() - killerId)
 
         collector.cancel()
         session.close()

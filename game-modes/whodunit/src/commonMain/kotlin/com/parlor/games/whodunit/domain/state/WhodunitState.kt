@@ -33,6 +33,18 @@ internal val WhodunitState.completedPartyMatch: Boolean
         null -> false
     }
 
+/** Each innocent shares a table victory, including players eliminated before the final vote. */
+internal fun WhodunitState.partyMatchWinners(): Set<PlayerId>? {
+    if (!completedPartyMatch) return null
+    val killer = hostOnly.killerId
+    if (players.none { it.id == killer }) return null
+    return when (public.verdict) {
+        is Verdict.PlayersWin -> players.map { it.id }.toSet() - killer
+        is Verdict.KillerWins -> setOf(killer)
+        null -> null
+    }
+}
+
 /** Public — visible to everyone in the room. */
 @Serializable
 data class WhodunitPublic(
