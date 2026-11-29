@@ -20,6 +20,7 @@ import com.parlor.games.whodunit.session.WhodunitReadinessGate
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.completedPartyMatch
+import com.parlor.games.whodunit.domain.state.partyMatchWinners
 import com.parlor.networking.protocol.HostMessage
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.protocol.SessionProtocol
@@ -127,6 +128,9 @@ internal class WhodunitHostRuntime(
 
     override val isMatchCompleted: Boolean
         get() = rawSession.canonicalState.value.completedPartyMatch
+
+    override val partyMatchWinners: Set<PlayerId>?
+        get() = rawSession.canonicalState.value.partyMatchWinners()
 
     override suspend fun terminate(reason: SessionEndReason) {
         bridge.terminate(reason)
