@@ -35,6 +35,8 @@ def configuration():
     if pairing not in {"android", "ios", "mixed", "distributed"} or not isinstance(digests, list):
         raise ValueError("Invalid pairing or credential digest array")
     counts = {"mixed": {2}, "distributed": set(range(2, 7))}.get(pairing, {2, 3, 5, 6})
+    if os.environ.get("PARLOR_COMPONENT_SMOKE") == "1" and pairing in {"android", "ios"}:
+        counts = {1}
     if (
         len(digests) not in counts
         or any(not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)

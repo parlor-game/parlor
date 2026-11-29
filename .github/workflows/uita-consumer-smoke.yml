@@ -1,0 +1,151 @@
+name: UI Test Actions installed consumer smoke
+on:
+  push:
+    branches: [test/smart-lobby-native-ui]
+    paths: [.github/workflows/uita-consumer-smoke.yml, scripts/smart-lobby-native/uita_consumer_smoke.py]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    name: Installed UI regression (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+            app_id: me.parlor.android.debug
+            artifact: 15300384201
+            digest: 986b0d879a4ea0c1b91e80e202cad90c8d87cb216eb8166ac435b20a8dcb318c
+          - platform: ios
+            runner: macos-26
+            app_id: me.parlor.ios.debug
+            artifact: 15300288924
+            digest: a6a004be8a4cf090946cebf1eb38e65c47788b4936a1d06b50879db6241b3c5e
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 28
+    env:
+      TARGET: ${{ matrix.platform }}
+      APP_ID: ${{ matrix.app_id }}
+      CANDIDATE: 516d68d9f9c5d4bcdd0e206d4db29391704fd383
+      CANDIDATE_TREE: 44da9007a4d8c3d9d284e14dd4dcd49e25789da7
+      LAN_UI_DIR: ${{ github.workspace }}/ui-client
+      PYTHONPATH: ${{ github.workspace }}/ui-client
+      DEVICE_COUNT: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: ba613cfd496c4bac706ce012fa6f0672e6cb7890 # v4.2.4
+          path: ui-client
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify the retained package and its source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          ARTIFACT_DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          api=repos/parlor-game/parlor/actions
+          gh api "$api/artifacts/$ARTIFACT" | jq -e --arg digest "sha256:$ARTIFACT_DIGEST" '
+            .workflow_run.id == 46237289912 and
+            .workflow_run.head_sha == "985542aede5d8079e4f9f595175ec9c30cae2927" and
+            .digest == $digest and .expired == false' >/dev/null
+          archive="$RUNNER_TEMP/pinned-package.zip"
+          gh api "$api/artifacts/$ARTIFACT/zip" > "$archive"
+          printf '%s  %s\n' "$ARTIFACT_DIGEST" "$archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/parlor-package"
+          unzip -q "$archive" -d "$RUNNER_TEMP/parlor-package"
+          diff -u <(printf '%s\n' "$CANDIDATE" "$CANDIDATE_TREE") "$RUNNER_TEMP/parlor-package/source.txt"
+      - name: Prepare one owned simulator or emulator and independently verify the install
+        id: install
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ "$TARGET" == android ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq libpulse0
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
+            printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import os
+          import secrets
+
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          token = secrets.token_hex(32)
+          (temporary / "uita-consumer.token").write_text(token)
+          digest = hashlib.sha256(token.encode()).hexdigest()
+          config = temporary / "uita-consumer-private.json"
+          config.write_text(json.dumps({"pairing": os.environ["TARGET"], "token_digests": [digest]}))
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              print(f"token_digest={digest}", file=output)
+          PY
+          export PARLOR_NATIVE_CONFIG="$RUNNER_TEMP/uita-consumer-private.json" PARLOR_COMPONENT_SMOKE=1
+          bash scripts/smart-lobby-native/lab.sh install
+          printf 'device=%s\n' "$(cat "$RUNNER_TEMP/parlor-devices")" >> "$GITHUB_OUTPUT"
+          if [[ "$TARGET" == ios ]]; then
+            printf 'axe=%s\n' "$(cat "$RUNNER_TEMP/parlor-axe-path")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the v4.2.4 XCTest bridge for remote windows
+        if: matrix.platform == 'ios'
+        id: xctest
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing -quiet \
+            -project ui-client/ios_xctest/UitaXCTestRunner.xcodeproj -scheme UitaRunnerUITests \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/uita-xctest-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          runs=("$RUNNER_TEMP/uita-xctest-build/Build/Products/"*.xctestrun)
+          [[ "${#runs[@]}" == 1 && -f "${runs[0]}" ]]
+          printf 'run=%s\n' "${runs[0]}" >> "$GITHUB_OUTPUT"
+      - name: Start the runner-local observer
+        run: |
+          set -euo pipefail
+          nohup python3 -B -u scripts/smart-lobby-native/uita_consumer_smoke.py \
+            > "$RUNNER_TEMP/parlor-proof/consumer.log" 2>&1 </dev/null &
+          printf '%s\n' "$!" > "$RUNNER_TEMP/uita-consumer.pid"
+      - uses: ui-test-actions/ui-test-actions@v4.2.4
+        with:
+          target: ${{ matrix.platform }}
+          device: ${{ steps.install.outputs.device }}
+          ios-axe-path: ${{ steps.install.outputs.axe }}
+          ios-xctest-run: ${{ steps.xctest.outputs.run }}
+          transport: local
+          token-sha256: ${{ steps.install.outputs.token_digest }}
+          app-ids: ${{ matrix.app_id }}
+          device-isolation: '1'
+          startup-timeout-seconds: '90'
+          duration-minutes: '10'
+      - name: Require the installed consumer assertions
+        run: |
+          set -euo pipefail
+          jq -e '.status == "PASS"' "$RUNNER_TEMP/parlor-proof/consumer-result.json"
+      - name: Retire the owned guest
+        if: always()
+        run: bash scripts/smart-lobby-native/lab.sh cleanup
+      - name: Retain exact source, installed bytes, and redacted UI evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: uita-consumer-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/parlor-proof
+          if-no-files-found: error
+          retention-days: 7
