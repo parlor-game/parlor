@@ -19,7 +19,7 @@ from diagnostics import STREAM_EVENTS
 
 CONFIG = Path(os.environ.get("PARLOR_NATIVE_CONFIG", "scripts/smart-lobby-native/dispatch.json"))
 DURATION = os.environ.get("PARLOR_UI_DURATION", "80")
-CONTROLLER_PIN = "b26ae05859d24b771ccc52aaaa2c38e434bc3870"
+CONTROLLER_PIN = "ba613cfd496c4bac706ce012fa6f0672e6cb7890"
 RETAINED_CANDIDATE = "e4e2b73a6286212c9f8c19ec3e421238fbbf4deb"
 DUAL_IOS_SOURCE = "0438fc6ff53780e87fa111f68352b15dd44a3ec3"
 DUAL_IOS_PRODUCER = 45121464371

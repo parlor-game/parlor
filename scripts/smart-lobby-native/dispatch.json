@@ -5,26 +5,17 @@
     "android",
     "android",
     "android",
+    "android",
     "android"
   ],
-  "candidate": "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca",
+  "candidate": "516d68d9f9c5d4bcdd0e206d4db29391704fd383",
   "require_native_ios": true,
-  "reuse_candidate": true,
-  "external_producers": {
-    "android": {
-      "run": 46182909930,
-      "harness_sha": "45ebd788ee913c3ee750e0cfd5ec2b8bdf43d012"
-    },
-    "ios": {
-      "run": 46188493129,
-      "harness_sha": "73e53a83dcafb7a610a4cd5a38392895662abc15"
-    }
-  },
   "token_digests": [
-    "d4689ff0732b77dcb655c4803f70bcea33a0367ba6a49465d87dd99b9b7b9139",
-    "95642bce6fd7dd92f2a79d15178e38f5e65da2eeb11143e9e809658937a3edb1",
-    "ea11c86e00b1c569e0d6b8378f87734e10151073b065dcfba90605e97c4f0e88",
-    "7eedb761156304dd584fb2ff09a9a758a2d659ba2859b9c98bc6084462d9fe51",
-    "d87eef3ade36e2261e89f06657c33202c5055c1372abc60c9cc8aea8d2aa3162"
+    "41f2da13aa9551863ad97891b20c83293552a4f18a8e686deac4e5898bd59117",
+    "4bef69d3f786fadd3d1335c9df1788ae29a584cba5e53aec936e035a1a47d534",
+    "1ef44ed9bb9bafb691a5c853c01fc9110b956d260923b0d9534aa933fbadd45e",
+    "48997c38ea7ed8abcb15ea80bbf6cb709e55d46d6eaea6066123526374582bb7",
+    "7aa081139718f4a2446b649c5f019d90b5a6639f9c1d65af4e8b6504afe59147",
+    "04aef4b34df05e323e111783c1453ec4e71d81d17e87c674cf988ccf4ad85e3b"
   ]
 }
