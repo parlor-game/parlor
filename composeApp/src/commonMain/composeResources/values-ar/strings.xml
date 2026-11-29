@@ -174,6 +174,11 @@
         <item quantity="other">ابدأ بـ %1$d لاعبًا</item>
     </plurals>
     <string name="room_game_restore_defaults">استعادة القواعد الافتراضية</string>
+    <string name="room_game_save_rules">حفظ هذه القواعد</string>
+    <string name="room_game_load_saved_rules">تحميل القواعد المحفوظة</string>
+    <string name="room_game_delete_saved_rules">حذف القواعد المحفوظة</string>
+    <string name="room_game_rules_preset_incompatible">القواعد المحفوظة غير متاحة لهذا الإصدار أو لعدد اللاعبين الحالي.</string>
+    <string name="room_game_rules_preset_write_failed">تعذر تحديث القواعد المحفوظة. حاول مرة أخرى.</string>
     <string name="room_game_cannot_start">اختر إعدادات تناسب اللاعبين الموجودين.</string>
     <string name="room_game_wait_for_admission">وافق على طلبات الانضمام أو ارفضها قبل البدء.</string>
     <string name="room_game_wait_for_connection">انتظر حتى يصبح اتصال الغرفة جاهزًا.</string>

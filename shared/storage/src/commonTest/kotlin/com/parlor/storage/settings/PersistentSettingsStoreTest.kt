@@ -1,5 +1,6 @@
 package com.parlor.storage.settings
 
+import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -173,6 +174,48 @@ class PersistentSettingsStoreTest {
             assertEquals("ar", store.languageOverride.first())
             assertTrue(store.partyPlaylistPresets.first().isEmpty())
         }
+    }
+
+    @Test
+    fun saved_game_rules_replace_only_the_selected_game_and_survive_store_recreation() = runTest {
+        val backing = FakeBacking()
+        val store = PersistentSettingsStore(backing)
+        val dominoes = GameId("egyptian-dominoes")
+        val ghamza = GameId("ghamza")
+        val teams = SavedGameRules(2, CaseId("default-101-teams"))
+        val draw = SavedGameRules(2, CaseId("draw-51-individual"))
+        val shortGame = SavedGameRules(1, CaseId("attempts-2-rounds-1"))
+        store.setSavedGameRules(dominoes, teams)
+        store.setSavedGameRules(ghamza, shortGame)
+        store.setSavedGameRules(dominoes, draw)
+        store.setSavedGameRules(dominoes, draw)
+        assertEquals(3, backing.stringWrites)
+
+        val restored = PersistentSettingsStore(backing)
+        assertEquals(mapOf(dominoes to draw, ghamza to shortGame), restored.savedGameRules.value)
+        restored.setSavedGameRules(dominoes, null)
+        assertEquals(mapOf(ghamza to shortGame), PersistentSettingsStore(backing).savedGameRules.value)
+    }
+
+    @Test
+    fun rejected_rule_presets_do_not_replace_saved_preferences() = runTest {
+        val game = GameId("ghamza")
+        val saved = SavedGameRules(1, CaseId("attempts-1-rounds-5"))
+        val backing = FakeBacking()
+        val store = PersistentSettingsStore(backing)
+        store.setSavedGameRules(game, saved)
+        assertFailsWith<IllegalArgumentException> { store.setSavedGameRules(GameId("Ghamza"), saved) }
+        assertFailsWith<IllegalArgumentException> { SavedGameRules(0, saved.caseId) }
+        assertFailsWith<IllegalArgumentException> { SavedGameRules(1, CaseId("invalid rules")) }
+        val failing = FakeBacking(SettingsPersistenceException("disk unavailable")).apply {
+            strings.putAll(backing.strings)
+        }
+        val restored = PersistentSettingsStore(failing)
+        assertFailsWith<SettingsPersistenceException> { restored.setSavedGameRules(game, null) }
+        assertEquals(mapOf(game to saved), restored.savedGameRules.value)
+
+        backing.strings["saved_game_rules_v1"] = "{\"ghamza\":{\"gameVersion\":1,\"caseId\":\"invalid rules\"}}"
+        assertTrue(PersistentSettingsStore(backing).savedGameRules.value.isEmpty())
     }
 
     private class FakeBacking(
