@@ -147,9 +147,20 @@ def external_producer():
                 15281147952, "sha256:9e280b9a2cedbac99717e69dc77be0a7ea3c6d30a3856488eeba6a3369b8dcfe",
                 "build (ios, macos-26)"),
     }
+    candidate = payload["candidate"]
+    if candidate == "ee3f92539e405f4562e3f3a1ea516c6ae4572823":
+        retained = {
+            "android": (46249910260, "1434f42ca00cb51f91b68d69b2a9d754c2d480e5",
+                        15305448230, "sha256:8ef13056695f1b9e979e191e82bc83740e6804f2f258c423fb2ca3c2d2b61efd",
+                        "build (android, ubuntu-24.04)"),
+            "ios": (46249910260, "1434f42ca00cb51f91b68d69b2a9d754c2d480e5",
+                    15305684202, "sha256:0af8a8bdbcb28c739d4b1526f2dd542dff9acd54403452b072d332fd8f17d6d7",
+                    "build (ios, macos-26)"),
+        }
     pinned_run, pinned_harness, pinned_artifact, pinned_digest, pinned_job = retained[target]
     reuse_pinned = (run_id == pinned_run and producer["harness_sha"] == pinned_harness
-                    and payload["candidate"] == "2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca")
+                    and candidate in {"2cafa111b5f4f302e0c3a3239ebd721c9c80c2ca",
+                                      "ee3f92539e405f4562e3f3a1ea516c6ae4572823"})
     allowed_branch = "test/smart-lobby-native-ui" if reuse_pinned else "test/distributed-smart-lobby"
     allowed_jobs = expected[target].get(workflow_path.removeprefix(".github/workflows/"), set())
     if reuse_pinned and workflow_path == ".github/workflows/smart-lobby-native-ui.yml":

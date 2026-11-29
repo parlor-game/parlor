@@ -7,7 +7,18 @@
   "candidate": "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
   "require_native_ios": true,
   "token_digests": [
-    "03e4c5874645edcddbf16bab5ec3e972ff71e98d053bba594ba4b132bd299c52",
-    "2aa9a9d3e6abdfc0f9d2bb3e7de22b3abebc44653e9814550b5a3932a6598aeb"
-  ]
+    "e1e52fb4849379b2d3b62fe35343068504ff0c06237aaf75afe482217cd41f23",
+    "5f2c4ddff41a2e5dc50ef28354634c34aeef9489b00c567b2e2057fcfbfae089"
+  ],
+  "reuse_candidate": true,
+  "external_producers": {
+    "ios": {
+      "run": 46249910260,
+      "harness_sha": "1434f42ca00cb51f91b68d69b2a9d754c2d480e5"
+    },
+    "android": {
+      "run": 46249910260,
+      "harness_sha": "1434f42ca00cb51f91b68d69b2a9d754c2d480e5"
+    }
+  }
 }
