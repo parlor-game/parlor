@@ -2,13 +2,15 @@
   "pairing": "distributed",
   "platforms": [
     "ios",
+    "android",
     "android"
   ],
   "candidate": "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
   "require_native_ios": true,
   "token_digests": [
-    "f49e4243e6a435a6f9ab5bcccd22628fb5c903517a5cef4a2b4cc43979089ab0",
-    "7ce65d796097ee9906900a8ce9a191504da5d417b9132b60d0e4bb6ab616e5a1"
+    "eb3976f87cd8169a92bb46d5d87b62815b18c249ec2012bc0cda3c027b837455",
+    "744011d5f4a787cbe8bbe68a352ab90b3422075523f65675932f27b7d246d43e",
+    "d224e484725cd43597dc81ae4ea9473022102e55390ad01425a324a02f6db341"
   ],
   "reuse_candidate": true,
   "external_producers": {
