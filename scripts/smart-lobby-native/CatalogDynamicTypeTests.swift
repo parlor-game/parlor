@@ -1,0 +1,73 @@
+import Foundation
+import XCTest
+
+final class CatalogDynamicTypeTests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testGhamzaSetupInEnglishAndArabic() throws {
+        try measure(
+            language: "en", locale: "en_US", openLabel: "Open Ghamza", title: "Ghamza",
+            host: "Open a room and show a code your friends can join.",
+            join: "Enter the host's room code to join their table."
+        )
+        try measure(
+            language: "ar", locale: "ar_EG", openLabel: "افتح غمزة", title: "غمزة",
+            host: "افتح غرفة وأظهر الرمز لأصدقائك للانضمام.",
+            join: "أدخل رمز المضيف للدخول إلى طاولته."
+        )
+    }
+
+    @MainActor
+    private func measure(
+        language: String, locale: String, openLabel: String, title: String, host: String, join: String
+    ) throws {
+        let app = XCUIApplication(bundleIdentifier: "me.parlor.ios.debug")
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.terminate()
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 25))
+
+        let game = try reachableButton(app, label: openLabel)
+        game.tap()
+
+        let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 15))
+        let frame = heading.frame
+        XCTAssertGreaterThan(frame.height, 0)
+        XCTAssertGreaterThan(frame.width, 0)
+
+        let hostControl = try reachableButton(app, label: host)
+        XCTAssertTrue(hostControl.isEnabled)
+        let joinControl = try reachableButton(app, label: join)
+        XCTAssertTrue(joinControl.isEnabled)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "language": language,
+            "headingWidthPoints": Double(frame.width),
+            "headingHeightPoints": Double(frame.height),
+            "hostEnabled": true,
+            "joinEnabled": true,
+        ], options: [.sortedKeys])
+        let receipt = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        receipt.name = "catalog-geometry-\(language)"
+        receipt.lifetime = .keepAlways
+        add(receipt)
+    }
+
+    @MainActor
+    private func reachableButton(_ app: XCUIApplication, label: String) throws -> XCUIElement {
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        for attempt in 0...8 {
+            if button.waitForExistence(timeout: 1), button.isHittable {
+                return button
+            }
+            if attempt < 8 {
+                app.swipeUp(velocity: .slow)
+            }
+        }
+        throw NSError(domain: "Missing reachable public setup control: \(label)", code: 1)
+    }
+}
