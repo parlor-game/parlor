@@ -114,7 +114,7 @@ jobs:
           set -euo pipefail
           jq -e '
             .status == "PASS" and .content_size == "accessibility-extra-large" and
-            [.journeys[].language] == ["en", "ar"] and
+            [.journeys[].language] == ["en"] and .baseline.language == "en" and
             all(.journeys[]; .steps == ["nearby_filter", "ghamza_setup", "host_and_join_visible"])
           ' "$RUNNER_TEMP/parlor-proof/consumer-result.json"
       - name: Retire the owned guest

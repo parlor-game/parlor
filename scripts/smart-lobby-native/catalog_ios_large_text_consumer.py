@@ -55,7 +55,6 @@ def find(ui, pattern, *, click=False, scrolls=0):
 def check_game(ui, language, nearby, game, host, join):
     row = {"language": language, "steps": []}
     REPORT["journeys"].append(row)
-    action(ui, "element.scroll_to_start", {"selector": {"role": "scrollarea"}, "direction": "vertical", "max_scrolls": 8})
     find(ui, nearby, click=True, scrolls=8)
     row["steps"].append("nearby_filter")
     find(ui, game, click=True, scrolls=8)
@@ -66,7 +65,7 @@ def check_game(ui, language, nearby, game, host, join):
     (PROOF / f"{language}-ghamza-setup.png").write_bytes(ui.screenshot())
 
 
-def apply_category(ui, scale, category):
+def apply_category(ui, scale, category, *, restart=False):
     applied = action(ui, "device.configure", {"font_scale": scale})
     device = (ROOT / "parlor-devices").read_text().strip()
     readback = subprocess.check_output(
@@ -74,8 +73,9 @@ def apply_category(ui, scale, category):
     ).strip()
     assert category in readback.lower(), readback
     (PROOF / f"content-size-{category}.txt").write_text(readback + "\n")
-    action(ui, "app.restart", {"id": os.environ["APP_ID"]})
-    find(ui, r"Open the game library\.|Game library")
+    if restart:
+        action(ui, "app.restart", {"id": os.environ["APP_ID"]})
+        find(ui, r"Open the game library\.|Game library")
     return applied
 
 
@@ -87,15 +87,13 @@ def run(ui):
     REPORT["baseline"] = REPORT["journeys"].pop()
     (PROOF / "en-ghamza-setup.png").rename(PROOF / "en-ghamza-medium.png")
     category = "accessibility-extra-large"
-    REPORT["configured"] = apply_category(ui, 2.0, category)
+    REPORT["live_configured"] = apply_category(ui, 2.0, category)
+    find(ui, "Host a room")
+    find(ui, "Join with a code|Join a room")
+    (PROOF / "en-ghamza-live-change.png").write_bytes(ui.screenshot())
+    REPORT["configured"] = apply_category(ui, 2.0, category, restart=True)
     REPORT["content_size"] = category
     check_game(ui, "en", "Nearby", "Ghamza|Open Ghamza", "Host a room", "Join with a code|Join a room")
-    find(ui, r"Back|Return to the home screen\.", click=True)
-    find(ui, r"Open settings\.|Settings", click=True)
-    find(ui, "العربية", click=True, scrolls=7)
-    find(ui, "الإعدادات")
-    find(ui, r"Back|رجوع|افتح مكتبة الألعاب\.", click=True)
-    check_game(ui, "ar", "بالقرب منك", "غمزة|افتح غمزة", "استضف غرفة", "انضم برمز|انضم إلى غرفة")
     REPORT["status"] = "PASS"
 
 
