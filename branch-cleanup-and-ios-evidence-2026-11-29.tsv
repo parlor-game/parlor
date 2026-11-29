@@ -1,0 +1,5 @@
+kind	ref_or_run	exact_tip_or_artifact	restoration_or_evidence
+retired	refs/heads/test/smart-lobby-native-ui	702f6791c122623b028a88fecf9e5f7ae2d32e7f	git branch restored/smart-lobby-native-ui 702f6791c122623b028a88fecf9e5f7ae2d32e7f
+retired	refs/heads/test/ios-cold-dynamic-type	ef70d9c9b3be36a1f1466e9e10fc2f3d42928d49	git branch restored/ios-cold-dynamic-type ef70d9c9b3be36a1f1466e9e10fc2f3d42928d49
+cold-pass	46309668145	15329443261	5076c6642451167f6aab51e68ec47d374d1e9fc7
+live-fail	46310798063	15330361480	183887d37fc334c920549f3b1b208c1f07b922a0
