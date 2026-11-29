@@ -70,7 +70,7 @@ jobs:
       - name: Prepare the owned simulator and verify the installed app
         run: |
           set -euo pipefail
-          export PARLOR_COMPONENT_SMOKE=1
+          export PARLOR_COMPONENT_SMOKE=1 PARLOR_XCTEST_OWNS_FIRST_LAUNCH=1
           export PARLOR_NATIVE_CONFIG="$RUNNER_TEMP/catalog-native-config.json"
           umask 077
           python3 -c 'import json, secrets; print(json.dumps({"pairing": "ios", "token_digests": [secrets.token_hex(32)]}))' > "$PARLOR_NATIVE_CONFIG"

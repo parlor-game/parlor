@@ -435,6 +435,11 @@ BUNDLE
     if [[ "$PAIRING_NAME" == mixed || "$PAIRING_NAME" == distributed ]]; then
       open -a Simulator --args -CurrentDeviceUDID "$device"
     fi
+    if [[ "${PARLOR_XCTEST_OWNS_FIRST_LAUNCH:-0}" == 1 ]]; then
+      [[ "$PAIRING_NAME" == ios && "$DEVICE_COUNT" == 1 ]]
+      printf 'deferred-to-owned-XCTest-runner\n' > "$record/app-launch-source.txt"
+      continue
+    fi
     if [[ "$PAIRING_NAME" == distributed ]]; then
       local process_log="$work/parlor-process-logs/$device"
       (umask 077 && mkdir -p "$process_log" && touch "$process_log/stdout" "$process_log/stderr")

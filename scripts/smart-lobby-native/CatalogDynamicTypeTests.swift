@@ -26,7 +26,9 @@ final class CatalogDynamicTypeTests: XCTestCase {
     ) throws {
         let app = XCUIApplication(bundleIdentifier: "me.parlor.ios.debug")
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+        }
         app.launch()
         defer { app.terminate() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 25))
