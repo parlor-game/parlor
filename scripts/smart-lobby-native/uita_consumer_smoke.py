@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import time
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -29,7 +30,7 @@ def observe(ui):
     request_id = uuid4().hex
     params = {"format": "compact", "include_hidden": False, "force_refresh": True, "limit": 260}
     try:
-        reply = ui.action("tree.snapshot", params, request_id=request_id, timeout=80)
+        reply = ui.action("tree.snapshot", params, request_id=request_id)
     except ClientError as error:
         try:
             ledger = ui.action_status(request_id)
@@ -45,6 +46,7 @@ def observe(ui):
         raise RuntimeError(f"Compact snapshot returned {reply['error']['code']}")
     if "first_snapshot_ms" not in REPORT:
         REPORT["first_snapshot_ms"] = round((time.monotonic() - started) * 1000)
+        REPORT["first_snapshot_stages_ms"] = reply["result"].get("performance", {}).get("stages_ms", {})
     return reply["result"]["nodes"]
 
 
@@ -81,7 +83,9 @@ def press(ui, pattern, scroll=False):
 
 
 def create_party(ui):
+    started = time.monotonic()
     press(ui, "Party room|Open Party room", scroll=True)
+    REPORT["first_navigation_ms"] = round((time.monotonic() - started) * 1000)
     nodes = observe(ui)
     if matching(nodes, "Continue|Continue and retry the real local-network operation\\.?"):
         press(ui, "Continue|Continue and retry the real local-network operation\\.?")
@@ -154,10 +158,13 @@ def session_file():
         if len(files) == 1:
             return files[0]
         time.sleep(0.25)
-    raise TimeoutError("No runner-local v4.2.4 UI session was published")
+    raise TimeoutError("No runner-local UI session was published")
 
 
 def main():
+    ui_commit = subprocess.check_output(["git", "-C", os.environ["LAN_UI_DIR"], "rev-parse", "HEAD"], text=True).strip()
+    assert ui_commit == "adf005cbd7adb3c150e1eaa326b145e4aa85d939"
+    REPORT["controller_sha"] = ui_commit
     path = session_file()
     connection = json.loads(path.read_text())
     url = urlsplit(connection["url"])
