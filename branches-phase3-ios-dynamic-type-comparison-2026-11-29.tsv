@@ -1,0 +1,3 @@
+branch	tip	restore	hosted_run
+test/smart-lobby-native-ui	9c27978be15bfc88602022dab4760f776e9c951e	git branch restored/catalog-ios-v424 9c27978be15bfc88602022dab4760f776e9c951e	46299195719
+test/smart-lobby-native-ui	702f6791c122623b028a88fecf9e5f7ae2d32e7f	git branch restored/catalog-ios-v440 702f6791c122623b028a88fecf9e5f7ae2d32e7f	46300639671
