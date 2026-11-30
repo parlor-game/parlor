@@ -1,0 +1,53 @@
+scope	status	ref	exact_tip	reachable_from	restoration_command
+remote	retained	refs/heads/archive/branches-2026-11-20	f7998582e71e89c5d1d4f85afec08073fab9ed32	origin	-
+remote	retained	refs/heads/main	396bc2cc3d367071fd9cb54f4be71fbef84c1468	origin	-
+remote	retained	refs/heads/release	bc6043c9d0acb9e9441e17b2be6bbb2fb094fbe3	origin	-
+remote	retained	refs/heads/testing	bc6043c9d0acb9e9441e17b2be6bbb2fb094fbe3	origin	-
+remote	retired_merged_pr374	refs/heads/fix/ios-live-dynamic-type	edd0c16226e10744976cf1d9f27ff22321360df0	origin/main	git branch restored/ios-live-dynamic-type edd0c16226e10744976cf1d9f27ff22321360df0
+local	verified	refs/heads/diagnostic/ios-input-probe-2026-10-29	343bfb0d2217bdc3ad06b85ccf7cdb11cd96bcd8	archive	git branch restored/diagnostic/ios-input-probe-2026-10-29 343bfb0d2217bdc3ad06b85ccf7cdb11cd96bcd8
+local	verified	refs/heads/diagnostic/ios-original-host-runtime-2026-10-29	91eec0eceff4cef067e472b6d2523aaa753af47b	archive	git branch restored/diagnostic/ios-original-host-runtime-2026-10-29 91eec0eceff4cef067e472b6d2523aaa753af47b
+local	verified	refs/heads/diagnostic/ios-xcresult-review-2026-10-29	b6f14919d69dee8d056cfc944ffa9a2fe2f3f7f4	archive	git branch restored/diagnostic/ios-xcresult-review-2026-10-29 b6f14919d69dee8d056cfc944ffa9a2fe2f3f7f4
+local	verified	refs/heads/diagnostic/pr355-arabic-join	5c6d94343faf8d83a8aa0debce9519a00b58760c	archive	git branch restored/diagnostic/pr355-arabic-join 5c6d94343faf8d83a8aa0debce9519a00b58760c
+local	verified	refs/heads/diagnostic/xcode-worker-inventory-2026-10-29	febe91cef00a5f7f63c1560cc9757e711844c166	archive	git branch restored/diagnostic/xcode-worker-inventory-2026-10-29 febe91cef00a5f7f63c1560cc9757e711844c166
+local	verified	refs/heads/docs/smart-lobby-architecture-readback	724b04c1c9f87e7c3dd63aaf5e66790923294467	archive	git branch restored/docs/smart-lobby-architecture-readback 724b04c1c9f87e7c3dd63aaf5e66790923294467
+local	verified	refs/heads/docs/smart-lobby-plan	a4c1f70c81c1713ad92cfbeeb156ac7f7a8bc96e	archive	git branch restored/docs/smart-lobby-plan a4c1f70c81c1713ad92cfbeeb156ac7f7a8bc96e
+local	verified	refs/heads/feat/party-mafia-scoring	3cc71bb07ab0819611110096857f1c76968670bb	main+archive	git branch restored/feat/party-mafia-scoring 3cc71bb07ab0819611110096857f1c76968670bb
+local	verified	refs/heads/feat/smart-lobby-admission	98011a4f19ce8ea574c5ba5671d2255a3372d7cb	main+archive	git branch restored/feat/smart-lobby-admission 98011a4f19ce8ea574c5ba5671d2255a3372d7cb
+local	verified	refs/heads/feat/smart-lobby-game-admission	f5ea0a38b4396933bd874f42f767409a66aab353	main+archive	git branch restored/feat/smart-lobby-game-admission f5ea0a38b4396933bd874f42f767409a66aab353
+local	verified	refs/heads/feat/standalone-rule-presets	728c018031528d78b4ffe80d810ac6d60ba60320	main+archive	git branch restored/feat/standalone-rule-presets 728c018031528d78b4ffe80d810ac6d60ba60320
+local	verified	refs/heads/fix/ci-java-and-mafia-reveal-2026-11-20	33aa9e839f27325c1d919c44cb9bed7759fe6727	main+archive	git branch restored/fix/ci-java-and-mafia-reveal-2026-11-20 33aa9e839f27325c1d919c44cb9bed7759fe6727
+local	verified	refs/heads/fix/input-diagnostic-integration-2026-10-29	ccfce05e34ed6214ad18c08761cca6165afd1b40	main+archive	git branch restored/fix/input-diagnostic-integration-2026-10-29 ccfce05e34ed6214ad18c08761cca6165afd1b40
+local	verified	refs/heads/fix/ios-live-dynamic-type	edd0c16226e10744976cf1d9f27ff22321360df0	main	git branch restored/fix/ios-live-dynamic-type edd0c16226e10744976cf1d9f27ff22321360df0
+local	verified	refs/heads/fix/mafia-local-concealment-2026-11-11	fd485e70020eb038c999dd69ca992d9c8b2e6764	main+archive	git branch restored/fix/mafia-local-concealment-2026-11-11 fd485e70020eb038c999dd69ca992d9c8b2e6764
+local	verified	refs/heads/fix/reconcile-ios-complete-2026-11-20	7d4907ecea59741c3e81e1bdf4a897c64118501a	archive	git branch restored/fix/reconcile-ios-complete-2026-11-20 7d4907ecea59741c3e81e1bdf4a897c64118501a
+local	verified	refs/heads/fix/whodunit-native-language-filters	d2a55eb5f4880798b6e07377df249e370dd2ff11	main+archive	git branch restored/fix/whodunit-native-language-filters d2a55eb5f4880798b6e07377df249e370dd2ff11
+local	verified	refs/heads/main	6028009f43c8fcd6b5d22ce8d94e0b822d5685d0	main+archive	git branch restored/main 6028009f43c8fcd6b5d22ce8d94e0b822d5685d0
+local	verified	refs/heads/perf/ci-critical-path-2026-11-19	7affb37cc4fa7b251500483c475317a66ad23496	main+archive	git branch restored/perf/ci-critical-path-2026-11-19 7affb37cc4fa7b251500483c475317a66ad23496
+local	verified	refs/heads/perf/ios-runtime-production-contract	f56441dc657f074de551dbfedb67739b67a72a2d	archive	git branch restored/perf/ios-runtime-production-contract f56441dc657f074de551dbfedb67739b67a72a2d
+local	verified	refs/heads/perf/ios-static-initializer-comparison	08d853e68052fd8429a369a864dbf7d1e5108b74	archive	git branch restored/perf/ios-static-initializer-comparison 08d853e68052fd8429a369a864dbf7d1e5108b74
+local	verified	refs/heads/perf/kotlin-2.4.21-release-link	2f05f06ffd5f116d69b6dac82e8ed24c3bd206b0	archive	git branch restored/perf/kotlin-2.4.21-release-link 2f05f06ffd5f116d69b6dac82e8ed24c3bd206b0
+local	verified	refs/heads/perf/native-link-cache-probe	205d0a92d07a607b7efeaa38b7dce7a8487d74c8	archive	git branch restored/perf/native-link-cache-probe 205d0a92d07a607b7efeaa38b7dce7a8487d74c8
+local	verified	refs/heads/perf/verify-cache-fallback	0fa5423d8a1fabee1238f67391533b231359acf8	archive	git branch restored/perf/verify-cache-fallback 0fa5423d8a1fabee1238f67391533b231359acf8
+local	verified	refs/heads/t3/improve-shell-review	96c303f1b2ac2cd6ec66b74d6c95f648fc5dce7c	main+archive	git branch restored/t3/improve-shell-review 96c303f1b2ac2cd6ec66b74d6c95f648fc5dce7c
+local	verified	refs/heads/t3/mafia-whodunit-ui-revisions	0f0b1943e535cd954415f2cb54f81817dd292185	main+archive	git branch restored/t3/mafia-whodunit-ui-revisions 0f0b1943e535cd954415f2cb54f81817dd292185
+local	verified	refs/heads/t3/neon-compose-parity	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/neon-compose-parity f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/paired-device-restore-defaults-proof	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/paired-device-restore-defaults-proof f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/party-night-installed-app-check	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/party-night-installed-app-check f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/qualify-pr355-mixed-last-light	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/qualify-pr355-mixed-last-light f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/refresh-game-ui-showcase	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/refresh-game-ui-showcase f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/smart-lobby-planning	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/smart-lobby-planning f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/t3/verify-smart-lobby-multiplayer	f53767b2055e0cf7f8453b09c5a57bf84f82754f	main+archive	git branch restored/t3/verify-smart-lobby-multiplayer f53767b2055e0cf7f8453b09c5a57bf84f82754f
+local	verified	refs/heads/test/distributed-smart-lobby	dee6831dc534c6e46b5fab6f442bc49177b636e2	archive	git branch restored/test/distributed-smart-lobby dee6831dc534c6e46b5fab6f442bc49177b636e2
+local	verified	refs/heads/test/pr355-native-visual-review	8e69e1e4622ea08175591bfd68ca8e1a7f0f1cbc	archive	git branch restored/test/pr355-native-visual-review 8e69e1e4622ea08175591bfd68ca8e1a7f0f1cbc
+local	verified	refs/heads/test/smart-lobby-native-ui	215611d4e9876aa50d36a944006157ef2b13c941	archive	git branch restored/test/smart-lobby-native-ui 215611d4e9876aa50d36a944006157ef2b13c941
+local	verified	refs/heads/test/smart-lobby-reconnect-observability	b72e7124a93fed40a0c7bf212893389d81f3c6bc	archive	git branch restored/test/smart-lobby-reconnect-observability b72e7124a93fed40a0c7bf212893389d81f3c6bc
+local	verified	refs/heads/ux/mafia-night-decision	369b7eee88ebb68777bf1916eaab8742323d23ad	archive	git branch restored/ux/mafia-night-decision 369b7eee88ebb68777bf1916eaab8742323d23ad
+local	verified	refs/heads/ux/mobile-game-results	c377ceb85a0a709c71de730487c3b9a2567007b5	archive	git branch restored/ux/mobile-game-results c377ceb85a0a709c71de730487c3b9a2567007b5
+local	verified	refs/heads/ux/mobile-hub-type	ec0623d4fb2885c734f627491d4a2192f2e0fedb	main+archive	git branch restored/ux/mobile-hub-type ec0623d4fb2885c734f627491d4a2192f2e0fedb
+local	verified	refs/heads/ux/mobile-party-hub	3d40d3784aac6f69d5dfbe78c29ef390fd906d24	main+archive	git branch restored/ux/mobile-party-hub 3d40d3784aac6f69d5dfbe78c29ef390fd906d24
+local	verified	refs/heads/ux/mobile-room-continuity	2a7a97db479cb3e41c8bc01ad56a2fd4b75d27d9	archive	git branch restored/ux/mobile-room-continuity 2a7a97db479cb3e41c8bc01ad56a2fd4b75d27d9
+local	verified	refs/heads/ux/obsidian-shared-shell	06147a317fd53e8c543a17f6b911b34c3c5d6d9b	main+archive	git branch restored/ux/obsidian-shared-shell 06147a317fd53e8c543a17f6b911b34c3c5d6d9b
+local	verified	refs/heads/wip/smart-lobby-peer-progress	2b443c7ab23d01e03e253542a534a1758e859543	archive	git branch restored/wip/smart-lobby-peer-progress 2b443c7ab23d01e03e253542a534a1758e859543
+local	verified	refs/heads/work/game-rules-restore-defaults	758fa763168c643df8d86267cc1d0b7f0d1322f4	archive	git branch restored/work/game-rules-restore-defaults 758fa763168c643df8d86267cc1d0b7f0d1322f4
+local	verified	refs/heads/work/party-night-lab-retained	7045205c7c0e592368e67c2494a100b073382b22	archive	git branch restored/work/party-night-lab-retained 7045205c7c0e592368e67c2494a100b073382b22
+local	verified	refs/heads/work/party-night-main-integration	e8eed68b3c8ef88e805adb52dd4a7571f1de59ca	main+archive	git branch restored/work/party-night-main-integration e8eed68b3c8ef88e805adb52dd4a7571f1de59ca
