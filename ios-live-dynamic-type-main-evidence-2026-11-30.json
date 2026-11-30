@@ -1,0 +1,58 @@
+{
+  "run": 46321913424,
+  "job": 141531734088,
+  "conclusion": "success",
+  "merged_main": "396bc2cc3d367071fd9cb54f4be71fbef84c1468",
+  "tree": "e22e0c524766a95228447428df284f8d1d757c25",
+  "native_artifact": 15336185057,
+  "package_artifact": 15335540420,
+  "native_digest": "sha256:61c53a05514307077c4f6eda4775c769a98ce2e321bb7e46b592cc4d628e2c79",
+  "package_digest": "sha256:90fa17fe2db55edf1a6447dba12eed4c6e9372313f54cdc5d75760719bb0beca",
+  "installed_manifest_matches_package": true,
+  "cold_geometry": {
+    "readings": {
+      "medium": {
+        "en": {
+          "headingHeightPoints": 22.666671752929688,
+          "headingWidthPoints": 73.33334350585938,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "en"
+        },
+        "ar": {
+          "headingHeightPoints": 25.666671752929688,
+          "headingWidthPoints": 37.66667175292969,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "ar"
+        }
+      },
+      "accessibility-extra-large": {
+        "ar": {
+          "headingHeightPoints": 45.66667175292969,
+          "headingWidthPoints": 66.66665649414062,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "ar"
+        },
+        "en": {
+          "headingHeightPoints": 40.33332824707031,
+          "headingWidthPoints": 130.3333282470703,
+          "hostEnabled": true,
+          "joinEnabled": true,
+          "language": "en"
+        }
+      }
+    },
+    "growthPoints": {
+      "en": 17.666656494140625,
+      "ar": 20.0
+    }
+  },
+  "live_before_after": [
+    22.666671752929688,
+    40.33332824707031
+  ],
+  "applied": "accessibility-extra-large",
+  "simulator_cleanup": "success"
+}
