@@ -990,7 +990,9 @@ class AppleCycleAndOutputGateTest(unittest.TestCase):
             self.assertEqual((self.root / "build/test.xml").read_text(), "preserve required evidence")
 
     def test_wrong_jobs_cycles_and_simulator_commands_never_admit_native_resources(self):
-        cases = (("ios", "apple-wrapper"), ("ios", "apple-aggregate"), ("ios-kmp", "apple-ui"), ("ios-release-simulator", "apple-ui"), (self.JOB, "unknown-cycle"),
+        cases = (("ios", "apple-wrapper"), ("ios", "apple-aggregate"), ("ios-kmp", "apple-ui"),
+                 ("ios-release-simulator", "apple-ui"), ("ios-release-simulator", "apple-static-analysis"),
+                 ("ios-release-device", "apple-wrapper"), ("ios-release-x64", "apple-static-analysis"), (self.JOB, "unknown-cycle"),
                  ("ios-other", "apple-aggregate"), ("ios-protection-probe", "apple-aggregate"), ("desktop-macos-x64", "apple-aggregate"))
         for job, cycle in cases:
             task = {**TASK, "GITHUB_JOB": job}
@@ -1059,8 +1061,12 @@ class AppleCycleAndOutputGateTest(unittest.TestCase):
         self.assertEqual((self.root / "build/test.xml").read_text(), "preserve required evidence")
 
 
-class AppleReleaseCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
-    """Run the same destructive-cleanup and native-ownership controls for the new job."""
+class AppleReleaseDeviceCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
+    """Exercise cleanup after both the optimized link and static analysis."""
+    JOB = "ios-release-device"
+
+
+class AppleReleaseSimulatorCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
     JOB = "ios-release-simulator"
 
 
@@ -1074,8 +1080,8 @@ class AppleWorkflowOwnershipTest(unittest.TestCase):
         jobs = {block.split(":\n", 1)[0]: block for block in
                 re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", workflow.split("jobs:\n", 1)[1])[1:]}
         self.assertEqual(hygiene.APPLE_JOB_CYCLES, {"ios-kmp": ("apple-aggregate",), "ios": ("apple-ui",),
-                                                   "ios-release-simulator": ("apple-aggregate", "apple-wrapper"),
-                                                   "ios-release-device": ("apple-aggregate",),
+                                                   "ios-release-simulator": ("apple-wrapper",),
+                                                   "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
                                                    "ios-release-x64": ("apple-aggregate",)})
         for job, cycles in hygiene.APPLE_JOB_CYCLES.items():
             body = jobs[job]

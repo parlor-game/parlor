@@ -555,7 +555,9 @@ class WorkflowContractTest(unittest.TestCase):
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
         original = "if: " + workflow_contract.FULL_VERIFICATION_FINALIZER
         for job_id, cycles in (("ios-kmp", ("apple-aggregate",)), ("ios", ("apple-ui",)),
-                               ("ios-release-simulator", ("apple-aggregate", "apple-wrapper"))):
+                               ("ios-release-simulator", ("apple-wrapper",)),
+                               ("ios-release-device", ("apple-aggregate", "apple-static-analysis")),
+                               ("ios-release-x64", ("apple-aggregate",))):
             job = workflow_contract.validation_job(workflow, job_id)
             for cycle in cycles:
                 name = f"Stop Gradle after {cycle} and retire owned Apple resources"
@@ -607,7 +609,7 @@ class WorkflowContractTest(unittest.TestCase):
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         for job_id, task, wrong_task in (
             ("ios-kmp", "productionIosSimulatorRuntimeTests", "productionAppleCheck"),
-            ("ios-release-simulator", "productionAppleStaticAnalysis", ":composeApp:linkReleaseFrameworkIosArm64"),
+            ("ios-release-device", "productionAppleStaticAnalysis", ":composeApp:linkReleaseFrameworkIosArm64"),
         ):
             job = workflow_contract.validation_job(workflow, job_id)
             original = "./gradlew " + task + " --dependency-verification=strict --no-daemon --stacktrace --console=plain"
@@ -622,6 +624,24 @@ class WorkflowContractTest(unittest.TestCase):
                 self.assertNotEqual(changed, workflow)
                 with self.subTest(job=job_id, replacement=replacement), self.assertRaisesRegex(RuntimeError, "split Apple aggregate"):
                     workflow_contract.verify_validation(changed)
+
+    def test_release_device_requires_analysis_and_its_own_custody(self) -> None:
+        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
+        device = workflow_contract.validation_job(workflow, "ios-release-device")
+        analysis = workflow_contract.validation_step(device, "Run complete Apple static analysis")
+        simulator = workflow_contract.validation_job(workflow, "ios-release-simulator")
+        wrapper = workflow_contract.validation_step(simulator, "Build unsigned Swift Release wrapper")
+        duplicate = wrapper.replace("          set -euo pipefail", "          set -euo pipefail\n          ./gradlew productionAppleStaticAnalysis")
+        for change, changed in (
+            ("missing step", workflow.replace("      - name: Run complete Apple static analysis\n" + analysis, "", 1)),
+            ("duplicated analysis", workflow.replace(wrapper, duplicate, 1)),
+            ("optional analysis", workflow.replace(analysis, analysis.replace("        shell: bash", "        continue-on-error: true\n        shell: bash"), 1)),
+            ("wrong outcome", workflow.replace("steps.apple_static_analysis_run.outcome", "steps.apple_aggregate_run.outcome", 1)),
+            ("missing reports", workflow.replace(device, device.replace("            **/build/reports/detekt/\n", "", 1), 1)),
+        ):
+            self.assertNotEqual(changed, workflow)
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                workflow_contract.verify_validation(changed)
 
     def test_macos_diagnostic_control_suites_are_complete_fail_closed_and_before_runtime(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
@@ -703,12 +723,18 @@ class WorkflowContractTest(unittest.TestCase):
                 with self.subTest(job=job_id, name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
                     workflow_contract.verify_verification_scopes(changed)
 
-    def test_each_apple_cleanup_binds_only_its_two_actual_cycles(self) -> None:
+    def test_each_apple_cleanup_binds_only_its_assigned_cycles(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for job_id, cycle, other in (("ios-kmp", "apple-aggregate", "apple-ui"), ("ios", "apple-ui", "apple-wrapper"), ("ios-release-simulator", "apple-wrapper", "apple-ui")):
+        for job_id, cycle, other in (
+            ("ios-kmp", "apple-aggregate", "apple-ui"),
+            ("ios", "apple-ui", "apple-wrapper"),
+            ("ios-release-simulator", "apple-wrapper", "apple-ui"),
+            ("ios-release-device", "apple-aggregate", "apple-wrapper"),
+            ("ios-release-device", "apple-static-analysis", "apple-wrapper"),
+            ("ios-release-x64", "apple-aggregate", "apple-static-analysis"),
+        ):
             job = workflow_contract.validation_job(workflow, job_id)
             block = workflow_contract.validation_step(job, "Clean only attested verification outputs")
-            bound_cycle = "apple-ui" if job_id == "ios" else "apple-aggregate"
             for original, replacement in (
                 ('"' + cycle + '":', '"' + other + '":'),
                 ('"apple-aggregate":{', '"apple-aggregate":{},"apple-aggregate":{'),
@@ -720,8 +746,8 @@ class WorkflowContractTest(unittest.TestCase):
                 ("steps.verification_artifact.outputs.artifact-digest", "steps.native_artifact.outputs.artifact-digest"),
                 ("steps.verification_ownership.outcome", "steps.apple_aggregate_prepare.outcome"),
             ):
-                original = original.replace("apple-aggregate", bound_cycle).replace("apple_aggregate", bound_cycle.replace("-", "_"))
-                replacement = replacement.replace("apple-aggregate", bound_cycle).replace("apple_aggregate", bound_cycle.replace("-", "_"))
+                original = original.replace("apple-aggregate", cycle).replace("apple_aggregate", cycle.replace("-", "_"))
+                replacement = replacement.replace("apple-aggregate", cycle).replace("apple_aggregate", cycle.replace("-", "_"))
                 changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
                 with self.subTest(job=job_id, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
@@ -742,7 +768,8 @@ class WorkflowContractTest(unittest.TestCase):
                 block = workflow_contract.validation_step(job, name)
                 changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                with self.subTest(job=job_id, name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
+                error = "current verification artifact" if name.startswith("Upload Apple ") else "verification scope"
+                with self.subTest(job=job_id, name=name, original=original), self.assertRaisesRegex(RuntimeError, error):
                     workflow_contract.verify_verification_scopes(changed)
 
     def test_protection_probe_is_opt_in_and_excluded_from_every_full_job(self) -> None:

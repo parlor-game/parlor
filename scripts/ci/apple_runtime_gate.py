@@ -1,8 +1,8 @@
 """Join isolated ARM64 KMP/Swift runtime lanes without waiving either suite.
 
 Only current-source successful runs, native retirement and retained artifact
-custody can satisfy the original required iOS runtime check. Release lanes
-remain independent and unchanged. This is not physical-device evidence.
+custody can satisfy the original required iOS runtime check. Apple Release
+linkage and static analysis are qualified independently.
 """
 from __future__ import annotations
 
@@ -50,14 +50,16 @@ def lane_identity(root: Path, prefix: Path, task: dict) -> dict:
     if set(cleanup.get("apple_cleanup", {})) != set(cycles):
         raise RuntimeError("Apple lane cleanup omitted an assigned cycle")
     for cycle in cycles:
-        receipt = read_json(Path(str(prefix) + "-stop-" + cycle + ".json"))
-        if (receipt.get("task") != task or receipt.get("result") != "PASS" or
+        receipt_path = Path(str(prefix) + "-stop-" + cycle + ".json")
+        receipt = read_json(receipt_path)
+        if (receipt.get("schema") != 1 or receipt.get("cycle") != cycle or
+                receipt.get("task") != task or receipt.get("result") != "PASS" or
                 receipt.get("source") != {key: source[key] for key in ("root", "head", "tree")} or
                 receipt.get("prepare_outcome") != "success" or receipt.get("run_outcome") != "success" or
                 receipt.get("errors") != [] or
                 cleanup["apple_cleanup"][cycle] != {
                     "result": "PASS",
-                    "sha256": hashlib.sha256(Path(str(prefix) + "-stop-" + cycle + ".json").read_bytes()).hexdigest(),
+                    "sha256": hashlib.sha256(receipt_path.read_bytes()).hexdigest(),
                 }):
             raise RuntimeError("Apple lane has an unsuccessful native cycle")
     upload = cleanup.get("upload", {})
