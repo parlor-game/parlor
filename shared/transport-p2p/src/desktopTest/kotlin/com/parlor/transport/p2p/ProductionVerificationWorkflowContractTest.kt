@@ -344,6 +344,21 @@ class ProductionVerificationWorkflowContractTest {
     }
 
     @Test
+    fun linux_job_provisions_images_by_android_lane() {
+        val workflow = read(".github/workflows/production-verification.yml")
+        val admission = workflow.substringAfter("- name: Install pinned Android SDK packages")
+            .substringBefore("- name: Record exact source and require a clean checkout")
+
+        listOf(
+            "common-and-package) image_apis=()",
+            "managed-release) image_apis=(35)",
+            "managed-navigation|process-restart) image_apis=(34)",
+            "image_apis=(35 34)",
+            "Pkg.Revision",
+        ).forEach { required -> assertContains(admission, required) }
+    }
+
+    @Test
     fun linux_job_enforces_tests_analysis_android_release_and_artifact_inspection() {
         val workflow = read(".github/workflows/production-verification.yml")
         val rootBuild = read("build.gradle.kts")

@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -150,12 +151,21 @@ class GradleDaemonRegistryTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, 'Standalone unrelated Gradle fixture must start')
             other_pid = int((root / 'other/started.pid').read_text())
             self.assertTrue(running(other_pid))
-            with patch.object(packages, 'OUT', output), patch.object(packages, 'BUILD_TIMEOUT_SECONDS', 30), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            marker = root / 'owned/started.pid'
+            timeout = 30
+
+            def monotonic():
+                # Let Gradle start under the real startup budget. Once the
+                # task publishes readiness, advance only the runner clock to
+                # exercise its actual timeout and scoped cleanup immediately.
+                return time.monotonic() + (timeout if marker.is_file() else 0)
+
+            runner_clock = SimpleNamespace(monotonic=monotonic, sleep=time.sleep)
+            with patch.object(packages, 'OUT', output), patch.object(packages, 'BUILD_TIMEOUT_SECONDS', timeout), \
+                    patch.object(dist, 'time', runner_clock), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, 'time bound'):
                     packages.gradle(['-p', str(root / 'owned'), 'holdOwned', '--offline', '--max-workers=1',
                                      '-Dorg.gradle.jvmargs=-Xmx256m'])
-            marker = root / 'owned/started.pid'
             self.assertTrue(marker.is_file(), 'Timeout must exercise an executing daemon, not just wrapper startup')
             owned_pid = int(marker.read_text())
             deadline = time.monotonic() + 5

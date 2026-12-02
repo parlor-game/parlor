@@ -3,6 +3,7 @@ from collections import namedtuple
 import os
 from pathlib import Path
 import tempfile
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 from scripts.ci import hosted_linux_capacity as c
@@ -83,6 +84,26 @@ class HostedCapacityTests(unittest.TestCase):
             with patch.object(Path,'is_mount',return_value=True),self.assertRaises(RuntimeError):c.checked_tools((root,))
             entry=root.stat();foreign=list(entry);foreign[4]=os.getuid()+100000
             with patch.object(Path,'lstat',return_value=os.stat_result(foreign)),self.assertRaises(RuntimeError):c.checked_tools((root,))
+
+    def test_disjoint_deletions_overlap_and_receipt_keeps_root_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            tools = tuple(root / name for name in ('first', 'missing', 'last'))
+            for tool in (tools[0], tools[2]):
+                tool.mkdir()
+            barrier = Barrier(2, timeout=5)
+
+            def delete(path):
+                barrier.wait()
+                path.rmdir()
+
+            result = c.reclaim(tools, delete, lambda _: Usage(100, 70, 30))
+            self.assertEqual(result['tools'], [
+                {'tool_root': str(tools[0]), 'result': 'REMOVED'},
+                {'tool_root': str(tools[1]), 'result': 'NOT_INSTALLED'},
+                {'tool_root': str(tools[2]), 'result': 'REMOVED'},
+            ])
+            self.assertFalse(any(tool.exists() for tool in tools))
 
     def test_delete_argv_has_no_shell_follows_no_link_and_never_retries(self):
         with tempfile.TemporaryDirectory() as tmp:

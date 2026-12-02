@@ -7,6 +7,7 @@ simulator is executed. The coordinator owns execution of these controls.
 import ast
 from contextlib import nullcontext
 import copy
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -37,26 +38,47 @@ DEVICE = '11111111-2222-3333-4444-555555555555'
 RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-26-2'
 
 
-def unique_function(source, name):
-    matches = [node for node in ast.walk(ast.parse(source))
+@lru_cache(maxsize=16)
+def parsed_source(source):
+    # Cache by the actual text so composed or changed sources are still parsed.
+    return ast.parse(source)
+
+
+@lru_cache(maxsize=128)
+def selected_function(source, name):
+    matches = [node for node in ast.walk(parsed_source(source))
                if isinstance(node, ast.FunctionDef) and node.name == name]
     if len(matches) != 1:
         raise RuntimeError('Ambiguous actual integration function: ' + name)
-    return copy.deepcopy(matches[0])
+    return matches[0]
+
+
+def unique_function(source, name):
+    return copy.deepcopy(selected_function(source, name))
+
+
+def compile_nodes(nodes):
+    tree = ast.fix_missing_locations(ast.Module(body=copy.deepcopy(nodes), type_ignores=[]))
+    return compile(tree, '<isolated-lifecycle-integration>', 'exec')
 
 
 def execute_nodes(nodes, namespace):
-    tree = ast.fix_missing_locations(ast.Module(body=copy.deepcopy(nodes), type_ignores=[]))
-    exec(compile(tree, '<isolated-lifecycle-integration>', 'exec'), namespace)
+    exec(compile_nodes(nodes), namespace)
+
+
+@lru_cache(maxsize=128)
+def function_code(source, name):
+    return compile_nodes([selected_function(source, name)])
 
 
 def function(source, name, namespace):
-    execute_nodes([unique_function(source, name)], namespace)
+    # Reuse compiled code, while binding fresh globals and mocks for each fixture.
+    exec(function_code(source, name), namespace)
     return namespace[name]
 
 
 def constants(path, names, namespace):
-    selected = [node for node in ast.parse(path.read_text()).body if isinstance(node, ast.Assign) and
+    selected = [node for node in parsed_source(path.read_text()).body if isinstance(node, ast.Assign) and
                 len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in names]
     if {node.targets[0].id for node in selected} != set(names):
         raise RuntimeError('Missing actual integration constants')
@@ -92,7 +114,7 @@ def has_literal(node, value):
 
 
 def build_block(source):
-    tree = ast.parse(source)
+    tree = parsed_source(source)
     matches = [node for node in ast.walk(tree) if isinstance(node, ast.Try) and node.finalbody and
                has_literal(ast.Module(body=node.finalbody, type_ignores=[]), 'stop-xcode-immediate')]
     if len(matches) != 1:
@@ -114,7 +136,7 @@ def build_block(source):
 
 
 def companion_finalizer(source):
-    matches = [node.body for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Try) and node.body and
+    matches = [node.body for node in ast.walk(parsed_source(source)) if isinstance(node, ast.Try) and node.body and
                isinstance(node.body[0], ast.If) and has_literal(node.body[0], 'final-isolated-gradle-stop')]
     if len(matches) != 1:
         raise RuntimeError('Ambiguous actual companion finalization body')
@@ -179,7 +201,7 @@ class LifecycleRouteIntegration(unittest.TestCase):
                 expected_budget = dict(toolchain_profile=profile, whole_command_seconds=budget_values[0],
                     default_test_execution_seconds=budget_values[1], maximum_test_execution_seconds=budget_values[2])
                 self.assertEqual(expected_budget, values['xcode_budget'])
-                receipt_assignments = [node for node in ast.walk(ast.parse(COMPANION.read_text()))
+                receipt_assignments = [node for node in ast.walk(parsed_source(COMPANION.read_text()))
                     if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'receipt'
                                                           for target in node.targets)]
                 self.assertEqual(len(receipt_assignments), 1)
@@ -263,7 +285,7 @@ class LifecycleRouteIntegration(unittest.TestCase):
     def test_selected_helper_constructor_receives_live_bindings_only_in_direct_mode(self):
         for flavor in ('companion', 'composed', 'normal'):
             source = source_for(flavor)
-            matches = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.If) and
+            matches = [node for node in ast.walk(parsed_source(source)) if isinstance(node, ast.If) and
                        ast.unparse(node.test) in ('lifecycle_mode == simulator_lifecycle.DIRECT',
                                                   'self.lifecycle_mode == DIRECT_LIFECYCLE')]
             self.assertEqual(len(matches), 1)
@@ -298,7 +320,7 @@ class LifecycleRouteIntegration(unittest.TestCase):
     def test_non_lifecycle_app_and_provenance_simctl_calls_keep_generic_owner_routing(self):
         for flavor in ('companion', 'composed', 'normal'):
             selected = []
-            for node in ast.walk(ast.parse(source_for(flavor))):
+            for node in ast.walk(parsed_source(source_for(flavor))):
                 if not isinstance(node, ast.Call) or not node.args or not isinstance(node.args[0], ast.List):
                     continue
                 parts = node.args[0].elts
@@ -525,7 +547,7 @@ class XcodeBudgetIntegration(unittest.TestCase):
                         # fixture-written call that could hide a wrong-profile
                         # assignment in main while its pure function stays right.
                         namespace['toolchain_name'] = profile
-                        wiring = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Assign) and
+                        wiring = [node for node in ast.walk(parsed_source(source)) if isinstance(node, ast.Assign) and
                                   any(isinstance(target, ast.Name) and target.id == 'xcode_budget' for target in node.targets)]
                         self.assertEqual(1, len(wiring))
                         execute_nodes(wiring, namespace)

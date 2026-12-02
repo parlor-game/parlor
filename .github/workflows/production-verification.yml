@@ -148,34 +148,52 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full' || inputs.verification_scope == 'android-cleanup-only'
         timeout-minutes: 11
         shell: bash
+        env:
+          PARLOR_ANDROID_LANE: ${{ matrix.lane }}
+          PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          test -c /dev/kvm
-          sudo chmod 0666 /dev/kvm
-          test -r /dev/kvm
-          test -w /dev/kvm
-          managed_device_image=$(jq -r '.toolchains.android_managed_device.system_image_package' config/release-policy.json)
-          test "$managed_device_image" = "system-images;android-35;google_apis;x86_64"
-          navigation_device_image=$(jq -r '.toolchains.android_navigation_device.system_image_package' config/release-policy.json)
-          test "$navigation_device_image" = "system-images;android-34;google_apis;x86_64"
-          # Install both required lanes before spending time on compilation.
-          # Do not let AGP fetch an unreviewed/missing image halfway through tests.
+          packages=("platforms;android-36" "build-tools;36.0.0")
+          case "$PARLOR_ANDROID_LANE" in
+            common-and-package) image_apis=() ;;
+            managed-release) image_apis=(35) ;;
+            managed-navigation|process-restart) image_apis=(34) ;;
+            diagnostic)
+              test "$PARLOR_ANDROID_SCOPE" = "android-cleanup-only"
+              image_apis=(35 34)
+              ;;
+            *) echo "Unreviewed Android SDK lane" >&2; exit 2 ;;
+          esac
+
+          if (( ${#image_apis[@]} )); then
+            test -c /dev/kvm
+            sudo chmod 0666 /dev/kvm
+            test -r /dev/kvm
+            test -w /dev/kvm
+            packages+=("platform-tools" "emulator")
+          fi
+
+          image_revisions=()
+          for api in "${image_apis[@]}"; do
+            case "$api" in
+              35) image_policy=".toolchains.android_managed_device" ;;
+              34) image_policy=".toolchains.android_navigation_device" ;;
+            esac
+            image_package=$(jq -er "$image_policy.system_image_package" config/release-policy.json)
+            test "$image_package" = "system-images;android-${api};google_apis;x86_64"
+            packages+=("$image_package")
+            image_revisions+=("$(jq -er "$image_policy.system_image_revision" config/release-policy.json)")
+          done
+
           /usr/bin/timeout --signal=TERM --kill-after=10s 600s \
-            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "platform-tools" \
-            "emulator" \
-            "$managed_device_image" \
-            "$navigation_device_image"
-          image_properties="${ANDROID_HOME}/system-images/android-35/google_apis/x86_64/source.properties"
-          test -s "$image_properties"
-          image_revision=$(sed -n 's/^Pkg.Revision=//p' "$image_properties" | tr -d '\r')
-          test "$image_revision" = "$(jq -r '.toolchains.android_managed_device.system_image_revision' config/release-policy.json)"
-          image_properties="${ANDROID_HOME}/system-images/android-34/google_apis/x86_64/source.properties"
-          test -s "$image_properties"
-          image_revision=$(sed -n 's/^Pkg.Revision=//p' "$image_properties" | tr -d '\r')
-          test "$image_revision" = "$(jq -r '.toolchains.android_navigation_device.system_image_revision' config/release-policy.json)"
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" "${packages[@]}"
+          for index in "${!image_apis[@]}"; do
+            api=${image_apis[$index]}
+            image_properties="${ANDROID_HOME}/system-images/android-${api}/google_apis/x86_64/source.properties"
+            test -s "$image_properties"
+            image_revision=$(sed -n 's/^Pkg.Revision=//p' "$image_properties" | tr -d '\r')
+            test "$image_revision" = "${image_revisions[$index]}"
+          done
 
       - name: Record exact source and require a clean checkout
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full' || inputs.verification_scope == 'android-cleanup-only'
