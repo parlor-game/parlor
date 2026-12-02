@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -41,6 +42,36 @@ class PartyRoomInboxTest {
     private val excluded = PlayerId("disconnected-seat")
     private val mafia = GameProtocolRef(GameId("mafia"), 2)
     private val word = GameProtocolRef(GameId("word-impostor"), 1)
+
+    @Test
+    fun a_burst_closes_only_the_full_match_inbox_and_preserves_its_ordered_prefix() = runTest {
+        val physical = Channel<RoomMessage>(64)
+        val router = PartyRoomInbox(party, host, true, physical.receiveAsFlow(), backgroundScope)
+        try {
+            val first = PartyMatch(SessionId("mafia-first"), mafia, setOf(host, player), 1)
+            val game = assertNotNull(router.openMatch(first))
+            val burst = List<RoomMessage>(64) { index -> heartbeat(first, player).copy(lastAppliedRevision = index.toLong()) }
+            burst.forEach { physical.send(it) }
+            runCurrent()
+            val received = mutableListOf<RoomMessage>()
+            assertFailsWith<IllegalStateException> { game.collect { received += it } }
+            assertEquals(burst.take(32), received)
+
+            val ready = PeerMessage.PartySetReady(
+                PartyProtocolHeader(PARTY_WIRE_VERSION, party, "party-ready-00001", 0), player, 1, 1, true,
+            )
+            physical.send(ready)
+            assertEquals(ready, router.controls.first())
+            assertTrue(router.closeMatch(first.id))
+            val second = PartyMatch(SessionId("word-second"), word, setOf(host, player), 2)
+            val nextGame = assertNotNull(router.openMatch(second))
+            physical.send(burst.last())
+            physical.send(heartbeat(second, player))
+            assertEquals(heartbeat(second, player), nextGame.first())
+        } finally {
+            router.close()
+        }
+    }
 
     @Test
     fun a_single_inbox_sends_control_and_the_current_matches_frames_to_separate_consumers() = runTest {

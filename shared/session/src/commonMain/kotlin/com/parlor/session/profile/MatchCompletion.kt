@@ -7,6 +7,7 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.definition.GameDefinition
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
+import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.protocol.PublicPartyPlaylist
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -69,9 +70,15 @@ fun <S : GameState, A : GameAction, E : GameEvent> MatchCompletionObserver.publi
     withContext(NonCancellable) { record(completion) }
 }
 
-internal suspend fun MatchCompletionObserver.recordPlaylist(playlist: PublicPartyPlaylist, self: PlayerId) {
+internal suspend fun MatchCompletionObserver.recordPlaylist(
+    playlist: PublicPartyPlaylist,
+    self: PlayerId,
+    supportedGames: Set<GameProtocolRef> = playlist.games.toSet(),
+) {
     val games = playlist.completedMatchIds.zip(playlist.games).toMap()
     for (score in playlist.scores) {
+        val game = games.getValue(score.matchId)
+        if (game !in supportedGames) continue
         val localIndex = score.seats.indexOfFirst { it.playerId == self }
         if (localIndex < 0) continue
         val hasWinner = score.hasWinner
@@ -83,9 +90,9 @@ internal suspend fun MatchCompletionObserver.recordPlaylist(playlist: PublicPart
             }
             CompletedParticipant(seat.displayName, standing)
         }
-        record(MatchCompletion(matchCompletionId(score.matchId), games.getValue(score.matchId).gameId, participants, localIndex))
+        record(MatchCompletion(matchCompletionId(score.matchId), game.gameId, participants, localIndex))
     }
-    if (playlist.nextGame == null) {
+    if (playlist.nextGame == null && playlist.games.last() in supportedGames) {
         playlist.completedMatchIds.lastOrNull()?.let { recordPartyNight(matchCompletionId(it)) }
     }
 }

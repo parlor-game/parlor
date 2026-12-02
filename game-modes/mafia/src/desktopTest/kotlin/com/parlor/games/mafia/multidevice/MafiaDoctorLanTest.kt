@@ -1,6 +1,7 @@
 package com.parlor.games.mafia.multidevice
 
 import com.parlor.core.result.Result
+import com.parlor.engine.session.SubmitError
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.games.mafia.domain.phase.MafiaPhase
 import com.parlor.games.mafia.domain.settings.MafiaRoleCounts
@@ -28,12 +29,66 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Production session/bridges on an in-memory authenticated room; not physical P2pKit evidence. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MafiaDoctorLanTest {
     private val base = MafiaSettings(MafiaRoleCounts(mafia = 1, detective = 1, doctor = 1))
+
+    @Test
+    fun overlapping_night_choices_survive_target_rejoin_without_leaking_allies_or_inspection() = runTest {
+        val game = MafiaDoctorFixture(base.copy(roleCounts = base.roleCounts.copy(mafia = 2)), playerCount = 7)
+        game.firstNight()
+        val roles = game.state.hostOnly.fullRoleMap
+        val mafia = roles.filterValues { it == Role.Mafia }.keys
+        val detective = roles.entries.single { it.value == Role.Detective }.key
+        val lan = LanFixture(game, backgroundScope, game.state)
+        try {
+            val target = game.civilianTargets.first { id -> lan.peers.any { it.selfPlayerId == id } }
+            suspend fun submit(action: MafiaAction) {
+                val result = assertIs<Result.Success<SubmissionReceipt>>(lan.hostBridge.submitHostAction(action))
+                assertTrue(result.data.stateChanged)
+            }
+            runCurrent()
+            lan.bus.emitHostRestored()
+            runCurrent()
+            peerCommand(lan, MafiaAction.SubmitDoctorProtect(game.doctor, target), CommandStatus.Applied)
+            mafia.forEach { submit(MafiaAction.SubmitMafiaKillVote(it, target)) }
+            submit(MafiaAction.SubmitDetectiveInspect(detective, target))
+            submit(MafiaAction.AcknowledgeDetectiveResult(detective))
+            game.civilianTargets.forEach { submit(MafiaAction.SubmitCivilianSuspicion(it, null)) }
+            val choices = lan.session.currentState().privatePerPlayer
+
+            lan.bus.emitPeerLeft(target, "Civilian")
+            runCurrent()
+            assertEquals(setOf(target), lan.session.currentState().public.disconnectedPlayers)
+            assertEquals(Result.Failure(SubmitError.IllegalForPhase), lan.hostBridge.submitHostAction(MafiaAction.ResolveNight))
+            lan.bus.emitPeerReconnected(target, "Civilian")
+            runCurrent()
+            assertTrue(lan.session.currentState().public.disconnectedPlayers.isEmpty())
+            assertEquals(choices, lan.session.currentState().privatePerPlayer)
+            lan.peers.forEach { peer ->
+                val id = peer.selfPlayerId
+                val own = peer.controller.privateStateFor(id).value.state
+                assertEquals(mapOf(id to choices.getValue(id)), own.privatePerPlayer)
+                assertTrue(own.hostOnly.fullRoleMap.isEmpty())
+                assertTrue(own.public.roster.all { it.revealedRole == null })
+            }
+
+            submit(MafiaAction.ResolveNight)
+            runCurrent()
+            val resolved = lan.session.currentState()
+            val announcement = requireNotNull(resolved.public.lastNight)
+            assertTrue(announcement.wasSaved)
+            assertNull(announcement.killedPlayerId)
+            assertTrue(resolved.public.roster.all { it.alive })
+            lan.peers.forEach { assertEquals(resolved.public, it.controller.publicState.value.state.public) }
+        } finally {
+            lan.close()
+        }
+    }
 
     @Test
     fun only_host_can_commit_setup_selection_and_no_one_can_change_it_after_start(): Unit = runTest {

@@ -152,6 +152,18 @@ class MafiaProjectionLeakTest {
     )
 
     @Test
+    fun diagnostic_strings_omit_roles_allies_and_night_choices() {
+        val state = stateAt(MafiaPhase.Night(day = 1))
+        val mafia = mafiaIds.first()
+        val own = state.privatePerPlayer.getValue(mafia)
+        val projected = MafiaProjectionPolicy.toPlayer(state, mafia)
+        val strings = listOf(state, state.hostOnly, own, projected).joinToString()
+        for (secret in listOf("role=Mafia", "knownTeammates", "pendingNightChoice", "fullRoleMap", "randomSeed")) {
+            assertThat(strings.contains(secret), secret).isFalse()
+        }
+    }
+
+    @Test
     fun no_non_mafia_projection_references_any_mafia_private_data() {
         for (phase in allPhases) {
             val state = stateAt(phase)

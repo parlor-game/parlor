@@ -13,6 +13,9 @@ import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PartyProtocolHeader
 import com.parlor.networking.protocol.PeerMessage
 import com.parlor.networking.protocol.PublicPartyLobby
+import com.parlor.networking.protocol.PublicPartyMatchScore
+import com.parlor.networking.protocol.PublicPartyPlaylist
+import com.parlor.networking.protocol.PublicPartyScoredSeat
 import com.parlor.networking.protocol.PublicPartySeat
 import com.parlor.networking.protocol.RoomMessage
 import com.parlor.networking.room.LocalRoom
@@ -21,13 +24,18 @@ import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.room.RoomMember
 import com.parlor.networking.room.SendTarget
+import com.parlor.session.profile.CompletedStanding
+import com.parlor.session.profile.MatchCompletion
+import com.parlor.session.profile.MatchCompletionObserver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,6 +52,55 @@ class PartyPeerRoomBindingTest {
     private val mafia = GameProtocolRef(GameId("mafia"), 2)
     private val word = GameProtocolRef(GameId("word-impostor"), 1)
     private val matchId = SessionId("first-match")
+
+    @Test
+    fun rejoined_peer_records_scored_and_no_winner_receipts_from_the_completed_playlist() = runTest {
+        verifyCompletedPlaylistReceipts(supportsMafia = true)
+    }
+
+    @Test
+    fun unsupported_historical_game_does_not_hide_a_supported_final_match_receipt() = runTest {
+        verifyCompletedPlaylistReceipts(supportsMafia = false)
+    }
+
+    private suspend fun TestScope.verifyCompletedPlaylistReceipts(supportsMafia: Boolean) {
+        val room = PeerRoom()
+        val records = mutableListOf<MatchCompletion>()
+        val nights = mutableListOf<String>()
+        val observer = object : MatchCompletionObserver() {
+            override suspend fun record(match: MatchCompletion) { records += match }
+            override suspend fun recordPartyNight(finalMatchId: String) { nights += finalMatchId }
+        }
+        val ghamza = GameProtocolRef(GameId("ghamza"), 1)
+        val ghamzaId = SessionId("second-match")
+        val supported = if (supportsMafia) setOf(mafia, ghamza) else setOf(ghamza)
+        val peer = PartyPeerRoomBinding(room, supported, backgroundScope + observer)
+        try {
+            val scored = PublicPartyMatchScore(matchId, listOf(
+                PublicPartyScoredSeat(host, "Host", false),
+                PublicPartyScoredSeat(remote, "Peer", true),
+            ))
+            val participation = PublicPartyMatchScore(ghamzaId, scored.seats.map { it.copy(won = false) })
+            val playlist = PublicPartyPlaylist(listOf(mafia, ghamza), listOf(matchId, ghamzaId), listOf(scored, participation))
+            val rejoined = snapshot(8, game = ghamza, nextSequence = 3).let {
+                it.copy(lobby = it.lobby.copy(matchOrdinal = 2, playlist = playlist))
+            }
+            room.messages.send(rejoined)
+            room.messages.send(rejoined)
+            runCurrent()
+
+            val expectedGames = listOf(mafia, ghamza).filter { it in supported }.map(GameProtocolRef::gameId)
+            assertEquals(expectedGames, records.map(MatchCompletion::gameId))
+            assertEquals(List(expectedGames.size) { 1 }, records.map(MatchCompletion::localSeatIndex))
+            if (supportsMafia) {
+                assertEquals(listOf(CompletedStanding.Loss, CompletedStanding.Win), records.first().participants.map { it.standing })
+            }
+            assertEquals(List(2) { CompletedStanding.NoWinner }, records.last().participants.map { it.standing })
+            assertEquals(listOf(records.last().completionId), nights)
+        } finally {
+            peer.leave()
+        }
+    }
 
     @Test
     fun leaving_resolves_pending_readiness_without_waiting_for_an_acknowledgement_timeout() = runTest {

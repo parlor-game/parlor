@@ -128,9 +128,9 @@ internal class PartyPeerRoomBinding(
         val roster = public.members.filter { it.inActiveMatch }.map { it.playerId }.toSet()
         val proposedMatch = public.activeMatchId
         val progress = public.playlist
-        if (progress != null && progress != installed.value?.lobby?.playlist && progress.games.all(supportedGames::contains)) {
+        if (progress != null && progress != installed.value?.lobby?.playlist) {
             withContext(NonCancellable) {
-                scope.coroutineContext[MatchCompletionObserver]?.recordPlaylist(progress, self)
+                scope.coroutineContext[MatchCompletionObserver]?.recordPlaylist(progress, self, supportedGames)
             }
         }
         if (active.value?.matchProtocol?.sessionId != proposedMatch || self !in roster) {

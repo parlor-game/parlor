@@ -20,6 +20,7 @@ import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.HostedPartyCheckpoint
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.PartyMatchAdmission
+import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.PeerEvent
 import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.room.RoomMember
@@ -29,6 +30,9 @@ import com.parlor.networking.transport.RoomTransport
 import com.parlor.networking.transport.TransportCapability
 import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.session.multidevice.RetainedMultiplayerRuntime
+import com.parlor.session.profile.MatchCompletion
+import com.parlor.session.profile.MatchCompletionObserver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -39,9 +43,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -55,6 +61,60 @@ class PartyHostRoomBindingTest {
     private val mafia = PartyGame(GameProtocolRef(GameId("mafia"), 2), 2..4)
     private val word = PartyGame(GameProtocolRef(GameId("word-impostor"), 1), 2..4)
     private val games = setOf(mafia.protocol, word.protocol)
+
+    @Test
+    fun approval_preserves_version_and_capacity_for_every_remaining_playlist_game() = runTest {
+        val room = HostRoom()
+        val narrowGame = word.copy(playerCounts = 2..3)
+        val host = ProcessPartySession.Host(room, mafia, setOf(mafia, narrowGame), backgroundScope, roomName = null)
+        val guest = PlayerId("next-guest")
+        val extra = PlayerId("extra-guest")
+        try {
+            room.members.value = listOf(RoomMember(playerId, "Peer", true, games.toList()))
+            assertEquals(Result.Success(Unit), host.configurePlaylist(listOf(mafia, narrowGame)))
+            val wrongVersion = narrowGame.protocol.copy(gameVersion = narrowGame.protocol.gameVersion + 1)
+            room.pendingAdmissions.value = listOf(PendingAdmission(guest, "Guest", false, listOf(mafia.protocol, wrongVersion)))
+            assertEquals(Result.Failure(NetError.IncompatibleProtocol), host.approve(guest))
+            assertEquals(listOf(playerId), room.members.value.map { it.playerId })
+
+            room.pendingAdmissions.value = listOf(
+                PendingAdmission(guest, "Guest", false, games.toList()),
+                PendingAdmission(extra, "Extra", false, games.toList()),
+            )
+            assertEquals(Result.Success(Unit), host.approve(guest))
+            assertEquals(Result.Failure(NetError.RoomFull), host.approve(extra))
+            assertEquals(listOf(playerId, guest), room.members.value.map { it.playerId })
+        } finally {
+            host.leave()
+        }
+    }
+
+    @Test
+    fun cancelled_profile_write_after_lobby_return_still_releases_the_completed_runtime() = runTest {
+        val cancellation = CancellationException("Interrupted profile write")
+        val observer = object : MatchCompletionObserver() {
+            override suspend fun record(match: MatchCompletion) { throw cancellation }
+            override suspend fun recordPartyNight(finalMatchId: String) = Unit
+        }
+        val room = HostRoom()
+        val host = ProcessPartySession.Host(room, mafia, setOf(mafia, word), backgroundScope + observer, roomName = null)
+        try {
+            room.members.value = listOf(RoomMember(playerId, "Peer", true, games.toList()))
+            assertEquals(Result.Success(Unit), host.configurePlaylist(listOf(mafia, word)))
+            val id = startPlaylistMatch(host, room, sequence = 1, winners = setOf(hostId))
+            val session = requireNotNull(host.match.value)
+            val runtime = assertIs<CompletionRuntime>(session.runtime.value)
+
+            val thrown = assertFailsWith<CancellationException> { host.returnToLobby(id) }
+            assertEquals(cancellation.message, thrown.message)
+            assertTrue(runtime.closed)
+            assertNull(host.match.value)
+            assertEquals(listOf(id), host.playlist?.results?.map(PartyMatchResult::matchId))
+            assertEquals(Result.Success(Unit), host.returnToLobby(id))
+        } finally {
+            host.leave()
+        }
+    }
 
     @Test
     fun confirmed_members_ready_once_and_stay_connected_through_an_explicit_game_switch() = runTest {
@@ -313,21 +373,28 @@ class PartyHostRoomBindingTest {
     }
 
     @Test
-    fun new_host_owner_replays_each_committed_score_once_and_keeps_guest_cursor() = runTest {
+    fun host_process_loss_fences_the_in_flight_match_and_replays_the_completed_playlist_prefix() = runTest {
+        val ghamza = word.copy(protocol = GameProtocolRef(GameId("ghamza"), 1))
+        val catalog = setOf(mafia, ghamza)
         val room = HostRoom()
-        val remote = RoomMember(playerId, "Peer", connected = true, partySupportedGames = games.toList())
-        val host = ProcessPartySession.Host(room, mafia, setOf(mafia, word), backgroundScope, roomName = null)
+        val remote = RoomMember(playerId, "Peer", connected = true, partySupportedGames = catalog.map(PartyGame::protocol))
+        val host = ProcessPartySession.Host(room, mafia, catalog, backgroundScope, roomName = null)
         room.members.value = listOf(remote)
         runCurrent()
         assertEquals(Result.Success(Unit), host.prepareHosting())
-        assertEquals(Result.Success(Unit), host.configurePlaylist(listOf(mafia, word)))
+        assertEquals(Result.Success(Unit), host.configurePlaylist(listOf(mafia, ghamza)))
         val first = startPlaylistMatch(host, room, sequence = 1, winners = setOf(playerId))
         assertEquals(Result.Success(Unit), host.returnToLobby(first))
         val recorded = requireNotNull(host.playlist).results.single()
+        assertEquals(Result.Success(Unit), host.selectGame(ghamza))
+        val interrupted = startPlaylistMatch(host, room, sequence = 2)
         val checkpoint = requireNotNull(room.savedCheckpoint)
+        assertEquals(PartyLobbyPhase.Lobby, checkpoint.lobby.phase)
+        assertNull(checkpoint.lobby.activeMatchId)
         host.closeUninstalled()
 
         val reopened = HostRoom().apply {
+            selected = ghamza.protocol
             savedCheckpoint = checkpoint
             members.value = listOf(remote.copy(connected = false))
         }
@@ -342,21 +409,33 @@ class PartyHostRoomBindingTest {
         }
         val recovering = ProcessPartySessionOwner(transport, backgroundScope)
         val restored = assertIs<ProcessPartySession.Host>(
-            assertIs<Result.Success<ProcessPartySession>>(recovering.restoreHostedParty(party, setOf(mafia, word))).data,
+            assertIs<Result.Success<ProcessPartySession>>(recovering.restoreHostedParty(party, catalog)).data,
         )
         try {
             assertEquals(listOf(recorded), restored.playlist?.results)
-            assertEquals(word, restored.playlist?.nextGame)
+            assertEquals(ghamza, restored.playlist?.nextGame)
             assertEquals(Result.Success(Unit), restored.returnToLobby(first))
+            assertEquals(Result.Failure(PartyRejection.StaleMatch), restored.returnToLobby(interrupted))
             assertEquals(listOf(recorded), restored.playlist?.results)
             reopened.members.value = listOf(remote)
             runCurrent()
+            reopened.events.emit(PeerEvent.PeerReconnected(playerId, remote.displayName))
+            runCurrent()
             val snapshot = reopened.sent.filterIsInstance<HostMessage.PartySnapshot>().last()
             assertTrue(snapshot.revision > checkpoint.revision)
-            assertEquals(2L, snapshot.nextExpectedClientSequence)
-            reopened.messages.send(ready(1, snapshot.revision))
+            assertEquals(3L, snapshot.nextExpectedClientSequence)
+            reopened.messages.send(ready(2, snapshot.revision))
             runCurrent()
             assertEquals(CommandStatus.Duplicate, reopened.sent.filterIsInstance<HostMessage.PartyCommandResult>().last().status)
+            val replayed = startPlaylistMatch(restored, reopened, sequence = 3, winners = emptySet())
+            assertNotEquals(interrupted, replayed)
+            assertEquals(Result.Success(Unit), restored.returnToLobby(replayed))
+            val results = requireNotNull(restored.playlist).results
+            assertEquals(listOf(first, replayed), results.map(PartyMatchResult::matchId))
+            val receipt = requireNotNull(results.last().score)
+            assertFalse(receipt.hasWinner)
+            assertEquals(listOf(hostId, playerId), receipt.seats.map(PublicPartyScoredSeat::playerId))
+            assertNull(restored.playlist?.nextGame)
         } finally {
             recovering.leave(restored)
         }
@@ -369,6 +448,8 @@ class PartyHostRoomBindingTest {
         override var partyMatchWinners: Set<PlayerId>? = null
         var termination: SessionEndReason? = null
             private set
+        var closed = false
+            private set
 
         override suspend fun terminate(reason: SessionEndReason) {
             check(termination == null || termination == reason) { "The terminal reason changed during a retry" }
@@ -376,7 +457,9 @@ class PartyHostRoomBindingTest {
             partyMatchWinners = null
         }
 
-        override suspend fun close() = Unit
+        override suspend fun close() {
+            closed = true
+        }
     }
 
     private fun ready(sequence: Long, revision: Long) = PeerMessage.PartySetReady(
@@ -387,6 +470,7 @@ class PartyHostRoomBindingTest {
     private inner class HostRoom(private val identity: PartyId = party) : LocalRoom {
         override val info = MutableStateFlow(RoomInfo("ABCDEF", "Host", hostId, RoomInfo.Status.Hosting, partyId = identity))
         override val members = MutableStateFlow<List<RoomMember>>(emptyList())
+        override val pendingAdmissions = MutableStateFlow<List<PendingAdmission>>(emptyList())
         override val selfPlayerId = hostId
         override val isHost = true
         val messages = Channel<RoomMessage>(16)
@@ -401,6 +485,14 @@ class PartyHostRoomBindingTest {
         var reopenFailures = 0
         var savedCheckpoint: HostedPartyCheckpoint? = null
         val reopenAttempts = mutableListOf<SessionId>()
+
+        override suspend fun approveAdmission(playerId: PlayerId): Result<Unit, NetError> {
+            val pending = pendingAdmissions.value.singleOrNull { it.playerId == playerId }
+                ?: return Result.Failure(NetError.NotConnected)
+            members.value += RoomMember(playerId, pending.displayName, true, pending.partySupportedGames)
+            pendingAdmissions.value -= pending
+            return Result.Success(Unit)
+        }
         override val partyMatches: PartyMatchAdmission = object : PartyMatchAdmission {
             override val partyId = identity
             override val restoredCheckpoint: HostedPartyCheckpoint? get() = savedCheckpoint
@@ -448,7 +540,7 @@ class PartyHostRoomBindingTest {
         }
 
         override suspend fun send(target: SendTarget, message: HostMessage): Result<Unit, NetError> {
-            assertEquals(SendTarget.Direct(playerId), target)
+            assertTrue(members.value.any { SendTarget.Direct(it.playerId) == target })
             beforeSend(message)
             sent += message
             return Result.Success(Unit)

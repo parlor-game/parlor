@@ -24,7 +24,9 @@ data class MafiaState(
     val hostOnly: MafiaHostOnly,
     override val phase: MafiaPhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "MafiaState(phase=${phase.id}, playerCount=${players.size})"
+}
 
 internal val MafiaState.completedPartyMatch: Boolean
     get() = phase == MafiaPhase.PostGame && public.winner != null && public.droppedPlayers.isEmpty()
@@ -164,7 +166,9 @@ data class MafiaPrivate(
      * See PROBLEMS_PARLOR.md → mafia-ui-002.
      */
     val nightChoiceSubmitted: Boolean = false,
-)
+) {
+    override fun toString(): String = "MafiaPrivate([redacted])"
+}
 
 /**
  * Shared Mafia coordination snapshot. Replicated identically into every
@@ -196,6 +200,8 @@ data class MafiaHostOnly(
     val nightLog: List<NightResolutionRecord> = emptyList(),
     val voteLog: List<VoteRoundRecord> = emptyList(),
 ) {
+    override fun toString(): String = "MafiaHostOnly([redacted])"
+
     companion object {
         /**
          * Per-log serialized retention ceiling. A record is kept for the most
