@@ -5,6 +5,8 @@ import com.parlor.content.pack.ContentPackMetadata
 import com.parlor.core.ids.GameId
 import com.parlor.storage.settings.SettingsKeyValueBacking
 import com.parlor.storage.settings.SettingsPersistenceException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,6 +77,24 @@ class PersistentContentHistoryStoreTest {
         assertFailsWith<SettingsPersistenceException> { store.record(pack(), "second") }
         assertEquals(setOf(0), store.used(pack()))
         assertEquals(setOf(0), PersistentContentHistoryStore(backing).used(pack()))
+    }
+
+    @Test
+    fun concurrent_duplicate_records_are_rejected_and_subset_rollover_preserves_other_items() = runTest {
+        val backing = Backing()
+        val store = PersistentContentHistoryStore(backing)
+        val pack = ContentPack(
+            ContentPackMetadata("built-in", 1, GameId("test-game"), 1..1, setOf("en"), 3),
+            listOf("first", "second", "third"),
+        )
+        val results = List(3) { async { store.record(pack, "first") } }.awaitAll()
+        assertEquals(1, results.count { it })
+        val subset = setOf("second", "third")
+        assertTrue(store.record(pack, "second", subset))
+        assertFalse(store.record(pack, "second", subset))
+        assertTrue(store.record(pack, "third", subset))
+        assertTrue(store.record(pack, "third", subset))
+        assertEquals(setOf(0, 2), PersistentContentHistoryStore(backing).used(pack))
     }
 
     private fun pack(id: String = "built-in", version: Int = 1) = ContentPack(

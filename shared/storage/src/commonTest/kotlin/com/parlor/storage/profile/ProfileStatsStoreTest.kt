@@ -1,10 +1,15 @@
 package com.parlor.storage.profile
 
 import com.parlor.core.ids.GameId
+import com.parlor.core.ids.SessionId
+import com.parlor.core.result.Result
+import com.parlor.storage.snapshot.FileBackedSnapshotStore
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -157,6 +162,65 @@ class ProfileStatsStoreTest {
         assertEquals(2, store.ledger.value.statistics.matchesPlayed)
     }
 
+    @Test
+    fun cancellation_after_disk_commit_cannot_make_the_next_write_overwrite_the_receipt() = runTest {
+        val files = ProfileFiles()
+        val store = PersistentProfileStatsStore(files)
+        store.load()
+        val first = launch { store.recordMatch(record(0)) }
+        files.afterCommit = {
+            first.cancel()
+            yield()
+        }
+        first.join()
+        files.afterCommit = {}
+        assertTrue(first.isCancelled)
+        assertEquals(1, store.ledger.value.statistics.matchesPlayed)
+
+        store.recordMatch(record(1))
+        val reopened = PersistentProfileStatsStore(files)
+        reopened.recordMatch(record(0))
+        assertEquals(listOf("match:1", "match:0"), reopened.ledger.value.recentMatches.map { it.completionId })
+        assertEquals(2, reopened.ledger.value.statistics.matchesPlayed)
+    }
+
+    @Test
+    fun receipt_enrichment_requires_the_same_local_identity_but_allows_a_roster_reorder() = runTest {
+        val store = InMemoryProfileStatsStore()
+        val first = record(0)
+        val partial = first.copy(participants = listOf(first.participants.first(), MatchParticipant("Guest", MatchStanding.Unknown)))
+        store.recordMatch(partial)
+        val differentLocal = first.copy(
+            participants = listOf(MatchParticipant("Local", MatchStanding.Loss), MatchParticipant("Guest", MatchStanding.Win)),
+            localSeatIndex = 1,
+        )
+        store.recordMatch(differentLocal)
+        assertEquals(listOf(partial), store.ledger.value.recentMatches)
+
+        val duplicateGuest = first.copy(participants = first.participants + MatchParticipant("Guest", MatchStanding.Win))
+        store.recordMatch(duplicateGuest)
+        assertEquals(listOf(partial), store.ledger.value.recentMatches)
+
+        store.recordMatch(first.copy(participants = first.participants.reversed(), localSeatIndex = 1))
+        assertEquals(listOf(first), store.ledger.value.recentMatches)
+        assertEquals(1, store.ledger.value.statistics.matchesPlayed)
+    }
+
+    @Test
+    fun unfinished_snapshot_listing_ignores_the_profile_ledger_even_after_reset() = runTest {
+        val files = ProfileFiles()
+        val store = PersistentProfileStatsStore(files)
+        val snapshots = FileBackedSnapshotStore(files, Json)
+        store.recordMatch(record(0))
+        assertNotNull(files.profile)
+        assertEquals(Result.Success(emptyList<SessionId>()), snapshots.listUnfinished())
+
+        files.data["saved.snapshot.json"] = byteArrayOf(1)
+        files.data["player-profile-ledger.json.tmp"] = byteArrayOf(2)
+        assertTrue(store.reset())
+        assertEquals(Result.Success(listOf(SessionId("saved"))), snapshots.listUnfinished())
+    }
+
     private fun record(id: Int, game: String = "last-light", standing: MatchStanding = MatchStanding.Win): MatchHistoryRecord {
         val opponent = when (standing) {
             MatchStanding.Win -> MatchStanding.Loss
@@ -172,6 +236,7 @@ class ProfileStatsStoreTest {
 private class ProfileFiles : SnapshotFileSystem {
     val data = mutableMapOf<String, ByteArray>()
     var failWrites = false
+    var afterCommit: suspend () -> Unit = {}
     var profile: String?
         get() = data[PersistentProfileStatsStore.FILE_NAME]?.decodeToString()
         set(value) {
@@ -183,6 +248,7 @@ private class ProfileFiles : SnapshotFileSystem {
     override suspend fun write(name: String, bytes: ByteArray) {
         check(!failWrites)
         data[name] = bytes
+        afterCommit()
     }
     override suspend fun delete(name: String) { data.remove(name) }
     override suspend fun list(): List<String> = data.keys.toList()

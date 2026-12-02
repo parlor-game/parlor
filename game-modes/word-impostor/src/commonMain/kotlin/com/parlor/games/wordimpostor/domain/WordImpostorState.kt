@@ -73,7 +73,9 @@ data class WordImpostorPrivate(
     val vote: PlayerId? = null,
     val choices: List<String> = emptyList(),
     val guess: String? = null,
-)
+) {
+    override fun toString(): String = "WordImpostorPrivate(redacted)"
+}
 
 @Serializable
 data class WordImpostorHostOnly(
@@ -88,7 +90,9 @@ data class WordImpostorHostOnly(
     val history: List<WordImpostorAction> = emptyList(),
     val startingCycle: Set<Int> = emptySet(),
     val usedInCycle: Set<Int> = emptySet(),
-)
+) {
+    override fun toString(): String = "WordImpostorHostOnly(redacted)"
+}
 
 @Serializable
 data class WordImpostorState(
@@ -98,6 +102,8 @@ data class WordImpostorState(
     override val phase: WordImpostorPhase,
     override val players: List<Player>,
 ) : GameState {
+    override fun toString(): String = "WordImpostorState(phase=$phase, round=${public.round})"
+
     /** Every player tied for the highest score shares the completed match win. */
     fun matchWinners(): Set<PlayerId>? {
         if (phase != WordImpostorPhase.MatchResult) return null

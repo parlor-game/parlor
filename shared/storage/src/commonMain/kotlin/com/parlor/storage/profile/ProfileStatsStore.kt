@@ -4,6 +4,7 @@ import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,11 +78,13 @@ class PersistentProfileStatsStore(
         }
     }
 
-    private suspend fun persist(profile: StoredProfile): Boolean = profileIo {
-        val bytes = Json.encodeToString(profile).encodeToByteArray()
-        check(bytes.size <= MAX_PROFILE_BYTES)
-        files.write(FILE_NAME, bytes)
-        publish(profile)
+    private suspend fun persist(profile: StoredProfile): Boolean = withContext(NonCancellable) {
+        profileIo {
+            val bytes = Json.encodeToString(profile).encodeToByteArray()
+            check(bytes.size <= MAX_PROFILE_BYTES)
+            files.write(FILE_NAME, bytes)
+            publish(profile)
+        }
     }
 
     private fun publish(profile: StoredProfile) {
@@ -154,12 +157,14 @@ private data class StoredProfile(
     private fun enrichRecentStandings(record: MatchHistoryRecord): StoredProfile {
         val previous = history.find { it.completionId == record.completionId } ?: return this
         if (previous.gameId != record.gameId || previous.localStanding != record.localStanding ||
+            previous.localParticipant?.displayName != record.localParticipant?.displayName ||
             previous.participants.none { it.standing == MatchStanding.Unknown }
         ) return this
-        val labels = record.participants.map { it.displayName }
-        val previousLabels = previous.participants.map { it.displayName }
-        if (labels.toSet() != previousLabels.toSet() || labels.distinct().size != previousLabels.size) return this
         val standings = record.participants.associateBy(MatchParticipant::displayName)
+        val previousLabels = previous.participants.mapTo(mutableSetOf(), MatchParticipant::displayName)
+        if (standings.size != record.participants.size || previousLabels.size != previous.participants.size ||
+            standings.keys != previousLabels
+        ) return this
         val updated = previous.copy(participants = previous.participants.map { seat ->
             if (seat.standing == MatchStanding.Unknown) standings.getValue(seat.displayName) else seat
         })

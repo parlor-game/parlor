@@ -93,7 +93,9 @@ data class DominoPublic(
 )
 
 @Serializable
-data class DominoPrivate(val hand: List<DominoTile> = emptyList(), val requiredOpening: DominoTile? = null)
+data class DominoPrivate(val hand: List<DominoTile> = emptyList(), val requiredOpening: DominoTile? = null) {
+    override fun toString(): String = "DominoPrivate(redacted)"
+}
 
 @Serializable
 data class DominoHostOnly(
@@ -104,7 +106,9 @@ data class DominoHostOnly(
     val leader: PlayerId? = null,
     /** Bounded canonical replay proof; never a wire or UI field. */
     val history: List<DominoAction> = emptyList(),
-)
+) {
+    override fun toString(): String = "DominoHostOnly(redacted)"
+}
 
 @Serializable
 data class DominoState(
@@ -113,4 +117,6 @@ data class DominoState(
     val hostOnly: DominoHostOnly,
     override val phase: DominoPhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "DominoState(phase=$phase, round=${public.round})"
+}
