@@ -1,0 +1,95 @@
+package com.parlor.storage.content
+
+import com.parlor.content.pack.ContentPack
+import com.parlor.content.pack.ContentPackMetadata
+import com.parlor.core.ids.GameId
+import com.parlor.storage.settings.SettingsKeyValueBacking
+import com.parlor.storage.settings.SettingsPersistenceException
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PersistentContentHistoryStoreTest {
+    @Test
+    fun cycleAndExplicitResetSurviveStoreRecreation() = runTest {
+        val backing = Backing()
+        val pack = pack()
+        PersistentContentHistoryStore(backing).record(pack, "first")
+        val restored = PersistentContentHistoryStore(backing)
+        assertEquals(listOf("second"), pack.available(restored.used(pack)))
+        assertFalse(restored.record(pack, "first"))
+        restored.record(pack, "second")
+        assertEquals(setOf(0, 1), PersistentContentHistoryStore(backing).used(pack))
+        restored.record(pack, "first")
+        assertEquals(setOf(0), PersistentContentHistoryStore(backing).used(pack))
+        restored.reset(pack)
+        assertTrue(PersistentContentHistoryStore(backing).used(pack).isEmpty())
+        assertFalse(checkNotNull(backing.value).contains("first"))
+    }
+
+    @Test
+    fun oldestPackIsEvictedAndNewVersionStartsFresh() = runTest {
+        val backing = Backing()
+        val store = PersistentContentHistoryStore(backing)
+        repeat(MAX_PACK_HISTORIES + 1) { store.record(pack(id = "pack-$it"), "first") }
+        val restored = PersistentContentHistoryStore(backing)
+        assertEquals(MAX_PACK_HISTORIES, restored.history.value.size)
+        assertTrue(restored.used(pack("pack-0")).isEmpty())
+        assertEquals(setOf(0), restored.used(pack("pack-1")))
+        assertTrue(restored.used(pack("pack-1", version = 2)).isEmpty())
+    }
+
+    @Test
+    fun corruptAndOversizedPayloadsRecoverWithAnEmptyCycle() = runTest {
+        for (payload in listOf("{", "x".repeat(ContentHistoryJson.MAX_LENGTH + 1), """{"version":99,"packs":{}}""")) {
+            val backing = Backing(payload)
+            val store = PersistentContentHistoryStore(backing)
+            assertTrue(store.used(pack()).isEmpty())
+            store.record(pack(), "second")
+            assertEquals(setOf(1), PersistentContentHistoryStore(backing).used(pack()))
+        }
+    }
+
+    @Test
+    fun migratesKnownSchemaWithoutOverwritingOnReadAndDropsInvalidRows() = runTest {
+        val legacy = """{"version":1,"packs":{"test-game/built-in/1":[2],"test-game/invalid/1":[0]}}"""
+        val backing = Backing(legacy)
+        val store = PersistentContentHistoryStore(backing)
+        assertEquals(legacy, backing.value)
+        assertEquals(setOf(1), store.used(pack()))
+        assertTrue(store.used(pack("invalid")).isEmpty())
+        store.record(pack(), "first")
+        assertTrue(checkNotNull(backing.value).contains(""""version":2"""))
+        assertEquals(setOf(0, 1), PersistentContentHistoryStore(backing).used(pack()))
+    }
+
+    @Test
+    fun failedWriteLeavesThePreviousCycleAvailable() = runTest {
+        val backing = Backing()
+        val store = PersistentContentHistoryStore(backing)
+        store.record(pack(), "first")
+        backing.reject = true
+        assertFailsWith<SettingsPersistenceException> { store.record(pack(), "second") }
+        assertEquals(setOf(0), store.used(pack()))
+        assertEquals(setOf(0), PersistentContentHistoryStore(backing).used(pack()))
+    }
+
+    private fun pack(id: String = "built-in", version: Int = 1) = ContentPack(
+        ContentPackMetadata(id, version, GameId("test-game"), 1..1, setOf("en"), 2),
+        listOf("first", "second"),
+    )
+
+    private class Backing(var value: String? = null) : SettingsKeyValueBacking {
+        var reject = false
+        override fun readBoolean(key: String): Boolean? = null
+        override fun readString(key: String): String? = value
+        override suspend fun writeBoolean(key: String, value: Boolean) = error("Unexpected write")
+        override suspend fun writeString(key: String, value: String?) {
+            if (reject) throw SettingsPersistenceException("Test write failed")
+            this.value = value
+        }
+    }
+}

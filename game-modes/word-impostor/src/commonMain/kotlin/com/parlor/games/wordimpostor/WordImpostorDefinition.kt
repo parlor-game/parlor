@@ -34,6 +34,7 @@ class WordImpostorDefinition : GameDefinition<WordImpostorState, WordImpostorAct
         override val estimatedDuration = metadata.estimatedDuration
     })
     override fun createInitialState(config: SessionConfig) = rules.initial(config)
+    fun createHostState(config: SessionConfig, used: Set<Int>) = rules.initial(config, used)
     override fun reducer() = rules
     override fun projectionPolicy() = WordImpostorProjection
     override fun completedOutcome(state: WordImpostorState, localSeat: PlayerId?): CompletedOutcome? {

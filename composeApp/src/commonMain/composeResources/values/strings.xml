@@ -406,4 +406,11 @@
     <string name="share_action_description">Share the public results summary</string>
     <string name="share_copied">Summary copied to clipboard</string>
     <string name="share_unavailable">Could not share the summary</string>
+    <string name="content_packs_title">Offline content packs</string>
+    <string name="content_pack_details">%1$s · %2$d items</string>
+    <string name="content_history_progress">%1$d of %2$d used in this cycle</string>
+    <string name="content_history_exhausted">All items used. The next selection starts a new cycle.</string>
+    <string name="content_history_reset">Reset repeat history</string>
+    <string name="content_history_failed">Couldn’t save repeat history.</string>
+    <string name="content_whodunit_collection">Whodunit case collection</string>
 </resources>

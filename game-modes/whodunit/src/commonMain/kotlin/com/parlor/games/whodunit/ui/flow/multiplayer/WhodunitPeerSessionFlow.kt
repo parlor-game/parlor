@@ -657,6 +657,8 @@ fun WhodunitPartyMatch(
     onReturnToParty: () -> Unit,
     onHostStarted: suspend () -> Unit,
     modifier: Modifier = Modifier,
+    chooseCase: ((Set<String>) -> String?)? = null,
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) {
     check(session.room.matchProtocol?.gameId == WhodunitIds.GameId)
     val repository: CaseRepository = koinInject()
@@ -664,7 +666,8 @@ fun WhodunitPartyMatch(
     if (session.room.isHost) {
         val players = remember(session) { session.partyHostPlayers() }
         val case by produceState<Pair<Boolean, ValidatedCase<WhodunitCase>?>>(false to null, session) {
-            value = true to loadPartyCase(repository, validator, players.size)
+            val retained = session.runtime.value as? WhodunitHostRuntime
+            value = true to (retained?.case ?: loadPartyCase(repository, validator, players.size, chooseCase))
         }
         val (resolved, loaded) = case
         if (loaded == null) {
@@ -681,6 +684,7 @@ fun WhodunitPartyMatch(
                 modifier = modifier,
                 onPartyEnd = onEndHostMatch,
                 onStarted = onHostStarted,
+                recordCase = recordCase,
             )
         }
     } else {
@@ -692,11 +696,15 @@ private suspend fun loadPartyCase(
     repository: CaseRepository,
     validator: PayloadValidator<WhodunitCase>,
     players: Int,
+    chooseCase: ((Set<String>) -> String?)?,
 ): ValidatedCase<WhodunitCase>? {
     val summary = (repository.listCases(WhodunitIds.GameId) as? Result.Success)?.data ?: return null
     val classic = WhodunitIds.ClassicVoteModeId
-    for (choice in summary) {
-        if (classic.raw !in choice.supportedModes || players !in choice.supportedPlayerCounts.toIntRange()) continue
+    val eligible = summary.filter { classic.raw in it.supportedModes && players in it.supportedPlayerCounts.toIntRange() }
+    val caseId = chooseCase?.invoke(eligible.mapTo(mutableSetOf()) { it.caseId })
+    if (chooseCase != null && caseId == null) return null
+    for (choice in eligible) {
+        if (caseId != null && choice.caseId != caseId) continue
         val loaded = (repository.loadCase(CaseId(choice.caseId), validator) as? Result.Success)?.data ?: continue
         val supported = WhodunitRules.supportedPlayerCountsForCase(
             modeId = classic,

@@ -35,6 +35,7 @@ class GameShellCompositionTest {
                 ghamzaModule,
                 wordImpostorModule,
                 contentModule,
+                inMemoryContentHistoryModule,
             )
         }
         try {

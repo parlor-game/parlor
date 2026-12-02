@@ -8,6 +8,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:core"))
             api(project(":shared:engine"))
+            api(project(":shared:content"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }

@@ -24,7 +24,10 @@ class WordImpostorSnapshotCodec : SnapshotCodec<WordImpostorState> {
         require(WordImpostorValidation.publicState(state)) { "Invalid authority state" }
         require(state.hostOnly.history.size <= WordImpostorReducer.MAX_HISTORY)
         val reducer = WordImpostorReducer()
-        var replay = reducer.initial(state.players, state.public.settings, requireNotNull(state.hostOnly.seed), state.hostOnly.firstToken)
+        var replay = reducer.initial(
+            state.players, state.public.settings, requireNotNull(state.hostOnly.seed), state.hostOnly.firstToken,
+            used = state.hostOnly.startingCycle,
+        )
         state.hostOnly.history.forEach { action ->
             val next = reducer.apply(replay, action)
             require(next != replay) { "Invalid authority history" }

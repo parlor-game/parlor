@@ -40,6 +40,8 @@ import kotlinx.coroutines.sync.withLock
  * @param restoredState When non-null, the controller starts with this state
  * after validated snapshot recovery. When null, the controller calls
  * `definition.createInitialState(config)`.
+ * When provided, [beforeCommit] accepts or rejects a changed state inside the canonical commit lock.
+ * It must never submit another action to this controller.
  */
 class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>(
     private val definition: GameDefinition<S, A, E>,
@@ -48,6 +50,7 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     private val scope: CoroutineScope,
     restoredState: S? = null,
     private val publishCompletion: (suspend (S) -> Unit)? = null,
+    private val beforeCommit: (suspend (previous: S, next: S) -> Boolean)? = null,
 ) : SessionController<S, A, E> {
 
     private val mutex = Mutex()
@@ -120,6 +123,9 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
             val reduction = reducer.reduce(current, action, reducerContext)
             val changed = reduction.newState != current
             if (changed) {
+                if (beforeCommit?.invoke(current, reduction.newState) == false) {
+                    return Result.Failure(SubmitError.RejectedByReducer("Local content history is unavailable"))
+                }
                 publishCompletion?.invoke(reduction.newState)
                 state.value = reduction.newState
             }

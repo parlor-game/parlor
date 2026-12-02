@@ -414,4 +414,11 @@
     <string name="share_action_description">مشاركة ملخص النتائج العامة</string>
     <string name="share_copied">تم نسخ الملخص إلى الحافظة</string>
     <string name="share_unavailable">تعذرت مشاركة الملخص</string>
+    <string name="content_packs_title">حزم محتوى بلا إنترنت</string>
+    <string name="content_pack_details">%1$s · %2$d عنصرًا</string>
+    <string name="content_history_progress">استُخدم %1$d من %2$d في هذه الدورة</string>
+    <string name="content_history_exhausted">استُخدمت جميع العناصر. يبدأ الاختيار التالي دورة جديدة.</string>
+    <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
+    <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
+    <string name="content_whodunit_collection">مجموعة قضايا من القاتل</string>
 </resources>

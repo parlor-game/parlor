@@ -18,6 +18,7 @@ import com.parlor.games.whodunit.content.WhodunitCase
 import com.parlor.games.whodunit.content.contentIdentity
 import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.event.WhodunitEvent
+import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.session.WhodunitReadinessGate
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.domain.state.WhodunitState
@@ -57,6 +58,7 @@ internal class WhodunitHostRuntime(
     val seed: Long,
     val room: LocalRoom,
     val scope: CoroutineScope,
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) : RetainedMultiplayerRuntime {
     override val runtimeKind: String = WHODUNIT_HOST_RUNTIME_KIND
 
@@ -78,6 +80,10 @@ internal class WhodunitHostRuntime(
         ),
         scope = scope,
         publishCompletion = scope.matchCompletionPublisher(definition, matchId, room.selfPlayerId, room.matchProtocol != null),
+        beforeCommit = { previous, next ->
+            previous.phase !is WhodunitPhase.Setup || next.phase is WhodunitPhase.Setup ||
+                recordCase?.invoke(case.envelope.caseId) != false
+        },
     )
     private val partySession: SessionController<WhodunitState, WhodunitAction, WhodunitEvent> =
         PartyAwareSession(rawSession, playMode, WhodunitReadinessGate)

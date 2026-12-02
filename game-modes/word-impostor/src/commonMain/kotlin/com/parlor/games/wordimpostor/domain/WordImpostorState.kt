@@ -86,6 +86,8 @@ data class WordImpostorHostOnly(
     val votes: Map<PlayerId, PlayerId> = emptyMap(),
     val guesses: Map<PlayerId, String> = emptyMap(),
     val history: List<WordImpostorAction> = emptyList(),
+    val startingCycle: Set<Int> = emptySet(),
+    val usedInCycle: Set<Int> = emptySet(),
 )
 
 @Serializable

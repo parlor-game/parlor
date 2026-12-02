@@ -19,7 +19,7 @@ internal abstract class MultiplayerOnlyGameShellBinding<S : GameState, A : GameA
         get() = GameShellMultiplayerContract(definition.id, version, definition.supportedPlayerCounts)
 
     @Composable
-    final override fun PartyRules(playerCount: Int) {
+    override fun PartyRules(playerCount: Int) {
         Settings(defaultCaseId, playerCount, enabled = false, onChange = {})
     }
 

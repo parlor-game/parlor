@@ -43,9 +43,12 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
 ) : RetainedMultiplayerRuntime {
     override val runtimeKind = spec.kind("host")
     private val matchId = room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
+    private val config = SessionConfig(matchId, caseId, spec.modeId, players, seed)
     private val raw = PassAndPlaySessionController(
         definition = spec.definition,
-        config = SessionConfig(matchId, caseId, spec.modeId, players, seed),
+        config = config,
+        restoredState = spec.initialHostState(config),
+        beforeCommit = spec::recordHostDeal,
         reducerContext = DefaultReducerContext(clock, RandomSource.seeded(seed)), scope = scope,
         publishCompletion = scope.matchCompletionPublisher(spec.definition, matchId, room.selfPlayerId, room.matchProtocol != null),
     )
@@ -60,7 +63,11 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
     init {
         scope.launch {
             _startGate.value = try {
-                bridge.announceStart(caseId.raw, spec.modeId.raw).toHostStartGateState()
+                if (spec.recordHostDeal(null, raw.currentState())) {
+                    bridge.announceStart(caseId.raw, spec.modeId.raw).toHostStartGateState()
+                } else {
+                    HostStartGateState.Failed(NetError.TransportFailure("content history unavailable"))
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {

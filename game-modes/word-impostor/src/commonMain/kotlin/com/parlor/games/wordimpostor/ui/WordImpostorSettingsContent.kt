@@ -44,6 +44,7 @@ fun WordImpostorSettingsContent(
     playerCount: Int,
     enabled: Boolean,
     onChange: (CaseId) -> Unit,
+    packSelector: (@Composable () -> Unit)? = null,
 ) {
     val settings = requireNotNull(WordImpostorSettings.fromCaseId(caseId.raw))
     val colors = ParlorTheme.colors
@@ -56,25 +57,29 @@ fun WordImpostorSettingsContent(
             style = ParlorTheme.typography.headingLarge,
         )
 
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ParlorTheme.radii.card,
-            contentPadding = spacing.m,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                EyebrowLabel(text = stringResource(Res.string.wi_topic), accent = true)
-                FlowRow(
-                    modifier = Modifier.selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                    verticalArrangement = Arrangement.spacedBy(spacing.s),
-                ) {
-                    WordTopic.entries.forEach { topic ->
-                        WordOptionPill(
-                            label = stringResource(WordContentResources.title(topic)),
-                            selected = settings.topic == topic,
-                            enabled = enabled,
-                            onClick = { onChange(settings.copy(topic = topic).caseId) },
-                        )
+        if (packSelector != null) {
+            packSelector()
+        } else {
+            ParlorCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = ParlorTheme.radii.card,
+                contentPadding = spacing.m,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    EyebrowLabel(text = stringResource(Res.string.wi_topic), accent = true)
+                    FlowRow(
+                        modifier = Modifier.selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                        verticalArrangement = Arrangement.spacedBy(spacing.s),
+                    ) {
+                        WordTopic.entries.forEach { topic ->
+                            WordOptionPill(
+                                label = stringResource(WordContentResources.title(topic)),
+                                selected = settings.topic == topic,
+                                enabled = enabled,
+                                onClick = { onChange(settings.copy(topic = topic).caseId) },
+                            )
+                        }
                     }
                 }
             }
@@ -197,3 +202,5 @@ private fun WordOptionPill(
         )
     }
 }
+
+fun wordPackTitle(topic: WordTopic) = WordContentResources.title(topic)

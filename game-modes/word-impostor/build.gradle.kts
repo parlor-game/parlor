@@ -8,6 +8,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:core"))
             api(project(":shared:engine"))
+            implementation(project(":shared:content"))
             implementation(project(":shared:design-system"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
