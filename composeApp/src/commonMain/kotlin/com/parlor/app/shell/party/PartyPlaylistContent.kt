@@ -36,6 +36,7 @@ import com.parlor.app.resources.party_preset_load
 import com.parlor.app.resources.party_preset_save
 import com.parlor.app.resources.party_preset_write_failed
 import com.parlor.app.resources.party_rules_back
+import com.parlor.app.shell.results.PartySummaryShareCard
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -161,6 +162,7 @@ internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<
     }
     val scored = remember(playlist.scores) { playlist.scores.filter(PublicPartyMatchScore::hasWinner) }
     if (scored.isNotEmpty()) PartyStandings(scored, playlist.completedMatchIds.size)
+    PartySummaryShareCard(playlist)
 }
 
 @Composable

@@ -53,6 +53,7 @@ import com.parlor.games.mafia.resources.waiting_vote_cast_body
 import com.parlor.games.mafia.resources.waiting_vote_cast_headline
 import com.parlor.games.mafia.resources.waiting_vote_eyebrow
 import com.parlor.games.mafia.resources.waiting_vote_pending_headline
+import com.parlor.games.mafia.ui.completedMatchOutcome
 import com.parlor.games.mafia.ui.screens.announce.NightAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.discussion.DiscussionScreen
 import com.parlor.games.mafia.ui.screens.night.CivilianSuspectScreen
@@ -189,6 +190,7 @@ internal fun MafiaMultiDevicePhaseRouter(
             MafiaPhase.PostGame -> PostGameScreen(
                 winner = state.public.winner,
                 finalRoles = finalRoles(state),
+                summary = state.completedMatchOutcome(),
                 onExit = onBackToHome,
                 modifier = Modifier.fillMaxSize(),
                 returnToParty = returnToParty,

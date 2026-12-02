@@ -32,6 +32,7 @@ import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaPhase
@@ -385,6 +386,7 @@ private fun GhamzaResults(
     onAction: (GhamzaAction) -> Unit,
 ) {
     val result = checkNotNull(state.public.result)
+    PublicMatchSummary(state.completedMatchOutcome())
     val matchFinished = state.phase == GhamzaPhase.MatchResult
 
     GhamzaPanel(hero = true) {

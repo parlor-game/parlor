@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.results.PublicMatchOutcome
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
@@ -32,6 +34,7 @@ fun PeerWaitingForHostScreen(
     body: String,
     waitingHint: String,
     modifier: Modifier = Modifier,
+    summary: PublicMatchOutcome? = null,
 ) {
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -59,6 +62,7 @@ fun PeerWaitingForHostScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            PublicMatchSummary(summary)
             Spacer(modifier = Modifier.height(ParlorTheme.spacing.m))
             EyebrowLabel(
                 text = waitingHint,

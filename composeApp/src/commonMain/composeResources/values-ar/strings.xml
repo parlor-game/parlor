@@ -398,4 +398,20 @@
     <string name="profile_reset_failed">تعذّر مسح السجل. حاول مرة أخرى.</string>
     <string name="profile_history_full">بلغ هذا الجهاز الحد الأقصى للسجل. لا يمكن تسجيل نتائج جديدة.</string>
     <string name="profile_history_unavailable">السجل المحلي غير متاح. أعد فتح الملف الشخصي للمحاولة مجددًا أو امسح السجل للبدء من جديد.</string>
+    <string name="share_match_title">ملخص مباراة %1$s</string>
+    <string name="share_party_title">ملخص الليلة الجماعية</string>
+    <string name="share_final_round_winner">الفائز بالجولة الأخيرة، المقعد %1$d</string>
+    <string name="share_no_match_winner">لا يوجد فائز إجمالي في المباراة</string>
+    <string name="share_rounds">عدد الجولات المكتملة %1$d</string>
+    <string name="share_score">نتيجة الفوز %1$d</string>
+    <string name="share_winning_seat">الفائز، المقعد %1$d</string>
+    <string name="share_winning_seats">المقاعد الفائزة %1$s</string>
+    <string name="share_seat_separator">،</string>
+    <string name="share_party_completed">عدد المباريات المكتملة %1$d</string>
+    <string name="share_party_scored">عدد المباريات المحتسبة في الترتيب %1$d</string>
+    <string name="share_party_row">اللاعب %1$d، مرات الفوز %2$d، المشاركات المحتسبة %3$d</string>
+    <string name="share_action">مشاركة الملخص</string>
+    <string name="share_action_description">مشاركة ملخص النتائج العامة</string>
+    <string name="share_copied">تم نسخ الملخص إلى الحافظة</string>
+    <string name="share_unavailable">تعذرت مشاركة الملخص</string>
 </resources>

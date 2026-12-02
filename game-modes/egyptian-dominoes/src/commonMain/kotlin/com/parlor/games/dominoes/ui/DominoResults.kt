@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoPhase
@@ -58,6 +59,7 @@ internal fun DominoResults(
     onAction: (DominoAction) -> Unit,
 ) {
     val result = checkNotNull(state.public.result)
+    PublicMatchSummary(state.completedMatchOutcome())
     val match = state.phase == DominoPhase.MatchResult
     val showAwardArt = LocalDensity.current.fontScale < 1.5f
     val colors = ParlorTheme.colors
