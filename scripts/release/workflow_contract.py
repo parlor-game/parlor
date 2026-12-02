@@ -21,6 +21,7 @@ EXPECTED = {
     "production-promotion.yml",
     "ios-input-investigation.yml",
     "native-link-lab.yml",
+    "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
 }
 # Exact reviewed evidence-only workflow. Adding it never widens the generic
@@ -28,6 +29,7 @@ EXPECTED = {
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
 NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
+INSTALLED_APP_SUITE_SHA256 = "1f0a00b0b867ca29f665c99951d17f7b5eb1d7ce9965eb397d2ccfb4ec17c8b2"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 FREE_APPLE_RELEASE_RUNNER = "${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"
@@ -115,7 +117,11 @@ def verify_action_pins(name: str, text: str) -> None:
             fail(f"{name}:{line_number}: third-party Action is not pinned to a full commit SHA")
         android_receipt_download = (name == "production-verification.yml" and
                                     reference == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333")
-        if action not in ALLOWED_ACTIONS and not android_receipt_download:
+        installed_lab_action = (name == "installed-app-suite.yml" and reference in {
+            "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        })
+        if action not in ALLOWED_ACTIONS and not android_receipt_download and not installed_lab_action:
             fail(f"{name}:{line_number}: Action {action!r} is outside the reviewed allowlist")
 
 
@@ -131,6 +137,12 @@ def verify_common(name: str, text: str) -> None:
         fail(f"{name}: every workflow must bound job duration")
     if "permissions:" not in text or "contents: read" not in text:
         fail(f"{name}: missing least-privilege baseline permissions")
+
+
+def verify_installed_app_suite(text: str) -> None:
+    verify_common("installed-app-suite.yml", text)
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != INSTALLED_APP_SUITE_SHA256:
+        fail("Installed app suite must retain its reviewed manual, read-only hosted workflow")
 
 
 def verify_input_investigation(text: str) -> None:
@@ -2114,6 +2126,7 @@ def main() -> int:
         verify_common(name, text)
     verify_validation(files["production-verification.yml"])
     verify_input_investigation(files["ios-input-investigation.yml"])
+    verify_installed_app_suite(files["installed-app-suite.yml"])
     if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
         fail("Native link lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:

@@ -1,0 +1,236 @@
+"""Drive one exact installation or one distributed native roster."""
+
+import asyncio
+from contextlib import suppress
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import sys
+import time
+from types import SimpleNamespace
+
+from control import RemoteUI, request_parts, worker
+from lobbies import BY_ID, GAMES, open_host
+from packages import APP_IDS, UITA_SHA, check_installed, command, revision
+from plan import PRESETS, UX
+from scenarios import (
+    UNSUPPORTED_PRESETS, assert_preset, delete_preset, party_match, play, recover,
+    saved_preset_after_restart, social_hooks, standalone, visual,
+)
+from ui_driver import Device
+
+ROOT = Path(__file__).resolve().parents[3]
+FONT = {"android": {"default": "1.0", "large": "2.0"},
+        "ios": {"default": "large", "large": "accessibility-extra-large"}}
+
+
+def font_size(platform, device, size):
+    wanted = FONT[platform][size]
+    if platform == "android":
+        settings = ("adb", "-s", device, "shell", "settings")
+        command(*settings, "put", "system", "font_scale", wanted, timeout=15)
+        observed = command(*settings, "get", "system", "font_scale", timeout=15)
+        if float(observed) != float(wanted):
+            raise ValueError("Android font scale readback mismatch")
+    else:
+        settings = ("xcrun", "simctl", "ui", device, "content_size")
+        command(*settings, wanted, timeout=15)
+        observed = command(*settings, timeout=15).split()[-1]
+        if observed != wanted:
+            raise ValueError("Simulator content size readback mismatch")
+    return observed
+
+
+def await_profile(work):
+    deadline = time.monotonic() + 400
+    while time.monotonic() < deadline:
+        profiles = list(work.glob("ui-session-*/connection.json"))
+        if len(profiles) == 1:
+            profile = json.loads(profiles[0].read_text())
+            if profile.get("transport") != "local":
+                raise ValueError("Expected a loopback UI controller")
+            return profiles[0]
+        if len(profiles) > 1:
+            raise ValueError("Expected exactly one local UI session")
+        time.sleep(0.5)
+    raise TimeoutError("Local UI controller did not start")
+
+
+def prepare(device, native_device, receipt):
+    device.action("app.reset", id=device.app_id)
+    check_installed(device.platform, native_device, receipt)
+    device.action("app.launch", id=device.app_id)
+    device.ready()
+
+
+def local_suite(device, reset, evidence, report):
+    device.ready()
+    visual(device, evidence / "public", report)
+    if len(report["captures"]) != len(GAMES) * 8:
+        raise AssertionError("Incomplete public visual matrix")
+    report["social_hooks"] = social_hooks(device)
+    device.font("default")
+    for game_id in ("ghamza", "word-impostor"):
+        reset()
+        restart = saved_preset_after_restart(device, BY_ID[game_id])
+        delete_preset(device)
+        # Prove the deletion also survives process recreation.
+        device.restart()
+        open_host(device, BY_ID[game_id])
+        device.absent_until_stable("Load saved rules|Delete saved rules")
+        report["journeys"].append({"game": game_id, "restart": restart,
+                                   "checks": ["saved", "persisted_after_restart", "load_disabled_for_one_player",
+                                              "deleted_and_stayed_deleted_after_restart"]})
+
+
+def lan_counts(proof):
+    return json.loads((proof / "distributed-relay.json").read_text())["frames"]
+
+
+def lan_advanced(before, after, peers):
+    paths = [path for seat in range(2, peers + 1)
+             for path in (f"1->{seat}:p2pkit_mdns_response", f"1->{seat}:tcp", f"{seat}->1:tcp")]
+    return all(after.get(path, 0) > before.get(path, 0) for path in paths)
+
+
+def verify_lan(proof, baseline, peers):
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if lan_advanced(baseline, lan_counts(proof), peers):
+            return
+        time.sleep(0.5)
+    raise AssertionError("Missing native host advertising or bidirectional app TCP evidence")
+
+
+def host_suite(suite, host, guests, reset, proof, report):
+    remote_devices = [Device(ui, platform, APP_IDS[platform], f"TestSeat{seat}", None)
+                      for seat, (ui, platform) in enumerate(guests, 2)]
+    devices = [host, *remote_devices]
+    for ui, platform in guests:
+        ui.call("app.status", {"id": APP_IDS[platform]}, wait=240)
+    for game_id in json.loads(os.environ["LAB_GAMES"]):
+        game = BY_ID[game_id]
+        seats = devices[:game.seats]
+        journey = {"game": game_id, "checks": []}
+        report["journeys"].append(journey)
+
+        def reset_roster():
+            reset()
+            for peer in seats[1:]:
+                peer.ui.call("prepare")
+
+        reset_roster()
+        baseline = lan_counts(proof)
+        standalone(seats, game, journey, preset=suite == PRESETS)
+        verify_lan(proof, baseline, len(seats))
+        if suite == PRESETS:
+            assert_preset(seats, game, ROOT)
+            journey["checks"].append("loaded-rule-observed-on-all-seats-after-start")
+        else:
+            recover(seats, game, party=False)
+            journey["checks"].append("peer-process-recovered-in-match")
+            play(seats, game, ROOT)
+            journey["checks"].append("standalone-public-outcome")
+            reset_roster()
+            baseline = lan_counts(proof)
+            party_match(seats, game, ROOT, journey)
+            verify_lan(proof, baseline, len(seats))
+        journey["checks"].append("native-discovery-and-directed-tcp")
+
+
+def guest_suite(work, device, reset):
+    root = work / "parlor-distributed"
+    hub = root / "identities/1"
+    args = SimpleNamespace(cert=root / "public/cert.pem", key=root / "key.pem", trust=hub / "relay-cert.pem")
+    origin = (hub / "origin").read_text().strip()
+
+    def dispatch(name, params):
+        request_parts({"operation": name, "args": params})
+        if name == "prepare":
+            reset()
+        elif name == "finish":
+            return True
+        else:
+            if name.startswith("app.") and params.get("id") != device.app_id:
+                raise ValueError("Wrong target application")
+            return device.ui.action(name, params)
+        return True
+
+    return asyncio.run(worker(args, origin, dispatch))
+
+
+def initialize(work):
+    token = secrets.token_hex(32)
+    (work / "parlor-session.token").write_text(token + "\n")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+        print("digest=" + hashlib.sha256(token.encode()).hexdigest(), file=output)
+        print("device=" + (work / "parlor-devices").read_text().strip(), file=output)
+        if os.environ["TARGET"] == "ios":
+            print("axe=" + (work / "parlor-axe-path").read_text().strip(), file=output)
+    artifact = work / ("parlor-package/app.apk" if os.environ["TARGET"] == "android" else
+                       "parlor-extracted/Parlor.app")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+        print("installs=" + json.dumps({APP_IDS[os.environ["TARGET"]]: str(artifact)}), file=output)
+
+
+def observe(work):
+    from ui_sdk import LiveUI
+
+    suite, platform = os.environ["SUITE"], os.environ["TARGET"]
+    number = int(os.environ["LAB_SEAT"])
+    native_device = (work / "parlor-devices").read_text().strip()
+    proof = work / "parlor-proof"
+    report = {"status": "failed", "suite": suite, "platform": platform, "seat": number,
+              "controller_sha": UITA_SHA, "source": revision(), "journeys": [], "captures": []}
+    if suite == PRESETS:
+        report["games_without_preset_controls"] = list(UNSUPPORTED_PRESETS)
+    layout = json.loads(os.environ["LAB_LAYOUT"])
+    guests = [(RemoteUI(work / "parlor-distributed/control.sock", seat), guest)
+              for seat, guest in enumerate(layout[1:], 2)] if number == 1 else []
+    ui = None
+    try:
+        if command("git", "-C", os.environ["LAN_UI_DIR"], "rev-parse", "HEAD") != UITA_SHA:
+            raise ValueError("Unexpected UI Test Actions revision")
+        receipt = json.loads((proof / "installed.json").read_text())
+        ui = LiveUI.open(await_profile(work), work / "parlor-session.token", timeout=38)
+        if ui.identify()["target"] != platform:
+            raise ValueError("Unexpected controller target")
+        device = Device(ui, platform, APP_IDS[platform], f"TestSeat{number}",
+                        lambda size: font_size(platform, native_device, size))
+
+        def reset():
+            prepare(device, native_device, receipt)
+
+        if suite == UX:
+            local_suite(device, reset, proof, report)
+        elif number == 1:
+            host_suite(suite, device, guests, reset, proof, report)
+        elif not guest_suite(work, device, reset):
+            raise AssertionError("The coordinated roster failed")
+        report["status"] = "passed"
+    except Exception as error:
+        report["failure_type"] = type(error).__name__
+        print(f"Seat {number} failed: {type(error).__name__}", file=sys.stderr)
+    finally:
+        for remote, _ in guests:
+            try:
+                remote.call("finish", {"passed": report["status"] == "passed"})
+            except Exception:
+                report["status"] = "failed"
+                report["failure_type"] = "GuestFinalization"
+        (proof / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+        if ui is not None:
+            with suppress(Exception):
+                ui.close_session()
+    return 0 if report["status"] == "passed" else 1
+
+
+if __name__ == "__main__":
+    root = Path(os.environ["RUNNER_TEMP"])
+    os.umask(0o077)
+    if sys.argv[1:] == ["initialize"]:
+        initialize(root)
+    else:
+        sys.exit(observe(root))

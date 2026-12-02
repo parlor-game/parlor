@@ -1307,6 +1307,25 @@ class WorkflowContractTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             workflow_contract.verify_action_pins("bad.yml", "steps:\n  - uses: actions/checkout@v4\n")
 
+    def test_installed_app_workflow_rejects_changes_to_custody_or_runner(self) -> None:
+        name = "installed-app-suite.yml"
+        text = (workflow_contract.WORKFLOWS / name).read_text()
+        workflow_contract.verify_installed_app_suite(text)
+        for original, replacement in (
+            ("workflow_dispatch:", "push:"),
+            ("ubuntu-24.04", "self-hosted"),
+            ("actions: read", "actions: write"),
+            ("transport: local", "transport: cloudflare-quick"),
+        ):
+            with self.subTest(replacement=replacement), self.assertRaises(RuntimeError):
+                workflow_contract.verify_installed_app_suite(text.replace(original, replacement, 1))
+
+    def test_installed_app_extra_action_pins_are_scoped_to_the_lab(self) -> None:
+        uses = "- uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+        workflow_contract.verify_action_pins("installed-app-suite.yml", uses)
+        with self.assertRaisesRegex(RuntimeError, "outside the reviewed allowlist"):
+            workflow_contract.verify_action_pins("production-promotion.yml", uses)
+
     def test_unreviewed_workflow_file_is_rejected(self) -> None:
         with TemporaryDirectory() as directory:
             workflows = Path(directory)

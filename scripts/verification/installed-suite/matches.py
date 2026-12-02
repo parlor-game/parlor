@@ -1,0 +1,243 @@
+"""Game-specific moves driven only from each installed seat's accessible UI."""
+
+import re
+import time
+from xml.etree import ElementTree
+
+from lobbies import assert_covered, public_result
+from ui_driver import matching
+
+GHAMZA_ROLE = r"You are the Winker|You are a guest"
+WORD_ROLE = r"Your secret word|You are the Impostor"
+LAST_LIGHT_CARD = r"(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\."
+WHODUNIT_VERDICT = (r"The room has chosen correctly\.|An innocent has been condemned\.|"
+                    r"Indecision\. The killer escapes\.|The killer has survived to the final two\.")
+DOMINO_TILE = r"Tile \d+ [–-] \d+"
+MAFIA_VERDICT = r"Mafia wins|Town wins"
+
+
+def drive(devices, terminal, move, budget=180):
+    # A fresh UI observation gates every move. Never retry a rejected action.
+    count = 0
+    idle = time.monotonic() + 45
+    while count < budget and time.monotonic() < idle:
+        if devices[0].find(terminal):
+            return
+        if move():
+            count += 1
+            idle = time.monotonic() + 45
+        else:
+            time.sleep(0.3)
+    raise AssertionError("Game did not reach its expected terminal UI")
+
+
+def pick(device, candidates):
+    pattern = "|".join(re.escape(name) for name in candidates)
+    device.press(pattern, scroll=5)
+
+
+def ghamza(devices, lives=1):
+    host = devices[0]
+    for _ in range(5):
+        assert_covered(devices)
+        winker = None
+        guests = []
+        for device in devices:
+            device.press("Reveal my role", scroll=3)
+            if device.find("You are the Winker"):
+                if winker:
+                    raise AssertionError("Two seats observed the Winker role")
+                winker = device
+            else:
+                device.wait("You are a guest", scroll=2)
+                guests.append(device)
+            device.press("I know my role · cover it", scroll=3)
+            device.assert_absent(GHAMZA_ROLE)
+        if winker is None or len(guests) != len(devices) - 1:
+            raise AssertionError("Invalid observed Ghamza role partition")
+        for guest in guests[:-1]:
+            for _ in range(lives):
+                guest.press("I was winked at", scroll=3, timeout=10)
+                guest.press("Yes · record the wink", scroll=2)
+                if guest.find(r"One last look|.+ is making the final guess\."):
+                    break
+        finalist = guests[-1]
+        finalist.wait(r"Who is the Winker\? Choose carefully\.", scroll=3)
+        pick(finalist, [winker.name])
+        finalist.press("Lock my guess", scroll=2)
+        public_result(devices, "The secret is out", r".+ wins this round")
+        if host.find("All rounds complete"):
+            return
+        host.press("New round · new secret", scroll=5)
+    raise AssertionError("Ghamza did not complete all configured rounds")
+
+
+def word_bank(root, topic=None):
+    path = root / "game-modes/word-impostor/src/commonMain/composeResources/values/strings.xml"
+    prefix = f"wi_word_{topic}_" if topic else "wi_word_"
+    return {item.text for item in ElementTree.parse(path).getroot()
+            if item.attrib.get("name", "").startswith(prefix) and item.text}
+
+
+def word(devices, words):
+    host = devices[0]
+    for _ in range(5):
+        assert_covered(devices)
+        impostor = None
+        pick_secret = "|".join(re.escape(value) for value in sorted(words))
+        for device in devices:
+            device.press("Reveal my secret", scroll=3)
+            device.wait(WORD_ROLE, scroll=3)
+            if device.find("You are the Impostor"):
+                if impostor:
+                    raise AssertionError("Expected one Word Impostor seat")
+                impostor = device
+                device.assert_absent(pick_secret)
+            else:
+                device.wait(pick_secret, scroll=2)
+            device.press("I remember · hide it", scroll=4)
+            device.assert_absent(f"{WORD_ROLE}|{pick_secret}")
+        if impostor is None:
+            raise AssertionError("Word Impostor never exposed a role to its owner")
+        for _ in devices:
+            pair = host.wait(r".+ asks .+", scroll=3)
+            asker = next(device for device in devices if matching([pair], rf"{device.name} asks .+"))
+            asker.press("Question answered · next", scroll=3)
+            deadline = time.monotonic() + 15
+            while host.find(rf"{asker.name} asks .+"):
+                if time.monotonic() >= deadline:
+                    raise AssertionError("Word Impostor question did not advance")
+                time.sleep(0.2)
+        host.press(r"Ready\? Start voting", scroll=3)
+        for device in devices:
+            pick(device, [item.name for item in devices if item is not device])
+            device.press("Lock my vote", scroll=2)
+        for device in devices:
+            if device is not impostor:
+                device.wait("Impostors are guessing privately. Keep the word secret.", scroll=4)
+        pick(impostor, words)
+        impostor.press("Lock my guess", scroll=2)
+        public_result(devices, "Behind the words", r".+ · Points: \d+ \(\+\d+\)")
+        if host.find("Play again · reset scores|Party champions: .+|Back to party"):
+            return
+        host.press("Next round · new word", scroll=6)
+    raise AssertionError("Word Impostor did not complete all configured rounds")
+
+
+def dominoes(devices):
+    host = devices[0]
+
+    def move():
+        if host.maybe("Deal next hand"):
+            return True
+        for device in devices:
+            if not device.find("Your move"):
+                continue
+            if device.maybe("Draw one tile|Pass turn"):
+                return True
+            device.maybe("Show my tiles")
+            if not device.find("Hide tiles"):
+                continue
+            for other in devices:
+                if other is not device and other.find(r"Your tiles are covered\."):
+                    other.assert_absent("Playable tile|Does not fit this turn|Selected tile")
+            playable = device.find(DOMINO_TILE, enabled=True)
+            if playable:
+                device.click_node(playable)
+                device.press(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+                device.maybe("Hide tiles")
+                return True
+            # The playable tile can be beyond the initial horizontal rack viewport.
+            device.scroll("right")
+        return False
+
+    drive(devices, "Table champions", move, budget=2400)
+    public_result(devices, "Table champions", r".+ · (?:Tiles: \d+ · Points|Shared points): \d+")
+
+
+def last_light(devices):
+    host = devices[0]
+
+    def move():
+        if host.maybe("Next round"):
+            return True
+        for device in devices:
+            if not device.find(r"Your turn|One hand left\."):
+                continue
+            if device.maybe(r"Challenge .+"):
+                return True
+            device.maybe("Show hand")
+            if not device.find("Hide hand"):
+                continue
+            for other in devices:
+                if other is not device:
+                    other.assert_absent(LAST_LIGHT_CARD)
+            if device.maybe(LAST_LIGHT_CARD):
+                device.press(r"Play 1 card", scroll=4)
+                device.maybe("Hide hand")
+                return True
+        return False
+
+    drive(devices, "LAST LIGHT STANDING", move)
+    public_result(devices, "LAST LIGHT STANDING", r".+ wins\.")
+
+
+def mafia(devices):
+    host = devices[0]
+    players = [device.name for device in devices]
+
+    def move():
+        if host.maybe("Open vote|Continue|Acknowledge (?:verdict|night announcement)"):
+            return True
+        for device in devices:
+            if device.maybe(r"Reveal(?: private screen for .+)?"):
+                for other in devices:
+                    if other is not device:
+                        other.assert_absent(r"Your job|Your teammates")
+                return True
+            if device.maybe(r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result|verdict|night announcement)|"
+                            r"Skip(?: \(.*\))?"):
+                return True
+            choices = [player for player in players if player != device.name]
+            if device.find("Choose your target|Cast your vote"):
+                candidate = device.find("|".join(choices), enabled=True)
+                if candidate:
+                    device.click_node(candidate)
+                    device.press(r"Submit vote|Cast vote", scroll=4)
+                    return True
+        return False
+
+    drive(devices, MAFIA_VERDICT, move)
+    public_result(devices, MAFIA_VERDICT, MAFIA_VERDICT)
+
+
+def whodunit(devices):
+    host = devices[0]
+    players = "|".join(device.name for device in devices)
+
+    def move():
+        if host.maybe("Continue|Reveal the Clue|Begin Discussion|Move On|Begin the Revote"):
+            return True
+        for device in devices:
+            if device.maybe(rf"Pass to {device.name}\."):
+                return True
+            seal = device.find(r"Press and hold the wax seal to reveal your dossier\.", enabled=True)
+            if seal:
+                for other in devices:
+                    if other is not device:
+                        other.assert_absent(r"YOUR SECRET\.|YOUR MOTIVE\.|YOUR ALIBI\.")
+                node = next(node for node in matching(device.tree("full")["nodes"],
+                                                      r"Press and hold the wax seal to reveal your dossier\.")
+                            if node.get("bounds"))
+                bounds = node["bounds"]
+                device.action("pointer.long_press", x=int(bounds["x"] + bounds["width"] / 2),
+                              y=int(bounds["y"] + bounds["height"] / 2), duration_ms=1700)
+                device.press(r"I['’]m Done|Hide the dossier and pass the phone\.", scroll=6)
+                return True
+            if device.find(r".+, cast your vote\."):
+                device.press(players, scroll=5)
+                return True
+        return False
+
+    drive(devices, WHODUNIT_VERDICT, move)
+    public_result(devices, WHODUNIT_VERDICT, WHODUNIT_VERDICT)

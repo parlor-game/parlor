@@ -1,0 +1,186 @@
+"""Parlor's public catalog, invitation, admission and lobby surfaces."""
+
+from dataclasses import dataclass
+import re
+import subprocess
+import time
+
+from ui_driver import labels, matching
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+ROOM_CODE = f"[{ALPHABET}]{{6}}"
+PENDING = r"Waiting for approval(?: from .+)?|Your request was sent to the host\."
+WAIT_START = r"Waiting for the host to start.*|The host is configuring the game|You'll get your role as soon as the host taps Start\."
+REJOIN = r"Rejoin multiplayer game|Rejoin the previous multiplayer game\."
+PRIVATE = (
+    r"You are the Winker|You are a guest|Your secret word|You are the Impostor|"
+    r"Playable tile|Does not fit this turn|Selected tile|(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\.|"
+    r"Your job|Your teammates|Your dossier"
+)
+
+
+@dataclass(frozen=True)
+class Game:
+    id: str
+    title: str
+    arabic: str
+    seats: int
+    version: int
+
+
+GAMES = (
+    Game("whodunit", "Whodunit", "من القاتل", 6, 6),
+    Game("mafia", "Mafia", "حرامية وظباط", 5, 2),
+    Game("last-light", "Last Light", "الضوء الأخير", 3, 1),
+    Game("word-impostor", "Word Impostor", "الإمبوستر", 3, 2),
+    Game("ghamza", "Ghamza", "غمزة", 3, 2),
+    Game("egyptian-dominoes", "Egyptian Dominoes", "الدومنة المصرية", 4, 2),
+)
+BY_ID = {game.id: game for game in GAMES}
+
+
+def catalog(device, game, language="en"):
+    title = re.escape(game.title if language == "en" else game.arabic)
+    device.press(rf"{title}|(?:Open|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?", scroll=9)
+    device.wait("GAME SETUP" if language == "en" else "إعداد اللعبة")
+
+
+def permission_and_name(device, is_host):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        if device.find("Your name", enabled=True):
+            break
+        if not device.maybe(r"Continue|Allow|Allow while using the app|OK"):
+            time.sleep(0.2)
+    device.field("Your name", device.name, clear=True)
+    device.press("Continue to Table" if is_host else "Continue to Code", scroll=3)
+
+
+def opened(game):
+    if game.id == "whodunit":
+        return r"Start Game \(\d+ players\)|Need at least \d+ players"
+    if game.id in {"mafia", "last-light"}:
+        return r"Start \(need at least \d+ players\)|Start with \d+ players"
+    return r"Start with 1 player"
+
+
+def open_host(device, game):
+    catalog(device, game)
+    device.press(r"Host a room|Open a room and show a code your friends can join\.", scroll=4)
+    permission_and_name(device, True)
+    if game.id == "whodunit":
+        device.press(r"Continue with this story|Continue with .+\.", scroll=5)
+        device.press(r"Classic Vote|Choose Classic Vote mode.*", scroll=3)
+    device.wait(opened(game), scroll=5, timeout=50)
+
+
+def code_on(host):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        nodes = host.tree()["nodes"]
+        codes = {label for node in nodes for label in labels(node) if re.fullmatch(ROOM_CODE, label)}
+        if len(codes) == 1:
+            return codes.pop()
+        time.sleep(0.3)
+    raise AssertionError("Host room code did not become uniquely accessible")
+
+
+def verify_link(raw, code, game=None):
+    def valid(value, pattern):
+        return re.fullmatch(pattern, value or "") is not None
+
+    prefix = "parlor://join?"
+    if not raw.startswith(prefix) or len(raw) > 256:
+        raise AssertionError("QR is not a Parlor invitation")
+    pairs = [part.split("=") for part in raw[len(prefix):].split("&")]
+    if any(len(pair) != 2 for pair in pairs):
+        raise AssertionError("Malformed invitation parameters")
+    fields = dict(pairs)
+    common = {"v", "p", "c", "r", "t", "f"}
+    expected = {"g", "gv"} if game else {"party"}
+    if len(fields) != len(pairs) or fields.keys() != common | expected:
+        raise AssertionError("QR contained missing, extra or duplicate parameters")
+    if (fields["c"] != code or not valid(code, ROOM_CODE)
+            or not valid(fields["r"], "[0-9a-f]{32}")
+            or not valid(fields["t"], f"[{ALPHABET}]{{4}}")
+            or not valid(fields["f"], "p2f1-[a-z2-7]{51}[aq]")):
+        raise AssertionError("QR room binding did not match the visible invitation")
+    if game:
+        if [fields[k] for k in ("v", "p", "g", "gv")] != ["1", "4.3", game.id, str(game.version)]:
+            raise AssertionError("Standalone game or invitation version mismatch")
+    elif [fields["v"], fields["p"]] != ["2", "5.2"] or not valid(fields["party"], "[0-9a-f]{32}"):
+        raise AssertionError("Party invitation version or identifier mismatch")
+
+
+def invitation(host, code, game=None):
+    host.press("Invite players", scroll=5)
+    host.wait("Room QR code", scroll=2)
+    png = host.ui.screenshot(wait_stable_ms=200)["png"]
+    decoded = subprocess.run(["zbarimg", "--quiet", "--raw", "-"], input=png, capture_output=True, timeout=12)
+    if decoded.returncode != 0 or len(decoded.stdout.splitlines()) != 1:
+        raise AssertionError("Could not decode exactly one rendered invitation QR")
+    verify_link(decoded.stdout.decode().strip(), code, game)
+    host.press("Close" if game else "Back to party|Back", scroll=3)
+
+
+def start_button(game, seats):
+    if game.id == "whodunit":
+        return rf"Start Game \({seats} players\)"
+    return f"Start with {seats} players"
+
+
+def admitted(host, peer, *, party=False):
+    peer.wait(PENDING, timeout=40)
+    requested = peer.name if party else rf"{peer.name} wants to join|Approve {peer.name}(?: to join this room\.)?"
+    host.wait(requested, scroll=6)
+    host.press(rf"Approve {peer.name}(?: to join this room\.)?|Approve", scroll=5)
+    if party:
+        peer.wait(r"Ready|Not ready", scroll=3)
+    else:
+        peer.wait(WAIT_START, scroll=3)
+
+
+def join(host, peer, game, code):
+    catalog(peer, game)
+    peer.press(r"Join a room|Join with a code|Enter the host's room code to join their table\.", scroll=4)
+    permission_and_name(peer, False)
+    peer.field("Room code", code)
+    peer.press("Find the room", scroll=3)
+    admitted(host, peer)
+
+
+def join_party(host, peer, code):
+    peer.press("Party room", scroll=7)
+    peer.field("Your player name", peer.name, clear=True)
+    peer.field("Room code", code)
+    peer.press("Request to join", scroll=4)
+    admitted(host, peer, party=True)
+    peer.press("Ready", scroll=3)
+
+
+def assert_covered(devices):
+    for device in devices:
+        device.assert_absent(PRIVATE)
+
+
+def disabled(device, pattern):
+    node = device.wait(pattern, scroll=5)
+    if node.get("enabled") is not False and "disabled" not in node.get("states", []):
+        raise AssertionError("Incompatible preset was not visibly disabled")
+
+
+def public_result(devices, marker, score):
+    results = []
+    for device in devices:
+        device.wait(marker, scroll=4)
+        collected = set()
+        # Read sticky and scrollable summaries from each independently
+        # installed player projection. Raw observations stay in memory.
+        for _ in range(5):
+            collected.update(label for node in matching(device.tree()["nodes"], score)
+                             for label in labels(node) if re.fullmatch(score, label, re.I))
+            device.scroll("down")
+        results.append(collected)
+    if not results[0] or any(result != results[0] for result in results[1:]):
+        raise AssertionError("Terminal public outcomes differ between seats")
+    return results[0]
