@@ -257,6 +257,8 @@ class VisualEvidenceTest(unittest.TestCase):
                 finish_story.assert_called_once_with(device, language)
                 self.assertEqual("ملخص مباراة من القاتل" if language == "ar" else "Whodunit match highlights",
                                  capture.call_args.args[1])
+                self.assertIn("العب كضيف" if language == "ar" else "Play as a guest",
+                              capture.call_args_list[2].args[1])
                 for index in (10, 11):
                     self.assertEqual({"code": "ABCDEF"}, capture.call_args_list[index].kwargs)
 

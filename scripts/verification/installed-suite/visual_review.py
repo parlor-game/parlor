@@ -102,7 +102,8 @@ def capture_variant(device, language, theme, capture):
     device.wait(party, scroll=4)
     capture("home-catalog", party)
     device.press(localized(r"Profile|Open profile\.", r"الملف الشخصي|افتح الملف الشخصي\."))
-    capture("profile", localized(r"Your name is saved on this device\.", r"يُحفظ اسمك على هذا الجهاز\."))
+    capture("profile", localized(r"Play as a guest or save a name for nearby rooms\.",
+                                 r"العب كضيف أو احفظ اسمًا للغرف القريبة\."))
     device.press(GAMES_TAB)
 
     for game in GAMES:
@@ -111,10 +112,9 @@ def capture_variant(device, language, theme, capture):
         capture(f"{game.id}-setup", PUBLIC_HEADING[language])
         device.press(BACK, scroll=5)
 
-    ghamza = BY_ID["ghamza"]
     name = localized("Your name", "اسمك")
     rationale = localized(NETWORK_CONTINUE, r"متابعة|تابع وأعد تنفيذ عملية الشبكة المحلية الفعلية\.")
-    catalog(device, ghamza, language)
+    catalog(device, BY_ID["word-impostor"], language)
     device.press(localized(r"Join a room|Join with a code|Enter the host's room code to join their table\.",
                            r"انضم إلى غرفة|انضم برمز|أدخل رمز المضيف للدخول إلى طاولته\."), scroll=5)
     advance = localized(r"Continue to Code|Save your name and continue to enter a room code\.",
@@ -127,7 +127,7 @@ def capture_variant(device, language, theme, capture):
     capture("join-lobby", join_title)
     device.press(rf"{BACK}|Cancel|إلغاء", scroll=4)
 
-    catalog(device, ghamza, language)
+    catalog(device, BY_ID["ghamza"], language)
     device.press(localized(r"Host a room|Open a room and show a code your friends can join\.",
                            r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."), scroll=5)
     advance = localized(r"Continue to Table|Save your name and continue to set up your table\.",
