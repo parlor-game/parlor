@@ -1,8 +1,9 @@
 {
-  "pairing": "mixed",
   "candidate": "eddc1b1f773be8499e05464e08e2b51937f3957a",
+  "pairing": "mixed",
   "token_digests": [],
   "observe_reconnect": true,
   "visible_ios_window": true,
-  "require_native_ios": false
+  "require_native_ios": false,
+  "reuse_candidate": true
 }
