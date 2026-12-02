@@ -153,7 +153,7 @@ jobs:
           PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          packages=("platforms;android-36" "build-tools;36.0.0")
+          packages=("platforms;android-36" "build-tools;36.0.0" "emulator")
           case "$PARLOR_ANDROID_LANE" in
             common-and-package) image_apis=() ;;
             managed-release) image_apis=(35) ;;
@@ -170,7 +170,7 @@ jobs:
             sudo chmod 0666 /dev/kvm
             test -r /dev/kvm
             test -w /dev/kvm
-            packages+=("platform-tools" "emulator")
+            packages+=("platform-tools")
           fi
 
           image_revisions=()

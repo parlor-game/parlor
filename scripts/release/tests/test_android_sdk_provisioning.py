@@ -74,9 +74,9 @@ class AndroidSdkProvisioningTest(unittest.TestCase):
                 result, calls = self.setup_run(lane, scope=scope)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue(calls[0].startswith("--sdk_root="))
-                expected = ["platforms;android-36", "build-tools;36.0.0"]
+                expected = ["platforms;android-36", "build-tools;36.0.0", "emulator"]
                 if apis:
-                    expected.extend(["platform-tools", "emulator"])
+                    expected.append("platform-tools")
                     expected.extend(f"system-images;android-{api};google_apis;x86_64" for api in apis)
                 self.assertEqual(calls[1:], expected)
 

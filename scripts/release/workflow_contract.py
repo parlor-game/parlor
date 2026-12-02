@@ -196,7 +196,7 @@ def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android"
           PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          packages=("platforms;android-36" "build-tools;36.0.0")
+          packages=("platforms;android-36" "build-tools;36.0.0" "emulator")
           case "$PARLOR_ANDROID_LANE" in
             common-and-package) image_apis=() ;;
             managed-release) image_apis=(35) ;;
@@ -213,7 +213,7 @@ def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android"
             sudo chmod 0666 /dev/kvm
             test -r /dev/kvm
             test -w /dev/kvm
-            packages+=("platform-tools" "emulator")
+            packages+=("platform-tools")
           fi
 
           image_revisions=()
