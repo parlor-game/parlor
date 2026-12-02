@@ -1,0 +1,199 @@
+"""Capture the public visual matrix from the exact installed debug packages."""
+
+import hashlib
+from itertools import product
+import re
+import struct
+
+from lobbies import BY_ID, GAMES, NETWORK_CONTINUE, ROOM_CODE, catalog, wait_network
+from scenarios import GAMES_TAB, PUBLIC_HEADING, public_nodes, set_visual
+from social import PLAYERS, finish_story, observed_nodes, start_story
+from ui_driver import labels, matching
+from viewports import write_json
+
+VARIANTS = tuple(product(("en", "ar"), ("light", "dark"), ("default", "large")))
+SCREEN_NAMES = ("settings", "home-catalog", "profile", *(f"{game.id}-setup" for game in GAMES),
+                "join-lobby", "host-lobby", "party-night", "results-share-card")
+BACK = r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\."
+PARTY = ("Party room", "غرفة جماعية")
+INVITATION = re.compile(rf"\b{ROOM_CODE}\b|parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة")
+RESULT_PRIVATE = re.compile(r"\b(?:dossier|alibi|motive|credential|secret)\b|ملفك الشخصي|الدوافع|الحجج", re.I)
+
+
+def png_dimensions(png):
+    if len(png) < 33 or png[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR":
+        raise AssertionError("Expected a native PNG with a valid IHDR")
+    return list(struct.unpack_from(">II", png, 16))
+
+
+def visible_nodes(device):
+    return observed_nodes(device, visible_only=True, include_hidden=False)
+
+
+def has_invitation(nodes, code=None):
+    return any(INVITATION.search(value) or (code and code in value)
+               for node in nodes for value in labels(node))
+
+
+def validate_screen(nodes, marker, *, code=None, results=False):
+    if not matching(nodes, marker):
+        raise AssertionError("Expected the requested localized screen to be visible")
+    if has_invitation(nodes, code):
+        raise AssertionError("Invitation may be visible in the screenshot")
+    if results and any(RESULT_PRIVATE.search(value) or any(name in value for name in PLAYERS)
+                       for node in nodes for value in labels(node)):
+        raise AssertionError("Private story material may be visible in the result screenshot")
+
+
+def lobby_view(device, marker):
+    # First observe the real code in the lobby. Then scroll the invitation
+    # completely offscreen before exporting any image of that lobby.
+    code = None
+    for _ in range(8):
+        codes = {value for node in visible_nodes(device) for value in labels(node)
+                 if re.fullmatch(ROOM_CODE, value)}
+        if len(codes) == 1:
+            code = codes.pop()
+            break
+        device.scroll("down")
+    if code is None:
+        raise AssertionError("Expected one visible invitation code in the hosted lobby")
+    for _ in range(10):
+        nodes = visible_nodes(device)
+        if matching(nodes, marker) and not has_invitation(nodes, code):
+            return code
+        device.scroll("down")
+    raise AssertionError("A public lobby viewport could not be isolated from the invitation")
+
+
+def capture_screen(device, destination, marker, pixels, **guard):
+    validate_screen(visible_nodes(device), marker, **guard)
+    capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+    if not capture.get("stable") or not capture.get("snapshot_id"):
+        raise AssertionError("Screenshot did not stabilize with native accessibility")
+    validate_screen(visible_nodes(device), marker, **guard)
+    png = capture["png"]
+    if png_dimensions(png) != pixels:
+        raise AssertionError("Native screenshot dimensions differ from the selected viewport")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(".tmp")
+    temporary.write_bytes(png)
+    temporary.replace(destination)
+    return hashlib.sha256(png).hexdigest()
+
+
+def capture_variant(device, language, theme, capture):
+    ar = language == "ar"
+
+    def localized(en, arabic):
+        return arabic if ar else en
+
+    party = localized(*PARTY)
+    set_visual(device, language, theme, return_to_games=False)
+    settings = localized(r"Changes apply immediately and stay on this device\.",
+                         r"تُطبّق التغييرات فورًا وتبقى على هذا الجهاز\.")
+    # The appearance picker may be below the fold at large text sizes.
+    for _ in range(8):
+        if matching(visible_nodes(device), settings):
+            break
+        device.scroll("up")
+    capture("settings", settings)
+    device.press(GAMES_TAB)
+    device.wait(party, scroll=4)
+    capture("home-catalog", party)
+    device.press(localized(r"Profile|Open profile\.", r"الملف الشخصي|افتح الملف الشخصي\."))
+    capture("profile", localized(r"Your name is saved on this device\.", r"يُحفظ اسمك على هذا الجهاز\."))
+    device.press(GAMES_TAB)
+
+    for game in GAMES:
+        catalog(device, game, language)
+        public_nodes(device, game, language)
+        capture(f"{game.id}-setup", PUBLIC_HEADING[language])
+        device.press(BACK, scroll=5)
+
+    ghamza = BY_ID["ghamza"]
+    name = localized("Your name", "اسمك")
+    rationale = localized(NETWORK_CONTINUE, r"متابعة|تابع وأعد تنفيذ عملية الشبكة المحلية الفعلية\.")
+    catalog(device, ghamza, language)
+    device.press(localized(r"Join a room|Join with a code|Enter the host's room code to join their table\.",
+                           r"انضم إلى غرفة|انضم برمز|أدخل رمز المضيف للدخول إلى طاولته\."), scroll=5)
+    advance = localized(r"Continue to Code|Save your name and continue to enter a room code\.",
+                        r"المتابعة إلى الرمز|احفظ اسمك وتابع لإدخال رمز الغرفة\.")
+    wait_network(device, advance, rationale=rationale)
+    device.field(name, device.name)
+    device.press(advance, scroll=5)
+    join_title = localized("Join with a code", "الانضمام برمز")
+    device.wait(join_title)
+    capture("join-lobby", join_title)
+    device.press(rf"{BACK}|Cancel|إلغاء", scroll=4)
+
+    catalog(device, ghamza, language)
+    device.press(localized(r"Host a room|Open a room and show a code your friends can join\.",
+                           r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."), scroll=5)
+    advance = localized(r"Continue to Table|Save your name and continue to set up your table\.",
+                        r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\.")
+    wait_network(device, advance, rationale=rationale)
+    device.field(name, device.name)
+    device.press(advance, scroll=5)
+    wait_network(device, localized("Start with 1 player", r"ابدأ بلاعب واحد \([1١]\)"), timeout=50)
+    host_marker = localized(r"Make it your game|Players · 1", r"إعداد لعبتك|اللاعبين · [1١]")
+    capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
+    device.press(localized("Leave", "خروج"), scroll=4)
+
+    device.press(party, scroll=6)
+    device.field(localized("Your player name", "اسمك في اللعب"), device.name)
+    device.press(localized("Create party", "أنشئ غرفة"), scroll=10)
+    wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
+    party_marker = localized(r"Start game|Make a playlist|Change game",
+                             r"ابدأ اللعبة|أنشئ قائمة لعب|تغيير اللعبة")
+    capture("party-night", party_marker, code=lobby_view(device, party_marker))
+    leave_party = localized("Leave party", "مغادرة الغرفة")
+    device.press(leave_party, scroll=12)
+    device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))
+    device.press(leave_party, scroll=4)
+
+    start_story(device, language)
+    finish_story(device, language)
+    heading = localized("Whodunit match highlights", "ملخص مباراة من القاتل")
+    device.wait(heading, scroll=8)
+    capture("results-share-card", heading, results=True)
+    device.wait(localized("Share summary|Share the public results summary",
+                          "مشاركة الملخص|مشاركة ملخص النتائج العامة"), enabled=True, scroll=8)
+
+
+def visual_review(device, reset, evidence, viewport, installed, report):
+    manifest_path = evidence / "manifest.json"
+    captures = []
+    manifest = {"status": "failed", "device": viewport, "installed": installed, "captures": captures}
+    expected = {f"{device.platform}/{viewport['viewport']}/{language}-{theme}-{scale}/{screen}.png"
+                for language, theme, scale in VARIANTS for screen in SCREEN_NAMES}
+    try:
+        if viewport["platform"] != device.platform:
+            raise AssertionError("Viewport receipt belongs to another platform")
+        for language, theme, scale in VARIANTS:
+            variant = f"{language}-{theme}-{scale}"
+            manifest["active_variant"] = variant
+            font = device.font(scale)
+            # Reset clears the prior match and preferences. Relaunch reads
+            # the OS font setting on a clean, verified installation.
+            reset()
+
+            def capture(screen, marker, **guard):
+                path = f"{device.platform}/{viewport['viewport']}/{variant}/{screen}.png"
+                manifest["active_screen"] = screen
+                if path not in expected or path in report["captures"]:
+                    raise AssertionError("Unexpected or duplicate visual matrix entry")
+                sha256 = capture_screen(device, evidence / path, marker, viewport["pixels"], **guard)
+                captures.append({"path": path, "screen": screen, "locale": language, "theme": theme,
+                                 "scale": scale, "font_readback": font, "pixels": viewport["pixels"],
+                                 "sha256": sha256})
+                report["captures"].append(path)
+                write_json(manifest_path, manifest)
+
+            capture_variant(device, language, theme, capture)
+        if set(report["captures"]) != expected:
+            raise AssertionError("Incomplete visual review matrix")
+        del manifest["active_variant"], manifest["active_screen"]
+        manifest["status"] = "passed"
+    finally:
+        write_json(manifest_path, manifest)

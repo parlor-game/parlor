@@ -6,7 +6,7 @@ on:
       suite:
         description: Installed verification suite
         type: choice
-        options: [ux-and-single-device, social-features, multiplayer-presets-351, six-games-multiplayer]
+        options: [ux-and-single-device, social-features, multiplayer-presets-351, six-games-multiplayer, visual-review]
         default: ux-and-single-device
         required: true
       game:
@@ -94,13 +94,13 @@ jobs:
           retention-days: 7
 
   lab:
-    name: Installed app (${{ matrix.host }} host, seat ${{ matrix.seat }}, ${{ matrix.target }})
+    name: Installed app (${{ matrix.viewport && format('{0}, {1}', matrix.target, matrix.viewport) || format('{0} host, seat {1}, {2}', matrix.host, matrix.seat, matrix.target) }})
     needs: [plan, build]
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.distributed && 145 || 60 }}
+    timeout-minutes: ${{ matrix.distributed && 145 || (matrix.viewport && 110 || 60) }}
     env:
       TARGET: ${{ matrix.target }}
       SUITE: ${{ inputs.suite }}
@@ -109,6 +109,7 @@ jobs:
       LAB_SEAT: ${{ matrix.seat }}
       LAB_LAYOUT: ${{ matrix.layout }}
       LAB_GAMES: ${{ matrix.games }}
+      LAB_VIEWPORT: ${{ matrix.viewport }}
       DEVELOPER_DIR: ${{ matrix.target == 'ios' && '/Applications/Xcode_26.3.app/Contents/Developer' || '' }}
       LAN_UI_DIR: ${{ github.workspace }}/ui-client
       PYTHONPATH: ${{ github.workspace }}/ui-client
@@ -215,7 +216,7 @@ jobs:
           ios-xctest-run: ${{ steps.share-observer.outputs.run }}
           device-isolation: '1'
           startup-timeout-seconds: '90'
-          duration-minutes: ${{ matrix.distributed && '90' || '35' }}
+          duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '35') }}
       - name: Require the installed assertions
         run: |
           set -euo pipefail
@@ -237,7 +238,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: installed-proof-${{ matrix.host }}-${{ matrix.seat }}-${{ github.run_attempt }}
+          name: installed-proof-${{ matrix.host }}-${{ matrix.viewport || matrix.seat }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/parlor-proof/installed.json
             ${{ runner.temp }}/parlor-proof/result.json
@@ -246,4 +247,12 @@ jobs:
             ${{ runner.temp }}/parlor-proof/distributed-edge.json
             ${{ runner.temp }}/parlor-proof/distributed-relay.json
           if-no-files-found: warn
+          retention-days: 7
+      - name: Retain the visual review matrix and viewport receipts
+        if: always() && inputs.suite == 'visual-review'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: installed-visual-${{ matrix.target }}-${{ matrix.viewport }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/parlor-visual/
+          if-no-files-found: error
           retention-days: 7

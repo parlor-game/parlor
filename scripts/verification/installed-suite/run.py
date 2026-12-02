@@ -14,13 +14,14 @@ from types import SimpleNamespace
 from control import RemoteUI, request_parts, worker
 from lobbies import BY_ID, GAMES, open_host
 from packages import APP_IDS, UITA_SHA, check_installed, command, revision
-from plan import PRESETS, SOCIAL, UX
+from plan import PRESETS, SOCIAL, UX, VISUAL
 from scenarios import (
     UNSUPPORTED_PRESETS, assert_preset, delete_preset, party_match, play, recover,
     saved_preset_after_restart, standalone, visual,
 )
 from social import social_suite
 from ui_driver import Device
+from visual_review import visual_review
 
 ROOT = Path(__file__).resolve().parents[3]
 FONT = {"android": {"default": "1.0", "large": "2.0"},
@@ -211,6 +212,12 @@ def observe(work):
         elif suite == SOCIAL:
             reset()
             social_suite(device, ROOT, report["journeys"])
+        elif suite == VISUAL:
+            evidence = work / "parlor-visual"
+            viewport = json.loads((evidence / "viewport.json").read_text())
+            if viewport["viewport"] != os.environ["LAB_VIEWPORT"]:
+                raise ValueError("Viewport receipt does not match the workflow matrix")
+            visual_review(device, reset, evidence, viewport, receipt, report)
         elif number == 1:
             host_suite(suite, device, guests, reset, proof, report)
         elif not guest_suite(work, device, reset):

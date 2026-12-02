@@ -1354,6 +1354,21 @@ class WorkflowContractTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "outside the reviewed allowlist"):
             workflow_contract.verify_action_pins("production-promotion.yml", uses)
 
+    def test_installed_visual_review_rejects_viewport_and_evidence_contract_changes(self) -> None:
+        text = (workflow_contract.WORKFLOWS / "installed-app-suite.yml").read_text()
+        workflow_contract.verify_installed_app_suite(text)
+        for original, replacement in (
+            (", visual-review]", "]"),
+            ("LAB_VIEWPORT: ${{ matrix.viewport }}", "LAB_VIEWPORT: small"),
+            ("if: always() && inputs.suite == 'visual-review'", "if: success() && inputs.suite == 'visual-review'"),
+            ("installed-visual-${{ matrix.target }}-${{ matrix.viewport }}-", "installed-visual-${{ matrix.target }}-"),
+            ("path: ${{ runner.temp }}/parlor-visual/", "path: ${{ runner.temp }}/"),
+            ("if: always()\n        timeout-minutes: 4", "if: success()\n        timeout-minutes: 4"),
+        ):
+            with self.subTest(original=original), self.assertRaises(RuntimeError):
+                self.assertIn(original, text)
+                workflow_contract.verify_installed_app_suite(text.replace(original, replacement, 1))
+
     def test_unreviewed_workflow_file_is_rejected(self) -> None:
         with TemporaryDirectory() as directory:
             workflows = Path(directory)

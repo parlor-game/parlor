@@ -66,21 +66,32 @@ def story_library(device, used):
     device.wait(f"{used} of 7 used in this cycle", scroll=5)
 
 
-def start_story(device):
-    story_library(device, 0)
-    disabled(device, RESET_PACK)
-    device.press("English")
+def start_story(device, language="en"):
+    arabic = language == "ar"
+    if arabic:
+        catalog(device, WHODUNIT, language)
+        device.press(r"تمرير ولعب|ابدأ جلسة تمرير ولعب على هذا الجهاز\.", scroll=5)
+        device.wait("مكتبة القصص")
+    else:
+        story_library(device, 0)
+        disabled(device, RESET_PACK)
+    device.press("الإنجليزية" if arabic else "English", scroll=5)
     device.press(folded_label(STORY), scroll=5)
-    device.wait(BUNDLED, scroll=5)
-    device.wait(r"Continue with The Last Dinner\.")
-    device.press(r"Continue with The Last Dinner\.|" + CONTINUE)
-    device.press(CLASSIC_VOTE, scroll=5)
-    device.press("6", scroll=4)
+    if not arabic:
+        device.wait(BUNDLED, scroll=5)
+        device.wait(r"Continue with The Last Dinner\.")
+    device.press(r"المتابعة بهذه القصة|المتابعة بقصة The Last Dinner\." if arabic
+                 else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=5)
+    device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
+                 if arabic else CLASSIC_VOTE, scroll=5)
+    device.press("[6٦]", scroll=4)
     for index, name in enumerate(PLAYERS, 1):
-        device.field(f"Player {index}", name)
-    device.press(r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
+        device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name)
+    device.press(r"ابدأ|أكّدوا الأسماء وانتقلوا إلى مقدمة القضية\." if arabic
+                 else r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
     device.wait(STORY, scroll=5)
-    device.press(r"Continue|Advance from the public intro to the rules briefing\.", scroll=5)
+    device.press(r"متابعة|الانتقال من المقدمة إلى شرح القواعد\." if arabic
+                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=5)
 
 
 def center(node):
@@ -88,35 +99,50 @@ def center(node):
     return {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + bounds["height"] / 2)}
 
 
-def finish_story(device):
+def finish_story(device, language="en"):
+    arabic = language == "ar"
+
+    def press(english, arabic_label, **kwargs):
+        device.press(arabic_label if arabic else english, **kwargs)
+
+    def pass_to(name):
+        press(folded_label(f"Pass to {name}."), folded_label(f"سلّموا الهاتف إلى {name}."), scroll=4)
+
     for _ in range(3):
-        device.press(r"Continue|Advance to the next briefing card\.", scroll=5)
-    device.press(r"Begin the Investigation\.?", scroll=5)
-    seal = r"Press and hold the wax seal to reveal your dossier\."
+        press(r"Continue|Advance to the next briefing card\.", r"متابعة|الانتقال إلى البطاقة التالية\.", scroll=5)
+    press(r"Begin the Investigation\.?", r"ابدأ التحقيق\.?", scroll=5)
+    seal = (r"اضغط مطوّلًا على الختم الشمعي لكشف ملفك الشخصي\." if arabic
+            else r"Press and hold the wax seal to reveal your dossier\.")
     for index, name in enumerate(PLAYERS):
-        device.press(folded_label(f"Pass to {name}."))
-        device.wait(seal)
+        pass_to(name)
+        device.wait(seal, scroll=4)
         node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
         if node is None:
             raise AssertionError("Wax seal has no accessible bounds")
         device.action("pointer.long_press", **center(node), duration_ms=1700)
-        device.press(r"I['’]m Done|Hide the dossier and pass the phone\.", scroll=6)
-        hide = (rf"Hide the phone\. Pass to {PLAYERS[index + 1]} when no one is watching\."
-                if index + 1 < len(PLAYERS) else r"Hide the phone\. Pass back to the table\.")
-        device.press(hide)
+        press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=6)
+        if index + 1 < len(PLAYERS):
+            next_name = re.escape(PLAYERS[index + 1])
+            press(rf"Hide the phone\. Pass to {next_name} when no one is watching\.",
+                  rf"أخفِ الهاتف\. مرّره إلى {next_name} دون أن يراك أحد\.", scroll=4)
+        else:
+            press(r"Hide the phone\. Pass back to the table\.", r"أخفِ الهاتف\. ضعه على الطاولة\.", scroll=4)
     for _ in range(4):
-        device.press(r"Reveal the Clue|Reveal this round's clue\.", scroll=5)
-        device.press(r"Begin Discussion|Start the discussion timer\.", scroll=5)
-        device.press(r"Move On|Advance from discussion to the next round or the vote\.", scroll=5)
+        press(r"Reveal the Clue|Reveal this round's clue\.", r"اكشف الدليل|اكشف دليل هذه الجولة\.", scroll=5)
+        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=5)
+        press(r"Move On|Advance from discussion to the next round or the vote\.",
+              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=5)
     for index, name in enumerate(PLAYERS):
-        device.press(folded_label(f"Pass to {name}."))
-        device.wait(rf"{name}, cast your vote\.")
+        pass_to(name)
+        device.wait(rf"{name}، أدلِ بصوتك\." if arabic else rf"{name}, cast your vote\.")
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
         device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
-    verdict = device.wait(WHODUNIT_VERDICT, scroll=5)
-    device.press(r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=5)
-    return "The investigators win" if matching([verdict], INVESTIGATORS_WIN) else "The culprit wins"
+    ar_win = r"اختارت الغرفة بشكل صحيح\."
+    verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=5)
+    press(r"Continue|Acknowledge the reveal and continue to post-game\.",
+          r"متابعة|تأكيد الكشف والمتابعة إلى ما بعد اللعبة\.", scroll=5)
+    return "The investigators win" if matching([verdict], ar_win if arabic else INVESTIGATORS_WIN) else "The culprit wins"
 
 
 def observed_nodes(device, **options):

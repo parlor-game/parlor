@@ -3,6 +3,8 @@ set -euo pipefail
 work="$RUNNER_TEMP"
 proof="$work/parlor-proof"
 devices="$work/parlor-devices"
+viewport="${LAB_VIEWPORT:-}"
+viewport_tools="$(dirname "$0")/viewports.py"
 bundle=me.parlor.ios.debug
 apk_id=me.parlor.android.debug
 
@@ -104,15 +106,14 @@ boot_ios() {
   export PARLOR_NATIVE_IOS_PROOF="$proof"
   # Exercise the archived inventory recovery before claiming a new device.
   list_distributed_ios_devices > /dev/null
-  local runtime device
-  runtime=$(bounded_simctl 60 list runtimes -j | python3 -c '
-import json, sys
-available = [r for r in json.load(sys.stdin)["runtimes"]
-             if r["isAvailable"] and r["version"] in ("26.3", "26.2") and ".iOS-" in r["identifier"]]
-print(max(available, key=lambda r: r["version"])["identifier"])
-')
-  device=$(bounded_simctl 90 create 'Parlor installed verification' com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
-  printf '%s\n' "$device" > "$devices"
+  local device
+  if [[ -n "$viewport" ]]; then
+    python3 -B "$viewport_tools" ios-create "$viewport"
+    device=$(cat "$devices")
+  else
+    device=$(create_standard_ios)
+    printf '%s\n' "$device" > "$devices"
+  fi
   bounded_simctl 240 bootstatus "$device" -b
   await_owned_springboard "$device"
   if [[ "$DISTRIBUTED" == true ]]; then
@@ -124,6 +125,17 @@ print(max(available, key=lambda r: r["version"])["identifier"])
     sudo -n ifconfig feth81 up
   fi
   install_ios_controller
+}
+
+create_standard_ios() {
+  local runtime
+  runtime=$(bounded_simctl 60 list runtimes -j | python3 -c '
+import json, sys
+available = [r for r in json.load(sys.stdin)["runtimes"]
+             if r["isAvailable"] and r["version"] in ("26.3", "26.2") and ".iOS-" in r["identifier"]]
+print(max(available, key=lambda r: r["version"])["identifier"])
+')
+  bounded_simctl 90 create 'Parlor installed verification' com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime"
 }
 
 boot_android_local() {
@@ -182,6 +194,9 @@ PY
   adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
   adb -s emulator-5554 shell wm dismiss-keyguard
   adb -s emulator-5554 shell svc power stayon true
+  if [[ -n "$viewport" ]]; then
+    python3 -B "$viewport_tools" android-configure "$viewport"
+  fi
 }
 
 install() {
@@ -197,8 +212,11 @@ install() {
 }
 
 cleanup() {
-  local device
+  local device reset_status=0
   if [[ "$TARGET" == android ]]; then
+    if [[ -n "$viewport" && -s "$devices" ]]; then
+      python3 -B "$viewport_tools" android-reset "$viewport" || reset_status=$?
+    fi
     if [[ -s "$devices" ]]; then timeout 20 adb -s emulator-5554 emu kill || true; fi
     if [[ -s "$work/parlor-emulator.pid" ]]; then
       kill "$(cat "$work/parlor-emulator.pid")" 2>/dev/null || true
@@ -206,6 +224,9 @@ cleanup() {
     local dhcp="$work/mobile-lan-preflight/dnsmasq.pid"
     if [[ -s "$dhcp" ]]; then sudo -n kill "$(cat "$dhcp")" 2>/dev/null || true; fi
     if [[ "$DISTRIBUTED" == true && -s "$devices" ]]; then sudo -n ip link del uilan0 2>/dev/null || true; fi
+    return "$reset_status"
+  elif [[ -n "$viewport" ]]; then
+    python3 -B "$viewport_tools" ios-cleanup "$viewport"
   elif [[ -s "$devices" ]]; then
     device=$(cat "$devices")
     bounded_simctl 45 shutdown "$device" || true
