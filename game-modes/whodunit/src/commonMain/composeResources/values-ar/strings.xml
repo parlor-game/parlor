@@ -377,4 +377,9 @@
     <string name="summary_game_title">من القاتل</string>
     <string name="summary_table_victory">فاز المحققون</string>
     <string name="summary_killer_victory">فاز الجاني</string>
+    <string name="vote_lock">أكّد الاتهام</string>
+    <string name="case_suspects">المشتبه بهم</string>
+    <string name="case_dossier">ملفي</string>
+    <string name="case_sealed">ملفك مغلق أثناء النقاش العام.</string>
+    <string name="case_public_evidence">الأدلة العلنية</string>
 </resources>

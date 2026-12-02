@@ -1,5 +1,9 @@
 package com.parlor.games.wordimpostor.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
+import com.parlor.games.wordimpostor.resources.wi_topic_food
+import com.parlor.games.wordimpostor.resources.wi_word_food_mango
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,13 +80,29 @@ class WordImpostorShowcaseTest {
         for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
             for (themeMode in listOf(ThemeMode.Dark, ThemeMode.Light)) {
                 captureStandardJourney(language, themeMode)
+                captureCollectorSpecimen(language, themeMode)
             }
         }
     }
 
+    // No session, assignment or random word is present in this specimen of the printed component.
+    private fun captureCollectorSpecimen(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
+        setContent {
+            GameUiFrame(language = language, width = 390, height = 844, fontScale = 1f, themeMode = themeMode) {
+                Column(Modifier.fillMaxSize().background(ParlorTheme.colors.surfaceCanvas).padding(20.dp)) {
+                    WordCollectorFace(stringResource(Res.string.wi_topic_food), stringResource(Res.string.wi_word_food_mango))
+                }
+            }
+        }
+        capturePublicGameFrame("collector-specimen-${language.tag}-${themeMode.name.lowercase()}-1.0")
+    }
+
     private fun captureStandardJourney(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
         val reducer = WordImpostorReducer()
-        val initial = reducer.initial(uiPlayers(5), WordImpostorSettings(impostors = 1, rounds = 1), 19)
+        val names = if (language == AppLanguage.Arabic) listOf("سلمى", "نور", "عمر", "ليلى", "كريم")
+            else listOf("Salma", "Nour", "Omar", "Layla", "Karim")
+        val seats = uiPlayers(5).mapIndexed { index, player -> player.copy(displayName = names[index]) }
+        val initial = reducer.initial(seats, WordImpostorSettings(impostors = 1, rounds = 1), 19)
         val self = initial.players.first().id
         var state by mutableStateOf(initial)
         setContent {

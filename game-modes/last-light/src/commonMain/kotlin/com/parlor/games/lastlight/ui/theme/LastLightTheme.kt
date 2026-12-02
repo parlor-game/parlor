@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.isLight
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 
 /** Semantic card-table color roles resolved directly from ParlorTheme (Dark and Light). */
 object LastLightColors {
@@ -59,7 +61,7 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 fun LastLightTheme(
     reduceMotion: Boolean = ParlorTheme.reducedMotion,
     content: @Composable () -> Unit,
-) {
+) = ParlorAccentScope(ParlorAccent.Copper) {
     val colors = ParlorTheme.colors
     val parlorType = ParlorTheme.typography
     val colorScheme = remember(colors) {

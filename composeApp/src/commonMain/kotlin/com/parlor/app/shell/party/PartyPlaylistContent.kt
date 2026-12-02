@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_playlist_add
@@ -62,6 +61,7 @@ import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.TabletopStock
 import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.protocol.MAX_PARTY_PLAYLIST_MATCHES
 import com.parlor.networking.protocol.PublicPartyMatchScore
@@ -239,8 +239,8 @@ private fun PartyStandings(scores: List<PublicPartyMatchScore>, completedCount: 
 private fun StandingReceipt(rank: Int, points: Int, label: String) {
     val colors = ParlorTheme.colors
     val gold = rank == 1
-    val stock = if (gold) PodiumGold else colors.surfaceHigher
-    val ink = if (gold) PodiumInk else colors.textPrimary
+    val stock = if (gold) TabletopStock.PodiumGold else colors.surfaceHigher
+    val ink = if (gold) TabletopStock.PodiumInk else colors.textPrimary
     Row(Modifier.fillMaxWidth().background(stock, RoundedCornerShape(12.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("#$rank", color = ink, style = ParlorTheme.typography.headingLarge)
@@ -265,5 +265,3 @@ private fun PlaylistOption(label: String, enabled: Boolean, onClick: () -> Unit)
 }
 
 private const val UP_ROTATION = 180f
-private val PodiumGold = Color(0xFFF2DFAC)
-private val PodiumInk = Color(0xFF493814)

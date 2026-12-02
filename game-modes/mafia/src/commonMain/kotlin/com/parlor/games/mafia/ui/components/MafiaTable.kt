@@ -12,50 +12,18 @@ import androidx.compose.ui.platform.LocalDensity
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.CozyNoirPalette
-import com.parlor.designsystem.tokens.LightCozyNoirPalette
-import com.parlor.designsystem.tokens.isLight
-
-/**
- * The catalog can still mark Mafia in red. At the table, amber identifies
- * routine actions and semantic danger identifies losses and Mafia roles.
- */
-@Composable
-internal fun MafiaTableTheme(content: @Composable () -> Unit) {
-    val colors = ParlorTheme.colors
-    val amber = if (colors.isLight) LightCozyNoirPalette else CozyNoirPalette
-    val tableColors = colors.copy(
-        accentEmber = amber.accentEmber,
-        accentEmberGlow = amber.accentEmberGlow,
-        accentEmberDeep = amber.accentEmberDeep,
-        borderGlow = amber.borderGlow,
-        borderAccent = amber.borderAccent,
-    )
-    ParlorTheme(
-        themeMode = ParlorTheme.themeMode,
-        darkPalette = tableColors,
-        lightPalette = tableColors,
-        typography = ParlorTheme.typography,
-        spacing = ParlorTheme.spacing,
-        elevation = ParlorTheme.elevation,
-        radii = ParlorTheme.radii,
-        blur = ParlorTheme.blur,
-        borders = ParlorTheme.borders,
-        iconSize = ParlorTheme.iconSize,
-        motion = ParlorTheme.motion,
-        reducedMotion = ParlorTheme.reducedMotion,
-        content = content,
-    )
-}
 
 @Composable
 internal fun MafiaTable(
     modifier: Modifier = Modifier,
+    night: Boolean = false,
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    MafiaTableTheme {
+    ParlorAccentScope(if (night) ParlorAccent.Indigo else ParlorAccent.Amber) {
         HeroBackdrop(modifier = modifier) {
             // Let large-text actions share the scroll viewport instead of squeezing the body.
             val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE

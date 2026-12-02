@@ -1,28 +1,20 @@
 package com.parlor.games.mafia.ui.screens.discussion
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
+import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card
@@ -114,34 +106,6 @@ fun DiscussionScreen(
 
 @Composable
 private fun PlayerListCard(title: String, names: List<String>, dim: Boolean = false) {
-    val dotColor = if (dim) ParlorTheme.colors.semanticMuted else ParlorTheme.colors.semanticSuccess
-    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-        ) {
-            EyebrowLabel(text = title, accent = false)
-            names.forEachIndexed { index, name ->
-                if (index > 0) HorizontalDivider(color = ParlorTheme.colors.borderSubtle)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = ParlorTheme.spacing.xxs),
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(ParlorTheme.spacing.s)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                            .clearAndSetSemantics { },
-                    )
-                    Text(
-                        text = name,
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = if (dim) ParlorTheme.colors.textSecondary else ParlorTheme.colors.textPrimary,
-                    )
-                }
-            }
-        }
-    }
+    EyebrowLabel(text = title, accent = !dim)
+    AdaptiveCardGrid(names) { name -> PlayerSeat(name, title) }
 }

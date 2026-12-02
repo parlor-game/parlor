@@ -1,41 +1,33 @@
 package com.parlor.games.whodunit.ui.screens.vote
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.components.BallotSeat
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.components.pressableSurface
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_player_only_format
@@ -46,6 +38,7 @@ import com.parlor.games.whodunit.resources.vote_ballot_headline_format
 import com.parlor.games.whodunit.resources.vote_ballot_instruction
 import com.parlor.games.whodunit.resources.vote_ballot_refuse
 import com.parlor.games.whodunit.resources.vote_ballot_refuse_description
+import com.parlor.games.whodunit.resources.vote_lock
 import com.parlor.games.whodunit.resources.vote_tied_begin_revote
 import com.parlor.games.whodunit.resources.vote_tied_begin_revote_description
 import com.parlor.games.whodunit.resources.vote_tied_body
@@ -68,9 +61,25 @@ fun VoteBallotScreen(
     onRefuse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var selected by remember(currentVoterName, candidates) { mutableStateOf<PlayerId?>(null) }
+    InPlaceBackHandler(selected != null) { selected = null }
     WhodunitTable(
         modifier = modifier,
         actions = {
+            if (selected != null) {
+                val confirm = stringResource(Res.string.vote_lock)
+                ParlorButton(
+                    label = confirm,
+                    contentDescription = confirm,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        selected?.let { target ->
+                            selected = null
+                            onVote(target)
+                        }
+                    },
+                )
+            }
             ParlorButton(
                 label = stringResource(Res.string.vote_ballot_refuse),
                 contentDescription = stringResource(Res.string.vote_ballot_refuse_description),
@@ -98,57 +107,9 @@ fun VoteBallotScreen(
             ),
             tone = ParlorContextTone.Private,
         )
-        candidates.forEach { (id, name) ->
-            CandidateRow(name = name, onClick = { onVote(id) })
+        candidates.forEachIndexed { index, (id, name) ->
+            BallotSeat(name, selected == id, onSelect = { selected = id }, number = index + 1)
         }
-
-    }
-}
-
-@Composable
-private fun CandidateRow(name: String, onClick: () -> Unit) {
-    val colors = ParlorTheme.colors
-    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .pressableSurface(onClick = onClick, cornerRadius = ParlorTheme.radii.card)
-            .background(colors.surfaceElevated, shape)
-            .border(
-                width = ParlorTheme.borders.hairline,
-                color = colors.borderElevated,
-                shape = shape,
-            )
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!compactTypography) {
-            val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
-            Box(
-                modifier = Modifier
-                    .size(ParlorTheme.spacing.xl + ParlorTheme.spacing.s)
-                    .clip(CircleShape)
-                    .background(colors.surfaceHigher)
-                    .border(ParlorTheme.borders.hairline, colors.accentBrass, CircleShape)
-                    .clearAndSetSemantics { },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initial,
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.accentEmber,
-                )
-            }
-        }
-        Text(
-            text = name,
-            style = ParlorTheme.typography.bodyLarge,
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
@@ -214,5 +175,3 @@ fun TiedRevoteScreen(
         }
     }
 }
-
-private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

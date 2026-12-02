@@ -377,4 +377,9 @@
     <string name="summary_game_title">Whodunit</string>
     <string name="summary_table_victory">The investigators win</string>
     <string name="summary_killer_victory">The culprit wins</string>
+    <string name="vote_lock">Confirm accusation</string>
+    <string name="case_suspects">Suspects</string>
+    <string name="case_dossier">My dossier</string>
+    <string name="case_sealed">Your dossier is sealed during public discussion.</string>
+    <string name="case_public_evidence">Public evidence</string>
 </resources>

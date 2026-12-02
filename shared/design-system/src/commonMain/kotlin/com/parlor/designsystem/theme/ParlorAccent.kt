@@ -15,6 +15,10 @@ import com.parlor.designsystem.tokens.isLight
 enum class ParlorAccent {
     Amber,
     Crimson,
+    Indigo,
+    Cobalt,
+    Copper,
+    Espresso,
 }
 
 /**
@@ -44,6 +48,10 @@ fun ParlorAccentScope(
 internal fun ParlorColors.withAccent(accent: ParlorAccent): ParlorColors {
     val values = when (accent) {
         ParlorAccent.Amber -> if (isLight) LightAmberAccent else DarkAmberAccent
+        ParlorAccent.Indigo -> if (isLight) LightIndigo else DarkIndigo
+        ParlorAccent.Cobalt -> if (isLight) LightCobalt else DarkCobalt
+        ParlorAccent.Espresso -> if (isLight) LightEspresso else DarkEspresso
+        ParlorAccent.Copper -> if (isLight) LightCopper else DarkCopper
         ParlorAccent.Crimson -> if (isLight) LightCrimsonAccent else DarkCrimsonAccent
     }
     return copy(
@@ -75,5 +83,20 @@ private val LightCrimsonAccent = AccentValues(
     glow = Color(0xFF7E1D20),
     deep = Color(0xFF701719),
 )
+
+private val LightIndigo = AccentValues(Color(0xFF48407E), Color(0xFF39346D), Color(0xFF312B58))
+
+private val DarkIndigo = AccentValues(Color(0xFFC4BAFF), Color(0xFFD8D2FF), Color(0xFF514A76))
+
+private val LightCobalt = AccentValues(Color(0xFF2149AF), Color(0xFF133985), Color(0xFF19346E))
+
+private val DarkCobalt = AccentValues(Color(0xFFA9C1FF), Color(0xFFD0DDFF), Color(0xFF2F4B90))
+
+private val LightCopper = AccentValues(Color(0xFF853A1C), Color(0xFF6E2910), Color(0xFF5B2816))
+
+private val DarkCopper = AccentValues(Color(0xFFFFB078), Color(0xFFFFD1AB), Color(0xFF68341F))
+
+private val LightEspresso = AccentValues(Color(0xFF643D30), Color(0xFF573224), Color(0xFF43261C))
+private val DarkEspresso = AccentValues(Color(0xFFE6BF94), Color(0xFFF2D8BB), Color(0xFF643D30))
 
 private const val ACCENT_GLOW_ALPHA = 0.20f

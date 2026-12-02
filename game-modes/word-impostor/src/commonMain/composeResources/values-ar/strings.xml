@@ -562,4 +562,5 @@
     <string name="wi_step_three">صوّت مرة واحدة. بعدها الإمبوستر بيخمّن الكلمة؛ كل تصويت أو تخمين صح لصاحبه نقطة.</string>
     <string name="wi_full_rules">القواعد كاملة</string>
     <string name="wi_hide_details">اخفي التفاصيل</string>
+    <string name="wi_word_holder">صاحب الكلمة</string>
 </resources>

@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
 
 @Composable
@@ -53,40 +55,13 @@ internal fun GhamzaFrame(
     modifier: Modifier,
     resetKey: String,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = ParlorAccentScope(ParlorAccent.Crimson) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
     val scroll = key(resetKey) { rememberScrollState() }
     val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(colors.surfaceCanvas)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.borderGlow.copy(alpha = 0.20f),
-                        colors.transparent,
-                        colors.transparent,
-                    ),
-                ),
-            ),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-            drawCircle(
-                color = colors.borderGlow.copy(alpha = 0.14f),
-                radius = size.width * 0.68f,
-                center = Offset(size.width, size.height * 0.22f),
-            )
-            drawCircle(
-                color = colors.borderSubtle.copy(alpha = 0.45f),
-                radius = size.width * 0.68f,
-                center = Offset(size.width, size.height * 0.22f),
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-        }
+    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = 680.dp)
@@ -190,6 +165,7 @@ internal fun GhamzaButton(
     text: String,
     enabled: Boolean = true,
     secondary: Boolean = false,
+    report: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
@@ -202,16 +178,19 @@ internal fun GhamzaButton(
         !enabled && secondary -> colors.surfaceInset
         !enabled -> colors.semanticMuted
         secondary -> colors.surfaceHigher
+        report -> Color(0xFF8E2739)
         else -> colors.accentEmber
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
+        report -> Color(0xFFFFE9AB)
         else -> colors.textOnAccent
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
         secondary -> colors.borderElevated
+        report -> Color(0xFFD9AB56)
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {

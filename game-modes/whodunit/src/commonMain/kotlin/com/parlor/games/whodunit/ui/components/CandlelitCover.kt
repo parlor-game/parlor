@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.TabletopStock
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_do_not_pass
 import com.parlor.games.whodunit.resources.private_screen_label
@@ -70,6 +74,7 @@ fun CandlelitCover(
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Icon(ParlorIcons.Lock, null, Modifier.size(32.dp), TabletopStock.Seal)
                 ContextRibbon(
                     label = stringResource(Res.string.private_screen_label),
                     detail = stringResource(Res.string.private_do_not_pass),

@@ -204,6 +204,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
+import com.parlor.games.whodunit.resources.summary_game_title
 
 /**
  * The reducer-driven Whodunit game flow.
@@ -946,6 +947,7 @@ private fun SessionDrivenFlow(
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             SessionExitOverlay(
+                title = stringResource(Res.string.summary_game_title),
                 visible = state.phase !is WhodunitPhase.PostGame,
                 onClick = { exitConfirmationOpen = true },
                 modifier = Modifier.fillMaxSize(),
@@ -991,7 +993,7 @@ private fun PauseAffordance(
         contentDescription = stringResource(Res.string.pause_open_description),
         onClick = onPause,
         modifier = modifier,
-        variant = ParlorIconButtonVariant.Ghost,
+        variant = ParlorIconButtonVariant.Surface,
         tint = ParlorTheme.colors.accentEmber,
     )
 }

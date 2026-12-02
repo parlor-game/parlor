@@ -580,7 +580,7 @@ private fun GameHeroCard(
                 }
                 if (compact) CatalogMetadata(players, modes)
                 else LibraryText("$players · ${catalogModeLabel(supportsLocal, supportsLan)}",
-                    ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary, preferredLines = 2)
+                    ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary, preferredLines = 2, minLines = 2)
                 if (compact) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),

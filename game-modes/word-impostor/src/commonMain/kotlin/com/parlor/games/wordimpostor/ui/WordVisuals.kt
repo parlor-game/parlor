@@ -1,5 +1,11 @@
 package com.parlor.games.wordimpostor.ui
 
+import com.parlor.designsystem.components.TablePill
+import androidx.compose.ui.draw.rotate
+import com.parlor.games.wordimpostor.resources.Res
+import com.parlor.games.wordimpostor.resources.wi_ordinary
+import com.parlor.games.wordimpostor.resources.wi_word_holder
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -36,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -53,57 +58,62 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
 
 @Composable
 internal fun WordFrame(
     modifier: Modifier,
     resetKey: String,
+    ballotAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = ParlorAccentScope(ParlorAccent.Cobalt) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
     val scroll = key(resetKey) { rememberScrollState() }
     val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(colors.surfaceCanvas)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.borderGlow.copy(alpha = 0.22f),
-                        colors.transparent,
-                        colors.transparent,
-                    ),
-                ),
-            ),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-            drawCircle(
-                color = colors.borderGlow.copy(alpha = 0.16f),
-                radius = size.width * 0.72f,
-                center = Offset(size.width * 0.92f, size.height * 0.16f),
-            )
-            drawCircle(
-                color = colors.borderSubtle.copy(alpha = 0.45f),
-                radius = size.width * 0.62f,
-                center = Offset(0f, size.height * 0.84f),
-                style = Stroke(width = 1.5.dp.toPx()),
+    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+        val body: @Composable () -> Unit = {
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
+                verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                content = content,
             )
         }
-        Column(
-            Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-            verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
-            content = content,
-        )
+        if (ballotAction != null) StickyActionLayout(content = { body() }, actions = { ballotAction() }) else body()
+    }
+}
+
+/** Only composed after the player's local reveal gate opens. No outgoing face is retained for animation. */
+@Composable
+internal fun WordCollectorFace(topic: String, word: String) {
+    val stock = Color(0xFFEDEFFF)
+    val blue = Color(0xFF204BB7)
+    val ink = Color(0xFF192C62)
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(stock).border(1.dp, blue, shape)) {
+        Row(Modifier.fillMaxWidth().background(blue).padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(topic, Modifier.weight(1f), color = Color.White, style = ParlorTheme.typography.labelLarge)
+            Text("W.", Modifier.rotate(-8f).clearAndSetSemantics {}, color = Color.White,
+                style = ParlorTheme.typography.headingLarge)
+        }
+        Column(Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        ) {
+            Text(stringResource(Res.string.wi_ordinary), color = blue, style = ParlorTheme.typography.labelMedium)
+            Text(word, color = ink, style = ParlorTheme.typography.displayLarge, textAlign = TextAlign.Center)
+            TablePill(stringResource(Res.string.wi_word_holder), blue, Color.White)
+        }
     }
 }
 

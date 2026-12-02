@@ -12,12 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -34,17 +38,12 @@ import com.parlor.games.lastlight.resources.game_fuse_tests
 import com.parlor.games.lastlight.resources.game_fuse_untested
 import com.parlor.games.lastlight.ui.theme.LastLightColors
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 internal enum class FuseChamberState { Untested, Safe, Burnout }
 
 private data class FusePalette(
     val body: Color,
     val rimLight: Color,
-    val rimMid: Color,
-    val rimDark: Color,
     val safe: Color,
     val burnout: Color,
     val untested: Color,
@@ -55,8 +54,6 @@ private data class FusePalette(
 private fun ParlorColors.toFusePalette() = FusePalette(
     body = surfaceInset,
     rimLight = borderElevated,
-    rimMid = surfaceHigher,
-    rimDark = borderSubtle,
     safe = semanticSuccess,
     burnout = semanticDanger,
     untested = surfaceCanvas,
@@ -74,7 +71,7 @@ internal fun fuseChambers(attempts: Int, burnedOut: Boolean): List<FuseChamberSt
         }
     }
 
-/** Front-facing revolver cylinder; untested chambers are deliberately indistinguishable. */
+/** Six windows in the seat lantern record public tests in reading order. */
 @Composable
 internal fun FuseCylinder(attempts: Int, burnedOut: Boolean, modifier: Modifier = Modifier) {
     val tests = stringResource(Res.string.game_fuse_tests, attempts)
@@ -89,36 +86,16 @@ internal fun FuseCylinder(attempts: Int, burnedOut: Boolean, modifier: Modifier 
     val chambers = remember(attempts, burnedOut) { fuseChambers(attempts, burnedOut) }
     val palette = ParlorTheme.colors.toFusePalette()
     Canvas(modifier.clearAndSetSemantics { contentDescription = description }) {
-        val radius = size.minDimension / 2f
-        val edge = if (burnedOut) palette.burnout else palette.rimLight
-        drawCircle(palette.body, radius)
-        drawCircle(
-            Brush.linearGradient(listOf(palette.rimLight, palette.rimMid, palette.rimDark)),
-            radius * 0.9f,
-        )
-        drawCircle(edge, radius * 0.9f, style = Stroke(radius * 0.045f))
-        drawCircle(palette.body, radius * 0.76f, style = Stroke(radius * 0.04f))
+        val u = size.minDimension / 24
+        val frame = if (burnedOut) palette.burnout else palette.rimLight
+        val shell = CornerRadius(3 * u)
+        drawRoundRect(palette.body, Offset(2 * u, 4 * u), Size(20 * u, 18 * u), shell)
+        drawRoundRect(frame, Offset(2 * u, 4 * u), Size(20 * u, 18 * u), shell, style = Stroke(u))
+        drawLine(frame, Offset(8 * u, 2 * u), Offset(16 * u, 2 * u), 2 * u, StrokeCap.Round)
         chambers.forEachIndexed { index, chamber ->
-            val angle = -PI / 2 + index * PI / 3
-            val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-            // Machined edge notches make this a cylinder rather than six floating dots.
-            drawLine(
-                palette.body,
-                center + direction * (radius * 0.85f),
-                center + direction * radius,
-                strokeWidth = radius * 0.14f,
-                cap = StrokeCap.Round,
-            )
-            drawFuseChamber(chamber, center + direction * (radius * 0.53f), radius * 0.2f, palette)
+            val position = Offset((6 + (index % 3) * 6) * u, (9 + (index / 3) * 7) * u)
+            drawFuseChamber(chamber, position, 2.1f * u, palette)
         }
-        drawCircle(palette.body, radius * 0.17f)
-        drawCircle(palette.rimLight, radius * 0.17f, style = Stroke(radius * 0.04f))
-        drawLine(
-            palette.rimLight,
-            center - Offset(radius * 0.08f, 0f),
-            center + Offset(radius * 0.08f, 0f),
-            strokeWidth = radius * 0.045f,
-        )
     }
 }
 
@@ -217,5 +194,35 @@ internal fun FuseExplanation(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = LastLightColors.Muted,
         )
+    }
+}
+
+/** Six wicks record the acting seat's completed tests. All untested positions use the same outline. */
+@Composable
+internal fun FlameFuse(attempts: Int, burnedOut: Boolean, modifier: Modifier) {
+    val chambers = fuseChambers(attempts, burnedOut)
+    val label = stringResource(Res.string.game_fuse_tests, attempts)
+    val colors = ParlorTheme.colors
+    Canvas(modifier.clearAndSetSemantics { contentDescription = label }) {
+        val w = size.width / chambers.size
+        val h = minOf(size.height, w * 1.5f)
+        val flame = Path().apply {
+            moveTo(w * .50f, 0f)
+            cubicTo(w * .60f, h * .40f, w, h * .54f, w * .87f, h * .76f)
+            cubicTo(w * .70f, h * 1.12f, w * .18f, h, w * .12f, h * .71f)
+            cubicTo(0f, h * .49f, w * .43f, h * .30f, w * .50f, 0f)
+            close()
+        }
+        chambers.forEachIndexed { index, chamber ->
+            translate(index * w, (size.height - h) / 2) {
+                val ink = when (chamber) {
+                    FuseChamberState.Safe -> colors.accentEmber
+                    FuseChamberState.Burnout -> colors.semanticDanger
+                    FuseChamberState.Untested -> colors.textSecondary
+                }
+                drawPath(flame, ink, style = if (chamber == FuseChamberState.Untested) Stroke(1.dp.toPx()) else Fill)
+                if (chamber == FuseChamberState.Burnout) drawCircle(colors.textOnAccent, w * .15f, Offset(w * .5f, h * .70f))
+            }
+        }
     }
 }

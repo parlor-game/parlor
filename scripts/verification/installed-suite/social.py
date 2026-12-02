@@ -138,6 +138,7 @@ def finish_story(device, language="en"):
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
         device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
+        press("Confirm accusation", "أكّد الاتهام", scroll=5)
     ar_win = r"اختارت الغرفة بشكل صحيح\."
     verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=5)
     press(r"Continue|Acknowledge the reveal and continue to post-game\.",

@@ -2,7 +2,6 @@
 package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -18,17 +17,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.resources.Res
-import com.parlor.games.lastlight.resources.card_back
 import com.parlor.games.lastlight.resources.game_claim_crowns
 import com.parlor.games.lastlight.resources.game_claim_moons
 import com.parlor.games.lastlight.resources.game_claim_stars
@@ -131,12 +132,27 @@ internal fun CardFace(
 
 @Composable
 internal fun CardBack(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(Res.drawable.card_back),
-        contentDescription = null,
-        contentScale = ContentScale.FillBounds,
-        modifier = modifier.clearAndSetSemantics { },
-    )
+    Canvas(modifier.clearAndSetSemantics {}) {
+        val u = size.width / 32
+        val h = size.height
+        val etching = Color(0xFFF3C589)
+        drawRoundRect(Color(0xFF653725), cornerRadius = CornerRadius(2 * u))
+        drawRoundRect(etching, Offset(u, u), Size(size.width - 2 * u, h - 2 * u),
+            CornerRadius(2 * u), style = Stroke(.7f * u))
+        val diamond = Path().apply {
+            moveTo(center.x, h * .12f)
+            lineTo(size.width - 4 * u, center.y)
+            lineTo(center.x, h * .88f)
+            lineTo(4 * u, center.y)
+            close()
+        }
+        drawPath(diamond, etching, style = Stroke(.7f * u))
+        drawCircle(Color(0xFF402723), 7 * u)
+        drawRoundRect(etching, center - Offset(3.5f * u, 4 * u), Size(7 * u, 9 * u),
+            CornerRadius(u), style = Stroke(1.1f * u))
+        drawLine(etching, center - Offset(2 * u, 6 * u), center + Offset(2 * u, -6 * u), u)
+        drawOval(Color(0xFFFFAF5C), center - Offset(1.5f * u, u), Size(3 * u, 4 * u))
+    }
 }
 
 @Composable

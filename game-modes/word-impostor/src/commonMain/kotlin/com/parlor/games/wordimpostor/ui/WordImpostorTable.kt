@@ -19,8 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +34,7 @@ import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.QuickStartSteps
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -101,7 +105,17 @@ fun WordImpostorTable(
     val helpDescription = stringResource(if (help) Res.string.wi_close_help else Res.string.wi_help)
     InPlaceBackHandler(help) { help = false }
 
-    WordFrame(modifier, "${state.phase.id}:${state.public.token}:$help:${state.public.questionIndex}") {
+    var vote by remember(self, state.phase, state.public.token, privacyEpoch, help) { mutableStateOf<PlayerId?>(null) }
+    val target = vote?.takeIf { self !in state.public.voted && state.players.any { player -> player.id == it } }
+    InPlaceBackHandler(target != null) { vote = null }
+    val confirmVote: (@Composable () -> Unit)? = target?.let {
+        {
+            WordBallotAction(state.name(it), enabled, onCancel = { vote = null }) {
+                onAction(WordImpostorAction.Vote(self, state.public.token, it))
+            }
+        }
+    }
+    WordFrame(modifier, "${state.phase.id}:${state.public.token}:$help:${state.public.questionIndex}", confirmVote) {
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -195,7 +209,7 @@ fun WordImpostorTable(
                 WordImpostorPhase.Reveal -> WordSecretCard(state, self, enabled, privacyEpoch, true, onAction)
                 WordImpostorPhase.Questions -> WordQuestions(state, self, enabled, onAction)
                 WordImpostorPhase.Discussion -> WordDiscussion(state, isHost, enabled, onAction)
-                WordImpostorPhase.Voting -> WordVoting(state, self, enabled, privacyEpoch, onAction)
+                WordImpostorPhase.Voting -> WordVoting(state, self, enabled, target) { vote = it }
                 WordImpostorPhase.Guessing -> WordGuessing(state, self, enabled, privacyEpoch, onAction)
                 WordImpostorPhase.RoundResult, WordImpostorPhase.MatchResult -> WordResults(state, isHost, enabled, onAction)
                 WordImpostorPhase.Aborted -> Unit // Public-only termination is owned by the shared session shell.
@@ -220,13 +234,25 @@ private fun WordSecretCard(
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
     InPlaceBackHandler(revealed) { revealed = false }
     val own = state.privatePerPlayer.getValue(self)
-    WordPanel(hero = revealed) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(ParlorTheme.colors.surfaceElevated)
+            .border(2.dp, ParlorTheme.colors.accentEmber, shape).padding(14.dp),
+    ) {
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
-            if (readiness) WordEmblem(revealed)
+            if ((readiness && !revealed) || (revealed && own.role == WordRole.Impostor)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    TablePill(stringResource(WordContentResources.title(state.public.settings.topic)),
+                        Color(0xFF204BB7), Color.White)
+                    Text("W.", Modifier.clearAndSetSemantics {}.rotate(-8f), color = ParlorTheme.colors.accentEmber,
+                        style = ParlorTheme.typography.displayMedium)
+                }
+            }
             if (!revealed) {
                 WordTitle(stringResource(Res.string.wi_reveal_title), textAlign = TextAlign.Center)
                 WordBody(stringResource(Res.string.wi_reveal_hint), textAlign = TextAlign.Center)
@@ -243,22 +269,19 @@ private fun WordSecretCard(
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    EyebrowLabel(text = stringResource(Res.string.wi_ordinary), accent = true)
-                    Text(
-                        text = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
-                        style = ParlorTheme.typography.displayLarge,
-                        color = ParlorTheme.colors.textPrimary,
-                        textAlign = TextAlign.Center,
+                    WordCollectorFace(
+                        topic = stringResource(WordContentResources.title(state.public.settings.topic)),
+                        word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
                     )
                 }
-                if (readiness && self !in state.public.ready) {
+                if (readiness && enabled && self !in state.public.ready) {
                     WordButton(stringResource(Res.string.wi_ready), enabled) {
                         revealed = false
                         onAction(WordImpostorAction.Ready(self, state.public.token))
                     }
+                } else {
+                    WordButton(stringResource(Res.string.wi_hide)) { revealed = false }
                 }
-                // Concealment is local: pending/paused network actions must not disable it.
-                WordButton(stringResource(Res.string.wi_hide), secondary = true) { revealed = false }
             }
             if (readiness) {
                 WordStatusPill(

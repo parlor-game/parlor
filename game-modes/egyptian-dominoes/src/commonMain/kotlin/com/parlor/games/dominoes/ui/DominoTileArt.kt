@@ -34,7 +34,7 @@ private fun ParlorColors.toTilePalette() = DominoTilePalette(
     shadow = overlayScrim.copy(alpha = 0.28f),
     bevel = textNarration.copy(alpha = 0.72f),
     ivoryTop = surfacePaper,
-    ivoryBottom = textNarration,
+    ivoryBottom = Color(0xFFD8C69F),
     highlight = surfacePaper.copy(alpha = 0.72f),
     divider = textOnPaperSecondary.copy(alpha = 0.45f),
     brassPin = accentEmber,

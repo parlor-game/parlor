@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalDensity
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
 
 @Composable
@@ -19,7 +21,7 @@ internal fun WhodunitTable(
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = ParlorAccentScope(ParlorAccent.Espresso) {
     HeroBackdrop(modifier = modifier) {
         // Let large-text actions share the scroll viewport instead of squeezing the body.
         val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE

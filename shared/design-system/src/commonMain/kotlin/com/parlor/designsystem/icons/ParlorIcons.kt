@@ -225,6 +225,7 @@ object ParlorIcons {
     val MoveDown = outlineIcon("MoveDown", "M12 3v18m-7-7 7 7 7-7")
     val Award = outlineIcon("Award", "M19 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M7 15l-2 7 6-3m5-4 3 7-6-3")
     val Check = outlineIcon("Check", "M4 12l5 5L20 6")
+    val Eye = outlineIcon("Eye", "M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0")
     val Lock = outlineIcon("Lock", "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3")
     val Share = outlineIcon("Share", "M12 16V2m-5 5 5-5 5 5 M4 12v9h16v-9")
     val Copy = outlineIcon("Copy", "M8 8h12v13H8z M4 16V3h11")

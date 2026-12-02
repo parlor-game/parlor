@@ -2,8 +2,10 @@ package com.parlor.games.wordimpostor.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,8 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import com.parlor.core.ids.PlayerId
+import com.parlor.designsystem.components.AdaptiveCardGrid
+import com.parlor.designsystem.components.BallotSeat
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.SectionDivider
@@ -65,40 +68,33 @@ internal fun WordVoting(
     state: WordImpostorState,
     self: PlayerId,
     enabled: Boolean,
-    privacyEpoch: Long,
-    onAction: (WordImpostorAction) -> Unit,
+    selected: PlayerId?,
+    onSelect: (PlayerId) -> Unit,
 ) {
-    var selected by remember(state.public.token, privacyEpoch) { mutableStateOf<PlayerId?>(null) }
-    InPlaceBackHandler(selected != null) { selected = null }
     WordTitle(stringResource(Res.string.wi_voting))
     WordBody(
         text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-    WordPanel(hero = selected != null) {
-        if (self in state.public.voted) {
-            WordEmblem(false, Modifier.align(Alignment.CenterHorizontally))
-            WordBody(
-                text = stringResource(Res.string.wi_vote_recorded),
-                emphasized = true,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            val target = selected
-            if (target == null) {
-                WordBody(stringResource(Res.string.wi_voting_hint))
-                state.players.filter { it.id != self }.forEach { player ->
-                    WordButton(player.displayName, enabled, true) { selected = player.id }
-                }
-            } else {
-                WordTitle(stringResource(Res.string.wi_vote_confirm, state.name(target)))
-                WordButton(stringResource(Res.string.wi_lock_vote), enabled) {
-                    onAction(WordImpostorAction.Vote(self, state.public.token, target))
-                }
-                WordButton(stringResource(Res.string.wi_cancel), secondary = true) { selected = null }
-            }
+    if (self in state.public.voted) {
+        WordPanel { WordBody(stringResource(Res.string.wi_vote_recorded), emphasized = true) }
+    } else {
+        WordBody(stringResource(Res.string.wi_voting_hint))
+        AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
+            BallotSeat(player.displayName, player.id == selected, { onSelect(player.id) }, enabled)
         }
+    }
+}
+
+@Composable
+internal fun WordBallotAction(name: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.wi_vote_confirm, name), Modifier.weight(1f),
+                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.wi_cancel)) }
+        }
+        WordButton(stringResource(Res.string.wi_lock_vote), enabled, onClick = onConfirm)
     }
 }
 

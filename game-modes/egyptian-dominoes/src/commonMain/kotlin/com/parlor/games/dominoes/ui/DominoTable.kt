@@ -31,10 +31,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.CatalogArtworkBadge
-import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.QuickStartSteps
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -54,6 +54,7 @@ import com.parlor.games.dominoes.resources.dom_rules
 import com.parlor.games.dominoes.resources.dom_step_one
 import com.parlor.games.dominoes.resources.dom_step_three
 import com.parlor.games.dominoes.resources.dom_step_two
+import com.parlor.games.dominoes.resources.dom_target
 import com.parlor.games.dominoes.resources.dom_title
 import com.parlor.games.dominoes.resources.dom_turn_other
 import com.parlor.games.dominoes.resources.dom_turn_you
@@ -134,7 +135,7 @@ fun DominoTable(
                     }
                 }
             } else {
-                DominoStatusHeader(state, self, compactText)
+                DominoStatusHeader(state, self)
                 if (state.phase == DominoPhase.RoundResult || state.phase == DominoPhase.MatchResult) {
                     DominoResults(state, isHost, enabled, onAction)
                 }
@@ -155,7 +156,7 @@ fun DominoTable(
 }
 
 @Composable
-private fun DominoStatusHeader(state: DominoState, self: PlayerId, compactText: Boolean) {
+private fun DominoStatusHeader(state: DominoState, self: PlayerId) {
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     val isMyTurn = state.phase == DominoPhase.Playing && state.public.turn == self
@@ -174,19 +175,17 @@ private fun DominoStatusHeader(state: DominoState, self: PlayerId, compactText: 
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!compactText) {
-            CatalogArtworkBadge(
-                artwork = ParlorArtwork.Tiles,
-                modifier = Modifier.size(44.dp),
-            )
-        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(spacing.xxs),
         ) {
-            EyebrowLabel(
-                text = stringResource(Res.string.dom_round, state.public.round),
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                TablePill(stringResource(Res.string.dom_round, state.public.round), colors.surfaceHigher, colors.textPrimary)
+                TablePill(
+                    "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
+                    colors.surfaceHigher, colors.textSecondary,
+                )
+            }
             if (state.phase == DominoPhase.Playing) {
                 Text(
                     text = if (isMyTurn) {
