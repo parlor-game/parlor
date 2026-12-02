@@ -131,7 +131,7 @@ def run(args: argparse.Namespace) -> None:
     if native_data.exists():
         raise RuntimeError("Each comparison role requires a clean Native data path")
     out.mkdir(parents=True, exist_ok=False)
-    command = ["./gradlew", TASK, "--dependency-verification=strict", "--max-workers=3", "--no-daemon",
+    command = ["./gradlew", TASK, "--dependency-verification=strict", "--no-daemon",
                "--no-build-cache", "--no-configuration-cache", "--console=plain",
                "-Pparlor.profileIosReleaseLink=true",
                "-Pkotlin.internal.compiler.arguments.log.level=warning", f"-Pkonan.data.dir={native_data}"]

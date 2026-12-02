@@ -85,7 +85,9 @@ internal suspend fun MatchCompletionObserver.recordPlaylist(playlist: PublicPart
         }
         record(MatchCompletion(matchCompletionId(score.matchId), games.getValue(score.matchId).gameId, participants, localIndex))
     }
-    if (playlist.nextGame == null) recordPartyNight(matchCompletionId(playlist.completedMatchIds.last()))
+    if (playlist.nextGame == null) {
+        playlist.completedMatchIds.lastOrNull()?.let { recordPartyNight(matchCompletionId(it)) }
+    }
 }
 
 private fun matchCompletionId(session: SessionId, generation: Long? = null): String =

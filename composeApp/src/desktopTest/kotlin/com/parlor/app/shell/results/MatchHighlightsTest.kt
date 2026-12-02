@@ -99,6 +99,14 @@ class MatchHighlightsTest {
             playlist.completedHighlights(),
         )
         assertEquals(PartyHighlights(3, 0, emptyList()), playlist.copy(scores = emptyList()).completedHighlights())
+        val unscoredReceipt = playlist.scores.first().copy(
+            matchId = playlist.completedMatchIds[1],
+            seats = playlist.scores.first().seats.map { it.copy(won = false) },
+        )
+        assertEquals(
+            PartyHighlights(3, 2, listOf(PartyStanding(1, 1, 1), PartyStanding(2, 1, 2), PartyStanding(3, 1, 1))),
+            playlist.copy(scores = listOf(playlist.scores[0], unscoredReceipt, playlist.scores[1])).completedHighlights(),
+        )
         assertNull(playlist.copy(completedMatchIds = playlist.completedMatchIds.dropLast(1), scores = playlist.scores.take(1))
             .completedHighlights())
     }
