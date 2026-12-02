@@ -46,6 +46,7 @@ framework for each required Apple target.
 | `:composeApp` | Catalog, setup, permissions/privacy rationale, root navigation, DI, platform storage wiring. |
 | `:shared:engine` | Generic game definitions, reducers, projections, snapshots, immutable registration. |
 | `:shared:engine-testing` | Non-shipping fixture proving a second game definition can register without changing production catalogs. |
+| `:shared:content-testing` | Ktor remote case adapter shared by content and Whodunit tests. |
 | `:shared:session` | Local controllers and the transport-independent host/peer authoritative coordinators. |
 | `:shared:networking` | Protocol envelopes, validation, room contracts, admission and lifecycle events. |
 | `:shared:networking-testing` | Non-shipping in-memory transport fixture for cross-module protocol and game tests. |

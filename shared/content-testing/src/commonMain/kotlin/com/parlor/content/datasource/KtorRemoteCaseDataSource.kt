@@ -25,17 +25,12 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
 
-internal const val MAX_CASE_LIST_RESPONSE_BYTES: Int = 256 * 1024
-internal const val MAX_CASE_RESPONSE_BYTES: Int = 512 * 1024
+const val MAX_CASE_LIST_RESPONSE_BYTES: Int = 256 * 1024
+const val MAX_CASE_RESPONSE_BYTES: Int = 512 * 1024
 
 /**
- * Optional Ktor-backed remote source for a future HTTPS content service.
- *
- * The current shipping application deliberately binds
- * [OfflineRemoteCaseDataSource]; this implementation is exercised by bounded
- * adapter tests but is not reachable from production DI. Enabling it is a
- * release-level decision requiring endpoint, trust, observability, and
- * compatibility review.
+ * Ktor-backed fixture for testing bounded responses and HTTP error mapping.
+ * The shipping application binds [OfflineRemoteCaseDataSource].
  */
 class KtorRemoteCaseDataSource(
     private val client: HttpClient,

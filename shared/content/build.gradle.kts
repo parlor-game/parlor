@@ -10,10 +10,10 @@ kotlin {
             // Content validates envelopes against the installed game registry
             // and each resolved GameDefinition.
             implementation(project(":shared:engine"))
-            implementation(libs.ktor.client.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(project(":shared:content-testing"))
             implementation(project(":shared:engine-testing"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.assertk)

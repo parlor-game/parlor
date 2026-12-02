@@ -164,14 +164,12 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
                 implementation(libs.compose.resources)
-                implementation(libs.compose.ui.tooling.preview)
                 implementation(libs.androidx.navigation3.runtime)
                 implementation(libs.jetbrains.navigation3.ui)
 
                 // Koin
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
-                implementation(libs.koin.compose.viewmodel)
 
                 // Kotlinx
                 implementation(libs.kotlinx.coroutines.core)

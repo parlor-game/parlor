@@ -101,11 +101,11 @@ class AndroidReleaseLintContractTest {
             .map(String::trim)
             .filter { line -> line.isNotEmpty() && !line.startsWith('#') }
             .toList()
-        assertEquals(37, accepted.size)
+        assertEquals(35, accepted.size)
         assertEquals(
             mapOf(
                 "AndroidGradlePluginVersion" to 4,
-                "DependencyUpdate" to 31,
+                "DependencyUpdate" to 29,
                 "GradleDependency" to 1,
                 "OldTargetApi" to 1,
             ),
@@ -152,7 +152,7 @@ class AndroidReleaseLintContractTest {
         assertContains(catalog, "androidx-activity-compose")
         assertContains(appBuild, "implementation(libs.androidx.activity.compose)")
         assertContains(triage, "reported 59 warnings")
-        assertContains(triage, "contains 37")
+        assertContains(triage, "contains 35")
         assertContains(triage, "## 2026-10-25 Compose compiler coordinate advisory review")
     }
 
