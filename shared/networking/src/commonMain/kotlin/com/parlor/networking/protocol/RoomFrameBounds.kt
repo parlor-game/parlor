@@ -26,7 +26,7 @@ internal class RoomFrameBounds(private val frame: ByteArray) {
             ARRAY -> readContainer(argument, depth, itemsPerEntry = 1)
             MAP -> readContainer(argument, depth, itemsPerEntry = 2)
             SIMPLE -> require(argument in FALSE..NULL)
-            else -> throw IllegalArgumentException()
+            else -> throw IllegalArgumentException("Unsupported room frame value")
         }
     }
 

@@ -150,8 +150,13 @@ class StartupMultiplayerRecoveryJourneyTest {
     }
 
     private fun ComposeUiTest.assertStagedRecovery(fixture: StartupJourneyFixture) {
-        waitUntil(timeoutMillis = 5_000) { fixture.transport.completedMetadataRequests.get() == 2 }
+        // The staged lookup runs in the composition with an already-open fixture barrier.
+        // Advance frames on the test clock so a delayed render cannot consume the wait budget.
+        mainClock.advanceTimeUntil(timeoutMillis = 5_000) {
+            fixture.transport.completedMetadataRequests.get() >= 2
+        }
         waitForIdle()
+        assertEquals(2, fixture.transport.completedMetadataRequests.get())
         onNode(fixture.settingsHeading).assertDoesNotExist()
         onNodeWithContentDescription(fixture.localDiscardDescription).assertExists()
         onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription(fixture.multiplayerDescription))
