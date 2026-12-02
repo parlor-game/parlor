@@ -34,7 +34,8 @@ import com.parlor.games.lastlight.ui.game.completedMatchOutcome
 import com.parlor.games.mafia.ui.completedMatchOutcome
 import com.parlor.games.whodunit.ui.completedMatchOutcome
 import com.parlor.games.wordimpostor.ui.completedMatchOutcome
-import java.awt.Toolkit
+import com.parlor.app.share.copyPublicSummary
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
@@ -143,10 +144,21 @@ class SummaryShareCardTest {
 
     @Test
     fun arabic_party_card_copies_the_public_summary_to_the_desktop_clipboard() = runComposeUiTest {
+        val clipboard = Clipboard("parlor-share-test")
         val toast = ParlorToastState()
+        val expected = "ملخص الليلة الجماعية\nعدد المباريات المكتملة 3\nعدد المباريات المحتسبة في الترتيب 2\n" +
+            "اللاعب 1، مرات الفوز 1، المشاركات المحتسبة 1\nاللاعب 2، مرات الفوز 1، المشاركات المحتسبة 2\n" +
+            "اللاعب 3، مرات الفوز 1، المشاركات المحتسبة 1"
         setContent {
             ShellAcceptanceFrame(AppLanguage.Arabic, ThemeMode.Dark) {
-                val action = rememberResultShareAction(toast = toast)
+                val bridge = PlatformShareBridge { payload, _ ->
+                    copyPublicSummary(
+                        payload = payload,
+                        clipboardProvider = { clipboard },
+                        isHeadless = { false },
+                    )
+                }
+                val action = rememberResultShareAction(bridge = bridge, toast = toast)
                 CompositionLocalProvider(LocalResultShareAction provides action) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         PartySummaryShareCard(MatchResultFixtures.party())
@@ -156,12 +168,15 @@ class SummaryShareCardTest {
         }
         onNodeWithContentDescription("مشاركة ملخص النتائج العامة").performScrollTo().performClick()
         waitUntil { toast.toasts.value.any { it.text == "تم نسخ الملخص إلى الحافظة" } }
-        val clipboard = Toolkit.getDefaultToolkit().systemClipboard
+        assertEquals(expected, clipboard.getData(DataFlavor.stringFlavor))
+        val headlessPayload = requireNotNull(PublicSharePayload.fromLocalizedLines(expected.lines()))
         assertEquals(
-            "ملخص الليلة الجماعية\nعدد المباريات المكتملة 3\nعدد المباريات المحتسبة في الترتيب 2\n" +
-                "اللاعب 1، مرات الفوز 1، المشاركات المحتسبة 1\nاللاعب 2، مرات الفوز 1، المشاركات المحتسبة 2\n" +
-                "اللاعب 3، مرات الفوز 1، المشاركات المحتسبة 1",
-            clipboard.getData(DataFlavor.stringFlavor),
+            ShareResult.Unavailable,
+            copyPublicSummary(
+                payload = headlessPayload,
+                clipboardProvider = { clipboard },
+                isHeadless = { true },
+            ),
         )
     }
 
