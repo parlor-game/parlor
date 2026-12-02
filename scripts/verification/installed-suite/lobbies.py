@@ -16,7 +16,7 @@ CLASSIC_VOTE = r"Choose Classic Vote(?: mode and proceed to player setup\.)?"
 HOST_NAME_CONFIRM = r"Continue to Table|Save your name and continue to set up your table\."
 PEER_NAME_CONFIRM = r"Continue to Code|Save your name and continue to enter the room code\."
 NETWORK_CONTINUE = r"Continue|Continue and retry the real local-network operation\."
-NATIVE_ALLOW = r"Allow|Allow while using the app|OK"
+NATIVE_ALLOW = r"Allow|Allow while using the app|While using the app|OK"
 START_DESCRIPTIONS = {
     "whodunit": r"Begin the game with the current roster\.",
     "mafia": "Start the Mafia game",
@@ -63,7 +63,9 @@ def wait_network(device, pattern, *, rationale=None, timeout=45):
             return
         if not device.maybe(prompt):
             time.sleep(0.25)
-    raise AssertionError(f"{device.name}: expected route after networking permission: {pattern}")
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    sample = f" (visible={seen})" if seen else ""
+    raise AssertionError(f"{device.name}: expected route after networking permission: {pattern}{sample}")
 
 
 def permission_and_name(device, is_host):
