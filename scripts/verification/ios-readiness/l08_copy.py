@@ -68,6 +68,8 @@ fun L08UiObservation(): String = kotlinx.serialization.json.buildJsonObject {
     if path == APP:
         providers = '''            CompositionLocalProvider(
                 LocalParlorToastState provides toastState,
+                LocalResultShareAction provides shareAction,
+                LocalPublicMatchSummary provides { MatchSummaryShareCard(it) },
                 LocalPreferredDisplayName provides preferredDisplayName,
             ) {'''
         text = once(text, providers, providers + '\n'
