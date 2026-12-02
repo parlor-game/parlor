@@ -35,7 +35,10 @@ import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.ghamza.GhamzaDefinition
+import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.games.wordimpostor.WordImpostorDefinition
+import com.parlor.games.wordimpostor.domain.WordImpostorSettings
+import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomMember
@@ -44,6 +47,7 @@ import com.parlor.networking.testing.InMemoryRoomBus
 import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.settings.SavedGameRules
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -56,6 +60,49 @@ class RoomGameLobbyRenderingTest {
             verifyLobby(GhamzaGameShellBinding(GhamzaDefinition()), language)
             verifyLobby(WordImpostorGameShellBinding(WordImpostorDefinition()), language)
         }
+    }
+
+    @Test
+    fun saved_rules_from_another_version_are_rejected_even_with_a_legal_roster() {
+        verifyStalePreset(DominoGameShellBinding(DominoDefinition()), DominoSettings(target = 51).caseId)
+        verifyStalePreset(GhamzaGameShellBinding(GhamzaDefinition()), GhamzaSettings(attempts = 2).caseId)
+        verifyStalePreset(
+            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            WordImpostorSettings(topic = WordTopic.Movies).caseId,
+        )
+    }
+
+    private fun <S : GameState, A : GameAction, E : GameEvent> verifyStalePreset(
+        spec: MultiplayerGameSpec<S, A, E>, preset: CaseId,
+    ) = runComposeUiTest {
+        val count = spec.definition.supportedPlayerCounts.first
+        val room = object : LocalRoom by InMemoryHostRoom(InMemoryRoomBus(), PlayerId("host"), "Host") {
+            override val members = MutableStateFlow(
+                (1 until count).map { RoomMember(PlayerId("guest-$it"), "Player $it", true) },
+            )
+        }
+        val settings = InMemorySettingsStore()
+        runTest { settings.setSavedGameRules(spec.definition.id, SavedGameRules(spec.version + 1, preset)) }
+        val setup = GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId)
+        val toast = ParlorToastState()
+        assertEquals(true, spec.acceptsSettings(preset.raw, count))
+        setContent {
+            CompositionLocalProvider(LocalParlorToastState provides toast) {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        Box(Modifier.size(390.dp, 740.dp)) {
+                            HostRoomControls(spec, room, setup, {}, {}, false, Modifier, settings)
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Load saved rules").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Saved rules aren’t available for this game version or number of players.")
+            .performScrollTo().assertIsDisplayed()
+        onNodeWithText("Delete saved rules").performScrollTo().assertIsEnabled().performClick()
+        onNodeWithText("Load saved rules").assertDoesNotExist()
+        runOnIdle { assertEquals(spec.defaultCaseId, setup.state.value.caseId) }
     }
 
     @Test
