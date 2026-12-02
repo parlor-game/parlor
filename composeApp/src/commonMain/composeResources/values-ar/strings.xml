@@ -65,7 +65,6 @@
 
     <!-- الإعدادات. -->
     <string name="settings_title">الإعدادات</string>
-    <string name="settings_eyebrow">بارلور</string>
     <string name="settings_subtitle">تُطبّق التغييرات فورًا وتبقى على هذا الجهاز.</string>
     <string name="settings_language_label">اللغة</string>
     <string name="settings_language_system">لغة النظام</string>
@@ -247,13 +246,11 @@
     <string name="resume_delete_failed">تعذّر حذف الجلسة. ربما تغيّرت أو تعذّر الوصول إلى التخزين. احتفظ بها وحدّث القائمة قبل المحاولة مجددًا.</string>
     <string name="resume_delete_busy">جارٍ حذف الجلسة المحفوظة…</string>
     <string name="featured_top">ألعاب</string>
-    <string name="featured_accent">مختارة</string>
     <string name="featured_previous">اللعبة المختارة السابقة</string>
     <string name="featured_next">اللعبة المختارة التالية</string>
     <string name="featured_select">اعرض %1$s ضمن الألعاب المختارة</string>
     <string name="featured_play">العب %1$s</string>
     <string name="home_guest">ضيف</string>
-    <string name="home_party_subtitle">واي فاي محلي · لعب جماعي</string>
     <string name="name_character_count">%1$d من %2$d حرفًا</string>
     <string name="name_seat_preview">الاسم الظاهر في الغرفة: %1$s</string>
     <string name="setup_lan_join_steps">نفس شبكة الواي فاي · اكتب اسمك ورمز الغرفة · انتظر موافقة المضيف</string>

@@ -67,7 +67,6 @@
 
     <!-- Settings. Only controls backed by shipping behavior are exposed. -->
     <string name="settings_title">Settings</string>
-    <string name="settings_eyebrow">PARLOR</string>
     <string name="settings_subtitle">Changes apply immediately and stay on this device.</string>
     <string name="settings_language_label">Language</string>
     <string name="settings_language_system">System language</string>
@@ -243,13 +242,11 @@
     <string name="resume_delete_failed">Could not remove this session. It may have changed or storage may be unavailable. Keep it and refresh the list before trying again.</string>
     <string name="resume_delete_busy">Removing saved session…</string>
     <string name="featured_top">Featured</string>
-    <string name="featured_accent">Games</string>
     <string name="featured_previous">Previous featured game</string>
     <string name="featured_next">Next featured game</string>
     <string name="featured_select">Feature %1$s</string>
     <string name="featured_play">Play %1$s</string>
     <string name="home_guest">Guest</string>
-    <string name="home_party_subtitle">Local Wi-Fi · Party play</string>
     <string name="name_character_count">%1$d of %2$d characters</string>
     <string name="name_seat_preview">Seat label in room: %1$s</string>
     <string name="setup_lan_join_steps">Same Wi-Fi · Enter your name and the room code · Wait for host approval</string>
