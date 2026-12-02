@@ -23,6 +23,7 @@ internal actual fun rememberPlatformShareBridge(): PlatformShareBridge {
 }
 
 @OptIn(ExperimentalForeignApi::class)
+@Suppress("RedundantSuspendModifier") // CompletableDeferred.await is a real suspension point; KMP Detekt false-positive.
 private suspend fun presentShare(controller: UIViewController, payload: PublicSharePayload): ShareResult {
     val window = controller.viewIfLoaded?.window ?: return ShareResult.Unavailable
     if (window.windowScene?.activationState != UISceneActivationStateForegroundActive) return ShareResult.Unavailable

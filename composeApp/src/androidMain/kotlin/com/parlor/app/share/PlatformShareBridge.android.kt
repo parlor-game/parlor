@@ -54,6 +54,7 @@ private class AndroidShareResult {
     var completion: CompletableDeferred<Unit>? = null
         private set
 
+    @Suppress("RedundantSuspendModifier") // CompletableDeferred.await is a real suspension point; KMP Detekt false-positive.
     suspend fun launch(openChooser: () -> Unit): ShareResult {
         val result = CompletableDeferred<Unit>()
         completion = result
