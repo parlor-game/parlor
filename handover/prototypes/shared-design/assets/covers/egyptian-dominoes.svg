@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <radialGradient id="bg-dominoes" cx="50%" cy="48%" r="62%">
+      <stop offset="0%" stop-color="#19273B"/>
+      <stop offset="68%" stop-color="#101826"/>
+      <stop offset="100%" stop-color="#0A1019"/>
+    </radialGradient>
+    <linearGradient id="ivory-tile" x1="315" y1="145" x2="485" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F0E3"/>
+      <stop offset="100%" stop-color="#DFD2BC"/>
+    </linearGradient>
+    <linearGradient id="tile-edge" x1="315" y1="145" x2="485" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#B7A384" stop-opacity="0.5"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg-dominoes)"/>
+
+  <!-- Subtle halo -->
+  <circle cx="400" cy="300" r="154" fill="#D8B26E" fill-opacity="0.05"/>
+
+  <!-- Single Clean Tilted Ivory Domino Tile (5 | 3) -->
+  <g transform="rotate(-14 400 300)">
+    <!-- Soft grounding shadow -->
+    <rect x="322" y="156" width="166" height="304" rx="28" fill="#070B12" fill-opacity="0.46"/>
+    <!-- Tile Body -->
+    <rect x="317" y="148" width="166" height="304" rx="26" fill="url(#ivory-tile)" stroke="url(#tile-edge)" stroke-width="4"/>
+
+    <!-- Center Matte Brass Divider & Rivet -->
+    <rect x="339" y="296" width="122" height="8" rx="4" fill="#C4964B"/>
+    <circle cx="400" cy="300" r="9" fill="#E3BC74" stroke="#9B712D" stroke-width="3"/>
+
+    <!-- Top Half: 5 Pips -->
+    <circle cx="358" cy="190" r="14" fill="#172742"/>
+    <circle cx="442" cy="190" r="14" fill="#172742"/>
+    <circle cx="400" cy="224" r="14" fill="#172742"/>
+    <circle cx="358" cy="258" r="14" fill="#172742"/>
+    <circle cx="442" cy="258" r="14" fill="#172742"/>
+
+    <!-- Bottom Half: 3 Diagonal Pips (one amber accent pip in center for visual warmth) -->
+    <circle cx="358" cy="342" r="14" fill="#172742"/>
+    <circle cx="400" cy="376" r="14" fill="#E27D1E"/>
+    <circle cx="442" cy="410" r="14" fill="#172742"/>
+  </g>
+</svg>

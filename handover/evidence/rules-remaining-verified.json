@@ -1,0 +1,82 @@
+{
+  "run": 46287019822,
+  "job": 141421867960,
+  "conclusion": "success",
+  "harness": "20f177b4c0598a9bc9f767a1cadc6a464d1088f4",
+  "source": [
+    "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
+    "bb1dc3b20d31b3513a1a919c938b32c1930d8182"
+  ],
+  "artifact": 15320671759,
+  "digest": "sha256:28677857252af0fadb07ca31d14a5b47e84588798ded9490666e8c6f39ca4fef",
+  "apk_sha256": "ccca34c511f4d20bf81ac86b99cc01e5332a3d5281b2b86e60f43a2563c728ee",
+  "observation": {
+    "platform": "android",
+    "transport": "local",
+    "status": "PASS",
+    "milestones": [],
+    "controller_sha": "adf005cbd7adb3c150e1eaa326b145e4aa85d939",
+    "driver": {
+      "name": "android_adb",
+      "version": "4.1",
+      "a11y_engine": "a11y_daemon"
+    },
+    "journeys": [
+      {
+        "game": "Ghamza",
+        "nondefault_option": "2 lives",
+        "steps": [
+          "saved",
+          "persisted_after_restart",
+          "load_disabled_for_one_player",
+          "deleted"
+        ],
+        "process": {
+          "before": 2249,
+          "after": 4184
+        },
+        "load_control_states": [
+          [
+            "disabled"
+          ]
+        ]
+      },
+      {
+        "game": "Word Impostor",
+        "nondefault_option": "Movies",
+        "steps": [
+          "saved",
+          "persisted_after_restart",
+          "load_disabled_for_one_player",
+          "deleted"
+        ],
+        "process": {
+          "before": 4821,
+          "after": 5134
+        },
+        "load_control_states": [
+          [
+            "disabled"
+          ]
+        ]
+      }
+    ],
+    "restart_probes": [
+      {
+        "before": 2249,
+        "readiness_errors": [],
+        "after": 4184
+      },
+      {
+        "before": 4184,
+        "readiness_errors": [],
+        "after": 4821
+      },
+      {
+        "before": 4821,
+        "readiness_errors": [],
+        "after": 5134
+      }
+    ]
+  }
+}

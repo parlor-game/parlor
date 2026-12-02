@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parlor — Six Game Modes Obsidian Amber UI Showcase</title>
+  <meta name="description" content="Rendered app evidence comparing pre-redesign captures with the Obsidian Amber game-mode UI across all six Parlor party games in EN LTR, AR RTL, Dark, and Light themes.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./showcase.css">
+</head>
+<body class="sc-body" data-compare="side">
+  <a class="skip-link" href="#showcase-stage">Skip to comparison stage</a>
+
+  <header class="sc-header">
+    <div class="sc-header-row">
+      <div class="sc-brand">
+        <span class="sc-mark" aria-hidden="true">
+          <img src="./assets/parlor-mark.svg" alt="">
+        </span>
+        <div class="sc-title-wrap">
+          <h1 class="sc-title">Parlor Game Modes — Obsidian Amber Showcase</h1>
+          <span class="sc-subtitle">Rendered Compose Multiplatform evidence · All 6 games · EN/AR RTL · Dark/Light</span>
+        </div>
+      </div>
+
+      <div class="sc-controls" role="toolbar" aria-label="Showcase view controls">
+        <div class="sc-ctrl-group" role="group" aria-label="Comparison layout">
+          <button type="button" class="sc-seg-btn" data-set-compare="side" aria-pressed="true">Side-by-Side</button>
+          <button type="button" class="sc-seg-btn" data-set-compare="before" aria-pressed="false">Before</button>
+          <button type="button" class="sc-seg-btn" data-set-compare="after" aria-pressed="false">After</button>
+        </div>
+
+        <div class="sc-ctrl-group" role="group" aria-label="Language and direction">
+          <button type="button" class="sc-seg-btn" data-set-locale="en" aria-pressed="true">EN · LTR</button>
+          <button type="button" class="sc-seg-btn" data-set-locale="ar" aria-pressed="false">العربية · RTL</button>
+        </div>
+
+        <div class="sc-ctrl-group" role="group" aria-label="Color theme">
+          <button type="button" class="sc-seg-btn" data-set-theme="dark" aria-pressed="true">Dark</button>
+          <button type="button" class="sc-seg-btn" data-set-theme="light" aria-pressed="false">Light</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sc-game-nav" aria-label="Parlor game modes">
+      <div class="sc-game-rail" id="game-rail" role="tablist"></div>
+    </nav>
+
+    <div class="sc-stage-bar">
+      <div class="sc-stage-inner">
+        <div class="sc-stage-pills" id="stage-pills" role="tablist" aria-label="Screen stages"></div>
+        <span class="sc-stage-counter" id="stage-counter" aria-live="polite"></span>
+      </div>
+    </div>
+  </header>
+
+  <main id="showcase-stage" class="sc-main">
+    <section class="sc-game-banner" aria-labelledby="game-banner-title">
+      <div class="sc-banner-left">
+        <img class="sc-banner-cover" id="game-banner-cover" src="./assets/covers/word-impostor.svg" alt="">
+        <div>
+          <h2 class="sc-banner-title" id="game-banner-title">Word Impostor</h2>
+          <p class="sc-banner-desc" id="game-banner-desc"></p>
+        </div>
+      </div>
+      <div class="sc-banner-pills" id="game-banner-pills"></div>
+    </section>
+
+    <section class="sc-stage" aria-label="Before and after screen comparison">
+      <article class="sc-column sc-col-before" aria-labelledby="before-heading">
+        <div class="sc-col-head">
+          <h3 id="before-heading" class="sc-col-title">Before · Reference Capture</h3>
+          <span class="sc-badge" id="before-badge">PocketTerminal Gallery</span>
+        </div>
+        <div class="sc-frame-wrap" id="before-frame"></div>
+        <p class="sc-caption" id="before-caption"></p>
+      </article>
+
+      <article class="sc-column sc-col-after" aria-labelledby="after-heading">
+        <div class="sc-col-head">
+          <h3 id="after-heading" class="sc-col-title">After · Obsidian Amber UI</h3>
+          <span class="sc-badge sc-badge--after" id="after-badge">ux/obsidian-game-modes-ui</span>
+        </div>
+        <div class="sc-frame-wrap" id="after-frame"></div>
+        <p class="sc-caption" id="after-caption"></p>
+      </article>
+    </section>
+
+    <section class="sc-notes-card" id="stage-notes" aria-label="Design and verification notes">
+      <div class="sc-note-block">
+        <h3>Visual &amp; Identity</h3>
+        <p id="note-identity"></p>
+      </div>
+      <div class="sc-note-block">
+        <h3>Privacy &amp; Mechanics</h3>
+        <p id="note-privacy"></p>
+      </div>
+      <div class="sc-note-block">
+        <h3>RTL, Theme &amp; Verification</h3>
+        <p id="note-verification"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sc-footer">
+    <span>Built from rendered Compose desktop UI test captures on branch <strong>ux/obsidian-game-modes-ui</strong> (staged separately from live PocketTerminal gallery).</span>
+    <span>Privacy invariant: zero unmasked secret words, roles, or private tiles appear in public showcase captures.</span>
+  </footer>
+
+  <script src="./showcase.js" defer></script>
+</body>
+</html>

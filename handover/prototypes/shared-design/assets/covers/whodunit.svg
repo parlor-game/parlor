@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <radialGradient id="bg-whodunit" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#2C1D34"/>
+      <stop offset="68%" stop-color="#1A1120"/>
+      <stop offset="100%" stop-color="#110B15"/>
+    </radialGradient>
+    <linearGradient id="brass-ring" x1="280" y1="150" x2="520" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EBD09B"/>
+      <stop offset="55%" stop-color="#C99D54"/>
+      <stop offset="100%" stop-color="#9A7234"/>
+    </linearGradient>
+    <linearGradient id="lens-glass" x1="330" y1="165" x2="495" y2="335" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5EDE1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#D9C5E3" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="handle-wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#764F3B"/>
+      <stop offset="55%" stop-color="#583828"/>
+      <stop offset="100%" stop-color="#3E251A"/>
+    </linearGradient>
+    <clipPath id="lens-clip">
+      <circle cx="426" cy="254" r="96"/>
+    </clipPath>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg-whodunit)"/>
+
+  <!-- Subtle restrained backing halo -->
+  <circle cx="426" cy="254" r="144" fill="#D8B26E" fill-opacity="0.05"/>
+
+  <!-- Handle rotated seamlessly around lens center (426, 254) at +45deg (pointing down-left) -->
+  <g transform="rotate(45 426 254)">
+    <rect x="413" y="352" width="26" height="32" rx="4" fill="#B98E48"/>
+    <rect x="408" y="378" width="36" height="122" rx="18" fill="url(#handle-wood)"/>
+    <rect x="415" y="388" width="7" height="100" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+  </g>
+
+  <!-- Lens interior -->
+  <circle cx="426" cy="254" r="96" fill="url(#lens-glass)"/>
+  <g clip-path="url(#lens-clip)">
+    <polygon points="346,142 396,142 318,366 268,366" fill="#F7EFE2" fill-opacity="0.14"/>
+    <polygon points="416,142 434,142 356,366 338,366" fill="#F7EFE2" fill-opacity="0.08"/>
+    <circle cx="452" cy="280" r="14" fill="#F39C2D" fill-opacity="0.92"/>
+  </g>
+
+  <!-- Brass Rim -->
+  <circle cx="426" cy="254" r="104" stroke="url(#brass-ring)" stroke-width="20"/>
+  <circle cx="426" cy="254" r="92" stroke="#1A1120" stroke-opacity="0.45" stroke-width="3"/>
+</svg>

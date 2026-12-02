@@ -1,0 +1,89 @@
+{
+  "run": 46290342304,
+  "harness": "19ce0d5d1a1db7d360b2de5665bbf99db84859a3",
+  "source": [
+    "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
+    "bb1dc3b20d31b3513a1a919c938b32c1930d8182"
+  ],
+  "controllers": {
+    "ios": {
+      "job": 141432377204,
+      "target": "ios",
+      "artifact": 15321599108,
+      "driver": {
+        "name": "ios_axe",
+        "version": "2.1.1"
+      }
+    },
+    "android_2": {
+      "job": 141432377235,
+      "target": "android",
+      "artifact": 15321922490,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    },
+    "android_3": {
+      "job": 141432377228,
+      "target": "android",
+      "artifact": 15321817853,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    }
+  },
+  "controller_pins": {
+    "ios": "ba613cfd496c4bac706ce012fa6f0672e6cb7890",
+    "android": "adf005cbd7adb3c150e1eaa326b145e4aa85d939"
+  },
+  "workflow_conclusion": "success",
+  "champions": [
+    "HostQA"
+  ],
+  "matching_standings": [
+    "1 of 2 matches completed",
+    "HostQA \u00b7 Points: 1 \u00b7 Played: 1",
+    "Next game \u00b7 Last Light",
+    "PeerOne \u00b7 Points: 0 \u00b7 Played: 1",
+    "PeerTwo \u00b7 Points: 0 \u00b7 Played: 1"
+  ],
+  "proofs": {
+    "parlor-native-proof-ios1-1": {
+      "id": 15322816354,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15322816354.zip",
+      "digest": "sha256:63adec86f5c42c125eb2acf73b7c69febcf7515b6f24a14bd0e51d53fa47fe71",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-android2-1": {
+      "id": 15322383077,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15322383077.zip",
+      "digest": "sha256:50d7e31b2649e8c075af9cea30b16412aa413de3a2113603f9e8ec4f3fd8f60f",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-android3-1": {
+      "id": 15322163833,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15322163833.zip",
+      "digest": "sha256:46964b0529f865cbe68b278fbbc9fc032f96cc543dffb27e2f760c6778dcf1cf",
+      "matches_installed_build": true
+    },
+    "parlor-distributed-lan-2-1": {
+      "id": 15321702368,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15321702368.zip",
+      "digest": "sha256:1ea1b06321ad759a2b3d5db719f018db8b2780950335a2f419a60de71f960252"
+    },
+    "parlor-distributed-lan-1-1": {
+      "id": 15321592990,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15321592990.zip",
+      "digest": "sha256:d43b0fc7e90c6a4cf7f3d03c73f1e7138aaebe0715a90078b981b8444b98da8e"
+    },
+    "parlor-distributed-lan-3-1": {
+      "id": 15321448238,
+      "file": "/mnt/data/parlor-4585/party-word-ios-host/15321448238.zip",
+      "digest": "sha256:dd5b0ac117860468e1c6302e4ce36671b595a1398167cf17bf3115ba5ac84b26"
+    }
+  }
+}

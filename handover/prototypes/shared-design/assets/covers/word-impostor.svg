@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <radialGradient id="bg-impostor" cx="50%" cy="48%" r="62%">
+      <stop offset="0%" stop-color="#331A24"/>
+      <stop offset="68%" stop-color="#1E1016"/>
+      <stop offset="100%" stop-color="#12090D"/>
+    </radialGradient>
+    <linearGradient id="bubble-ivory" x1="250" y1="168" x2="450" y2="365" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5ECE0"/>
+      <stop offset="100%" stop-color="#DDD0BC"/>
+    </linearGradient>
+    <linearGradient id="bubble-amber" x1="365" y1="248" x2="555" y2="438" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFA53B"/>
+      <stop offset="100%" stop-color="#E46515"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg-impostor)"/>
+
+  <!-- Subtle halo -->
+  <circle cx="400" cy="300" r="154" fill="#F39C2D" fill-opacity="0.06"/>
+
+  <!-- Back Speech Shape (Warm Ivory, Tail Left) -->
+  <path d="M294 176 H430 C468 176 498 206 498 244 V288 C498 326 468 356 430 356 H326 L262 396 L278 346 C248 336 228 314 228 286 V244 C228 206 258 176 294 176 Z"
+        fill="url(#bubble-ivory)"/>
+
+  <!-- Clean separation cutout shadow behind front bubble -->
+  <path d="M388 238 H504 C544 238 576 270 576 310 V346 C576 376 558 400 532 411 L548 456 L484 418 H388 C348 418 316 386 316 346 V310 C316 270 348 238 388 238 Z"
+        fill="#1E1016"/>
+
+  <!-- Front Speech Shape (Illuminated Burnt Amber, Tail Right) -->
+  <path d="M394 252 H502 C536 252 564 280 564 314 V344 C564 370 548 392 524 401 L538 440 L482 406 H394 C360 406 332 378 332 344 V314 C332 280 360 252 394 252 Z"
+        fill="url(#bubble-amber)"/>
+
+  <!-- Three Minimal Cutout Dots (unmistakable speech/bluff cue, zero text) -->
+  <circle cx="406" cy="330" r="12" fill="#1C0E14"/>
+  <circle cx="448" cy="330" r="12" fill="#1C0E14"/>
+  <circle cx="490" cy="330" r="12" fill="#1C0E14"/>
+</svg>

@@ -1,0 +1,17 @@
+182	open	[P2 navigation] Retained Host name confirmation can reroute into JoinCode	https://github.com/parlor-game/parlor/issues/182
+230	open	[Release] Verify replacement Store identity ownership and signing prerequisites	https://github.com/parlor-game/parlor/issues/230
+251	open	Cross-game room joining accepts peers from the wrong game’s join flow	https://github.com/parlor-game/parlor/issues/251
+252	open	Brief app backgrounding or screen lock forces immediate multiplayer pause/reconnect	https://github.com/parlor-game/parlor/issues/252
+253	open	Saved/resumable sessions cannot be deleted from the Resume list	https://github.com/parlor-game/parlor/issues/253
+258	open	[P1 release blocker] Resolve A37 iOS Strict Complete Protection qualification	https://github.com/parlor-game/parlor/issues/258
+259	open	[UX] Make catalog capabilities and large-text multiplayer flows clear	https://github.com/parlor-game/parlor/issues/259
+260	open	[Games] Enforce recipient snapshot consistency and keep concealment responsive	https://github.com/parlor-game/parlor/issues/260
+267	open	[P1 verification] Investigate lost iOS Host tap in Ghamza public setup	https://github.com/parlor-game/parlor/issues/267
+276	open	[P1 CI] Resolve recurrent iOS public-control and text settlement failures	https://github.com/parlor-game/parlor/issues/276
+342	open	Parlor engineering execution plan: CI, architecture, issue resolution, branches, and UX	https://github.com/parlor-game/parlor/issues/342
+350	open	[Party Night] Multi-game progression, scoring and recovery	https://github.com/parlor-game/parlor/issues/350
+351	open	[Game rules] Typed multiplayer settings and local presets	https://github.com/parlor-game/parlor/issues/351
+352	open	[Content packs] Offline catalog and repetition prevention	https://github.com/parlor-game/parlor/issues/352
+353	open	[Player profiles] Local identity, statistics and achievements	https://github.com/parlor-game/parlor/issues/353
+354	open	[Results] Match highlights and private-by-default share cards	https://github.com/parlor-game/parlor/issues/354
+357	open	[Smart Lobby] Game-scoped rooms, QR invitations, and persistent parties	https://github.com/parlor-game/parlor/issues/357

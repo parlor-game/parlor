@@ -1,0 +1,191 @@
+{
+  "plan": {
+    "run": 46167535428,
+    "attempt": 1,
+    "harness": "50da4067912afa7752d38856dfc5a6ad3d5858ae",
+    "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+    "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+    "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+    "jobs": {
+      "ios": 141048376017,
+      "android": 141048376018
+    }
+  },
+  "terminal": {
+    "source": {
+      "run": 46167535428,
+      "attempt": 1,
+      "harness": "50da4067912afa7752d38856dfc5a6ad3d5858ae",
+      "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+      "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+      "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+      "jobs": {
+        "ios": 141048376017,
+        "android": 141048376018
+      }
+    },
+    "outcomes": {
+      "android": "PeerQA wins",
+      "ios": "PeerQA wins"
+    },
+    "rounds": {
+      "android": "ROUND 4",
+      "ios": "ROUND 4"
+    },
+    "snapshot_ids": {
+      "android": "11874ca22038667948055e99",
+      "ios": "6aed2ec34407ce5b3177d959"
+    }
+  },
+  "recovery": {
+    "source": {
+      "run": 46167535428,
+      "attempt": 1,
+      "harness": "50da4067912afa7752d38856dfc5a6ad3d5858ae",
+      "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+      "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+      "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+      "jobs": {
+        "ios": 141048376017,
+        "android": 141048376018
+      }
+    },
+    "result": "PASS",
+    "host_process": {
+      "before": 7284,
+      "after": 37561
+    },
+    "same_room_code": true,
+    "original_guest_ready": true,
+    "both_standings_unchanged": true
+  },
+  "identity_checks": {
+    "party": true,
+    "r": true,
+    "f": true,
+    "c": true,
+    "t": true
+  },
+  "host_process": {
+    "before": 7284,
+    "after": 37561
+  },
+  "next_game": {
+    "game": "Egyptian Dominoes",
+    "devices": [
+      "android",
+      "ios"
+    ],
+    "result": "PASS"
+  },
+  "standings": {
+    "android": [
+      "1 of 2 matches completed",
+      "HostQA \u00b7 Points: 0 \u00b7 Played: 1",
+      "Next game \u00b7 Egyptian Dominoes",
+      "PeerQA \u00b7 Points: 1 \u00b7 Played: 1"
+    ],
+    "ios": [
+      "1 of 2 matches completed",
+      "HostQA \u00b7 Points: 0 \u00b7 Played: 1",
+      "Next game \u00b7 Egyptian Dominoes",
+      "PeerQA \u00b7 Points: 1 \u00b7 Played: 1"
+    ]
+  },
+  "verified": {
+    "ios": {
+      "artifact": 15273177093,
+      "digest": "681ad743befdb50d1efabbf43db7d0d47e63ec0e805afb591bf5c0060fd94873",
+      "native_event_counts": {
+        "session_create_started": 2,
+        "session_create_succeeded": 2,
+        "lan_connection_preparing": 2,
+        "lan_connection_ready": 2,
+        "admission_requested": 1,
+        "admission_reserved": 1,
+        "admission_committed": 1,
+        "snapshot_sent": 18,
+        "command_received": 5,
+        "lifecycle_suspended": 2,
+        "lan_connection_cancelled": 2,
+        "lan_connection_failed": 1
+      },
+      "install": {
+        "manifest_entries": 111
+      },
+      "driver": {
+        "engine": "axe_serve",
+        "performance": {
+          "engine": "axe_serve",
+          "extract_ms": 576.79,
+          "normalize_ms": 3812.81,
+          "total_ms": 4389.6,
+          "cache_hit": false
+        },
+        "node_count": 100,
+        "device": {
+          "name": "ios_axe",
+          "version": "2.1.1"
+        }
+      },
+      "observations": {
+        "compact_sample_count": 123,
+        "p50_compact_wall_ms": 990.0,
+        "p50_compact_text_bytes": 800,
+        "returned_diff_text_samples": 20,
+        "p50_diff_text_bytes": 1052.0,
+        "settled_actions": 40
+      }
+    },
+    "android": {
+      "artifact": 15272847842,
+      "digest": "23dae8e6fa0a4372120e46215bf93b1675526e03daa4c170bdc46bd5bbdfb3f2",
+      "native_event_counts": {
+        "session_create_started": 1,
+        "discovery_started": 2,
+        "discovery_candidates": 2,
+        "discovery_attempted": 2,
+        "connection_secure": 2,
+        "discovery_finished": 1,
+        "session_create_succeeded": 1,
+        "snapshot_received": 22,
+        "command_sent": 5,
+        "command_accepted": 1,
+        "connection_closed": 1,
+        "lifecycle_resumed": 1
+      },
+      "install": {
+        "apk_sha256": "a8d453e4f47708d3a4c33f14edfc7f7d548f0de7d23f11c0b91ce2b06867e126",
+        "authenticated_resume_epoch_ms": 1795885939285
+      },
+      "driver": {
+        "engine": "a11y_daemon",
+        "performance": {
+          "engine": "a11y_daemon",
+          "extract_ms": 25.0,
+          "serialize_ms": 1.0,
+          "daemon_total_ms": 28.0,
+          "normalize_ms": 0.79,
+          "cache_hit": false,
+          "event_seq": 16,
+          "transport_ms": 1.82,
+          "total_ms": 30.63
+        },
+        "node_count": 112,
+        "device": {
+          "name": "android_adb",
+          "version": "4.1",
+          "a11y_engine": "a11y_daemon"
+        }
+      },
+      "observations": {
+        "compact_sample_count": 241,
+        "p50_compact_wall_ms": 541.6,
+        "p50_compact_text_bytes": 720,
+        "returned_diff_text_samples": 24,
+        "p50_diff_text_bytes": 616.0,
+        "settled_actions": 27
+      }
+    }
+  }
+}

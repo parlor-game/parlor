@@ -1,0 +1,337 @@
+396bc2cc3d367071fd9cb54f4be71fbef84c1468	2026-11-30	Merge pull request #374 from parlor-game/fix/ios-live-dynamic-type
+6897f50a861f56046b03eedb89a3adca9f175f22	2026-11-29	Merge pull request #373 from parlor-game/feat/standalone-rule-presets
+d1ae791cfaa2ccc76619e24f8cb61c1f38d17d97	2026-11-29	Merge pull request #372 from parlor-game/feat/party-whodunit-scoring
+3cc71bb07ab0819611110096857f1c76968670bb	2026-11-29	Merge pull request #371 from parlor-game/feat/party-mafia-scoring
+39e9a7c0f357105c225bb7b9c0c106f2ccc45339	2026-11-28	Merge pull request #370 from parlor-game/feat/party-scoring-outcomes
+f7610f7682c9a6e6cad085fcb45f2778669fb4ad	2026-11-28	Merge pull request #369 from parlor-game/feat/party-host-recovery
+c2483cbe7bcd316b3abdd3bbf82b8e6747190f67	2026-11-28	Merge pull request #368 from parlor-game/feat/party-night-playlist-standings
+c54168837a389284e7d311cc604448960ce8906f	2026-11-27	Merge pull request #367 from parlor-game/refactor/game-domain-adapter-boundary
+95e96a1f1f1aa2cc8b4b076c51b1631f478baba3	2026-11-27	Merge pull request #365 from parlor-game/fix/ci-lint-central-backoff
+98efbc39b45c977365ea3c68e744316048dcbf05	2026-11-27	Merge pull request #364 from parlor-game/perf/native-link-lab
+30d57d76bfe9082645a75e871e097116436c2da1	2026-11-27	Merge pull request #363 from parlor-game/ci/android-production-lanes
+66eaecd96d37cfb596d33feb354f95418f1e72fa	2026-11-26	Merge pull request #362 from parlor-game/fix/ci-lint-index-rate-limit
+0c1b824158884857f15b69e56bebb933e2ec9134	2026-11-26	Merge pull request #361 from parlor-game/fix/android-restart-settings-observer
+fbde1c7d7bd50eb30089c549f61e3546ce8a5c4e	2026-11-25	Merge pull request #356 from parlor-game/ux/neon-compose-integration
+12af5eac83f93afc33c220ffa818b48ca7de29b1	2026-11-25	Merge pull request #355 from parlor-game/ux/obsidian-game-modes-ui
+55f24801b12e523eff92c2ab993a6ab88e25ecd7	2026-11-24	Merge pull request #360 from parlor-game/feat/smart-lobby-party
+d9f78320ffdfa3f4b22342f975166b214dca9671	2026-11-22	Merge pull request #349 from parlor-game/ux/mobile-party-hub
+b4664d1a42f468a3709a8d0094d123c8054289de	2026-11-21	Merge pull request #348 from parlor-game/test/catalog-pointer-matrix
+5f203478e1b73a77ab8816eca17bcebf99ab4e7f	2026-11-21	Merge pull request #347 from parlor-game/test/six-game-setup-coverage
+0811b7a2dc359a7bba0bc08c942a0ed237e0031f	2026-11-21	Merge pull request #346 from parlor-game/fix/ci-java-and-mafia-reveal-2026-11-20
+80a51caf1968562e85d5b46b737a57ec56f30d38	2026-11-20	Merge pull request #341 from parlor-game/fix/mafia-local-concealment-2026-11-11
+3b131895b9f2279cdf60441f13e581f56b814132	2026-11-20	Merge pull request #345 from parlor-game/perf/verified-dependency-cache-reuse
+ab989d133c3f04436935f6519c98553a77bd390d	2026-11-20	Merge pull request #343 from parlor-game/perf/ios-release-native-timing
+3ca41cdd461780eb8ab4800fb45d4852a92221d6	2026-11-20	Merge pull request #291 from Apdelrahman1911/perf/free-hybrid-hosted-ci-2026-10-29
+7affb37cc4fa7b251500483c475317a66ad23496	2026-11-11	Merge pull request #340 from Apdelrahman1911/t3/662f4b24
+f53767b2055e0cf7f8453b09c5a57bf84f82754f	2026-11-11	Merge pull request #339 from Apdelrahman1911/fix/android-instrumentation-retirement-2026-11-06
+46fdc96dc0695a1b7f03b24dd781767e9fd008c1	2026-11-09	Merge pull request #336 from Apdelrahman1911/fix/android-instrumentation-retirement-2026-11-06
+1e08bab421e366e8e25ddeaa3d1fbdfd28c2aecc	2026-11-07	Merge pull request #334 from Apdelrahman1911/fix/ios-public-button-snapshot-2026-11-06
+3fde30d5db6eeb3288f71136f7c044bf3bf87525	2026-11-06	Merge pull request #333 from Apdelrahman1911/fix/android-handled-configuration-locale-2026-11-06
+d7d6f41594190092311fdef4497f852f53ddc76a	2026-11-06	Merge pull request #331 from Apdelrahman1911/fix/android-recovery-navigation-boundary-2026-11-06
+081a6f681d5ad1ded4b90f53634bd20f7636b032	2026-11-06	Merge pull request #330 from Apdelrahman1911/feat/game-large-text-actions-2026-11-06
+6028009f43c8fcd6b5d22ce8d94e0b822d5685d0	2026-11-06	Merge pull request #328 from Apdelrahman1911/test/ci-acceptance-gaps-2026-11-06
+705c934babd6b746e4850114b2c3fe99f118b361	2026-11-06	Merge pull request #327 from Apdelrahman1911/fix/android-managed-device-capacity-2026-11-06
+c3c0e2b3dc299ba48a71d40c302377c46da745f7	2026-11-06	fix(navigation): preserve confirmed player and room inputs (#326)
+40b02d74ce8e1529120e2a9bf7ee160ccb09e2c2	2026-11-05	Merge pull request #325 from Apdelrahman1911/fix/ios-snapshot-path-errors-2026-11-05
+ffaa001b77c681e2d0275fef0f488f332d75c507	2026-11-05	Merge pull request #322 from Apdelrahman1911/fix/name-live-draft-2026-11-05
+dad2959c5cd2dd12b3bc355dbb275dc831a2e047	2026-11-05	fix(ui): preserve public setup choice and typed draft (#321)
+0a2cbd6b3965ad5b18d6e99948f63f50a8e6f871	2026-11-05	Merge pull request #320 from Apdelrahman1911/fix/ios-bounded-read-errors-2026-11-05
+3e5038d0b58cb7a5aa97d00424b3bbabd3455018	2026-11-05	Merge pull request #318 from Apdelrahman1911/fix/ios-key-read-error-2026-11-04
+fca088d1dc2cab8e487e8befd2b7b60db58149cd	2026-11-05	Merge pull request #317 from Apdelrahman1911/fix/ios-discard-without-protection-2026-11-04
+811dfde660fb0dfd7c6e0d7540989f5001d13e54	2026-11-04	Merge pull request #316 from Apdelrahman1911/fix/hosted-android-disk-reserve-2026-11-04
+f2375a06a7798dbd64432613a23377332d5d0daa	2026-11-04	Merge pull request #315 from Apdelrahman1911/fix/ios-keyboard-geometry-2026-11-04
+42efb22ac930447ab841ea1e0a385f50be49fa01	2026-11-04	Merge pull request #314 from Apdelrahman1911/fix/android-managed-startup-evidence-2026-11-04
+621d3ce303a048d1ec30e9550f7cceab8dc063bd	2026-11-04	Merge pull request #300 from Apdelrahman1911/fix/initial-roster-ownership-2026-10-30
+0fc3c97b2133f21c85070d9fdd98387160196a49	2026-11-04	Merge pull request #296 from Apdelrahman1911/fix/authored-display-scalars-2026-10-30
+bda97cde2aaa923b0ecf1adf2e3316c05c059baf	2026-11-04	Merge pull request #311 from Apdelrahman1911/fix/lint-repository-inputs-2026-11-03
+d821bf8c68223c1b42d455a93ec286f3dbb35c11	2026-11-03	Merge pull request #309 from Apdelrahman1911/fix/free-linux-runner-capacity-2026-11-03
+364214d558b256994b8f88b87e354b8579d214aa	2026-11-03	Merge pull request #307 from Apdelrahman1911/fix/public-input-keyboard-qualification-2026-11-03
+706e0ecb8766bb8de1671f64e2250c7a53b0bf9c	2026-10-31	Merge pull request #305 from Apdelrahman1911/fix/snapshot-payload-ownership-2026-10-31
+16d4ecabc74d29690edd22ba278d6bb86d8c70dd	2026-10-31	Merge pull request #303 from Apdelrahman1911/fix/cancelled-event-order-2026-10-31
+35288a72a6ec0edf7c71123b6d9a6467755556ac	2026-10-30	Merge pull request #294 from Apdelrahman1911/fix/supplementary-name-controls-2026-10-30
+71c3f7cc6b8c792b8d8c061d2e35fbe771f8dfe1	2026-10-30	Merge pull request #298 from Apdelrahman1911/fix/managed-navigation-image-2026-10-30
+d566a576abad59c8c67ddba1798aa6dd30b6ce44	2026-10-30	Merge pull request #292 from Apdelrahman1911/test/name-input-return-journey-2026-10-30
+26eb15b630d9348fa5964b012c27a703e6c4fe06	2026-10-30	Merge pull request #290 from Apdelrahman1911/fix/connection-grace-integration-2026-10-29
+c81f75b4f119a6a896cedf89fc13511c10f24cb2	2026-10-30	Merge pull request #289 from Apdelrahman1911/fix/input-diagnostic-integration-2026-10-29
+5958f9289e6de77273eedc459cd54a2869423fb5	2026-10-29	Merge pull request #288 from Apdelrahman1911/fix/readiness-copied-input-boundaries-2026-10-29
+539f8073fde9e7f168c64890ff89a416ab5551f0	2026-10-29	Merge pull request #287 from Apdelrahman1911/fix/cold-host-elapsed-recovery-2026-10-29
+2f7594c9b46ead62feb597c5211e9127164af4f8	2026-10-29	Merge pull request #286 from Apdelrahman1911/fix/verification-reliability-2026-10-29
+7c87a8726bab4da85cbd3824b30d2fcc709ad894	2026-10-28	Merge pull request #281 from Apdelrahman1911/fix/resume-game-binding-2026-10-28
+0bb8d5a59d2a4f7b1849d188e312aef178593005	2026-10-28	Merge pull request #280 from Apdelrahman1911/feat/catalog-game-artwork-2026-10-28
+66702a77532a5e3a0c5f370d4ce8c903742569c3	2026-10-28	Merge pull request #278 from Apdelrahman1911/test/setup-pointer-boundaries-2026-10-28
+02402e42024231aef7e946b4628eab4a7179eeaf	2026-10-28	Merge pull request #275 from Apdelrahman1911/dependabot/github_actions/ci-actions-a361e63d59
+aea0e47f610d30cce0adbb3294c9428ac3015648	2026-10-28	Merge pull request #277 from Apdelrahman1911/fix/home-cold-restoration-2026-10-28
+f4a91ef3b46a0775caaada9af32aa7b05e639683	2026-10-28	Merge pull request #266 from Apdelrahman1911/fix/ios-diagnostic-controls-2026-10-27
+9d4f369d2b1581f5c157b67cce3ff0fada49effa	2026-10-27	Merge pull request #264 from Apdelrahman1911/docs/overhaul-qualification-2026-10-26
+d72a0d839cf0232e8c4fbf0940ccd1d614acbac4	2026-10-27	Merge pull request #263 from Apdelrahman1911/overhaul/real-kit-linux-probe
+81ee9b7b5e1b3fad3c86b9d0cdb2e692d43276c7	2026-10-25	Merge pull request #256 from Apdelrahman1911/feat/last-light
+8e439075ff2d47e2b848d83625c91fe6349b2e92	2026-09-17	Merge pull request #254 from Apdelrahman1911/feat/last-light
+c4b252c8f450e28c0733abea3203ba382e5a98d3	2026-09-14	fix(release): migrate Parlor Android and iOS application IDs (#250)
+4b83350336a1b5e18dd06028b04b4d4bda833e30	2026-09-12	chore(repo): organize documentation and historical archives (#249) [skip ci]
+f8e2ec3d6aa6669b2f10650c115ae37c38eb67a1	2026-09-12	chore(repo): merge reviewed Parlor continuation into main [skip ci]
+3625d0663ba6eb51338cbd5f9dc45f859ec18846	2026-09-04	Complete independent Parlor review and remediation (#247)
+1759655c85e5d9a8a80c5e5acdd7d3885b676b32	2026-09-03	Merge reviewed Parlor issue remediations (#246)
+2829a64e3dfed0ff18b74b96d1e67517d70b5500	2026-08-27	Merge pull request #201 from Apdelrahman1911/fix/issue-103
+41ec3c77c92c24e299d86335ac950f058ddc94bc	2026-08-27	Merge pull request #218 from Apdelrahman1911/fix/issue-156
+953c2065d8fdaf03cb77797d487117b8788eaa86	2026-08-27	Merge pull request #209 from Apdelrahman1911/fix/issue-72
+516b771998c3a1010991034c9236f2d4740e5051	2026-08-27	Merge pull request #206 from Apdelrahman1911/fix/issue-73
+95aee9cebed8eb091dbc4ab9fc56298a861495e5	2026-08-27	Merge pull request #204 from Apdelrahman1911/fix/issue-47
+56b5f5258844e4573aa96030afe8dd983f72b9f5	2026-08-27	Merge pull request #212 from Apdelrahman1911/fix/issue-5
+189066b650b188020cf43ab11540b0efab1591ba	2026-08-27	Merge pull request #199 from Apdelrahman1911/fix/issue-140
+d9888ad69f4c822357c2681da545f9191d937e48	2026-08-26	Merge pull request #228 from Apdelrahman1911/fix/issue-8
+0b85da8041b6856aa3a4ae72859e5dbcb1678c5e	2026-08-25	docs(build): clarify Apple static analysis boundary
+f3afee16e51b534926aec80c2d0d9dea0195aea9	2026-08-25	fix(design): meet AA contrast for active text
+f10e9f1afded5ac3b3f407802fad39d2077254fc	2026-08-26	test(storage): cover missing iOS snapshot key
+d54ab0cec246ed7ed23647b7e084e748c49534cd	2026-08-25	fix(storage): purge legacy iOS plaintext on protected read
+dc92ee5aa2b748257bdcc2979ba012a331bfb59e	2026-08-26	test(android): run release smoke tests on managed device
+a0e07234a65f98dbb8c45b9a7538aa0ba2124f0d	2026-08-26	test(localization): verify initial locale loading render
+2c156940b4d46ce04c21d91d6463e10f1c0ccbfe	2026-08-25	fix(localization): render while platform locale applies (#55)
+3b177d9e73f5f74eaf7b897f4579aa5adf2d70ca	2026-08-25	docs(whodunit): clarify snapshot validation boundaries
+3479d2c3e7914d18cfc445f33f9ead598ffcc2a5	2026-08-25	fix(recovery): bound home snapshot inventory scans (#14)
+6eb81904418c58cff71125f641acfeab1636f4ad	2026-08-25	fix(content): describe range pairs as lists (#107)
+b49ed5ad39a96d7f8a0cf04fe7a708b94a82bef9	2026-08-25	fix(whodunit): constrain multiplayer counts to shipped cases (#187)
+c9e9c09b1b57c3bac567d6b5d9ca2ca6aef9c230	2026-08-25	fix(ui): handle shell IME done actions (#170)
+1fc158b12d56a4486c3a07b9eb30b486b755dede	2026-08-25	fix(storage): align snapshot decryption limits (#44)
+f8f3135d4125bdb814a80da36711cffcd9ae48fd	2026-08-25	fix(multiplayer): require explicit player names (#167)
+57dd6f444d78c23a22be1e8b119c5228a95ae106	2026-08-25	fix(whodunit): preserve retry after failed peer leave (#190)
+0c18a4b498a9d9e0dce478b13342055a0c9e94ed	2026-08-25	fix(ci): normalize volatile lint advisory (#161)
+3f825f9a6ec19bbac4542edc67ccc8d1455013da	2026-08-16	Merge pull request #3 from Apdelrahman1911/codex/parlor-independent-review-9cd4040
+3444a0c344d0ff6f39539fe16943841086b922e3	2026-08-16	docs(release): define active interim branch protection
+ce967bfe637f3a8530cf993ac821a853719e1400	2026-08-16	docs(release): record public GitHub controls
+37cbae1ca03e7f868d34f4ec2b0d3114644aff31	2026-08-16	ci: isolate executable iOS simulator tests
+09893da16b5396124fa592809491cade45f5caf9	2026-08-16	fix(release): validate canonical identity syntax
+ab435c12154c21c6a69ef3bd25e421419123fac3	2026-08-16	docs(release): record disabled Store workflows
+84e1e9c57322dd38a952adb5045d5defb4bdd10a	2026-08-16	fix(release): deny known Store identity collision
+44e30c620fcf19c703dd9cce43feaccf592cd5a2	2026-08-16	fix(release): gate Apple credentials on identity approval
+84c17da122cecc9145699e583db2f485e3f44245	2026-08-16	fix(release): block unverified Store identities
+5db0527d24a5ca5cf7e76af2d4c82944380d2a94	2026-08-16	docs(release): record GitHub security plan gates
+d314c2af21907c42762a47443ab22519becd51e5	2026-08-16	docs(release): record live GitHub controls
+68279ff4f1f211543882b2167ce051370b14d11c	2026-08-16	build(ci): verify Linux runner artifacts
+f62094a1a96c3b6eedb6eaaa57cbe654673270e2	2026-08-16	build(ci): verify cryptography BOM metadata
+e30990972e0f6e8595e2703669e1b06a42f5652c	2026-08-16	build(ci): verify clean plugin resolution
+bc6043c9d0acb9e9441e17b2be6bbb2fb094fbe3	2026-08-16	ci(release): add immutable Store promotion pipeline
+725065a2e3833e98fef4ebd5279556f222001526	2026-08-12	docs(review): record Apple wrapper gate evidence
+bb08c76e8194380898511bf25a2463ce7e92fb7b	2026-08-12	test(apple): lock release wrapper architecture
+0a930f099466fa5ef46cc1bffdd5dd474f95d1a7	2026-08-11	docs(review): record independent findings traceability
+05a3c1bdb8abb239344c34378622ea025bd206d0	2026-08-11	docs(review): add complete tracked-file inventory
+d6133ef64e1b71a51794ec7dc62044181e91d7d4	2026-08-11	docs(review): align active contracts with runtime
+365e7a00cd5786a56542d5b041e39d5594d7bf50	2026-08-11	fix(p2p): serialize room registration with app lifecycle
+3cc8249ac27c11ca4b6c9dd33600debf38407151	2026-08-11	fix(multiplayer): complete retained peer rejoin handshake
+2b35a972d2413162b82a9fa68e625c43ee3289bc	2026-08-11	fix(p2p): retire sessions deterministically on background
+ff014a009b797ca85732d6e13fbd87c3c3b1cc98	2026-08-11	fix(whodunit): share clue reachability policy
+60a8b5a56b73100c7e797c7484f868766e6bc36b	2026-08-11	fix(mafia): reject unreachable peer histories
+7e94641aef9600d8f17a14a0c74c86ed2bbc5a14	2026-08-11	fix(mafia): cancel setup disconnect cleanly
+c9dbe8364f4ab0fbe5d040c108e168746dea3211	2026-08-11	docs: align contributor guidance with production
+2f51f6dd1a652dee487d957900bbaec09f5103c4	2026-08-11	fix(localization): use resource formatters
+ec7e8b968050b883bd709262ff3c825d3c0590d4	2026-08-11	fix(shell): distinguish saved game recovery entries
+4ba3f9b63962cec4544a9b289642e8dedb0312b7	2026-08-11	fix(android): preload settings off main thread
+c8e12a175a67a06c2ae914813a706b1dce5299bb	2026-08-11	fix(ui): preserve actionable network errors
+1c7772dd785ff919a21aa257b23de3e89e2c7c5e	2026-08-11	fix(lobby): report failed host operations
+b3d8fd0489e0439eb51d3b76a8a082a4d1949bcc	2026-08-11	fix(shell): surface recovery lookup failures
+ff92f921fb6ebc66a8623d6039db42e92df58ff6	2026-08-11	fix(ci): verify the merged release manifest
+cc88a88f6cf77d9f81637db7799b9b00ed2c30a2	2026-08-11	fix(p2p): arm replay-zero collectors before handoff
+d12f45643076d40f088470523da723cb041c63ff	2026-08-11	fix(content): make bundled case catalog authoritative
+97a8763dddbba4b216dd86b5a627adf4caddd263	2026-08-11	test(localization): enforce repository-wide locale parity
+26d8d5f21d42e65fff0020fd53d22a3a7cff240c	2026-08-11	fix(mafia): centralize multiplayer night progression
+82ad9d576264763ccc08906b6d7a282c00054513	2026-08-11	fix(whodunit): validate elimination terminal history
+b579819dd988c0cc0650993ac5721a6c4eb97227	2026-08-11	fix(p2p): validate resumable identity inputs
+64b9d1dd19aa5f76e8520fd6727113002f5c068a	2026-08-11	fix(lifecycle): linearize peer resume ownership
+5a3ad8092f4d7ba81ad8c90de6ff5bcbd9373965	2026-08-11	fix(build): enforce type-aware KMP analysis
+23edaea729956236fd62f91b5dacbc14c6ffd481	2026-08-11	fix(p2p): activate host after peer reconnect
+7b39293731cfc0467517b75ee674b2371330b9e6	2026-08-11	test(mafia): fail closed on missing roles
+4fc52b6ee0c93c4926885761798af5133f694a5b	2026-08-11	fix(mafia): retain host progression across lifecycle
+f9382cd7fc78236d885e11bec2ddb7197b95ca62	2026-08-11	fix(desktop): cancel transport scope on shutdown
+01e33b4542192e1ab420bc9d44aadc25c6936603	2026-08-11	fix(ui): keep fullscreen actions reachable
+7137ec84da241b31badb43316dce1e653d38241b	2026-08-11	fix(mafia): make setup start atomic
+85541f51145148bc9b486b0863f780bc948fc158	2026-08-11	fix(mafia): expose every supported setup rule
+884451230fd0fea85d79769abff4e1b0077fd7e3	2026-08-11	fix(ui): remove passive multiplayer actions
+1ce2ef0276e910b762e937e6ee5f92edad6e371d	2026-08-11	fix(storage): make unreadable saves recoverable
+98824910af387d59bd2139540a9bc5dec0cc6b0d	2026-08-11	test(mafia): model all supported role distributions
+776b462b380451a08e720e48f39ccafdb4aec2ca	2026-08-11	fix(lifecycle): reconcile durable host loss state
+70c1d88aca2dbf3a52c704b764a001941fd1598f	2026-08-11	fix(whodunit): clear terminal recovery state
+31c18a5db0f7f77e39bee1eba92208a739cb565d	2026-08-11	fix(protocol): resume peer command sequences from snapshots
+551bf272e4d0ebf54d93531cd7519297579c9f71	2026-08-11	test(protocol): lock P2pKit peer identity compatibility
+7cf0bea97306f02a34be8b477c5f108afa65f117	2026-08-11	fix(randomness): seed local games from platform entropy
+04e37d5637f670bff2468e2a13466e9fcbc7a2d9	2026-08-11	fix(games): isolate spectator disconnect recovery
+96070edc35477eaa76e6a7a3e4adc7f43a73a5f0	2026-08-11	fix(protocol): reject unsafe wire identities
+357e39fa463e2f318f30a06c1a275bf1f1f596ac	2026-08-11	fix(shell): remove placeholder catalog entries
+dc7392a0397086b16e6bee759ee97e8c3b1600da	2026-08-11	fix(session): linearize close with state commits
+4eab031d968d4b8886a247bddeecc77a761a3ba3	2026-08-11	fix(ui): remove stale presentation contracts
+a64c078e0532328fd0d60b1c2858e9ae1a5914e8	2026-08-11	fix(multiplayer): await authoritative command revision
+c3cbe3af12a0548f68420b690ba9de4d83a19dbb	2026-08-11	fix(shell): derive setup UI from game contracts
+5cffb5037310c8efa381546c88517730334b4582	2026-08-11	build: remove unconsumed dependency declarations
+f4c607f8893c804e210e0fe53b3cb072446e4b3f	2026-08-11	fix(desktop): close multiplayer on process exit
+fdd758a59616b3f86b2337e92df451350d7303a7	2026-08-11	ci: pin the Apple qualification toolchain
+96df456cae236cd3eda5ab2ed438f23b317d4172	2026-08-11	build: enforce static analysis and version consistency
+c07049d5c3f59f4ad70fa552076a8c79808f7886	2026-08-11	fix(security): support empty native hash input
+4db636d19dcfd0f5b1e0ddb908a6aecf6a393010	2026-08-11	fix(content): reject unverified delivery signatures
+39dbcad5ff346a78707302af28901d4505e1763f	2026-08-11	fix(storage): harden platform persistence boundaries
+55cd9410ccf9f65dd57b74b058649933d57194f3	2026-08-11	fix(ui): enforce accessible platform-aware presentation
+e6588fbbc49371f6f0165ed3e31a14569c7907de	2026-08-11	fix(multiplayer): enforce canonical room identities
+4e95badb59cef88c27d15ca92514db661127d92a	2026-08-11	fix(shell): add transactional game exit paths
+e6c32ebd21ad5ae5228dc144fabe44b285b1cfff	2026-08-11	fix(mafia): enforce reducer-reachable snapshots
+51054f1d647da3496f0f54f85f48038b9a446288	2026-08-11	build: align P2pKit rc3 production toolchain
+51be952ae08b41228cb231e96cdcec9c50e24014	2026-08-11	fix: recover the newest room admission after crashes
+878ace270af883195b6663c20330774a2f21acdf	2026-08-11	fix: make session expiry cleanup deterministic
+a4051a26a0c01899fa81b021afcb703810ae165b	2026-08-11	fix: bound p2p discovery and terminal session resources
+47c275ad2501e9d66fe68a31d47416f0da6b851a	2026-08-11	fix: guarantee a new killer on whodunit replay
+2433d5992da3be9c9dc279e1a29d2ba5f733e58f	2026-08-11	refactor: inject local gameplay seed source
+4a9890b5c06f32a68d584a0d24b4bc2132d4d8a8	2026-08-11	fix: accept terminal whodunit grace expiry snapshots
+dac1ace4c0ec04eefa1c7d0133675ac7c4f67014	2026-08-11	fix: localize default player identity
+073674238c275f5eb0f9a967b9194de0b8a945fa	2026-08-11	fix: expose only implemented settings behavior
+ca3f277f8064e30a11614dccc777531047d89e8a	2026-08-10	fix: validate multiplayer routes at ownership boundary
+5e1881b73f93acf43170f72f2389dec69b0e47b9	2026-08-10	fix: join peer lifecycle callbacks during teardown
+39cc843230cdde4d752c05ed3fd0eb3561c49156	2026-08-10	fix: preserve unicode boundaries in player names
+62d5e7a96ae93ff4e1bf7082aa828b53fe8ce1bf	2026-08-10	fix: preserve cancellation at game bridge boundaries
+f6b02d7319cb7fe7f27758e9de7de80655f19f9e	2026-08-10	fix: localize whodunit fallback gameplay copy
+0164be710b9e7823a483ed7fe064b686ef3128ec	2026-08-10	fix: consolidate whodunit reveal contract
+551f5de403978d2af1a85c5c0bf22b0dde1a8e7f	2026-08-10	fix: enforce canonical whodunit transitions
+0d75faeee5591c3de45e6c36824be14da5368b1d	2026-08-10	build: eliminate deprecated dependency and time APIs
+eae771cbd7e00e7ff9775f5807b30858fb9dc3ba	2026-08-10	fix: make lifecycle room cleanup lossless
+b5e48776df55e90e14ae36f11cde690f4e4e5792	2026-08-10	fix: prune obsolete multiplayer wire variants
+56ccf0e2a37e54aaec6d05419393c5768ff4f798	2026-08-10	test: isolate in-memory networking fixtures
+17bd61590558890d468e09023bde5024586eb0ac	2026-08-10	fix: harden peer command lifecycle boundaries
+1f112f9377116b595ac157c0f77ac1315b8aeaee	2026-08-10	ci: pin actions and expose static analysis gate
+b9d51216caefe9b40752c76906f00724e2063f1f	2026-08-10	fix: close lifecycle and accessibility review gaps
+849feefcfdf2498fcb48235cde633de1332226fd	2026-08-10	fix: harden game and serialization trust boundaries
+9cd4040a81c4f2f8fe6f5f161dabcd5351682c02	2026-08-09	docs(review): record cross-target fixture gate finding
+70bac8e1cb882566cb11967b32bcb414fd033e3c	2026-08-09	test(app): isolate registry composition fixture by platform
+738dc12512ec29e53f474161423aa004e152d6b2	2026-08-09	docs(review): record independent remediation corrections
+938400634bcb533b973c157e7f051b35342ff0c8	2026-08-09	build(android): enforce exact release lint inventory
+681f594973cbefc4709f7855742bbb19acca5cca	2026-08-09	build: enforce catch-site exception review
+90a30140af480963a098b399328e3e6cd65f6faa	2026-08-09	fix(session): make outbox closure atomic
+336f69aa7205fe71d1233e9f8466b56632fe2868	2026-08-09	fix(content): bind and validate fetched case identities
+6a9656bfbfc82ceb30aeb6a34b3d184ce799db60	2026-08-09	fix(app): preserve independent game entry capabilities
+8ebdf7591ddb7f986e943529df26fce8f95e5fe5	2026-08-09	docs(review): close verified remediation findings
+c0030e01f8f5bc7bbec397a8edcf422a1bb72ac3	2026-08-09	test(mafia): exercise malformed recovery payloads
+d8edf4e15aab295b61215e8d9385b0efeb80514b	2026-08-09	docs(review): record FR remediation evidence ledger
+0c1ac6e2de6019625f0f285b057d2f0773cad96c	2026-08-09	fix(content): recover from corrupt cached cases
+ac9da455a6b57a3b5039d89754a8a35a9dbdb945	2026-08-09	refactor(content): isolate refresh validation
+57c947582b01510b89a79503032ebe4954a8c4df	2026-08-09	fix(content): cache only validated case envelopes
+83b6a79c45f5fcc8b7ae33863ef46ab5732b162b	2026-08-09	fix(content): satisfy strict static analysis
+31783c159ed13f98a0e8a0d89228f0c059184890	2026-08-09	fix(mafia): validate snapshot codec state
+d2811401b7e56a0081a55224f1821c254bfa69db	2026-08-09	fix(session): make terminal delivery idempotent
+bf71c10829f0283a5a624bbe05e44aab861bbf3c	2026-08-09	fix(content): validate remote case manifests before use
+325b302e35a3583d41b9fa871db9f7e6201a7b42	2026-08-09	refactor(app): isolate game-owned shell flows
+30bdf7bcab136c83ba158fa29da7801f8fd2b493	2026-08-09	fix(content): remove placeholder case attribution metadata
+ba1ff74f952834a35acb1b3466672274b3642859	2026-08-09	fix(android): enforce lint and remove stale shell resources
+f76c28586307dec865eabd3e69278bc35bc93b95	2026-08-09	ci: enforce complete production verification matrix
+d8c453ba28609a043e2aa01e8dad8c822cf0d68a	2026-08-09	docs(protocol): align operational contract with protocol 4
+5efca1a051816ce3d097d4628a3ae5c7c2c35dfc	2026-08-09	build: enforce repository-wide detekt
+e2109cdda647337b3c69e8980b2e8fb46083d317	2026-08-09	refactor(app): complete registry-driven game shell
+fd46a6e6a181735b5fdf8594537a4ab6d10c6cb6	2026-08-09	fix(whodunit): retire unsupported structured actions
+cbd16637e23dfa5d6f550ac957c719ef20a067d9	2026-08-09	fix(games): reject unreachable recovery and peer snapshots
+37a249676fd8d6de109800cd136352bdd55e32ee	2026-08-09	docs(release): record production review evidence
+a5e7a0d9076f5a4c01e876030b5984fb717abb51	2026-08-09	fix(multiplayer): retain sessions across UI recreation
+5115d87076d98d5bd05fcaaf52bfb07d5d3b01ee	2026-08-09	feat(multiplayer): add process-owned session runtime
+9539f49ddd78ee8b6b26884755aaec80ec9d943a	2026-08-09	fix(multiplayer): retire disconnected seats atomically
+6eda8c8731da26eb5d08471492b219380bf684bd	2026-08-09	fix(whodunit): render peer state from one projection
+aba2215048d41c83f19403548b61590ee4b02a7a	2026-08-09	fix(whodunit): version persisted snapshot payloads
+2fb3fe3535b69915ef65e1757ad89d82786ee047	2026-08-09	test(whodunit): cover authored case recovery boundary
+68e3a1cb1941eb4a91499a257b77d15413a00663	2026-08-09	fix(whodunit): bind recovered state to authored case
+a410ca16dfd5dbbb6699f942d776f09cac2e5044	2026-08-09	test(whodunit): preserve legacy snapshot goldens
+c45dcce434732f04a63d4a24c4824cc7783d92c3	2026-08-09	refactor(whodunit): require validated case reducer context
+12527fed644a2e0a4bdd3776875558d9f01adf54	2026-08-09	refactor(whodunit): centralize clue and round policy
+97c48613f27d51c6b73c6b1d3acdcc069d345433	2026-08-09	refactor(session): install peer snapshots through one boundary
+2794740470f67f255a5fb2c2f2ab9c3c2510687a	2026-08-09	fix(whodunit): reject unreachable persisted states
+5fa4205272037e734fd0637974ae3caa4acd80f8	2026-08-09	fix(whodunit): bind private reveals to assignment epochs
+0e1baa4044158fc2db9cb0541e2a690c35a6b187	2026-08-09	fix(review): checkpoint production code hardening
+71f4f05f669bef0722044b72162f1c4c6c500ac9	2026-08-09	fix(content): propagate request cancellation
+e7dd9309614073d045b45ff59338fe4442c5a924	2026-08-09	harden Mafia local recovery invariants
+1caa5d0f1ae7befd6a07cb07144053562b130917	2026-08-09	serialize canonical local recovery writes
+1e5b6d09d066a73b23124f86db4161c53cf3922a	2026-08-09	harden platform lifecycle and private UI handling
+0631951d9d0f35bdf7e9e09938e2566fbafdee0b	2026-08-09	retire unsupported Whodunit solo mode
+279af708f4fb5d9a4060d4c2d26265807c767a5c	2026-08-09	harden admission handshake scheduling
+e2697c8b3b2ab861a0782680e14eb4bf5ab7ad6b	2026-08-09	fix(ui): surface authoritative command outcomes
+35475e43f8129575ebd1fff2ca99e2702aa0fe73	2026-08-09	feat(session): retain authoritative command outcomes
+11dd8e17a547bc8d27a501373fe9d9621531e782	2026-08-09	fix(session): own and drain coordinator scope
+3187a74a3c3729e13d4185b35bb52c30c4224314	2026-08-09	fix(session): commit revisions after snapshot install
+ba4248ad09c8739c9a87a112f04cc431788a0f13	2026-08-09	fix(p2p): bound discovery and terminal recovery
+573bf31081d7ec581f7e9f7ed973bebae84f1d50	2026-08-09	fix(mafia): bound and canonicalize authoritative rules
+51bbc25a81928b3ba8190c5509f4fbbf64039ad7	2026-08-09	fix(p2p): isolate broadcast and admission budgets
+88f0ba135803905bcace437c5bb156d461264184	2026-08-09	fix(session): complete recovery and teardown deterministically
+2305f6d90b0e576dd050cc561cafe4097884b86c	2026-08-09	fix(multiplayer): freeze an atomic connected roster
+411265a4f3a0cd3a735add3e4f176a70f428c873	2026-08-09	fix(mafia): preserve recovery and tie semantics
+37f04893f3aaef2642d91e930a0f03c9b9e4c05f	2026-08-09	fix(whodunit): make disconnect terminal states recoverable
+fda4eaa4009c3781e6cd6c30f6bb17d2c0b96073	2026-08-09	fix(session): serialize authoritative game mutations
+dff3fcb317fdb89e310db70eb2c44643672c8c6b	2026-08-09	docs(release): record final remediation evidence
+aab673fad3dee8c39d9d8aa0d3e0319239eb86af	2026-08-09	test(p2p): invalidate repository contract checks
+738c6db9095480a0c00dad54178908989291d31a	2026-08-09	build(deps): pin reviewed release artifacts
+8815ddba0d746c0ecd30ddc33c46f859404697a7	2026-08-09	fix(build): serialize Apple release linkage
+72182c70501f0abd1efa756f8ac9f9918e840991	2026-08-09	test(android): pin LAN manifest permissions
+14ebb1efbd4c9a74bcc305d564eaad151efdb131	2026-08-09	docs(p2p): align release guidance with runtime
+8b290aab147d9efcee743432825014f3e2c2ab46	2026-08-09	docs(p2p): define manual endpoint support boundary
+8d25e507263ea2519733bf84a9102195a119a352	2026-08-09	feat(p2p): add bounded privacy-safe diagnostics
+ad203dafeade6877e78dee5f6fb372aa3cda5052	2026-08-09	fix(ios): make local network recovery truthful
+bc05b34c20c1f2feae7b3b0c96a9d4040cab3fb6	2026-08-08	fix(p2p): schedule discovery candidates deterministically
+afe99369a2523cf53d8a4550c30f56f3d1ef4a52	2026-08-08	fix(p2p): bound room traffic and admission load
+417026636f728fbeb16a95d8c1eac4401951b915	2026-08-08	feat(p2p): make admission and rejoin securely resumable
+284c594e956f645c89c9228335b465f03c1eb327	2026-08-08	feat(protocol): define transactional resume handshake
+b49a7c480b31038c904b5d5245907057460a3a75	2026-08-08	feat(p2p): add resumable credential transactions
+b75325e87da1bab1a857d85532c385fc9c024cd5	2026-08-08	feat(storage): protect resumable session credentials
+3416917bf724053f6d235d251d3eecb53ed011d1	2026-08-08	fix(p2p): make admission capacity transactional
+74203d2eecc41b16ff3b8400c2210df614c29626	2026-08-08	fix(multiplayer): enforce deterministic app lifecycle
+70057bcf06784de6f2e53098fe04a10897985a8d	2026-08-08	fix(p2p): isolate initialization and preserve cancellation
+4443b54962ca592dae5d159205b75f272457c620	2026-08-08	fix(multiplayer): establish bounded v2 command protocol
+8186f7d70786057b791bd5c1aa80ca868835ec37	2026-08-08	checkpoint: preserve pre-remediation Parlor baseline
+abac6bb5c7306eb616835328973f6725509c6de8	2026-05-26	Shell PlayMode picker + party-aware Whodunit + assorted UX polish
+21acdfac4f5623532aaea3d0495e38bacd899483	2026-05-26	Add :game-modes:mafia module — pure rules engine + PaP + Local/P2P flows
+4bc76cb776da5f3462421495581ce31904efe971	2026-05-26	Bump Android toolchain: AGP 8.7.3→8.10.1, compileSdk 35→36
+631e2fea7aade9d35d7e799e0236ec8e48ad0c2c	2026-05-26	Whodunit: dossier polish, JSON round config, weighted late-game clue pool
+ea5838966261fbd33a99dfbf0b3d1f5415b3f2e1	2026-05-24	iOS scaffold: Xcode project + Android Studio run configs + setup docs
+3cc5728d9d8674993181be7d9d601ea8437ab042	2026-05-24	9H-10: mechanical PhaseRouter file split — no behavior change
+dacd2b720954812780e20467e7d85cdd155ce3f6	2026-05-24	9H-9: end-to-end party flow + dropped-spectator contract tests
+4f17f85ff783665c3ef5f8d3f5b163b893f62d3b	2026-05-24	9H-8: app-wide toast host + peer offline/reconnect chrome + EN+AR strings
+5624ace5be5e07ed032ed6fc131aeb10eeb69e93	2026-05-24	9H-7: Party controllers — flow view + connection presenter + role peek
+c381405370cddee0bd8a4c00d0ab53d7849196d2	2026-05-24	9H-6: design-system primitives for party UX
+03d13d23077e374e61a17a33ac86211e6e34ad90	2026-05-24	9H-5b: typed JoinError + JoinRoomController + discovery surface
+a3fedb8ab52b3f70141693a6ac92fdddde3c34a9	2026-05-24	9H-5a: peer-side HostLost/SelfOffline detection + offline action queue
+e42a4950ada9cd728aac3f97b61658906b67b4b9	2026-05-24	9H-5: peer events flow + host bridge reconnect resnapshot
+905f905d39b928c95009d0507f2e75cf4407ec81	2026-05-24	9H-4: vote target redaction in WhodunitProjectionPolicy
+b32701cac041536b57d63a856dbb079a896763f5	2026-05-24	9H-3: simultaneous CharacterReveal + AdvanceFromCharacterReveal
+a6d3bbe6ad8efbb675284b0d41e5861ba4e8279f	2026-05-24	9H-2: connection rules + dropped-spectator enforcement
+4e70513c406ffef16fe88cdc24d9657e704339e6	2026-05-24	9H-1: PartyReadiness + ack actions + advance gating
+8c7b6ee81f3f82a293e154bae226623e0d232ed5	2026-05-24	Wave 9C+9D+9E+9F: press feedback + light/dark + hero type + font cleanup
+4120d7321bd096ea886a5207ebc0985f2216d508	2026-05-24	Wave 9B: Home IA rework — Library / Play tabs
+4a252abc5b3afdbc3a7b07ad8f78b885b090dc06	2026-05-24	Wave 9A + 9G: StickyActionBar + flicker-free navigation
+913d35308f0668808c9484fcf02bf2bc1b58b43f	2026-05-24	Wave 8: indigo accent + new design-system primitives + screen sweep
+4dad7bfa6afd175c48b9ca637b0a909ea384b155	2026-05-24	Wave 7F: token-discipline linter + finish string sweep
+19cefb343fac5ec27fdaf91624f049ca59c04a58	2026-05-24	Wave 7E: token + string compliance sweep
+ef10c8b859c305d075cfdb1ea8cf594777c6409a	2026-05-24	Wave 7D: editorial reveal moments
+733dbfc511e1ac6d51539868bdde172d4b0b6fb6	2026-05-24	Wave 7B + 7C: editorial backdrop + flat card/button
+a54154f9b42917c4a6babd9a99b86eaaeb3f64fb	2026-05-24	Wave 7A: editorial palette + Inter-only typography
+b5a3246084a186ecc3a252948d292f37a6b6a9e7	2026-05-24	Revert Wave 6E press-flash microinteractions
+70dd7ba864a22857d32e8cbfe7359e2866103b99	2026-05-24	Wave 6E: screen transitions + candle-flame spinner + microinteractions
+4cc9d08c141cd319250e2a3f22a1bd2587be6440	2026-05-24	Wave 6D: WaxSealReveal + reveal-stage moments
+62fd741b716b1c8db623214d2d0bc2b03d167967	2026-05-24	Wave 6C: premium card + button surfaces
+eb56902ebce41e993f7881420f1f5d4bd8e75c48	2026-05-24	Wave 6B: atmospheric backdrop — halation + paper grain + two-tone vignette
+5a66a392cc3494bd9f1448597ad30165941840ff	2026-05-24	Wave 6A: bundle Cormorant Garamond + Inter + JetBrains Mono
+cccc56eca7e31d686ad20601fac969d587ec23e0	2026-05-24	Wave 5: Android permission flow + responsive layout guard
+2e26607067004032849105a962806914438c3bda	2026-05-24	Wave 4: refresh PHASE_8_VALIDATION.md with v3 acceptance evidence
+f8368d448bee3da0888d9c34ec8ae5dfe1df6a24	2026-05-24	Wave 3: authority policy + peer UI gating + contract/parity tests
+7a8086f57a3b8138cb07507bc4bf141a7fc5e96b	2026-05-24	UI/theme rework wave 2 batch B: Whodunit game screens
+86315fcf53eaa1f1cb2cd6f7eedb59cdb69cab11	2026-05-24	UI/theme rework wave 2 batch A: shell screens
+8d80f1c8dfde680d51c25f7707af9df4e7428404	2026-05-24	UI/theme rework wave 1: design system tokens + button variants
+5fcbb610e3f7072e482953607b52527346d56da0	2026-05-24	Fix JVM peer crash at character reveal + declare Android P2P permissions
+198e102d73e2d465aaacb6a8048205fd9651f462	2026-05-24	Fix Android build: platform-specific Koin modules + P2pKit compileSdk=35
+6faf7a5f370732ddf8d2d462ad96284ef2e05f52	2026-05-24	Apply same #-comment-tolerant flag parser in composeApp
+f066387fc468ade4a8bf96f50f9bbeb43226f8bc	2026-05-24	Strip inline # comments when parsing parlor.p2p.enabled
+61f824ccec00e0665454c6ea8e121d49b4cb3b1f	2026-05-24	Auto-detect P2pKit: no flag needed when published to mavenLocal
+60d34c5874bd1532ba52372042fced1a896c1be2	2026-05-24	Phase 8: release-quality Party Play for Whodunit
+1338a6e407c87b4330de0915da74f5be3a1c5ef4	2026-05-24	Phase 8: minimal Host/Join entry points wired to P2pKitRoomTransport
+6587346521aae24e059930dbadebd7a425407426	2026-05-24	Wire P2pKit via mavenLocal and close WhodunitAction serialization gap
+a885aa1b22b7c44207d9f739d2ba5838cab7f28e	2026-05-23	Scaffold :shared:transport-p2p adapter for P2pKit integration
+b536de4d2b1e92d19fbd709ca01cdeb17772eb0f	2026-05-23	Add two Arabic Damascus cases for playtest
+48e48f01239700ce5dcd17b01a6b101c7cfd5bd1	2026-05-23	Phase 7: production-grade Whodunit multi-device shape contract
+6d610d641902363fa0d10303394eacb038b30399	2026-05-23	Phase 6.4: discussion timer ticker + privacy/reroll flow
+cc38012ee65128ef393ab14024790d47fdb127d2	2026-05-23	Phase 6.3: pause, leave-game, and refuse-to-vote safety rules
+9d6ed42db207d955f04f8f8205bf21b85385cf4c	2026-05-23	Phase 6.2: Resume UX for in-progress Whodunit sessions
+c583c0615b219f4d9b16a1241c1e922cc6425260	2026-05-23	Move engine test fakes to :shared:engine-testing module
+9d06e0c1c5168351c5d49966d07fd714de19a6b6	2026-05-23	Phase 6.1: snapshot persistence platform boundary + DI wiring
+027fdd6c9c8f94579bbf0338c5353c86fae02020	2026-05-23	Add resolved-revote tests to complete tied-revote coverage
+5a3f60dab0e0711027ee226e31cd358ce5580714	2026-05-23	Fix tied-revote secondRound bug
+a75935e8967a79098fb51d367cfad7ca513f1f34	2026-05-23	Step 3: replace WhodunitSetupDemo with reducer-driven WhodunitGameFlow
+e4a821fa287a63e4246bf89e62555c63a76fb518	2026-05-23	Wire CaseRepository end-to-end in DI (Phase 3 acceptance)
+47959e05cdbec79c3cf4ff707364272419a47afb	2026-05-23	Consolidate bundled case JSON to single shared resource (no per-platform copies)
+b8385c56855196e1933b6351e1071b1a1ce6f7de	2026-05-23	Add localization (EN+AR+RTL), light/dark theme, and Settings screen
+bbdb14d0dd976592525a62e58e8882b1988a11b2	2026-05-23	Initial commit: Phases 0-8 scaffold

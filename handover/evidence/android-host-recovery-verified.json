@@ -1,0 +1,194 @@
+{
+  "plan": {
+    "run": 46172090452,
+    "attempt": 1,
+    "harness": "d2af06e7eac41d3d423ab51d2f2b47f78d4f3163",
+    "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+    "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+    "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+    "jobs": {
+      "android": 141062635151,
+      "ios": 141062635156
+    }
+  },
+  "terminal": {
+    "source": {
+      "run": 46172090452,
+      "attempt": 1,
+      "harness": "d2af06e7eac41d3d423ab51d2f2b47f78d4f3163",
+      "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+      "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+      "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+      "jobs": {
+        "android": 141062635151,
+        "ios": 141062635156
+      }
+    },
+    "outcomes": {
+      "android": "PeerQA wins",
+      "ios": "PeerQA wins"
+    },
+    "rounds": {
+      "android": "ROUND 7",
+      "ios": "ROUND 7"
+    },
+    "snapshot_ids": {
+      "android": "31f39cb03cc1de234ff30e60",
+      "ios": "33673da9a0889524f5e245bf"
+    }
+  },
+  "recovery": {
+    "source": {
+      "run": 46172090452,
+      "attempt": 1,
+      "harness": "d2af06e7eac41d3d423ab51d2f2b47f78d4f3163",
+      "candidate": "ecb4c9f7544ec37886fc877c14e3d442cc4ca494",
+      "controller": "e22f6c35fe6ca50a83890f54e4a6ec29ef0e2951",
+      "tree": "ee90b682bd70b35bfc376f7f855ca2973b39962a",
+      "jobs": {
+        "android": 141062635151,
+        "ios": 141062635156
+      }
+    },
+    "result": "PASS",
+    "host_process": {
+      "before": 24775,
+      "after": 27846
+    },
+    "same_room_code": true,
+    "original_guest_ready": true,
+    "both_standings_unchanged": true
+  },
+  "identity_checks": {
+    "party": true,
+    "r": true,
+    "f": true,
+    "c": true,
+    "t": true
+  },
+  "host_process": {
+    "before": 24775,
+    "after": 27846
+  },
+  "next_game": {
+    "game": "Egyptian Dominoes",
+    "devices": [
+      "android",
+      "ios"
+    ],
+    "result": "PASS"
+  },
+  "standings": {
+    "android": [
+      "1 of 2 matches completed",
+      "HostQA \u00b7 Points: 0 \u00b7 Played: 1",
+      "Next game \u00b7 Egyptian Dominoes",
+      "PeerQA \u00b7 Points: 1 \u00b7 Played: 1"
+    ],
+    "ios": [
+      "1 of 2 matches completed",
+      "HostQA \u00b7 Points: 0 \u00b7 Played: 1",
+      "Next game \u00b7 Egyptian Dominoes",
+      "PeerQA \u00b7 Points: 1 \u00b7 Played: 1"
+    ]
+  },
+  "verified": {
+    "android": {
+      "artifact": 15275450672,
+      "digest": "cf06322354eb75767780773ad2ca3401bdd5dcabbde60ec52b89920d5fa87806",
+      "native_event_counts": {
+        "session_create_started": 4,
+        "session_create_succeeded": 4,
+        "admission_requested": 2,
+        "admission_reserved": 2,
+        "admission_committed": 2,
+        "snapshot_sent": 39,
+        "command_received": 12,
+        "lifecycle_suspended": 1,
+        "cleanup_started": 1,
+        "cleanup_completed": 1
+      },
+      "install": {
+        "apk_sha256": "a8d453e4f47708d3a4c33f14edfc7f7d548f0de7d23f11c0b91ce2b06867e126"
+      },
+      "driver": {
+        "engine": "a11y_daemon",
+        "performance": {
+          "engine": "a11y_daemon",
+          "extract_ms": 17.0,
+          "serialize_ms": 0.0,
+          "daemon_total_ms": 19.0,
+          "normalize_ms": 1.42,
+          "cache_hit": false,
+          "event_seq": 170,
+          "transport_ms": 3.08,
+          "total_ms": 23.52
+        },
+        "node_count": 110,
+        "device": {
+          "name": "android_adb",
+          "version": "4.1",
+          "a11y_engine": "a11y_daemon"
+        }
+      },
+      "observations": {
+        "compact_sample_count": 161,
+        "p50_compact_wall_ms": 546.9,
+        "p50_compact_text_bytes": 795,
+        "returned_diff_text_samples": 69,
+        "p50_diff_text_bytes": 346,
+        "settled_actions": 72
+      }
+    },
+    "ios": {
+      "artifact": 15275092257,
+      "digest": "cabc72546ec1c9d4098a5a2a1cccb0aa899babb752dbac941fedaa024dc0ae32",
+      "native_event_counts": {
+        "session_create_started": 2,
+        "discovery_started": 5,
+        "lan_connection_preparing": 3,
+        "lan_connection_ready": 4,
+        "connection_secure": 4,
+        "discovery_finished": 2,
+        "session_create_succeeded": 2,
+        "snapshot_received": 39,
+        "command_sent": 12,
+        "connection_closed": 3,
+        "lifecycle_expired": 1,
+        "cleanup_completed": 1,
+        "lan_connection_cancelled": 3,
+        "lifecycle_resume_started": 2,
+        "discovery_attempted": 8,
+        "lifecycle_resumed": 2
+      },
+      "install": {
+        "manifest_entries": 111,
+        "later_authenticated_resumes": 1,
+        "authenticated_resume_epoch_ms": 1795889324609
+      },
+      "driver": {
+        "engine": "axe_serve",
+        "performance": {
+          "engine": "axe_serve",
+          "extract_ms": 1938.8,
+          "normalize_ms": 3823.69,
+          "total_ms": 5762.48,
+          "cache_hit": false
+        },
+        "node_count": 103,
+        "device": {
+          "name": "ios_axe",
+          "version": "2.1.1"
+        }
+      },
+      "observations": {
+        "compact_sample_count": 159,
+        "p50_compact_wall_ms": 702.9,
+        "p50_compact_text_bytes": 399,
+        "returned_diff_text_samples": 17,
+        "p50_diff_text_bytes": 961,
+        "settled_actions": 22
+      }
+    }
+  }
+}

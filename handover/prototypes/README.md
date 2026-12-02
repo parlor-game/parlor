@@ -1,0 +1,3 @@
+# Preserved UX prototype sources
+
+These are historical Parlor review helpers. The shared prototype preserves the static HTML, JavaScript, CSS and Parlor SVGs. If reopening its original typography, restore appropriately licensed Bricolage Grotesque, Inter, Noto Sans Arabic UI and JetBrains Mono files at the paths in demo.css. The six-game showcase preserves the display code and manifest. The original image galleries and third-party inspiration references were omitted from the public backup. Use the exact PR #355/#356 source and original game screenshot test fixtures to regenerate project-owned evidence. No prototype is a production implementation requirement or current acceptance receipt.

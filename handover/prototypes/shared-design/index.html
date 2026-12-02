@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parlor — Shared UI Redesign v3 Comparison Demo</title>
+  <meta name="description" content="Interactive side-by-side comparison of the current Parlor Shared UI and the v3 Obsidian Amber Shared redesign with interactive local Profile across Arabic RTL, English LTR, dark/light themes, and phone/tablet viewports.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body class="wb-body" data-compare="side" data-vp="standard">
+  <a class="skip-link" href="#comparison-stage">Skip to interactive comparison</a>
+
+  <header class="wb-header">
+    <div class="wb-header-row">
+      <div class="wb-brand-group">
+        <a class="wb-back-link" href="/parlor-screens/">
+          <span class="wb-back-arrow" aria-hidden="true">&#8592;</span>
+          <span>Capture Gallery</span>
+        </a>
+        <div class="wb-title-block">
+          <h1 class="wb-title">Parlor Shared Redesign</h1>
+          <span class="wb-scope-pill">Shared shell + Proposed Profile · v3</span>
+        </div>
+      </div>
+
+      <div class="wb-controls" role="toolbar" aria-label="Comparison controls">
+        <div class="wb-ctrl-group wb-compare-group" role="group" aria-label="Comparison layout">
+          <button type="button" class="wb-seg-btn" data-set-compare="side" aria-pressed="true">Side-by-Side</button>
+          <button type="button" class="wb-seg-btn" data-set-compare="current" aria-pressed="false">Before</button>
+          <button type="button" class="wb-seg-btn" data-set-compare="proposed" aria-pressed="false">After</button>
+        </div>
+
+        <div class="wb-ctrl-group" role="group" aria-label="App language and direction">
+          <button type="button" class="wb-seg-btn" data-set-locale="en" aria-pressed="true">EN · LTR</button>
+          <button type="button" class="wb-seg-btn" data-set-locale="ar" aria-pressed="false">العربية · RTL</button>
+        </div>
+
+        <div class="wb-ctrl-group" role="group" aria-label="App theme">
+          <button type="button" class="wb-seg-btn" data-set-theme="dark" aria-pressed="true">Dark</button>
+          <button type="button" class="wb-seg-btn" data-set-theme="light" aria-pressed="false">Light</button>
+        </div>
+
+        <div class="wb-ctrl-group" role="group" aria-label="Device viewport size">
+          <button type="button" class="wb-seg-btn" data-set-vp="small" aria-pressed="false">Small 360</button>
+          <button type="button" class="wb-seg-btn" data-set-vp="standard" aria-pressed="true">Phone 390</button>
+          <button type="button" class="wb-seg-btn" data-set-vp="tablet" aria-pressed="false">Tablet 700</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="wb-screen-nav" aria-label="Shared screens and journey steps">
+      <div class="wb-screen-rail" id="screen-rail" role="tablist"></div>
+    </nav>
+
+    <div class="wb-fixture-bar" id="fixture-bar" aria-label="Screen fixture and edge-state controls"></div>
+  </header>
+
+  <main id="comparison-stage" class="wb-main">
+    <div class="wb-mobile-toggle" role="group" aria-label="Switch Before and After">
+      <button type="button" class="wb-mobile-btn" data-set-compare="current" aria-pressed="false">Before · Current</button>
+      <button type="button" class="wb-mobile-btn" data-set-compare="proposed" aria-pressed="true">After · Proposed</button>
+    </div>
+
+    <section class="wb-stage" aria-label="Interactive device comparison">
+      <article class="wb-column wb-col-current" aria-labelledby="col-current-heading">
+        <div class="wb-col-head">
+          <div class="wb-col-title-row">
+            <h2 id="col-current-heading" class="wb-col-title">Current App</h2>
+            <span class="wb-evidence-badge" id="current-evidence-badge"></span>
+          </div>
+          <div class="wb-col-actions">
+            <div class="wb-mini-seg" id="current-mode-toggle" role="group" aria-label="Current preview mode">
+              <button type="button" class="wb-mini-btn" data-current-view="interactive" aria-pressed="true">Interactive</button>
+              <button type="button" class="wb-mini-btn" data-current-view="capture" aria-pressed="false">Real Capture</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="device-shell" id="device-shell-current">
+          <div class="device-statusbar" aria-hidden="true">
+            <span class="sb-time">9:41</span>
+            <span class="sb-icons">
+              <span class="sb-signal"></span>
+              <span class="sb-wifi"></span>
+              <span class="sb-battery"></span>
+            </span>
+          </div>
+          <div class="device-viewport" id="viewport-current"></div>
+          <div class="device-home-indicator" aria-hidden="true"></div>
+        </div>
+        <p class="wb-col-footnote" id="current-footnote"></p>
+      </article>
+
+      <article class="wb-column wb-col-proposed" aria-labelledby="col-proposed-heading">
+        <div class="wb-col-head">
+          <div class="wb-col-title-row">
+            <h2 id="col-proposed-heading" class="wb-col-title">Proposed Redesign</h2>
+            <span class="wb-proposal-badge">Obsidian Amber · v3</span>
+          </div>
+          <div class="wb-col-actions">
+            <span class="wb-sync-note">Synced clicks &amp; state</span>
+            <button type="button" class="wb-reset-btn" id="reset-journey-btn">Reset Journey</button>
+          </div>
+        </div>
+
+        <div class="device-shell device-shell-proposed" id="device-shell-proposed">
+          <div class="device-statusbar" aria-hidden="true">
+            <span class="sb-time">9:41</span>
+            <span class="sb-icons">
+              <span class="sb-signal"></span>
+              <span class="sb-wifi"></span>
+              <span class="sb-battery"></span>
+            </span>
+          </div>
+          <div class="device-viewport" id="viewport-proposed"></div>
+          <div class="device-home-indicator" aria-hidden="true"></div>
+        </div>
+        <p class="wb-col-footnote" id="proposed-footnote"></p>
+      </article>
+    </section>
+
+    <aside class="wb-rationale" id="rationale-panel" aria-labelledby="rationale-heading"></aside>
+  </main>
+
+  <div class="sr-only" id="live-announcer" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./demo.js" defer></script>
+</body>
+</html>

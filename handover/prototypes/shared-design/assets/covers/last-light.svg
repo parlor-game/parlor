@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <radialGradient id="bg-last-light" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#332013"/>
+      <stop offset="56%" stop-color="#1B120C"/>
+      <stop offset="100%" stop-color="#100A07"/>
+    </radialGradient>
+    <radialGradient id="flame-pool" cx="50%" cy="54%" r="36%">
+      <stop offset="0%" stop-color="#F6A631" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F6A631" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brass-lantern" x1="330" y1="150" x2="470" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E5C382"/>
+      <stop offset="55%" stop-color="#C2964F"/>
+      <stop offset="100%" stop-color="#966E31"/>
+    </linearGradient>
+    <linearGradient id="flame-grad" x1="400" y1="264" x2="400" y2="364" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD479"/>
+      <stop offset="60%" stop-color="#F69B2B"/>
+      <stop offset="100%" stop-color="#DF6316"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#bg-last-light)"/>
+  <circle cx="400" cy="316" r="145" fill="url(#flame-pool)"/>
+
+  <!-- Top Ring -->
+  <circle cx="400" cy="156" r="20" stroke="url(#brass-lantern)" stroke-width="11"/>
+
+  <!-- Lantern Cap -->
+  <path d="M352 204 C352 184 372 174 400 174 C428 174 448 184 448 204 Z" fill="url(#brass-lantern)"/>
+  <rect x="338" y="202" width="124" height="14" rx="7" fill="url(#brass-lantern)"/>
+
+  <!-- Side Guards -->
+  <path d="M350 214 C314 218 308 274 308 318 C308 364 316 400 350 404" stroke="url(#brass-lantern)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M450 214 C486 218 492 274 492 318 C492 364 484 400 450 404" stroke="url(#brass-lantern)" stroke-width="11" stroke-linecap="round"/>
+
+  <!-- Inner Glass Silhouette -->
+  <path d="M354 222 H446 L460 364 C460 384 434 398 400 398 C366 398 340 384 340 364 Z" fill="#23160D" stroke="url(#brass-lantern)" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- Single Clean Teardrop Flame -->
+  <path d="M400 264 C422 296 434 318 434 338 C434 358 419 372 400 372 C381 372 366 358 366 338 C366 318 378 296 400 264 Z" fill="url(#flame-grad)"/>
+  <path d="M400 318 C409 332 414 341 414 350 C414 359 408 365 400 365 C392 365 386 359 386 350 C386 341 391 332 400 318 Z" fill="#1F130B" fill-opacity="0.72"/>
+
+  <!-- Lantern Base -->
+  <path d="M342 402 H458 L466 432 H334 Z" fill="url(#brass-lantern)"/>
+  <rect x="322" y="432" width="156" height="16" rx="8" fill="url(#brass-lantern)"/>
+</svg>

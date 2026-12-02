@@ -1,0 +1,652 @@
+{
+  "version": 1,
+  "branch": "ux/obsidian-game-modes-ui",
+  "baseSha": "d9f78320ffdfa3f4b22342f975166b214dca9671",
+  "sharedReferenceSha": "ce2b0ead35ab85674fc2469c7d8e81dfbf4f4772",
+  "games": [
+    {
+      "id": "word-impostor",
+      "titleEn": "Word Impostor",
+      "titleAr": "الكلمة المخفية",
+      "module": ":game-modes:word-impostor",
+      "commit": "127655f1",
+      "accentLabel": "Obsidian · Warm Brass",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/word-impostor.svg",
+      "summary": "Hidden-word deduction party game with topic pills, 6-step round stepper, private hold/tap secret card, group discussion, secret ballot, and final impostor guess.",
+      "identityNote": "ParlorArtwork.WordImpostor badge in the top bar paired with warm brass step rail and high-contrast topic/impostor chips.",
+      "privacyNote": "Secret word and impostor identity stay masked behind explicit privacy curtains; zero unmasked words appear in public or showcase captures.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, standard 390×844 and 200% font-scale desktop UI tests with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "setup",
+          "labelEn": "Setup",
+          "labelAr": "الإعداد",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-word-impostor-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-word-impostor-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/word-impostor-setup-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-setup-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-setup-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-setup-ar-light-1.0.png"
+          },
+          "identityNote": "Grouped topic, impostor count, and round count cards using surfaceElevated and ParlorTheme pill tokens with inline capacity validation."
+        },
+        {
+          "id": "reveal-covered",
+          "labelEn": "Secret Handoff",
+          "labelAr": "كشف السر",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/word-impostor-reveal-covered-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-reveal-covered-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-reveal-covered-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-reveal-covered-ar-light-1.0.png"
+          },
+          "identityNote": "Covered privacy curtain card ensures bystander protection during phone pass or multi-device setup."
+        },
+        {
+          "id": "questions",
+          "labelEn": "Questions",
+          "labelAr": "الأسئلة",
+          "before": {
+            "en-dark": "./images/before/word-impostor-next-question-public-en-dark-2.0.png",
+            "en-light": "./images/before/word-impostor-next-question-public-en-light-2.0.png",
+            "ar-dark": "./images/before/word-impostor-next-question-public-ar-dark-2.0.png",
+            "ar-light": "./images/before/word-impostor-next-question-public-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/word-impostor-questions-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-questions-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-questions-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-questions-ar-light-1.0.png"
+          },
+          "identityNote": "Step-rail header with turn focus card and clear next-asker cue."
+        },
+        {
+          "id": "discussion",
+          "labelEn": "Discussion",
+          "labelAr": "النقاش",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/word-impostor-discussion-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-discussion-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-discussion-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-discussion-ar-light-1.0.png"
+          },
+          "identityNote": "Calm open-table discussion prompt keeping the room focused on live social deduction."
+        },
+        {
+          "id": "voting",
+          "labelEn": "Voting",
+          "labelAr": "التصويت",
+          "before": {
+            "en-dark": "./images/before/word-impostor-voting-en-dark-2.0.png",
+            "en-light": "./images/before/word-impostor-voting-en-light-2.0.png",
+            "ar-dark": "./images/before/word-impostor-voting-ar-dark-2.0.png",
+            "ar-light": "./images/before/word-impostor-voting-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/word-impostor-voting-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-voting-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-voting-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-voting-ar-light-1.0.png"
+          },
+          "identityNote": "Tactile full-width vote buttons paired with persistent covered-secret access card below."
+        },
+        {
+          "id": "guessing-covered",
+          "labelEn": "Impostor Guess",
+          "labelAr": "تخمين الكلمة",
+          "before": {
+            "en-dark": "./images/before/word-impostor-guessing-covered-en-dark-2.0.png",
+            "en-light": "./images/before/word-impostor-guessing-covered-en-light-2.0.png",
+            "ar-dark": "./images/before/word-impostor-guessing-covered-ar-dark-2.0.png",
+            "ar-light": "./images/before/word-impostor-guessing-covered-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/word-impostor-guessing-covered-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-guessing-covered-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-guessing-covered-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-guessing-covered-ar-light-1.0.png"
+          },
+          "identityNote": "High-stakes final guess stage with masked bystander screen."
+        },
+        {
+          "id": "results",
+          "labelEn": "Results",
+          "labelAr": "النتائج",
+          "before": {
+            "en-dark": "./images/before/word-impostor-results-en-dark-2.0.png",
+            "en-light": "./images/before/word-impostor-results-en-light-2.0.png",
+            "ar-dark": "./images/before/word-impostor-results-ar-dark-2.0.png",
+            "ar-light": "./images/before/word-impostor-results-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/word-impostor-results-en-dark-1.0.png",
+            "en-light": "./images/after/word-impostor-results-en-light-1.0.png",
+            "ar-dark": "./images/after/word-impostor-results-ar-dark-1.0.png",
+            "ar-light": "./images/after/word-impostor-results-ar-light-1.0.png"
+          },
+          "identityNote": "Editorial winner hero card, revealed secret word summary, and instant rematch CTA."
+        }
+      ]
+    },
+    {
+      "id": "ghamza",
+      "titleEn": "Ghamza",
+      "titleAr": "غمزة",
+      "module": ":game-modes:ghamza",
+      "commit": "9cb2b7f4",
+      "accentLabel": "Obsidian · Emerald Wink",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/ghamza.svg",
+      "summary": "In-person social wink-elimination game featuring circle lives settings, private role handoff, live circle table with honest wink reporting, final guess, and round results.",
+      "identityNote": "ParlorArtwork.Ghamza emblem anchors the social circle identity over Obsidian Amber surfaces with clear life indicators.",
+      "privacyNote": "Winker vs Guest roles remain hidden behind the covered handoff curtain until explicitly revealed on the player's own device.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, standard 390×844 and 200% font-scale tests with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "setup",
+          "labelEn": "Circle Settings",
+          "labelAr": "إعدادات الدايرة",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-ghamza-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-ghamza-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/ghamza-setup-en-dark-1.0.png",
+            "en-light": "./images/after/ghamza-setup-en-light-1.0.png",
+            "ar-dark": "./images/after/ghamza-setup-ar-dark-1.0.png",
+            "ar-light": "./images/after/ghamza-setup-ar-light-1.0.png"
+          },
+          "identityNote": "Clean pill controls for lives per guest and round count with full rules card below."
+        },
+        {
+          "id": "reveal-covered",
+          "labelEn": "Role Curtain",
+          "labelAr": "ستارة الدور",
+          "before": {
+            "en-dark": "./images/before/ghamza-rematch-covered-en-dark-2.0.png",
+            "en-light": "./images/before/ghamza-rematch-covered-en-light-2.0.png",
+            "ar-dark": "./images/before/ghamza-rematch-covered-ar-dark-2.0.png",
+            "ar-light": "./images/before/ghamza-rematch-covered-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/ghamza-reveal-covered-en-dark-1.0.png",
+            "en-light": "./images/after/ghamza-reveal-covered-en-light-1.0.png",
+            "ar-dark": "./images/after/ghamza-reveal-covered-ar-dark-1.0.png",
+            "ar-light": "./images/after/ghamza-reveal-covered-ar-light-1.0.png"
+          },
+          "identityNote": "Private role handoff screen keeping the Winker secret safe around the circle."
+        },
+        {
+          "id": "social",
+          "labelEn": "Live Circle",
+          "labelAr": "الدايرة",
+          "before": {
+            "en-dark": "./images/before/ghamza-social-en-dark-2.0.png",
+            "en-light": "./images/before/ghamza-social-en-light-2.0.png",
+            "ar-dark": "./images/before/ghamza-social-ar-dark-2.0.png",
+            "ar-light": "./images/before/ghamza-social-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/ghamza-social-en-dark-1.0.png",
+            "en-light": "./images/after/ghamza-social-en-light-1.0.png",
+            "ar-dark": "./images/after/ghamza-social-ar-dark-1.0.png",
+            "ar-light": "./images/after/ghamza-social-ar-light-1.0.png"
+          },
+          "identityNote": "Live room roster showing remaining lives and prominent 'I was winked at' action."
+        },
+        {
+          "id": "final-guess",
+          "labelEn": "Final Guess",
+          "labelAr": "التخمين الأخير",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/ghamza-final-guess-en-dark-1.0.png",
+            "en-light": "./images/after/ghamza-final-guess-en-light-1.0.png",
+            "ar-dark": "./images/after/ghamza-final-guess-ar-dark-1.0.png",
+            "ar-light": "./images/after/ghamza-final-guess-ar-light-1.0.png"
+          },
+          "identityNote": "Focused showdown screen when one guest remains to name the Winker."
+        },
+        {
+          "id": "results",
+          "labelEn": "Round Results",
+          "labelAr": "نتيجة الجولة",
+          "before": {
+            "en-dark": "./images/before/ghamza-results-en-dark-2.0.png",
+            "en-light": "./images/before/ghamza-results-en-light-2.0.png",
+            "ar-dark": "./images/before/ghamza-results-ar-dark-2.0.png",
+            "ar-light": "./images/before/ghamza-results-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/ghamza-results-en-dark-1.0.png",
+            "en-light": "./images/after/ghamza-results-en-light-1.0.png",
+            "ar-dark": "./images/after/ghamza-results-ar-dark-1.0.png",
+            "ar-light": "./images/after/ghamza-results-ar-light-1.0.png"
+          },
+          "identityNote": "Hero round outcome banner with who guessed whom and instant replay action."
+        }
+      ]
+    },
+    {
+      "id": "egyptian-dominoes",
+      "titleEn": "Egyptian Dominoes",
+      "titleAr": "دومينو مصري",
+      "module": ":game-modes:egyptian-dominoes",
+      "commit": "3916a452",
+      "accentLabel": "Obsidian · Felt & Bone",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/egyptian-dominoes.svg",
+      "summary": "Classic 28-tile Egyptian Dominoes with target-score setup, visual bone-tile chain table with A/B ends, covered hand tray, opponent tile backs, and sunburst match scoreboard.",
+      "identityNote": "ParlorArtwork.Dominoes badge, crisp bone-ivory domino tiles with brass active-turn highlighting, and A/B open-end indicators.",
+      "privacyNote": "Player tile racks stay covered behind 'Show my tiles' in shared-table captures; opponent racks only ever show tile backs and counts.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, standard 390×844 and 200% font-scale tests with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "setup",
+          "labelEn": "Table Setup",
+          "labelAr": "إعداد الترابيزة",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-egyptian-dominoes-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-egyptian-dominoes-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/egyptian-dominoes-setup-en-dark-1.0.png",
+            "en-light": "./images/after/egyptian-dominoes-setup-en-light-1.0.png",
+            "ar-dark": "./images/after/egyptian-dominoes-setup-ar-dark-1.0.png",
+            "ar-light": "./images/after/egyptian-dominoes-setup-ar-light-1.0.png"
+          },
+          "identityNote": "Target score and table-rule options framed in Obsidian Amber cards."
+        },
+        {
+          "id": "table-chain",
+          "labelEn": "Live Table",
+          "labelAr": "الترابيزة",
+          "before": {
+            "en-dark": "./images/before/egyptian-dominoes-table-covered-en-dark-2.0.png",
+            "en-light": "./images/before/egyptian-dominoes-table-covered-en-light-2.0.png",
+            "ar-dark": "./images/before/egyptian-dominoes-table-covered-ar-dark-2.0.png",
+            "ar-light": "./images/before/egyptian-dominoes-table-covered-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/egyptian-dominoes-table-chain-en-dark-1.0.png",
+            "en-light": "./images/after/egyptian-dominoes-table-chain-en-light-1.0.png",
+            "ar-dark": "./images/after/egyptian-dominoes-table-chain-ar-dark-1.0.png",
+            "ar-light": "./images/after/egyptian-dominoes-table-chain-ar-light-1.0.png"
+          },
+          "identityNote": "Visual bone-tile chain with A/B ends, covered personal tray, and brass-framed active opponent card."
+        },
+        {
+          "id": "roster",
+          "labelEn": "Table Roster (2.0x)",
+          "labelAr": "اللاعبون (2.0x)",
+          "before": {
+            "en-dark": "./images/before/egyptian-dominoes-roster-en-dark-2.0.png",
+            "en-light": "./images/before/egyptian-dominoes-roster-en-light-2.0.png",
+            "ar-dark": "./images/before/egyptian-dominoes-roster-ar-dark-2.0.png",
+            "ar-light": "./images/before/egyptian-dominoes-roster-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/egyptian-dominoes-roster-en-dark-2.0.png",
+            "en-light": "./images/after/egyptian-dominoes-roster-en-light-2.0.png",
+            "ar-dark": "./images/after/egyptian-dominoes-roster-ar-dark-2.0.png",
+            "ar-light": "./images/after/egyptian-dominoes-roster-ar-light-2.0.png"
+          },
+          "identityNote": "200% font-scale accessibility layout verified without clipping or overlap."
+        },
+        {
+          "id": "results",
+          "labelEn": "Match Results",
+          "labelAr": "النتائج",
+          "before": {
+            "en-dark": "./images/before/egyptian-dominoes-results-en-dark-2.0.png",
+            "en-light": "./images/before/egyptian-dominoes-results-en-light-2.0.png",
+            "ar-dark": "./images/before/egyptian-dominoes-results-ar-dark-2.0.png",
+            "ar-light": "./images/before/egyptian-dominoes-results-ar-light-2.0.png"
+          },
+          "after": {
+            "en-dark": "./images/after/egyptian-dominoes-results-en-dark-1.0.png",
+            "en-light": "./images/after/egyptian-dominoes-results-en-light-1.0.png",
+            "ar-dark": "./images/after/egyptian-dominoes-results-ar-dark-1.0.png",
+            "ar-light": "./images/after/egyptian-dominoes-results-ar-light-1.0.png"
+          },
+          "identityNote": "Sunburst point-delta medallion, progress bars to target score, and zero-reset rematch action."
+        }
+      ]
+    },
+    {
+      "id": "last-light",
+      "titleEn": "Last Light",
+      "titleAr": "آخر ضوء",
+      "module": ":game-modes:last-light",
+      "commit": "96271c61",
+      "accentLabel": "Obsidian · Ember Fuse",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/last-light.svg",
+      "summary": "Tense bluffing and fuse-cylinder survival game with chamber setup, pass-and-play handoff curtain, concealed hand counts table, fuse resolution, and survivor results.",
+      "identityNote": "ParlorArtwork.LastLight emblem with ember-accented tension cues, metallic fuse cylinder visual, and clear active-claim status.",
+      "privacyNote": "Private cards remain strictly concealed behind the handoff curtain and concealed-hand mode during shared captures.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, narrow 320dp/360dp small-screen & large-text tests with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "setup",
+          "labelEn": "Mode & Rules",
+          "labelAr": "الإعداد",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-last-light-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-last-light-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/last-light-setup-en-dark-1.0.png",
+            "en-light": "./images/after/last-light-setup-en-light-1.0.png",
+            "ar-dark": "./images/after/last-light-setup-ar-dark-1.0.png",
+            "ar-light": "./images/after/last-light-setup-ar-light-1.0.png"
+          },
+          "identityNote": "Focused mode setup framed with Obsidian Amber surfaces and ember highlights."
+        },
+        {
+          "id": "handoff",
+          "labelEn": "Device Handoff",
+          "labelAr": "تسليم الجهاز",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/last-light-handoff-en-dark-1.0.png",
+            "en-light": "./images/after/last-light-handoff-en-light-1.0.png",
+            "ar-dark": "./images/after/last-light-handoff-ar-dark-1.0.png",
+            "ar-light": "./images/after/last-light-handoff-ar-light-1.0.png"
+          },
+          "identityNote": "Full-screen privacy handoff shield with clear next-player name and hold/tap confirmation."
+        },
+        {
+          "id": "table-covered",
+          "labelEn": "Concealed Table",
+          "labelAr": "الطاولة",
+          "before": {
+            "en-dark": "./images/before/last-light-hand-counts-en-360x760-claim-true-6-players-concealed.png",
+            "ar-dark": "./images/before/last-light-hand-counts-ar-360x760-claim-true-6-players-concealed.png"
+          },
+          "after": {
+            "en-dark": "./images/after/last-light-table-covered-en-dark-1.0.png",
+            "en-light": "./images/after/last-light-table-covered-en-light-1.0.png",
+            "ar-dark": "./images/after/last-light-table-covered-ar-dark-1.0.png",
+            "ar-light": "./images/after/last-light-table-covered-ar-light-1.0.png"
+          },
+          "identityNote": "6-player concealed hand counts table with crisp brass active-player indicator and claim badge."
+        },
+        {
+          "id": "round-result",
+          "labelEn": "Fuse Resolution",
+          "labelAr": "نتيجة الفتيل",
+          "before": {
+            "en-dark": "./images/before/last-light-fuse-cylinder-en.png",
+            "ar-dark": "./images/before/last-light-fuse-cylinder-ar.png"
+          },
+          "after": {
+            "en-dark": "./images/after/last-light-round-result-en-dark-1.0.png",
+            "en-light": "./images/after/last-light-round-result-en-light-1.0.png",
+            "ar-dark": "./images/after/last-light-round-result-ar-dark-1.0.png",
+            "ar-light": "./images/after/last-light-round-result-ar-light-1.0.png"
+          },
+          "identityNote": "Dramatic fuse cylinder resolution card highlighting chamber outcome and survivor status."
+        },
+        {
+          "id": "results",
+          "labelEn": "Final Survivor",
+          "labelAr": "الفائز",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/last-light-results-en-dark-1.0.png",
+            "en-light": "./images/after/last-light-results-en-light-1.0.png",
+            "ar-dark": "./images/after/last-light-results-ar-dark-1.0.png",
+            "ar-light": "./images/after/last-light-results-ar-light-1.0.png"
+          },
+          "identityNote": "Victory hero card celebrating the last light standing with instant rematch CTA."
+        }
+      ]
+    },
+    {
+      "id": "mafia",
+      "titleEn": "Mafia",
+      "titleAr": "مافيا",
+      "module": ":game-modes:mafia",
+      "commit": "f7948abc",
+      "accentLabel": "Obsidian · Crimson Ember",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/mafia.svg",
+      "summary": "Classic night-and-day social deduction with single-device setup, private role handoff curtains, dawn announcements, daytime discussion, public voting, vote results, and post-game reveal.",
+      "identityNote": "ParlorArtwork.Mafia crimson crest badge, ember/crimson danger cues for voting & accusations, and hero-framed dramatic dawn reveals.",
+      "privacyNote": "Night actions, role cards, and detective inspections remain strictly behind handoff curtains; only public stages and covered curtains are captured.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, 390×844 showcase tests + full Mafia flow/reducer/accessibility suite with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "setup",
+          "labelEn": "Game Setup",
+          "labelAr": "الإعداد",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-mafia-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-mafia-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/mafia-setup-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-setup-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-setup-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-setup-ar-light-1.0.png"
+          },
+          "identityNote": "Mafia crest header, player roster configuration, and role-balance summary framed in Obsidian Amber cards."
+        },
+        {
+          "id": "handoff-cover",
+          "labelEn": "Private Handoff",
+          "labelAr": "تسليم سري",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/mafia-handoff-cover-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-handoff-cover-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-handoff-cover-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-handoff-cover-ar-light-1.0.png"
+          },
+          "identityNote": "Hero-framed pass-the-phone privacy curtain with Mafia crest and explicit recipient callout."
+        },
+        {
+          "id": "dawn-announcement",
+          "labelEn": "Dawn Report",
+          "labelAr": "تقرير الفجر",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/mafia-dawn-announcement-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-dawn-announcement-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-dawn-announcement-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-dawn-announcement-ar-light-1.0.png"
+          },
+          "identityNote": "Dramatic morning reveal card announcing night events before town discussion."
+        },
+        {
+          "id": "discussion",
+          "labelEn": "Town Discussion",
+          "labelAr": "نقاش البلدة",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/mafia-discussion-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-discussion-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-discussion-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-discussion-ar-light-1.0.png"
+          },
+          "identityNote": "Calm structured discussion card with living player count and move-to-vote action."
+        },
+        {
+          "id": "public-vote",
+          "labelEn": "Public Vote",
+          "labelAr": "التصويت",
+          "before": {
+            "en-dark": "./images/before/mafia-mafia-target-en-2x.png",
+            "ar-dark": "./images/before/mafia-mafia-target-ar-2x.png"
+          },
+          "after": {
+            "en-dark": "./images/after/mafia-public-vote-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-public-vote-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-public-vote-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-public-vote-ar-light-1.0.png"
+          },
+          "identityNote": "High-contrast suspect cards with avatar initials, clear selection border, and crimson confirmation state."
+        },
+        {
+          "id": "vote-result",
+          "labelEn": "Vote Outcome",
+          "labelAr": "نتيجة التصويت",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/mafia-vote-result-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-vote-result-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-vote-result-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-vote-result-ar-light-1.0.png"
+          },
+          "identityNote": "Clear elimination/tie outcome card before nightfall resumes."
+        },
+        {
+          "id": "postgame",
+          "labelEn": "Post-Game",
+          "labelAr": "نهاية اللعبة",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/mafia-postgame-en-dark-1.0.png",
+            "en-light": "./images/after/mafia-postgame-en-light-1.0.png",
+            "ar-dark": "./images/after/mafia-postgame-ar-dark-1.0.png",
+            "ar-light": "./images/after/mafia-postgame-ar-light-1.0.png"
+          },
+          "identityNote": "Hero faction victory banner with full cast role reveal and rematch options."
+        }
+      ]
+    },
+    {
+      "id": "whodunit",
+      "titleEn": "Whodunit",
+      "titleAr": "من الجاني؟",
+      "module": ":game-modes:whodunit",
+      "commit": "524df47f",
+      "accentLabel": "Obsidian · Case Brass",
+      "testsStatus": "desktopTest + detekt PASS",
+      "cover": "./assets/covers/whodunit.svg",
+      "summary": "Offline murder-mystery stories with bilingual case library, mode picker, public intro dossier, warm-paper clue cards, timed discussion, private vote handoff, dramatic reveal, and post-game.",
+      "identityNote": "ParlorArtwork.CaseFile dossier emblem, museum-paper ClueCard with top brass rule, monogrammed suspect rows, and editorial reveal cards.",
+      "privacyNote": "Private character dossiers and secret ballot choices stay strictly behind handoff curtains; only public mystery screens and covered handoffs are captured.",
+      "verificationNote": "Verified across EN LTR & AR RTL, Dark & Light themes, 390×844 showcase tests + full Whodunit engine/UI/a11y suite with 0 Detekt issues.",
+      "stages": [
+        {
+          "id": "case-picker",
+          "labelEn": "Case Library",
+          "labelAr": "مكتبة القصص",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-case-picker-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-case-picker-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-case-picker-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-case-picker-ar-light-1.0.png"
+          },
+          "identityNote": "CaseFile emblem next to language pill, brass selected border & indicator dot, and offline bundle badge."
+        },
+        {
+          "id": "mode-selection",
+          "labelEn": "Mode Selection",
+          "labelAr": "اختيار النمط",
+          "before": {
+            "en-light": "./images/before/android-standard-phone-en-US-light-1.0x-1080x2280-whodunit-mode-picker.png",
+            "ar-dark": "./images/before/android-standard-phone-ar-EG-dark-1.3x-1080x2280-whodunit-mode-picker.png"
+          },
+          "after": {
+            "en-dark": "./images/after/whodunit-mode-selection-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-mode-selection-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-mode-selection-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-mode-selection-ar-light-1.0.png"
+          },
+          "identityNote": "Classic vs Elimination mode selection with CaseFile crest and crisp card hierarchy."
+        },
+        {
+          "id": "public-intro",
+          "labelEn": "Case Intro",
+          "labelAr": "مقدمة القضية",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-public-intro-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-public-intro-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-public-intro-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-public-intro-ar-light-1.0.png"
+          },
+          "identityNote": "Public opening narrative and bedrock facts framed inside a dossier card with hairline dividers."
+        },
+        {
+          "id": "clue-reveal",
+          "labelEn": "Clue Card",
+          "labelAr": "بطاقة الدليل",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-clue-reveal-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-clue-reveal-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-clue-reveal-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-clue-reveal-ar-light-1.0.png"
+          },
+          "identityNote": "Warm surfacePaper museum clue card accented with a centered top brass rule and subtle brass border."
+        },
+        {
+          "id": "discussion",
+          "labelEn": "Discussion & Timer",
+          "labelAr": "النقاش والمؤقت",
+          "before": {
+            "en-dark": "./images/before/whodunit-whodunit-discussion-en-2x.png",
+            "ar-dark": "./images/before/whodunit-whodunit-discussion-ar-2x.png"
+          },
+          "after": {
+            "en-dark": "./images/after/whodunit-discussion-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-discussion-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-discussion-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-discussion-ar-light-1.0.png"
+          },
+          "identityNote": "TimerRibbon with accessible live-region semantics and stacked chronological evidence cards."
+        },
+        {
+          "id": "vote-handoff",
+          "labelEn": "Vote Handoff",
+          "labelAr": "تسليم التصويت",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-vote-handoff-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-vote-handoff-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-vote-handoff-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-vote-handoff-ar-light-1.0.png"
+          },
+          "identityNote": "Privacy handoff screen ensuring secret accusations remain unseen between voters."
+        },
+        {
+          "id": "reveal-stage",
+          "labelEn": "The Reveal",
+          "labelAr": "الكشف النهائي",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-reveal-stage-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-reveal-stage-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-reveal-stage-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-reveal-stage-ar-light-1.0.png"
+          },
+          "identityNote": "Editorial verdict headline paired with a hero-framed killer narrative card."
+        },
+        {
+          "id": "postgame",
+          "labelEn": "Post-Game",
+          "labelAr": "بعد اللعبة",
+          "before": null,
+          "after": {
+            "en-dark": "./images/after/whodunit-postgame-en-dark-1.0.png",
+            "en-light": "./images/after/whodunit-postgame-en-light-1.0.png",
+            "ar-dark": "./images/after/whodunit-postgame-ar-dark-1.0.png",
+            "ar-light": "./images/after/whodunit-postgame-ar-light-1.0.png"
+          },
+          "identityNote": "Hero-framed post-game dossier card with replay-same-case and pick-new-story CTAs."
+        }
+      ]
+    }
+  ]
+}

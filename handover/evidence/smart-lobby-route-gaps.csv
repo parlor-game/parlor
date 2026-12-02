@@ -1,0 +1,8 @@
+candidate_sha,exercise,scope,status,missing_evidence_or_access
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Nearby browse and normal room-code join,All games and host/peer directions,unobserved,Needs independently installed matching candidate apps and confirmed native LAN admission
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Host approval and start,All games and requested routes,unobserved,Needs independently installed matching candidate apps and confirmed native LAN admission
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Peer offline and rejoin,Standalone and active Party match,unobserved,Needs independently installed matching candidate apps and confirmed native LAN admission
+9a34da549c7df9e1ca95b475c1aed23023aa3502,"Party return, rematch, and switch",Two-guest Last Light and Egyptian Dominoes first; full roster where available,unobserved,Needs independently installed matching candidate apps and confirmed native LAN admission
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Game context isolation,"Wrong game browser, correct game browser, and Party browser",unobserved,Needs independently installed matching candidate apps and confirmed native LAN admission
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Invite QR presentation,Standalone and Party where the UI offers it,unobserved,Needs a running exact-source host
+9a34da549c7df9e1ca95b475c1aed23023aa3502,Real camera QR scan and native link handling,Camera-capable peer,unobserved,No controllable camera-equipped guest; exact host and peer installs missing

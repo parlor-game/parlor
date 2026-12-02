@@ -1,0 +1,132 @@
+{
+  "run": 46292525321,
+  "harness": "be10d7dfbb6755cbbb0c26edf5d15d0a6d50e8c3",
+  "source": [
+    "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
+    "bb1dc3b20d31b3513a1a919c938b32c1930d8182"
+  ],
+  "controllers": {
+    "ios": {
+      "job": 141439186915,
+      "target": "ios",
+      "artifact": 15322488448,
+      "driver": {
+        "name": "ios_axe",
+        "version": "2.1.1"
+      }
+    },
+    "android_2": {
+      "job": 141439186920,
+      "target": "android",
+      "artifact": 15322258611,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    },
+    "android_3": {
+      "job": 141439186970,
+      "target": "android",
+      "artifact": 15323226102,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    },
+    "android_4": {
+      "job": 141439186891,
+      "target": "android",
+      "artifact": 15322153964,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    },
+    "android_5": {
+      "job": 141439186926,
+      "target": "android",
+      "artifact": 15322258613,
+      "driver": {
+        "name": "android_adb",
+        "version": "4.1",
+        "a11y_engine": "a11y_daemon"
+      }
+    }
+  },
+  "controller_pins": {
+    "ios": "ba613cfd496c4bac706ce012fa6f0672e6cb7890",
+    "android": "adf005cbd7adb3c150e1eaa326b145e4aa85d939"
+  },
+  "workflow_conclusion": "success",
+  "winner": "Town",
+  "matching_standings": [
+    "1 of 1 completed matches scored",
+    "1 of 2 matches completed",
+    "HostQA \u00b7 Points: 1 \u00b7 Played: 1",
+    "Next game \u00b7 Last Light",
+    "PeerFour \u00b7 Points: 1 \u00b7 Played: 1",
+    "PeerOne \u00b7 Points: 0 \u00b7 Played: 1",
+    "PeerThree \u00b7 Points: 1 \u00b7 Played: 1",
+    "PeerTwo \u00b7 Points: 1 \u00b7 Played: 1"
+  ],
+  "proofs": {
+    "parlor-native-proof-android2-1": {
+      "id": 15323570605,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15323570605.zip",
+      "digest": "sha256:b57c1c565dd48ca1ab38861edfa9081e11d62cfcbd29b2bf51da642327a1424c",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-android4-1": {
+      "id": 15323570603,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15323570603.zip",
+      "digest": "sha256:5bfe5ab7be248ff0951c0c22520c920159b6c1d027f65246018fdae99f11c80b",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-android3-1": {
+      "id": 15323332239,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15323332239.zip",
+      "digest": "sha256:70739d5412401315d8e630d10ef6f9a0c58b6be09b29070e3334dd8ff02f4989",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-android5-1": {
+      "id": 15323312427,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15323312427.zip",
+      "digest": "sha256:040fea3c5acc9e73de429cf2f34944390850166e7f5cf0e1dde90e318e03429a",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-ios1-1": {
+      "id": 15323024213,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15323024213.zip",
+      "digest": "sha256:5c5d6fe54ff9c898ed698cae61034f832f077a2ead2bc7dc92824b0dbf188dd8",
+      "matches_installed_build": true
+    },
+    "parlor-distributed-lan-2-1": {
+      "id": 15322881589,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15322881589.zip",
+      "digest": "sha256:893e45d5742d7ee033c3fe19ad49b20e96e93d44dc705f29698d452b6c5a0181"
+    },
+    "parlor-distributed-lan-4-1": {
+      "id": 15322563170,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15322563170.zip",
+      "digest": "sha256:6ad37e35c5a79346dbd89ba5370ca4dec6125caee829a5b9801236225f09b68e"
+    },
+    "parlor-distributed-lan-1-1": {
+      "id": 15322492260,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15322492260.zip",
+      "digest": "sha256:17697011a1c63404fd0be8fe0cc0b4ab1ef097cf6848147d99910570e935e5b6"
+    },
+    "parlor-distributed-lan-5-1": {
+      "id": 15322244204,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15322244204.zip",
+      "digest": "sha256:103793960546a00072a564e71bad095ef4fa4a6abffd4b015ca686927159454c"
+    },
+    "parlor-distributed-lan-3-1": {
+      "id": 15322179416,
+      "file": "/mnt/data/parlor-4585/party-mafia-ios-host/15322179416.zip",
+      "digest": "sha256:f631e117868a9bfa6bbebec2f7dc5a4a60033a5dc12db0e11b5d5276fd42885e"
+    }
+  }
+}

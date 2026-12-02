@@ -1,0 +1,17 @@
+141530906630	Desktop, Kotlin Native, and Android resources strict verification (Windows x64)	success	2026-11-29T23:08:29Z	2026-11-29T23:19:32Z
+141530906829	Desktop strict verification (Linux arm64)	success	2026-11-29T23:08:31Z	2026-11-29T23:15:04Z
+141530906850	iOS Release simulator and Swift wrapper	success	2026-11-29T23:08:29Z	2026-11-30T00:25:34Z
+141530906858	iOS Release device arm64	success	2026-11-29T23:08:29Z	2026-11-30T00:11:31Z
+141530906866	Android verification (process-restart)	success	2026-11-29T23:08:28Z	2026-11-29T23:21:53Z
+141530906875	Android verification (common-and-package)	success	2026-11-29T23:08:29Z	2026-11-29T23:29:09Z
+141530906878	Android verification (managed-release)	success	2026-11-29T23:08:28Z	2026-11-29T23:17:36Z
+141530906882	KMP iOS simulator runtime (arm64)	success	2026-11-29T23:08:29Z	2026-11-29T23:25:15Z
+141530906904	iOS Swift host acceptance (arm64)	success	2026-11-29T23:08:29Z	2026-11-29T23:46:47Z
+141530906908	Android verification (managed-navigation)	success	2026-11-29T23:08:29Z	2026-11-29T23:29:35Z
+141530906916	Desktop and Kotlin Native strict verification (macOS x64)	success	2026-11-29T23:08:30Z	2026-11-29T23:26:58Z
+141530906949	iOS Release simulator x64	success	2026-11-29T23:25:18Z	2026-11-30T00:24:40Z
+141530907944	Darwin native host capability (${{ matrix.architecture }})	skipped	2026-11-29T23:08:27Z	2026-11-29T23:08:26Z
+141530908404	iOS strict protection diagnostic	skipped	2026-11-29T23:08:27Z	2026-11-29T23:08:26Z
+141537172017	Common, desktop, and Android release	success	2026-11-29T23:29:37Z	2026-11-29T23:29:53Z
+141542081588	iOS simulator runtime and Swift host	success	2026-11-29T23:46:49Z	2026-11-29T23:47:06Z
+141553665754	iOS release frameworks and Swift wrapper	success	2026-11-30T00:25:37Z	2026-11-30T00:25:52Z

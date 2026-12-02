@@ -1,0 +1,7 @@
+former_path	base	layer	recovery_commit	reviewed_paths
+/tmp/parlor-api34-cold-timing	0c1b824158884857f15b69e56bebb933e2ec9134	index	7adb9fc32653946a942ed4df822fca09641fb6a2	.github/workflows/android-api34-cold-timing.yml,scripts/android/api34-baseline-roster.txt,scripts/android/release_cold_probe.py,scripts/android/run_resume_process_acceptance.py
+/tmp/parlor-api34-cold-timing	0c1b824158884857f15b69e56bebb933e2ec9134	working-copy	ea9864b00d7f3e15f5b4d87ab6bd8b2ab842f6d1	.github/workflows/android-api34-cold-timing.yml,scripts/android/api34-baseline-roster.txt,scripts/android/release_cold_probe.py,scripts/android/run_resume_process_acceptance.py
+/tmp/parlor-live-lint-retry.FrmZYq	d7ef26d1dabc31497d11c34d0b71a99974113942	index	ea4a9c63148b436f4637074a711de134dcbea877	docs/review/INDEPENDENT_REVIEW_INVENTORY.csv
+/tmp/parlor-live-lint-retry.FrmZYq	d7ef26d1dabc31497d11c34d0b71a99974113942	working-copy	77e50bc977a548c60ea584f3735d3aafdfd511c3	docs/review/INDEPENDENT_REVIEW_INVENTORY.csv
+/tmp/parlor-party-edit-lab	3d60e838d945e24e3df8f4a07d5df7ddca81a65b	index	dbbb6af09502c1f60a9ff863886a84f9ce02469b	.github/workflows/smart-lobby-native-ui.yml,scripts/smart-lobby-native/dispatch.json,scripts/smart-lobby-native/lab.py,scripts/smart-lobby-native/relay-start-receipt.py
+/tmp/parlor-party-edit-lab	3d60e838d945e24e3df8f4a07d5df7ddca81a65b	working-copy	89a679869460a258e76d5f471e54e4eccc3850c1	.github/workflows/smart-lobby-native-ui.yml,scripts/smart-lobby-native/dispatch.json,scripts/smart-lobby-native/lab.py,scripts/smart-lobby-native/relay-start-receipt.py

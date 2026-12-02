@@ -1,0 +1,59 @@
+f53767b2055e0cf7f8453b09c5a57bf84f82754f		835	/root/projects/parlor
+edd0c16226e10744976cf1d9f27ff22321360df0	fix/ios-live-dynamic-type	0	/root/.t3/worktrees/parlor/ci-android-production-l-612f694291161648
+fd485e70020eb038c999dd69ca992d9c8b2e6764	fix/mafia-local-concealment-2026-11-11	835	/root/.t3/worktrees/parlor/t3-4fbcac19
+7affb37cc4fa7b251500483c475317a66ad23496	perf/ci-critical-path-2026-11-19	835	/root/projects/parlor-ci-critical-path
+0fa5423d8a1fabee1238f67391533b231359acf8	perf/verify-cache-fallback	835	/root/projects/parlor-ci-hybrid
+33aa9e839f27325c1d919c44cb9bed7759fe6727	fix/ci-java-and-mafia-reveal-2026-11-20	0	/root/projects/parlor-ci-reliability
+0811b7a2dc359a7bba0bc08c942a0ed237e0031f		0	/root/projects/parlor-engine-baseline
+7d4907ecea59741c3e81e1bdf4a897c64118501a	fix/reconcile-ios-complete-2026-11-20	0	/root/projects/parlor-ios-protection-held
+2a7a97db479cb3e41c8bc01ad56a2fd4b75d27d9	ux/mobile-room-continuity	0	/root/projects/parlor-mafia-night-ux
+ec0623d4fb2885c734f627491d4a2192f2e0fedb	ux/mobile-hub-type	0	/root/projects/parlor-mobile-hub-type
+06147a317fd53e8c543a17f6b911b34c3c5d6d9b	ux/obsidian-shared-shell	0	/root/projects/parlor-obsidian-shell
+3d40d3784aac6f69d5dfbe78c29ef390fd906d24	ux/mobile-party-hub	0	/root/projects/parlor-six-game-ux
+98011a4f19ce8ea574c5ba5671d2255a3372d7cb	feat/smart-lobby-admission	0	/root/projects/parlor-smart-lobby
+f5ea0a38b4396933bd874f42f767409a66aab353	feat/smart-lobby-game-admission	0	/root/projects/parlor-smart-lobby-game-admission
+2319f0f6681dfd916ad254a63a703a71750a6b91		0	/tmp/parlor-368-native-package
+7f432a751b5222999dce350f2216776bafd84403		0	/tmp/parlor-android-join
+08cd6e0f7c50b49075cc5acf4e15948d891c1156		0	/tmp/parlor-android-join-check
+6b467291481d825f7dac628cfb352e904400e824		0	/tmp/parlor-android-managed-lavapipe-458
+b841af93b3e752b198c4244a38135622fe743ed0		0	/tmp/parlor-android-three-lane
+dfeebdda3fc1c5d92da5120ca2553757902c8842		0	/tmp/parlor-android-verified-split
+0c1b824158884857f15b69e56bebb933e2ec9134		4	/tmp/parlor-api34-cold-timing
+16a0b290e545460b1c3e85892c5a9e720e9c4afa		0	/tmp/parlor-api34-renderer-458
+46cfdc548648a8573b294a75b15453c6828be1b2		0	/tmp/parlor-ios-release-runtime-45894297619
+f56441dc657f074de551dbfedb67739b67a72a2d	perf/ios-runtime-production-contract	0	/tmp/parlor-ios-runtime-production-contract
+922771074fabdebb2f85c18209845e63c3397527		0	/tmp/parlor-ios-small-binary
+ba72e6c9f47b0536d23d5abbc8d72be921dbb863		0	/tmp/parlor-issue351-harness.Z4cCKz
+2f05f06ffd5f116d69b6dac82e8ed24c3bd206b0	perf/kotlin-2.4.21-release-link	0	/tmp/parlor-kotlin-2421-release-link
+48d1b5ca8027ab3ad6a2ef201e00d088c9636ece		0	/tmp/parlor-lint-backoff-45894297619
+d7ef26d1dabc31497d11c34d0b71a99974113942		1	/tmp/parlor-live-lint-retry.FrmZYq
+32fa6db710042ee032c7097a2fd746bf8718a65c		0	/tmp/parlor-mafia-score-harness.Yng2HF
+3eb32e7761db100407428bd6e6cc8b0c8e07bbe8		0	/tmp/parlor-native-release-cache-candidate
+205d0a92d07a607b7efeaa38b7dce7a8487d74c8	perf/native-link-cache-probe	0	/tmp/parlor-native-task-cache-probe
+4216fa7454d40e3cbcc65448f493e43f23bc0645		0	/tmp/parlor-paired-presets-0b13c789
+0eede70cb1ca282edddf61dbd0329b4eb702926b		0	/tmp/parlor-paired-presets-android-fallback
+758fa763168c643df8d86267cc1d0b7f0d1322f4	work/game-rules-restore-defaults	0	/tmp/parlor-party-authoritative-completion
+3d60e838d945e24e3df8f4a07d5df7ddca81a65b		4	/tmp/parlor-party-edit-lab
+e8eed68b3c8ef88e805adb52dd4a7571f1de59ca	work/party-night-main-integration	0	/tmp/parlor-party-main-integration
+7045205c7c0e592368e67c2494a100b073382b22	work/party-night-lab-retained	0	/tmp/parlor-party-night-lab-retained
+7d69bff7265964253dcb5b6f137238d58396e53a		0	/tmp/parlor-party-night-native-dispatch
+9111eaa22f5394677a8d47ef2f313c84edd18366		0	/tmp/parlor-party-standings-native-458
+5c6d94343faf8d83a8aa0debce9519a00b58760c	diagnostic/pr355-arabic-join	0	/tmp/parlor-pr355-arabic-join
+5163a1494306da248bf65500355a9924624b455a		0	/tmp/parlor-pr355-ios-host-harness
+d2a55eb5f4880798b6e07377df249e370dd2ff11	fix/whodunit-native-language-filters	0	/tmp/parlor-pr355-lobby-integration
+54b13793e93ec15d4b089ae3c6957b5319d126ac		0	/tmp/parlor-pr355-mixed-harness
+8e69e1e4622ea08175591bfd68ca8e1a7f0f1cbc	test/pr355-native-visual-review	0	/tmp/parlor-pr355-native-visual-review
+3d60e838d945e24e3df8f4a07d5df7ddca81a65b		0	/tmp/parlor-pr355-party.dVhcilJw/harness
+08d853e68052fd8429a369a864dbf7d1e5108b74	perf/ios-static-initializer-comparison	0	/tmp/parlor-pr356-lobby-integration
+6f513f6a322fae1827cde92d41372d1a813eb10c		0	/tmp/parlor-pr362-lint-alt
+bcffedaa3d6f9b61e5d4f460fcb9f7ef1609c4cf		0	/tmp/parlor-pr362-rationale-tap
+297f5f7aac171125d619681cad5d9d1a658ceea9		0	/tmp/parlor-pr362-renderers
+0252b17702334ac2ca548217b21ba407605a999c		0	/tmp/parlor-reconnect-fixed-diag
+b72e7124a93fed40a0c7bf212893389d81f3c6bc	test/smart-lobby-reconnect-observability	0	/tmp/parlor-reconnect-observability
+c0b19425baf7d3132c3c33076d4f07096d36dbb6		0	/tmp/parlor-reconnect-regression
+53fc8b31f44e0c130c352662f7ef02cc2c57d463		0	/tmp/parlor-release-phase-targets-458
+3185f4a6684c902b4da8fc1cda3d2fdbb84ba090		0	/tmp/parlor-rule-presets-focused.mJF3M9
+183887d37fc334c920549f3b1b208c1f07b922a0		0	/tmp/parlor-rules-lab-2FcsAq
+257bdcfe6a9f0f06c142f2b252324c3cdec6e03d		0	/tmp/parlor-runtime-split-production
+724b04c1c9f87e7c3dd63aaf5e66790923294467	docs/smart-lobby-architecture-readback	0	/tmp/parlor-smart-lobby-architecture-readback
+dee6831dc534c6e46b5fab6f442bc49177b636e2	test/distributed-smart-lobby	0	/tmp/parlor-smart-lobby-six-fallback

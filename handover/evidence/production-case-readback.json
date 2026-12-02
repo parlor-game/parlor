@@ -1,0 +1,231 @@
+{
+  "run": 46270658450,
+  "artifact": 15314478458,
+  "sha256": "d559d25b4d3404bda4a2f20d7dc959df2af45aa0982cfa2ce84575798b4287db",
+  "passed": {
+    "party": [
+      {
+        "suite": "com.parlor.app.shell.party.PartyPlaylistJourneyTest",
+        "case": "host_builds_a_playlist_and_the_rejoined_guest_sees_the_same_result_once()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "confirmed_members_ready_once_and_stay_connected_through_an_explicit_game_switch()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "host_records_each_played_match_once_and_rejoins_on_the_next_playlist_game()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "new_host_owner_replays_each_committed_score_once_and_keeps_guest_cursor()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "rematch_label_source_tracks_completed_games_without_reclassifying_a_switch()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "match_room_is_not_returned_until_the_starting_roster_has_been_announced()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "process_owner_opens_exactly_one_party_and_only_the_current_owner_can_close_it()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyHostRoomBindingTest",
+        "case": "retrying_a_cancelled_return_cannot_record_a_completed_playlist_match()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyMatchRoomTest",
+        "case": "peer_commits_only_the_active_match_end_and_keeps_the_physical_room_open()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyMatchRoomTest",
+        "case": "host_frames_never_reach_the_benched_seat_and_old_matches_cannot_use_the_room()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyMatchRoomTest",
+        "case": "an_existing_authoritative_game_barrier_uses_the_host_selected_match_and_only_its_party()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyPeerRoomBindingTest",
+        "case": "lobby_commands_and_match_changes_require_the_authenticated_partys_authority()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyRoomInboxTest",
+        "case": "a_peer_filters_other_parties_rooms_and_game_versions_before_delivering_host_data()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyRoomInboxTest",
+        "case": "peer_routes_the_first_game_frame_after_its_matching_party_snapshot_is_installed()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.lobby.PartyRoomInboxTest",
+        "case": "a_single_inbox_sends_control_and_the_current_matches_frames_to_separate_consumers()[desktop]"
+      },
+      {
+        "suite": "com.parlor.session.party.PartyAwareCanonicalStateTest",
+        "case": "readiness_uses_directly_committed_state_when_public_projection_is_stale()[desktop]"
+      }
+    ],
+    "privacy": [
+      {
+        "suite": "com.parlor.games.lastlight.ui.flow.multidevice.LastLightProjectionBoundaryTest",
+        "case": "canonical_host_payload_is_rejected_before_any_peer_projection_changes()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.flow.multidevice.LastLightProjectionBoundaryTest",
+        "case": "otherwise_valid_snapshot_cannot_replace_the_admitted_roster()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.flow.multidevice.LastLightProjectionBoundaryTest",
+        "case": "actual_host_snapshots_and_peer_controllers_expose_only_each_recipients_hand()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.flow.multidevice.LastLightProjectionBoundaryTest",
+        "case": "delayed_and_duplicate_snapshots_never_restore_played_cards()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.flow.multidevice.LastLightProjectionBoundaryTest",
+        "case": "missing_or_inconsistent_private_hand_cannot_partially_install_new_public_state()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.game.GameplayPrivacyTest",
+        "case": "unknown_and_eliminated_viewers_never_compose_a_private_hand()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.game.GameplayPrivacyTest",
+        "case": "entering_and_hiding_exclude_private_card_semantics_and_clear_selection()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.game.GameplayPrivacyTest",
+        "case": "viewer_handoff_and_new_session_both_require_a_fresh_reveal()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.lastlight.ui.game.GameplayPrivacyTest",
+        "case": "epoch_change_conceals_even_when_a_brief_background_state_was_not_observed()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.domain.projection.MafiaHostOnlyRedactionSentinelTest",
+        "case": "redacted_host_only_equals_empty_constructor_baseline()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.domain.projection.MafiaHostOnlyRedactionSentinelTest",
+        "case": "redaction_sentinel_requires_review_when_host_only_schema_changes()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.domain.projection.MafiaHostOnlyRedactionSentinelTest",
+        "case": "to_public_redacts_every_known_host_only_field()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.domain.projection.MafiaHostOnlyRedactionSentinelTest",
+        "case": "to_player_redacts_every_known_host_only_field()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_installs_its_direct_private_slice_from_valid_atomic_snapshot()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_privacy_safe_but_reducer_impossible_public_snapshot()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_malformed_utf8_snapshot_without_replacing_last_good_state()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_snapshot_whose_public_payload_contains_host_secrets()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_private_payload_from_wrong_game_envelope()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_active_snapshot_with_a_permanently_dropped_seat_atomically()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_redacts_an_accidentally_canonical_initial_placeholder()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaPeerPrivateTargetGateTest",
+        "case": "peer_rejects_a_structurally_valid_roster_substitution_for_the_same_session()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaProjectionLeakTest",
+        "case": "no_non_mafia_projection_references_any_mafia_private_data()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaProjectionLeakTest",
+        "case": "public_projection_never_carries_private_or_host_only_buckets()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.mafia.multidevice.MafiaProjectionLeakTest",
+        "case": "no_non_detective_projection_references_any_detective_result()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_rejects_privacy_safe_but_reducer_impossible_public_snapshot()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_rejects_malformed_utf8_snapshot_without_replacing_last_good_state()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_rejects_snapshot_whose_public_payload_contains_host_secrets()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "ownProjectionKeepsAssignmentEpochAndDossierFromTheSameRevision()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_case_boundary_accepts_authored_round_and_rejects_forged_content_atomically()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_redacts_an_accidentally_canonical_initial_placeholder()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.multidevice.WhodunitPeerProjectionBoundaryTest",
+        "case": "peer_rejects_a_structurally_valid_case_substitution_for_the_same_session()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "host_projection_does_not_redact_targets()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "tied_vote_passes_through_unchanged()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "empty_castSoFar_in_collecting_returns_same_instance()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "collecting_vote_redacts_targets_in_private_projection_too()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "collecting_vote_redacts_target_values_in_public_projection()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.projection.VoteRedactionTest",
+        "case": "resolved_vote_passes_through_unchanged()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.ui.PrivacyConcernPolicyTest",
+        "case": "host_can_offer_authoritative_reroll()[desktop]"
+      },
+      {
+        "suite": "com.parlor.games.whodunit.ui.PrivacyConcernPolicyTest",
+        "case": "peer_is_told_to_contact_host_instead_of_offering_reroll()[desktop]"
+      }
+    ]
+  }
+}

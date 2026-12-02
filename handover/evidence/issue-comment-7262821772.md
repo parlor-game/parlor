@@ -1,0 +1,7 @@
+Source: https://github.com/parlor-game/parlor/issues/259#issuecomment-7262821772
+
+<!-- parlor-259-live-dynamic-type:46310798063 -->
+
+The installed iOS live-update check reproduced a failure on the same app build as the passing cold-start comparison. XCTest opened English Ghamza setup from a cold `medium` launch and kept the app foregrounded. It emitted its ready marker at 21:18:38 UTC. The independent host applied and read back `accessibility-extra-large` at 21:18:42 UTC, within the 40-second foreground observation. The heading frame remained 22.67 points at the end of that observation and the assertion failed. The original ZIP digest, installed-app manifest, both OS category readbacks, XCTest attachment and simulator cleanup were verified. [Live XCTest job](https://github.com/parlor-game/parlor/actions/runs/46310798063/job/141496493841) · [Native evidence](https://github.com/parlor-game/parlor/actions/runs/46310798063/artifacts/15330361480)
+
+This is an actionable hosted failure. The cold-start Ghamza setup pass in both languages remains valid. The live behavior is consistent with the problem addressed by the upstream Compose live density update, but this probe does not isolate that implementation as Parlor's root cause. Physical TalkBack/VoiceOver speech, touch ergonomics and the physical accessibility matrix remain separate. [Cold-start evidence](https://github.com/parlor-game/parlor/issues/259#issuecomment-7262690135) · [Compose change](https://github.com/JetBrains/compose-multiplatform-core/pull/3306)

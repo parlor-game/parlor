@@ -1,0 +1,43 @@
+{
+  "run": 46267735515,
+  "result": "success",
+  "exchange": {
+    "opened_by": "android_2",
+    "next": "ios",
+    "synchronized": true
+  },
+  "workflow_conclusion": "success",
+  "source": [
+    "ee3f92539e405f4562e3f3a1ea516c6ae4572823",
+    "bb1dc3b20d31b3513a1a919c938b32c1930d8182"
+  ],
+  "harness": "3185f4a6684c902b4da8fc1cda3d2fdbb84ba090",
+  "controllers_by_platform": {
+    "ios": "ba613cfd496c4bac706ce012fa6f0672e6cb7890",
+    "android": "adf005cbd7adb3c150e1eaa326b145e4aa85d939"
+  },
+  "proofs": {
+    "parlor-native-proof-android2-1": {
+      "id": 15314017274,
+      "file": "/mnt/data/parlor-4585/standalone-rule-presets-native/mixed-v430-android/15314017274.zip",
+      "digest": "sha256:629f590deed0b62f631a396fe198b29645c017bf695873f104f55cfc0703dead",
+      "matches_installed_build": true
+    },
+    "parlor-native-proof-ios1-1": {
+      "id": 15313268584,
+      "file": "/mnt/data/parlor-4585/standalone-rule-presets-native/mixed-v430-android/15313268584.zip",
+      "digest": "sha256:6ff4759e150e3d0341e10f6e604b04e2f35863faca86390a682ae057c473d750",
+      "matches_installed_build": true
+    },
+    "parlor-distributed-lan-1-1": {
+      "id": 15312589034,
+      "file": "/mnt/data/parlor-4585/standalone-rule-presets-native/mixed-v430-android/15312589034.zip",
+      "digest": "sha256:a77c51e1288ae2877ca129beacd85cb28bf1fc89fde02c4404d2d5caf4c02332"
+    },
+    "parlor-distributed-lan-2-1": {
+      "id": 15312434727,
+      "file": "/mnt/data/parlor-4585/standalone-rule-presets-native/mixed-v430-android/15312434727.zip",
+      "digest": "sha256:3392bd7586e2e6219676fc903b3fe1c1d51c87f7dcd80837aa78890a74655bd7"
+    }
+  }
+}
