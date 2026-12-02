@@ -236,6 +236,15 @@ kotlin {
     }
 }
 
+// Gradle forks the desktop test JVM. Explicit capture runs must write fresh evidence.
+providers.systemProperty("parlor.visualReviewOutDir").orNull?.let { outputDirectory ->
+    tasks.named<Test>("desktopTest") {
+        systemProperty("parlor.visualReviewOutDir", outputDirectory)
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("Visual review writes to a caller-supplied directory") { true }
+    }
+}
+
 // Desktop's locale source contract also reads non-JVM platform adapters and
 // the iOS ownership helper. An iOS-only edit must invalidate its prior result.
 tasks.named("desktopTest") {

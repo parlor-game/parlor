@@ -67,6 +67,7 @@ internal actual fun PlatformAppLocale(
                 )
             }
 
+            @Suppress("OVERRIDE_DEPRECATION")
             override fun onLowMemory() = Unit
         }
         var registered = false
