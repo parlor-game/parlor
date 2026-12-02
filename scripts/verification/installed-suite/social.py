@@ -14,15 +14,15 @@ WHODUNIT = BY_ID["whodunit"]
 WORD_IMPOSTOR = BY_ID["word-impostor"]
 STORY = "The Last Dinner"
 BUNDLED = folded_label("Bundled · Offline")
-PASS_AND_PLAY = r"Pass and Play|Start a pass-and-play session on this device\."
+PASS_AND_PLAY = rf"{folded_label('Pass and Play')}|Start a pass-and-play session on this device\."
 CONTINUE = r"Continue with this story"
 RESET_PACK = "Reset repeat history"
 PREFERRED = "Profile Lantern"
 PLAYERS = (PREFERRED, "Avery Finch", "Drew Rowan", "Riley Pike", "Morgan Vale", "Quinn Reed")
 PROFILE = r"Profile|Open profile\."
-HOST = {"en": r"Host a room|Open a room and show a code your friends can join\.",
-        "ar": r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."}
-JOIN = r"Join a room|Join with a code|Enter the host's room code to join their table\."
+HOST = {"en": rf"{folded_label('Host a room')}|Open a room and show a code your friends can join\.",
+        "ar": rf"{folded_label('استضف غرفة')}|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."}
+JOIN = rf"{folded_label('Join a room')}|{folded_label('Join with a code')}|Enter the host's room code to join their table\."
 BACK = r"Back|Return to the home screen\."
 HOST_CONFIRM = {"en": HOST_NAME_CONFIRM,
                 "ar": r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\."}

@@ -65,14 +65,12 @@ class Device:
         return next((node for node in matches if not enabled or actionable(node)), None)
 
     def scroll(self, direction):
-        from agent import ClientError
-
         try:
-            self.action("element.scroll", selector={"role": "scrollarea"}, direction=direction,
-                        distance=0.58, settle="fast")
-        except (ClientError, RuntimeError):
-            # Compose's scroll semantics are not always published as a
-            # scrollarea. Scroll inside the body, away from sticky actions.
+            self.action("element.scroll", direction=direction, distance=0.65, settle="fast")
+        except Exception as error:
+            if type(error).__name__ not in {"ClientError", "RuntimeError"}:
+                raise
+            # Fallback to direct viewport swipe away from system bars and sticky actions.
             view = self.action("device.info")["viewport"]
             x = int(view["width"] * 0.5)
             if direction in {"left", "right"}:
@@ -85,8 +83,24 @@ class Device:
             start, end = (bottom, top) if direction == "down" else (top, bottom)
             self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
 
+    def _public_visible_sample(self, limit=8):
+        seen = []
+        private = re.compile(r"dossier|secret|impostor|winker|alibi|motive|parlor://|\b[A-Z2-9]{6}\b", re.I)
+        chrome = re.compile(r"^(?:\d{1,2}:\d{2}(?:\s*[AP]M)?|Battery\b.*|\d+\s*percent\.?|Wifi\b.*|Mobile signal\b.*)$", re.I)
+        try:
+            for node in self.tree()["nodes"]:
+                for text in labels(node):
+                    if not private.search(text) and not chrome.match(text) and text not in seen:
+                        seen.append(text[:40])
+                    if len(seen) >= limit:
+                        return seen
+        except Exception:
+            pass
+        return seen
+
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
+        down_seen = []
         if scroll > 0:
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 for _ in range(steps):
@@ -97,25 +111,20 @@ class Device:
                 node = self.find(pattern, enabled)
                 if node:
                     return node
+                if direction == "down":
+                    down_seen = self._public_visible_sample()
         while time.monotonic() < deadline:
             node = self.find(pattern, enabled)
             if node:
                 return node
             time.sleep(0.25)
-        seen = []
-        try:
-            private = re.compile(r"dossier|secret|impostor|winker|alibi|motive|parlor://|\b[A-Z2-9]{6}\b", re.I)
-            for node in self.tree()["nodes"]:
-                for text in labels(node):
-                    if not private.search(text) and text not in seen:
-                        seen.append(text[:40])
-                    if len(seen) >= 8:
-                        break
-                if len(seen) >= 8:
-                    break
-        except Exception:
-            pass
-        sample = f" (visible={seen})" if seen else ""
+        end_seen = self._public_visible_sample()
+        parts = []
+        if down_seen:
+            parts.append(f"down={down_seen}")
+        if end_seen:
+            parts.append(f"end={end_seen}")
+        sample = f" ({', '.join(parts)})" if parts else ""
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
