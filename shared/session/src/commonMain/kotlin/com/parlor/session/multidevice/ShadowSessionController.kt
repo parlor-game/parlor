@@ -38,6 +38,10 @@ class ShadowSessionController<S : GameState, A : GameAction, E : GameEvent>(
     initialPrivate: PrivateProjection<S>,
 ) : SessionController<S, A, E> {
 
+    init {
+        requireOwnProjection(initialPrivate)
+    }
+
     private val _public = MutableStateFlow(initialPublic)
     private val _private = MutableStateFlow(initialPrivate)
     private val _events = MutableSharedFlow<E>(extraBufferCapacity = 64)
@@ -86,11 +90,15 @@ class ShadowSessionController<S : GameState, A : GameAction, E : GameEvent>(
         publicProjection: PublicProjection<S>,
         playerProjection: PrivateProjection<S>,
     ) {
-        require(playerProjection.playerId == selfPlayerId) {
-            "Shadow controller cannot install another player's private projection."
-        }
+        requireOwnProjection(playerProjection)
         _private.value = playerProjection
         _public.value = publicProjection
+    }
+
+    private fun requireOwnProjection(projection: PrivateProjection<S>) {
+        require(projection.playerId == selfPlayerId) {
+            "Shadow controller cannot install another player's private projection."
+        }
     }
 
     suspend fun emitEvent(e: E) { _events.emit(e) }

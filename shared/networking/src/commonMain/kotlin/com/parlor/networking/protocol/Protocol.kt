@@ -127,7 +127,9 @@ data class ResumableCredentialOffer(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val partyId: PartyId? = null,
-)
+) {
+    override fun toString(): String = "ResumableCredentialOffer(redacted)"
+}
 
 @Serializable
 enum class CommandStatus {
@@ -168,7 +170,9 @@ sealed interface HostMessage : RoomMessage {
     data class AdmissionAccepted(
         val playerId: PlayerId,
         val rejoinToken: String,
-    ) : HostMessage
+    ) : HostMessage {
+        override fun toString(): String = "AdmissionAccepted(redacted)"
+    }
 
     @Serializable
     data class PartySnapshot(
@@ -241,7 +245,9 @@ sealed interface HostMessage : RoomMessage {
         val nextExpectedClientSequence: Long,
         val publicPayload: ByteArray,
         val privatePayload: ByteArray,
-    ) : HostMessage
+    ) : HostMessage {
+        override fun toString(): String = "PlayerSnapshot(revision=$revision)"
+    }
 
     /** Idempotent response for a peer command. */
     @Serializable
@@ -339,7 +345,9 @@ sealed interface PeerMessage : RoomMessage {
         @OptIn(ExperimentalSerializationApi::class)
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val party: PartyAdmissionContext? = null,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "AdmissionRequest(redacted)"
+    }
 
     /** Confirms that the initial credential offer is durably staged. */
     @Serializable
@@ -377,7 +385,9 @@ sealed interface PeerMessage : RoomMessage {
         @EncodeDefault(EncodeDefault.Mode.NEVER) val roomId: RoomId? = null,
         @EncodeDefault(EncodeDefault.Mode.NEVER) val game: GameProtocolRef? = null,
         @EncodeDefault(EncodeDefault.Mode.NEVER) val partyId: PartyId? = null,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "ResumeRequested(redacted)"
+    }
 
     /** Confirms durable staging of the rotated resume offer. */
     @Serializable
@@ -419,7 +429,9 @@ sealed interface PeerMessage : RoomMessage {
         val clientSequence: Long,
         val expectedRevision: Long,
         val payload: ByteArray,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "ClientCommand(clientSequence=$clientSequence, expectedRevision=$expectedRevision)"
+    }
 
     @Serializable
     data class SnapshotRequest(

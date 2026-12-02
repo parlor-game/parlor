@@ -32,6 +32,11 @@ class ShadowSessionControllerTest {
     )
 
     @Test
+    fun wrongInitialPrivateRecipientIsRejected() {
+        assertFailsWith<IllegalArgumentException> { controller(otherId) }
+    }
+
+    @Test
     fun installPlayerSnapshotUpdatesBothViewsFromOneValidatedCall() {
         val controller = controller()
         val nextState = initialState.copy(
@@ -78,10 +83,10 @@ class ShadowSessionControllerTest {
         assertThat(controller.activeViewer.value).isEqualTo(ViewerContext.Player(selfId))
     }
 
-    private fun controller() = ShadowSessionController<RrState, RrAction, RrEvent>(
+    private fun controller(initialRecipient: PlayerId = selfId) = ShadowSessionController<RrState, RrAction, RrEvent>(
         selfPlayerId = selfId,
         sendActionToHost = { Result.Success(SubmissionReceipt(stateChanged = false)) },
         initialPublic = PublicProjection(initialState),
-        initialPrivate = PrivateProjection(initialState, selfId),
+        initialPrivate = PrivateProjection(initialState, initialRecipient),
     )
 }

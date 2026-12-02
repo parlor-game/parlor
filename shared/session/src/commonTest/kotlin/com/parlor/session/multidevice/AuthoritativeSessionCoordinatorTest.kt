@@ -67,6 +67,13 @@ class AuthoritativeSessionCoordinatorTest {
     )
 
     @Test
+    fun `snapshot payload diagnostics redact the projection buffers`() {
+        val payload = PlayerSnapshotPayload(byteArrayOf(12, 34), byteArrayOf(56, 78))
+        assertFalse(payload.publicPayload.contentToString() in payload.toString())
+        assertFalse(payload.privatePayload.contentToString() in payload.toString())
+    }
+
+    @Test
     fun `host owns its authorized peers when caller removes a seat`() = runTest {
         val room = RecordingRoom(isHost = true, selfPlayerId = PlayerId("host"))
         val callerPeers = mutableSetOf(peerId)
@@ -1208,6 +1215,40 @@ class AuthoritativeSessionCoordinatorTest {
             coordinator.acknowledgeCommandOutcome(receipt.commandId)
             assertEquals(PeerCommandProgress.Idle, coordinator.commandProgress.value)
         }
+        coordinator.close()
+    }
+
+    @Test
+    fun `reordered snapshot cannot roll back the command cursor learned from a receipt`() = runTest {
+        val room = RecordingRoom(isHost = false, selfPlayerId = peerId)
+        var id = 0
+        val coordinator = PeerAuthoritativeSessionCoordinator(
+            room = room,
+            protocol = protocol,
+            selfPlayerId = peerId,
+            scope = this,
+            onSnapshot = { _, _ -> true },
+            idGenerator = { "peer-command-${(++id).toString().padStart(16, '0')}" },
+        )
+        val first = assertIs<Result.Success<PeerCommandReceipt>>(coordinator.submit(byteArrayOf(1))).data
+        room.receive(
+            HostMessage.CommandResult(
+                header = header(sequence = 2),
+                commandId = first.commandId,
+                status = CommandStatus.StaleRevision,
+                authoritativeRevision = 1,
+                nextExpectedClientSequence = 2,
+            ),
+        )
+        runCurrent()
+        coordinator.acknowledgeCommandOutcome(first.commandId)
+
+        room.receive(snapshot(sequence = 1, revision = 1, public = 7, private = 8))
+        runCurrent()
+
+        val second = assertIs<Result.Success<PeerCommandReceipt>>(coordinator.submit(byteArrayOf(2))).data
+        assertEquals(1L, coordinator.revision.value)
+        assertEquals(2L, second.clientSequence)
         coordinator.close()
     }
 

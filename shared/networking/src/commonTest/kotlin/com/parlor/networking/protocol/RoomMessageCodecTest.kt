@@ -5,16 +5,45 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.engine.state.Player
+import com.parlor.networking.transport.JoinConfig
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 class RoomMessageCodecTest {
     private val codec = RoomMessageCodec()
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `diagnostic strings omit admission secrets and private payloads`() {
+        val secret = "private-credential-marker"
+        val roomCode = "ABCDEF"
+        val player = PlayerId("test-peer")
+        val offer = ResumableCredentialOffer("offer", player, "host", "fingerprint", secret, 1, 1, 2)
+        val payload = byteArrayOf(12, 34, 56)
+        val sensitiveValues = listOf(
+            offer,
+            HostMessage.AdmissionOffered(offer, "Host"),
+            HostMessage.ResumeOffered(offer, "Host"),
+            HostMessage.AdmissionAccepted(player, secret),
+            PeerMessage.AdmissionRequest(ProtocolVersion(), player, roomCode, "Peer", secret),
+            PeerMessage.ResumeRequested(ProtocolVersion(), player, roomCode, "Peer", secret, 1),
+            JoinConfig(roomCode, "Peer", secret),
+            HostMessage.PlayerSnapshot(header(), 1, 1, byteArrayOf(), payload),
+            PeerMessage.ClientCommand(header(), player, "cmd", 1, 0, payload),
+        )
+        sensitiveValues.forEach { value ->
+            val diagnostic = value.toString()
+            assertFalse(secret in diagnostic)
+            assertFalse(roomCode in diagnostic)
+            assertFalse(payload.contentToString() in diagnostic)
+        }
+    }
 
     @Test
     fun `round trips binary snapshot without JSON byte expansion`() {

@@ -55,7 +55,9 @@ import kotlinx.coroutines.withContext
 data class PlayerSnapshotPayload(
     val publicPayload: ByteArray,
     val privatePayload: ByteArray,
-)
+) {
+    override fun toString(): String = "PlayerSnapshotPayload(redacted)"
+}
 
 sealed interface CommandApplication {
     data object Applied : CommandApplication
@@ -1422,6 +1424,7 @@ class PeerAuthoritativeSessionCoordinator(
     private val pending = linkedMapOf<String, PeerMessage.ClientCommand>()
     /** UI acknowledgement waiting for the result's authoritative snapshot. */
     private var acknowledgedResolvedCommandId: String? = null
+    // Only the host advances this cursor. Snapshots and receipts may arrive out of order.
     private var nextClientSequence = 1L
     private var lastInstalledSnapshotRevision = -1L
     private var terminalAccepted = false
@@ -1529,7 +1532,7 @@ class PeerAuthoritativeSessionCoordinator(
                     return@submit Result.Failure(NetError.CommandInFlight)
                 }
                 val commandId = idGenerator()
-                val clientSequence = nextClientSequence++
+                val clientSequence = nextClientSequence
                 PeerMessage.ClientCommand(
                     header = peerHeader(commandId),
                     actor = selfPlayerId,
@@ -1694,7 +1697,7 @@ class PeerAuthoritativeSessionCoordinator(
             rememberHostMessage(snapshot.header.messageId)
             lastInstalledSnapshotRevision = snapshot.revision
             _revision.value = snapshot.revision
-            nextClientSequence = snapshot.nextExpectedClientSequence
+            nextClientSequence = maxOf(nextClientSequence, snapshot.nextExpectedClientSequence)
             _hasAuthoritativeSnapshot.value = true
             _initialSnapshotError.value = null
             val resolved = _commandProgress.value as? PeerCommandProgress.Resolved
@@ -1732,7 +1735,7 @@ class PeerAuthoritativeSessionCoordinator(
                 return
             }
             if (result.commandId !in pending) false else {
-                nextClientSequence = result.nextExpectedClientSequence
+                nextClientSequence = maxOf(nextClientSequence, result.nextExpectedClientSequence)
                 pending.remove(result.commandId)?.payload?.fill(0)
                 acknowledgedResolvedCommandId = null
                 _commandProgress.value = PeerCommandProgress.Resolved(
