@@ -42,14 +42,16 @@ fun ParlorAccentScope(
 }
 
 internal fun ParlorColors.withAccent(accent: ParlorAccent): ParlorColors {
-    if (accent == ParlorAccent.Amber) return this
-    val crimson = if (isLight) LightCrimsonAccent else DarkCrimsonAccent
+    val values = when (accent) {
+        ParlorAccent.Amber -> if (isLight) LightAmberAccent else DarkAmberAccent
+        ParlorAccent.Crimson -> if (isLight) LightCrimsonAccent else DarkCrimsonAccent
+    }
     return copy(
-        accentEmber = crimson.primary,
-        accentEmberGlow = crimson.glow,
-        accentEmberDeep = crimson.deep,
-        borderGlow = crimson.primary.copy(alpha = ACCENT_GLOW_ALPHA),
-        borderAccent = crimson.primary,
+        accentEmber = values.primary,
+        accentEmberGlow = values.glow,
+        accentEmberDeep = values.deep,
+        borderGlow = values.primary.copy(alpha = ACCENT_GLOW_ALPHA),
+        borderAccent = values.primary,
     )
 }
 
@@ -58,6 +60,9 @@ private data class AccentValues(
     val glow: Color,
     val deep: Color,
 )
+
+private val LightAmberAccent = AccentValues(Color(0xFF82480C), Color(0xFF754006), Color(0xFF603904))
+private val DarkAmberAccent = AccentValues(Color(0xFFE7B45D), Color(0xFFF4D79E), Color(0xFF6E460D))
 
 private val DarkCrimsonAccent = AccentValues(
     primary = Color(0xFFEF625E),

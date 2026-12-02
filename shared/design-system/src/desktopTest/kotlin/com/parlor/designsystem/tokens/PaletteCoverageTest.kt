@@ -1,5 +1,6 @@
 package com.parlor.designsystem.tokens
 
+import androidx.compose.ui.graphics.Color
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
@@ -39,6 +40,14 @@ class PaletteCoverageTest {
         "textOnPaper",
         "textOnPaperSecondary",
     )
+
+    @Test
+    fun dark_canvas_and_elevations_use_the_neutral_shell_stock() {
+        assertThat(dark.surfaceCanvas).isEqualTo(Color.Black)
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF141417))
+        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF1C1C21))
+        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF2A2A32))
+    }
 
     @Test
     fun every_palette_field_inverts_or_is_explicitly_pinned_identical() {

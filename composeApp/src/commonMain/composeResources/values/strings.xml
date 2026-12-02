@@ -413,4 +413,18 @@
     <string name="content_history_reset">Reset repeat history</string>
     <string name="content_history_failed">Couldn’t save repeat history.</string>
     <string name="content_whodunit_collection">Whodunit case collection</string>
+    <string name="home_all_games">All games</string>
+    <string name="room_rules_title">Rule presets</string>
+    <string name="profile_title">Player profile</string>
+    <string name="share_privacy_note">Public summary only — no player names, roles, or room codes.</string>
+    <string name="playlist_move_earlier">Move game %1$d earlier</string>
+    <string name="playlist_move_later">Move game %1$d later</string>
+    <string name="party_scored">Scored</string>
+    <string name="party_unscored">Unscored</string>
+    <string name="party_night_start">Start Party Night</string>
+    <string name="party_library_caption">Play a playlist together</string>
+    <string name="stat_played">Played</string>
+    <string name="stat_wins">LAN wins</string>
+    <string name="stat_streak">Streak</string>
+    <string name="stat_details">More statistics</string>
 </resources>

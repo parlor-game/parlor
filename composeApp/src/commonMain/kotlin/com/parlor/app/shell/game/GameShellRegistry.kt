@@ -1,20 +1,21 @@
 package com.parlor.app.shell.game
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import com.parlor.networking.protocol.SessionEndReason
-import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
-import com.parlor.engine.definition.GameDefinition
-import com.parlor.engine.definition.GameMetadata
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorAccent
-import com.parlor.session.PlayMode
+import com.parlor.engine.definition.GameDefinition
+import com.parlor.engine.definition.GameMetadata
 import com.parlor.networking.invitation.JoinInvitation
+import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.transport.ResumableSessionSelection
+import com.parlor.session.PlayMode
 import com.parlor.session.multidevice.MultiplayerSessionRole
 import com.parlor.session.multidevice.MultiplayerSessionRoute
+import com.parlor.session.multidevice.ProcessMultiplayerSession
 import kotlin.jvm.JvmInline
 
 /** Player-facing ways a registered game can be entered from the app shell. */
@@ -310,3 +311,6 @@ internal class GameShellRouter(
             }
         }
 }
+
+internal val LocalCatalogArt = staticCompositionLocalOf<Map<GameId, ParlorArtwork>> { emptyMap() }
+internal val LocalTableArt = staticCompositionLocalOf<ParlorArtwork?> { null }

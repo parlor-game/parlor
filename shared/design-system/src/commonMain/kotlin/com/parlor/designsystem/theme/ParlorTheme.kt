@@ -65,7 +65,7 @@ object ParlorTheme {
  * `themeMode = ThemeMode.System` follows the host OS (via
  * [isSystemInDarkTheme]). `Light` and `Dark` force the corresponding palette.
  *
- * Both light and dark palettes share the default amber accent; a game may
+ * Each palette supplies a shell action color; a game may
  * override that accent below the root theme without changing semantic colors.
  */
 @Composable
@@ -97,6 +97,14 @@ fun ParlorTheme(
             background = colors.surfaceCanvas,
             surface = colors.surfaceElevated,
             surfaceVariant = colors.surfaceHigher,
+            surfaceContainer = colors.surfaceElevated,
+            surfaceContainerLow = colors.surfaceElevated,
+            surfaceContainerHigh = colors.surfaceHigher,
+            surfaceContainerHighest = colors.surfaceHigher,
+            surfaceTint = colors.transparent,
+            onSurfaceVariant = colors.textSecondary,
+            outline = colors.borderElevated,
+            outlineVariant = colors.borderSubtle,
             onBackground = colors.textPrimary,
             onSurface = colors.textPrimary,
             primary = colors.accentEmber,
@@ -111,6 +119,14 @@ fun ParlorTheme(
             background = colors.surfaceCanvas,
             surface = colors.surfaceElevated,
             surfaceVariant = colors.surfaceHigher,
+            surfaceContainer = colors.surfaceElevated,
+            surfaceContainerLow = colors.surfaceElevated,
+            surfaceContainerHigh = colors.surfaceHigher,
+            surfaceContainerHighest = colors.surfaceHigher,
+            surfaceTint = colors.transparent,
+            onSurfaceVariant = colors.textSecondary,
+            outline = colors.borderElevated,
+            outlineVariant = colors.borderSubtle,
             onBackground = colors.textPrimary,
             onSurface = colors.textPrimary,
             primary = colors.accentEmber,

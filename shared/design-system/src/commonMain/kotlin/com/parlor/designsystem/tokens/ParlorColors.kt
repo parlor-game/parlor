@@ -1,7 +1,6 @@
 package com.parlor.designsystem.tokens
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -74,83 +73,83 @@ data class ParlorColors(
     val coverScreenTextTertiary: Color,
 )
 
-/** Dark mode — warm charcoal canvas, cream type, Whodunit amber by default. */
+/** Dark shell and shared game surfaces use neutral stock on a pure black canvas. */
 val CozyNoirPalette = ParlorColors(
-    surfaceCanvas = Color(0xFF101114),
-    surfaceElevated = Color(0xFF1A1C21),
-    surfaceHigher = Color(0xFF22252B),
-    surfaceInset = Color(0xFF131519),
-    surfaceHero = Color(0xFF1D2025),
+    surfaceCanvas = Color(0xFF000000),
+    surfaceElevated = Color(0xFF141417),
+    surfaceHigher = Color(0xFF1C1C21),
+    surfaceInset = Color(0xFF101012),
+    surfaceHero = Color(0xFF1C1C21),
     surfacePaper = Color(0xFFF0E6D1),
     textOnPaper = Color(0xFF151310),
     textOnPaperSecondary = Color(0xFF5D5548),
 
-    accentEmber = Color(0xFFE7B45D),
-    accentEmberGlow = Color(0xFFF4D79E),
-    accentEmberDeep = Color(0xFF6E460D),
-    accentBrass = Color(0xFFB7B5B0),
+    accentEmber = Color(0xFFEEEEFF),
+    accentEmberGlow = Color(0xFFFFFFFF),
+    accentEmberDeep = Color(0xFF494950),
+    accentBrass = Color(0xFFA6A6B0),
     accentParchment = Color(0xFFF0E6D1),
 
-    textPrimary = Color(0xFFF7F3EB),
-    textSecondary = Color(0xFFB7B5B0),
+    textPrimary = Color(0xFFF5F5F7),
+    textSecondary = Color(0xFFA6A6B0),
     textTertiary = Color(0xFF898C94),
     textOnAccent = Color(0xFF151310),
     textNarration = Color(0xFFD7CBB6),
 
     semanticSuccess = Color(0xFF72C49D),
     semanticDanger = Color(0xFFFF6961),
-    semanticMuted = Color(0xFF454A54),
+    semanticMuted = Color(0xFF42424A),
 
-    borderSubtle = Color(0xFF30343C),
-    borderElevated = Color(0xFF454A54),
-    borderGlow = Color(0x33E7B45D),
-    borderAccent = Color(0xFFE7B45D),
+    borderSubtle = Color(0xFF2A2A32),
+    borderElevated = Color(0xFF42424A),
+    borderGlow = Color(0x33EEEEFF),
+    borderAccent = Color(0xFFEEEEFF),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0xD9000000),
     coverScreen = Color(0xFF000000),
-    coverScreenTextPrimary = Color(0xFFF7F3EB),
-    coverScreenTextSecondary = Color(0xFFB7B5B0),
+    coverScreenTextPrimary = Color(0xFFF5F5F7),
+    coverScreenTextSecondary = Color(0xFFA6A6B0),
     coverScreenTextTertiary = Color(0xFF7F828A),
 )
 
-/** Light mode — warm paper canvas with an AA-safe deeper amber. */
+/** Light shell uses forest ink on warm paper. */
 val LightCozyNoirPalette = ParlorColors(
-    surfaceCanvas = Color(0xFFF5F0E7),
-    surfaceElevated = Color(0xFFFFFAF1),
+    surfaceCanvas = Color(0xFFF6F3E9),
+    surfaceElevated = Color(0xFFFFFDF7),
     surfaceHigher = Color(0xFFE9E1D5),
     surfaceInset = Color(0xFFECE5DA),
-    surfaceHero = Color(0xFFFFF7E8),
+    surfaceHero = Color(0xFFFFFDF7),
     surfacePaper = Color(0xFFF0E6D1),
     textOnPaper = Color(0xFF151310),
     textOnPaperSecondary = Color(0xFF5D5548),
 
-    accentEmber = Color(0xFFA15B0F),
-    accentEmberGlow = Color(0xFF754006),
-    accentEmberDeep = Color(0xFF6F3C06),
-    accentBrass = Color(0xFF55524D),
-    accentParchment = Color(0xFF181716),
+    accentEmber = Color(0xFF1E4633),
+    accentEmberGlow = Color(0xFF254F3B),
+    accentEmberDeep = Color(0xFF163427),
+    accentBrass = Color(0xFF4A594E),
+    accentParchment = Color(0xFF1B221C),
 
-    textPrimary = Color(0xFF181716),
-    textSecondary = Color(0xFF55524D),
+    textPrimary = Color(0xFF1B221C),
+    textSecondary = Color(0xFF4A594E),
     textTertiary = Color(0xFF66625C),
-    textOnAccent = Color(0xFFFFFAF1),
-    textNarration = Color(0xFF55524D),
+    textOnAccent = Color(0xFFFFFDF7),
+    textNarration = Color(0xFF4A594E),
 
     semanticSuccess = Color(0xFF267653),
     semanticDanger = Color(0xFFB82F2B),
     semanticMuted = Color(0xFFAAA094),
 
-    borderSubtle = Color(0xFFD4CABD),
+    borderSubtle = Color(0xFFCECDBF),
     borderElevated = Color(0xFFAAA094),
-    borderGlow = Color(0x33A15B0F),
-    borderAccent = Color(0xFFA15B0F),
+    borderGlow = Color(0x331E4633),
+    borderAccent = Color(0xFF1E4633),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0x99000000),
     coverScreen = Color(0xFF000000),
-    coverScreenTextPrimary = Color(0xFFF7F3EB),
-    coverScreenTextSecondary = Color(0xFFB7B5B0),
+    coverScreenTextPrimary = Color(0xFFF5F5F7),
+    coverScreenTextSecondary = Color(0xFFA6A6B0),
     coverScreenTextTertiary = Color(0xFF7F828A),
 )
 
@@ -161,47 +160,8 @@ val ParlorColors.isLight: Boolean
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 
-/** Shell surfaces follow the approved Neon reference independently of game-stage palettes. */
-val NeonDarkShellPalette = CozyNoirPalette.copy(
-    surfaceCanvas = Color(0xFF0A0A0C),
-    surfaceElevated = Color(0xFF141418),
-    surfaceHigher = Color(0xFF1C1C22),
-    surfaceInset = Color(0xFF101013),
-    surfaceHero = Color(0xFF211811),
-    accentEmber = Color(0xFFF6B84E),
-    accentEmberGlow = Color(0xFFFFCA83),
-    accentEmberDeep = Color(0xFF753408),
-    textPrimary = Color(0xFFF6F6F7),
-    textSecondary = Color(0xFFA6A6AF),
-    textTertiary = Color(0xFF8C8C96),
-    semanticMuted = Color(0xFF1F1F26),
-    borderSubtle = Color(0xFF2B2B33),
-    borderElevated = Color(0xFF42424A),
-    borderGlow = Color(0x33F6B84E),
-    borderAccent = Color(0xFFF6B84E),
-)
-
-internal val NeonLightShellPalette = LightCozyNoirPalette.copy(
-    surfaceCanvas = Color(0xFFF5F2EC),
-    surfaceElevated = Color.White,
-    surfaceHigher = Color(0xFFECE7DE),
-    surfaceInset = Color(0xFFE1DAD0),
-    surfaceHero = Color(0xFFFFF1DC),
-    accentEmber = Color(0xFF9D480A),
-    textPrimary = Color(0xFF141417),
-    textSecondary = Color(0xFF4E4D54),
-    textTertiary = Color(0xFF6D6B73),
-    semanticMuted = Color(0xFFE2DDD4),
-    borderSubtle = Color(0xFFE2DCD2),
-    borderElevated = Color(0xFFCCC4B7),
-    borderGlow = Color(0x339D480A),
-    borderAccent = Color(0xFF9D480A),
-)
+val NeonDarkShellPalette = CozyNoirPalette
+internal val NeonLightShellPalette = LightCozyNoirPalette
 
 internal val ParlorColors.neonShell: ParlorColors
     get() = if (isLight) NeonLightShellPalette else NeonDarkShellPalette
-
-/** The shell's illuminated action has its own foreground on both themes. */
-val AmberActionBrush = Brush.horizontalGradient(listOf(Color(0xFFFFBA4E), Color(0xFFEE6D16)))
-val AmberActionInk = Color(0xFF140B04)
-val AmberActionGlow = Color(0xFFF17218)

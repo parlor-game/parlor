@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,22 +17,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
-import com.parlor.app.resources.party_invite_players
 import com.parlor.app.resources.party_action_error
 import com.parlor.app.resources.party_cancel
 import com.parlor.app.resources.party_cant_switch
 import com.parlor.app.resources.party_end_match
 import com.parlor.app.resources.party_end_match_confirm
+import com.parlor.app.resources.party_invite_loading
+import com.parlor.app.resources.party_invite_players
 import com.parlor.app.resources.party_leave
 import com.parlor.app.resources.party_leave_confirm
 import com.parlor.app.resources.party_playlist_retry_return
 import com.parlor.app.resources.party_playlist_retry_return_detail
-import com.parlor.app.resources.party_invite_loading
-import com.parlor.app.resources.party_rules_back
 import com.parlor.app.resources.party_private_cover
+import com.parlor.app.resources.party_rules_back
 import com.parlor.app.shell.game.GameShellRegistry
-import com.parlor.app.shell.game.PartyGameShell
+import com.parlor.app.shell.game.LocalCatalogArt
+import com.parlor.app.shell.game.LocalTableArt
 import com.parlor.app.shell.game.P2pPermissionRoute
+import com.parlor.app.shell.game.PartyGameShell
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.core.ids.SessionId
 import com.parlor.core.result.Result
@@ -198,25 +201,27 @@ private fun ActiveParty(
     } else if (visiblePage != null && lobby != null) {
         PartyLobbySubpage(visiblePage, lobby, host, registry, settings, titles, actions, onBack = { lobbyPage = null })
     } else if (showingMatch && activeMatch != null && protocol != null && matchUi != null) {
-        matchUi.PartyMatch(
-            session = activeMatch,
-            onEndHostMatch = { reason ->
-                if (host != null && reason == SessionEndReason.Completed) {
-                    scope.launch {
-                        actions.run {
-                            if (!showParty(host.returnToLobby(protocol.sessionId, reason))) {
-                                confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
+        CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[protocol.gameId]) {
+            matchUi.PartyMatch(
+                session = activeMatch,
+                onEndHostMatch = { reason ->
+                    if (host != null && reason == SessionEndReason.Completed) {
+                        scope.launch {
+                            actions.run {
+                                if (!showParty(host.returnToLobby(protocol.sessionId, reason))) {
+                                    confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
+                                }
                             }
                         }
+                    } else {
+                        confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
                     }
-                } else {
-                    confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
-                }
-            },
-            onReturnToParty = { hiddenForMatch = protocol.sessionId },
-            onHostStarted = { if (host != null) actions.showParty(host.confirmStarted(protocol.sessionId)) },
-            modifier = Modifier.fillMaxSize(),
-        )
+                },
+                onReturnToParty = { hiddenForMatch = protocol.sessionId },
+                onHostStarted = { if (host != null) actions.showParty(host.confirmStarted(protocol.sessionId)) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     } else {
         PartyLobbyContent(
             session = session,

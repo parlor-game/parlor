@@ -105,8 +105,8 @@ internal fun homeCatalogItemKeys(
         unfinishedSessions.forEach { add("local:${it.sessionId.raw}") }
         if (hasResumableMultiplayer) add("multiplayer-resume")
     }
-    if (hasPartyEntry) add("party-entry")
     add("home-lead")
+    if (hasPartyEntry) add("party-entry")
     when {
         recoveryLoading -> add("recovery-loading")
         recoveryUnavailable -> add("recovery-unavailable")

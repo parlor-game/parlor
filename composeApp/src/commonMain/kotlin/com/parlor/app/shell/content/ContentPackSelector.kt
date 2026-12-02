@@ -1,11 +1,14 @@
 package com.parlor.app.shell.content
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -67,10 +70,13 @@ internal fun ContentPackSelector(
                         val active = choice == selected
                         Text(
                             choice.label,
-                            Modifier.heightIn(min = 48.dp).selectable(
+                            Modifier.heightIn(min = 48.dp).background(
+                                if (active) ParlorTheme.colors.surfaceHigher else ParlorTheme.colors.surfaceElevated,
+                                RoundedCornerShape(ParlorTheme.radii.subtle),
+                            ).selectable(
                                 selected = active, enabled = enabled, role = Role.RadioButton,
                                 onClick = { onSelect(choice.pack) },
-                            ),
+                            ).padding(ParlorTheme.spacing.s),
                             color = if (active) ParlorTheme.colors.accentEmber else ParlorTheme.colors.textPrimary,
                             style = ParlorTheme.typography.labelLarge,
                         )

@@ -1,8 +1,16 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -10,7 +18,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_playlist_add
 import com.parlor.app.resources.party_playlist_complete
@@ -24,10 +36,6 @@ import com.parlor.app.resources.party_playlist_remove
 import com.parlor.app.resources.party_playlist_save
 import com.parlor.app.resources.party_playlist_scoreboard
 import com.parlor.app.resources.party_playlist_unknown_game
-import com.parlor.app.resources.party_standings
-import com.parlor.app.resources.party_standings_policy
-import com.parlor.app.resources.party_standings_row
-import com.parlor.app.resources.party_standings_scored_count
 import com.parlor.app.resources.party_preset_delete
 import com.parlor.app.resources.party_preset_full
 import com.parlor.app.resources.party_preset_heading
@@ -36,10 +44,22 @@ import com.parlor.app.resources.party_preset_load
 import com.parlor.app.resources.party_preset_save
 import com.parlor.app.resources.party_preset_write_failed
 import com.parlor.app.resources.party_rules_back
+import com.parlor.app.resources.party_scored
+import com.parlor.app.resources.party_standings
+import com.parlor.app.resources.party_standings_policy
+import com.parlor.app.resources.party_standings_row
+import com.parlor.app.resources.party_standings_scored_count
+import com.parlor.app.resources.party_unscored
+import com.parlor.app.resources.playlist_move_earlier
+import com.parlor.app.resources.playlist_move_later
+import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.results.PartySummaryShareCard
+import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.protocol.GameProtocolRef
@@ -92,7 +112,25 @@ internal fun PartyPlaylistEditor(
         if (games.isEmpty()) PartyDetail(stringResource(Res.string.party_playlist_empty))
         games.forEachIndexed { index, game ->
             val label = stringResource(Res.string.party_playlist_remove, index + 1, titles.getValue(game))
-            PlaylistOption(label, editable) { games = games.filterIndexed { position, _ -> position != index } }
+            ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.s) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LocalCatalogArt.current[game.protocol.gameId]?.let { CatalogCover(it, Modifier.size(48.dp)) }
+                        PartyDetail(titles.getValue(game))
+                    }
+                    Row {
+                        listOf(-1, 1).forEach { direction ->
+                            val target = index + direction
+                            val move = if (direction < 0) Res.string.playlist_move_earlier else Res.string.playlist_move_later
+                            ParlorIconButton(ParlorIcons.MoveDown, stringResource(move, index + 1), {
+                                games = games.toMutableList().apply { add(target, removeAt(index)) }
+                            }, modifier = Modifier.rotate(if (direction < 0) UP_ROTATION else 0f),
+                                enabled = editable && target in games.indices)
+                        }
+                    }
+                    PlaylistOption(label, editable) { games = games.filterIndexed { position, _ -> position != index } }
+                }
+            }
         }
         titles.forEach { (game, title) ->
             val label = stringResource(Res.string.party_playlist_add, title)
@@ -156,7 +194,14 @@ internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<
                 PartyDetail(stringResource(Res.string.party_playlist_next, playlistGameTitle(next, titles)))
             }
             playlist.games.take(playlist.completedMatchIds.size).forEachIndexed { index, game ->
-                PartyDetail(stringResource(Res.string.party_playlist_completed_game, index + 1, playlistGameTitle(game, titles)))
+                val score = playlist.scores.firstOrNull { it.matchId == playlist.completedMatchIds[index] }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LocalCatalogArt.current[game.gameId]?.let { CatalogCover(it, Modifier.size(40.dp)) }
+                    Column {
+                        PartyDetail(stringResource(Res.string.party_playlist_completed_game, index + 1, playlistGameTitle(game, titles)))
+                        PartyDetail(stringResource(if (score?.hasWinner == true) Res.string.party_scored else Res.string.party_unscored))
+                    }
+                }
             }
         }
     }
@@ -181,9 +226,28 @@ private fun PartyStandings(scores: List<PublicPartyMatchScore>, completedCount: 
                 Res.string.party_standings_scored_count, scores.size, completedCount,
             ))
             standings.forEach { standing ->
-                PartyDetail(stringResource(
+                val rank = standings.indexOfFirst { it.points == standing.points } + 1
+                StandingReceipt(rank, standing.points, stringResource(
                     Res.string.party_standings_row, standing.name.asBidiArgument(), standing.points, standing.played,
                 ))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StandingReceipt(rank: Int, points: Int, label: String) {
+    val colors = ParlorTheme.colors
+    val gold = rank == 1
+    val stock = if (gold) PodiumGold else colors.surfaceHigher
+    val ink = if (gold) PodiumInk else colors.textPrimary
+    Row(Modifier.fillMaxWidth().background(stock, RoundedCornerShape(12.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("#$rank", color = ink, style = ParlorTheme.typography.headingLarge)
+        Column {
+            Text(label, color = ink, style = ParlorTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(points) { Spacer(Modifier.size(6.dp).background(ink, CircleShape)) }
             }
         }
     }
@@ -199,3 +263,7 @@ private fun playlistGameTitle(game: GameProtocolRef, titles: Map<PartyGame, Stri
 private fun PlaylistOption(label: String, enabled: Boolean, onClick: () -> Unit) {
     ParlorButton(label, onClick, label, Modifier.fillMaxWidth(), enabled, ParlorButtonVariant.Secondary)
 }
+
+private const val UP_ROTATION = 180f
+private val PodiumGold = Color(0xFFF2DFAC)
+private val PodiumInk = Color(0xFF493814)

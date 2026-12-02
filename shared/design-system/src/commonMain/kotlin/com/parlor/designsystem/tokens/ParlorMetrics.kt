@@ -15,6 +15,7 @@ data class ParlorSpacing(
     val xl: Dp = 32.dp,
     val xxl: Dp = 48.dp,
     val xxxl: Dp = 64.dp,
+    val rowGap: Dp = 12.dp,
 )
 
 /**

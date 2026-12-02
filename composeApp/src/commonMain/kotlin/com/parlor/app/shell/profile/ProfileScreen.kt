@@ -1,8 +1,6 @@
 package com.parlor.app.shell.profile
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,14 +44,12 @@ import com.parlor.app.resources.profile_name_help
 import com.parlor.app.resources.profile_save
 import com.parlor.app.resources.profile_saved
 import com.parlor.app.resources.profile_subtitle
+import com.parlor.app.resources.profile_title
 import com.parlor.app.resources.settings_save_failed
 import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.settings.SettingsMutationDispatcher
 import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
-import com.parlor.storage.profile.InMemoryProfileStatsStore
-import com.parlor.storage.profile.ProfileStatsStore
-import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -65,9 +59,13 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.components.ParlorToastSeverity
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.storage.profile.InMemoryProfileStatsStore
+import com.parlor.storage.profile.ProfileHistoryStatus
+import com.parlor.storage.profile.ProfileStatsStore
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
@@ -124,18 +122,14 @@ internal fun ProfileScreen(
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                ProfileGreeting(saved ?: guest, Modifier.semantics { heading() })
-                LibraryText(caption, ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary)
-            }
-            SeatIdentityCard(saved ?: guest, caption, emblemSize = 54.dp)
-            if (!editing) {
-                TextButton(onClick = { editing = true }) {
-                    LibraryText(
-                        stringResource(Res.string.profile_edit),
-                        ParlorTheme.typography.labelMedium,
-                        ParlorTheme.colors.accentEmber,
-                    )
+            LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.displayMedium,
+                ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
+            SeatIdentityCard(saved ?: guest, caption, emblemSize = 44.dp) {
+                if (!editing) {
+                    TextButton(onClick = { editing = true }) {
+                        LibraryText(stringResource(Res.string.profile_edit),
+                            ParlorTheme.typography.labelMedium, ParlorTheme.colors.accentEmber)
+                    }
                 }
             }
             if (editing) {
@@ -261,12 +255,7 @@ internal fun SeatIdentityCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(emblemSize).background(colors.accentEmber.copy(alpha = 0.13f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(ParlorIcons.Lantern, null, Modifier.size(emblemSize / 2), tint = colors.accentEmber)
-            }
+            PlayerAvatar(name, Modifier.size(emblemSize))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 LibraryText(name, ParlorTheme.typography.labelLarge, colors.textPrimary)
                 LibraryText(caption, ParlorTheme.typography.bodySmall.copy(fontSize = 11.sp), colors.textSecondary)

@@ -18,22 +18,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
-import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_resume_open_failed
 import com.parlor.app.resources.local_resume_failure_discard_failed
-import com.parlor.app.shell.multiplayer.OpenIncomingJoinLink
-import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellBackRequest
+import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.game.GameShellRouter
-import com.parlor.app.shell.home.ResumeDeletionDialog
-import com.parlor.app.shell.home.HomeScreen
+import com.parlor.app.shell.game.LocalCatalogArt
+import com.parlor.app.shell.game.LocalTableArt
 import com.parlor.app.shell.home.HomeRecoveryAvailability
+import com.parlor.app.shell.home.HomeScreen
 import com.parlor.app.shell.home.LocalResumeFailureScreen
+import com.parlor.app.shell.home.ResumeDeletionDialog
 import com.parlor.app.shell.home.rememberHomeCatalogScrollState
+import com.parlor.app.shell.multiplayer.OpenIncomingJoinLink
+import com.parlor.app.shell.party.PartyScreen
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.ProfileRoute
+import com.parlor.app.shell.results.LocalResultShareAction
+import com.parlor.app.shell.results.MatchSummaryShareCard
+import com.parlor.app.shell.results.rememberResultShareAction
 import com.parlor.app.shell.settings.SettingsScreen
 import com.parlor.core.ids.SessionId
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -44,18 +49,15 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.motion.rememberSystemReducedMotion
 import com.parlor.designsystem.motion.shouldReduceMotion
+import com.parlor.designsystem.results.LocalPublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.tokens.isLight
 import com.parlor.networking.transport.RoomTransport
-import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
-import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.session.lobby.ProcessPartySession
-import com.parlor.app.shell.party.PartyScreen
-import com.parlor.app.shell.results.LocalResultShareAction
-import com.parlor.app.shell.results.MatchSummaryShareCard
-import com.parlor.app.shell.results.rememberResultShareAction
-import com.parlor.designsystem.results.LocalPublicMatchSummary
+import com.parlor.session.lobby.ProcessPartySessionOwner
+import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
+import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.session.multidevice.routeOrNull
 import com.parlor.storage.settings.SettingsStore
 import com.parlor.storage.snapshot.SnapshotStore
@@ -117,6 +119,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
             CompositionLocalProvider(
                 LocalParlorToastState provides toastState,
                 LocalResultShareAction provides shareAction,
+                LocalCatalogArt provides gameShellRegistry.all.associate { it.definition.id to it.catalogPresentation().artwork },
                 LocalPublicMatchSummary provides { MatchSummaryShareCard(it) },
                 LocalPreferredDisplayName provides preferredDisplayName,
             ) {
@@ -386,12 +389,14 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                     LaunchedEffect(route) { backToHome(route) }
                                     Box(modifier = Modifier.fillMaxSize())
                                 } else {
-                                    binding.Content(
-                                        launch = launch,
-                                        onExit = { backToHome(route) },
-                                        backRequest = gameBackRequest,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                    CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[launch.gameId]) {
+                                        binding.Content(
+                                            launch = launch,
+                                            onExit = { backToHome(route) },
+                                            backRequest = gameBackRequest,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             },
                             settingsContent = {

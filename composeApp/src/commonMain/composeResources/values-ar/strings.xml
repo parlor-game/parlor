@@ -421,4 +421,18 @@
     <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
     <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
     <string name="content_whodunit_collection">مجموعة قضايا لعبة «من القاتل»</string>
+    <string name="home_all_games">كل الألعاب</string>
+    <string name="room_rules_title">إعدادات القواعد المحفوظة</string>
+    <string name="profile_title">الملف الشخصي</string>
+    <string name="share_privacy_note">ملخص علني فقط، بلا أسماء اللاعبين أو أدوارهم أو رموز الغرف.</string>
+    <string name="playlist_move_earlier">نقل اللعبة %1$d إلى موضع سابق</string>
+    <string name="playlist_move_later">نقل اللعبة %1$d إلى موضع لاحق</string>
+    <string name="party_scored">احتُسبت نقاطها</string>
+    <string name="party_unscored">بلا نقاط</string>
+    <string name="party_night_start">ابدأ الليلة الجماعية</string>
+    <string name="party_library_caption">العبوا مجموعة ألعاب معًا</string>
+    <string name="stat_played">المباريات</string>
+    <string name="stat_wins">انتصارات الشبكة</string>
+    <string name="stat_streak">التوالي</string>
+    <string name="stat_details">إحصاءات إضافية</string>
 </resources>

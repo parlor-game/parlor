@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,14 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.AmberActionBrush
-import com.parlor.designsystem.tokens.AmberActionInk
 
 internal val ParlorButtonMinimumHeight = 52.dp
 
@@ -60,12 +61,13 @@ fun ParlorButton(
     variant: ParlorButtonVariant = ParlorButtonVariant.Primary,
     loading: Boolean = false,
     illuminated: Boolean = false,
+    icon: ImageVector? = null,
 ) {
     val colors = ParlorTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val interactive = enabled && !loading
-    val amberAction = interactive && illuminated && variant == ParlorButtonVariant.Primary
+    val raisedAction = interactive && illuminated && variant == ParlorButtonVariant.Primary
 
     val style = ParlorButtonVariantStyle.of(variant, colors)
 
@@ -86,7 +88,7 @@ fun ParlorButton(
         borderColor = if (variant == ParlorButtonVariant.CoverGhost) colors.transparent else colors.borderSubtle
     } else {
         containerColor = style.background
-        contentColor = if (amberAction) AmberActionInk else style.foreground
+        contentColor = style.foreground
         borderColor = style.border
     }
 
@@ -110,8 +112,9 @@ fun ParlorButton(
             // 52dp is the design-system primitive's intrinsic touch target,
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
+            .then(if (raisedAction) Modifier.shadow(if (isPressed && !ParlorTheme.reducedMotion) 0.dp else 2.dp, shape) else Modifier)
             .clip(shape)
-            .then(if (amberAction) Modifier.background(AmberActionBrush) else Modifier.background(containerColor))
+            .background(containerColor)
             .background(pressedTint)
             .border(
                 width = ParlorTheme.borders.hairline,
@@ -138,6 +141,7 @@ fun ParlorButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         ) {
+            if (icon != null && !loading) Icon(icon, null, Modifier.size(ParlorTheme.iconSize.m), tint = contentColor)
             if (loading) {
                 ParlorActivityIndicator(
                     color = contentColor,
