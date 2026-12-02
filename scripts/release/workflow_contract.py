@@ -22,6 +22,7 @@ EXPECTED = {
     "ios-input-investigation.yml",
     "native-link-lab.yml",
     "apple-debug-and-swift-lab.yml",
+    "ios-release-tuning-lab.yml",
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
 }
@@ -30,6 +31,7 @@ EXPECTED = {
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
 APPLE_DEBUG_AND_SWIFT_LAB_SHA256 = "99a1fc654fd7266704280517ca2523f0de94b96296522dc36af8a9166d300e3e"
 NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
+IOS_RELEASE_TUNING_LAB_SHA256 = "a095e9afb01730b3004472acf596a64bee674708bb483a04f84bb5d407fc1e48"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
 INSTALLED_APP_SUITE_SHA256 = "8999683c181627edc2caa2505dceb492d648941808db58d40a531ca39fa75236"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
@@ -2172,6 +2174,8 @@ def main() -> int:
         fail("Apple Debug and Swift shard lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
         fail("Native link lab must retain the reviewed read-only benchmark workflow")
+    if hashlib.sha256(files["ios-release-tuning-lab.yml"].encode("utf-8")).hexdigest() != IOS_RELEASE_TUNING_LAB_SHA256:
+        fail("iOS Release tuning lab must retain the reviewed manual, read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:
         fail("Android runtime benchmark must retain the reviewed read-only benchmark workflow")
     for name in STORE_WORKFLOWS:

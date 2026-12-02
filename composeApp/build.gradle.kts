@@ -130,8 +130,16 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = false
-            if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64" && buildType == NativeBuildType.RELEASE) {
-                freeCompilerArgs += "-Xprofile-phases"
+            if (buildType == NativeBuildType.RELEASE) {
+                if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
+                    freeCompilerArgs += "-Xprofile-phases"
+                }
+                if (providers.gradleProperty("parlor.iosReleaseSmallBinary").orNull == "true") {
+                    binaryOption("smallBinary", "true")
+                }
+                if (providers.gradleProperty("parlor.iosReleaseSkipRedundantInitElim").orNull == "true") {
+                    freeCompilerArgs += "-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase"
+                }
             }
         }
     }
