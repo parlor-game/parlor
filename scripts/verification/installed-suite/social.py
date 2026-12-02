@@ -46,15 +46,15 @@ def open_name(device, game, language="en", *, host=True):
 def profile_before_match(device):
     device.press(PROFILE, scroll=4)
     device.wait("Matches played: 0", scroll=5)
-    device.field("Display name", PREFERRED, clear=True)
+    device.field("Display name", PREFERRED, clear=True, scroll=6)
     device.press("Save name", scroll=5)
     device.wait("Clear saved name", scroll=5)
     device.press(GAMES_TAB)
     for host in (True, False):
         open_name(device, WHODUNIT, host=host)
-        device.wait(f"Seat label in room: {PREFERRED}")
+        device.wait(f"Seat label in room: {PREFERRED}", scroll=3)
         device.wait(HOST_NAME_CONFIRM if host else PEER_NAME_CONFIRM, enabled=True)
-        device.press(BACK)
+        device.press(BACK, scroll=3)
 
 
 def story_library(device, used):
@@ -242,8 +242,8 @@ def profile_history(device, played):
                    "Achievements", "Complete a match", "Recent matches"):
         device.wait(re.escape(detail), scroll=5)
     if played:
-        device.wait("Unlocked", scroll=5)
         device.wait("Whodunit · 1 played · 0 wins", scroll=5)
+        device.wait("Unlocked", scroll=5)
         device.wait("Shared-device match", scroll=5)
         nodes = observed_nodes(device)
         if len(matching(nodes, "Shared-device match")) != played:
@@ -283,8 +283,8 @@ def clear_profile_history(device):
 
 def reset_story_cycle(device):
     story_library(device, 1)
-    device.press("English")
-    device.wait(r"No stories are available in this language\. Choose another filter\.")
+    device.press("English", scroll=5)
+    device.wait(r"No stories are available in this language\. Choose another filter\.", scroll=5)
     device.press(RESET_PACK, scroll=5)
     device.wait("0 of 7 used in this cycle", scroll=5)
     disabled(device, RESET_PACK)

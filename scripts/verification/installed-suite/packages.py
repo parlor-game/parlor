@@ -22,17 +22,37 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def bundle_manifest(bundle):
-    entries = []
+def bundle_entries(bundle):
+    entries = {}
     for path in sorted(bundle.rglob("*")):
         name = path.relative_to(bundle).as_posix()
         if path.is_symlink():
-            entries.append([name, "link", str(path.readlink())])
+            entries[name] = ("link", str(path.readlink()))
         elif path.is_file():
-            entries.append([name, "file", digest(path), bool(path.stat().st_mode & 0o111)])
+            entries[name] = ("file", digest(path))
     if not entries:
         raise ValueError("Empty application bundle")
+    return entries
+
+
+def bundle_manifest(bundle):
+    entries = [[name, *value] for name, value in sorted(bundle_entries(bundle).items())]
     return hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest()
+
+
+def bundle_diff_summary(expected_bundle, observed_bundle, *, limit=20):
+    expected = bundle_entries(expected_bundle)
+    observed = bundle_entries(observed_bundle)
+    added = sorted(observed.keys() - expected.keys())
+    missing = sorted(expected.keys() - observed.keys())
+    changed = sorted(name for name in expected.keys() & observed.keys() if expected[name] != observed[name])
+    parts = []
+    for label, names in (("added", added), ("missing", missing), ("changed", changed)):
+        if names:
+            sample = ", ".join(names[:limit])
+            suffix = f" (+{len(names) - limit} more)" if len(names) > limit else ""
+            parts.append(f"{label}={len(names)} [{sample}{suffix}]")
+    return "; ".join(parts) or "identical entries"
 
 
 def revision():
@@ -66,7 +86,7 @@ def record_package(platform, directory, source_package):
     ) + "\n")
 
 
-def check_installed(platform, device, receipt):
+def check_installed(platform, device, receipt, *, reference_bundle=None):
     app_id = APP_IDS[platform]
     if platform == "android":
         adb = ("adb", "-s", device, "shell")
@@ -76,7 +96,18 @@ def check_installed(platform, device, receipt):
         observed = command(*adb, "sha256sum", location.removeprefix("package:"), timeout=30).split()[0]
     else:
         installed = command("xcrun", "simctl", "get_app_container", device, app_id, "app", timeout=45)
-        observed = bundle_manifest(Path(installed))
+        command("codesign", "--verify", "--strict", installed, timeout=45)
+        observed_bundle = Path(installed)
+        observed = bundle_manifest(observed_bundle)
+        if observed != receipt["installed"]:
+            detail = ""
+            if reference_bundle is None and os.environ.get("RUNNER_TEMP"):
+                candidate = Path(os.environ["RUNNER_TEMP"]) / "parlor-extracted" / "Parlor.app"
+                if candidate.is_dir():
+                    reference_bundle = candidate
+            if reference_bundle is not None and reference_bundle.is_dir():
+                detail = f" ({bundle_diff_summary(reference_bundle, observed_bundle)})"
+            raise ValueError(f"Installed application digest mismatch{detail}")
     if observed != receipt["installed"]:
         raise ValueError("Installed application digest mismatch")
     return observed
@@ -91,6 +122,7 @@ def install(platform, device, work):
         if command(*adb, "shell", "getprop", "ro.kernel.qemu") != "1":
             raise ValueError("Expected an owned Android emulator")
         command(*adb, "install", str(package / "app.apk"), stdin=subprocess.DEVNULL)
+        observed = check_installed(platform, device, receipt)
     else:
         extracted = work / "parlor-extracted"
         command("ditto", "-x", "-k", str(package / "app.zip"), str(extracted))
@@ -99,7 +131,7 @@ def install(platform, device, work):
             raise ValueError("Extracted Simulator bundle digest mismatch")
         command("codesign", "--verify", "--strict", str(app))
         command("xcrun", "simctl", "install", device, str(app), timeout=90)
-    observed = check_installed(platform, device, receipt)
+        observed = check_installed(platform, device, receipt, reference_bundle=app)
     (work / "parlor-proof" / "installed.json").write_text(
         json.dumps({**receipt, "observed": observed, "app_id": app_id, "controller_sha": UITA_SHA}, indent=2) + "\n"
     )

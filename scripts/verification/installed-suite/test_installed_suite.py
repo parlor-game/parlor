@@ -61,9 +61,12 @@ class ReceiptTest(unittest.TestCase):
             nested.mkdir()
             native = nested / "binary"
             native.write_bytes(b"executable")
+            native.chmod(0o755)
             link = bundle / "binary"
             link.symlink_to("Frameworks/binary")
             original = bundle_manifest(bundle)
+            native.chmod(0o644)
+            self.assertEqual(original, bundle_manifest(bundle))
             link.unlink()
             link.symlink_to("somewhere-else")
             self.assertNotEqual(original, bundle_manifest(bundle))
@@ -71,6 +74,26 @@ class ReceiptTest(unittest.TestCase):
             link.symlink_to("Frameworks/binary")
             native.write_bytes(b"replacement")
             self.assertNotEqual(original, bundle_manifest(bundle))
+
+    def test_ios_check_installed_verifies_codesign_and_reports_relative_path_diff(self):
+        from packages import check_installed
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = root / "expected.app"
+            installed = root / "installed.app"
+            for bundle in (expected, installed):
+                bundle.mkdir()
+                (bundle / "Parlor").write_bytes(b"macho")
+                (bundle / "Info.plist").write_bytes(b"plist")
+            receipt = {"installed": bundle_manifest(expected)}
+            with patch("packages.command", side_effect=[str(installed), ""]) as cmd:
+                self.assertEqual(receipt["installed"], check_installed("ios", "UDID", receipt, reference_bundle=expected))
+                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=45), cmd.call_args_list)
+            (installed / "Extra.plist").write_bytes(b"surprise")
+            with patch("packages.command", side_effect=[str(installed), ""]):
+                with self.assertRaisesRegex(ValueError, r"added=1 \[Extra\.plist\]"):
+                    check_installed("ios", "UDID", receipt, reference_bundle=expected)
 
 
 class JourneyTest(unittest.TestCase):
@@ -375,12 +398,41 @@ class EvidenceTest(unittest.TestCase):
 
 
 class ContentPackJourneyTest(unittest.TestCase):
+    def test_wait_scrolls_past_starting_offset_to_reach_controls_above(self):
+        device = Device(MagicMock(), "android", "me.parlor.android.debug", "TestSeat1", None)
+        offset = {"y": 2}
+
+        def scroll(direction):
+            offset["y"] = min(4, offset["y"] + 1) if direction == "down" else max(0, offset["y"] - 1)
+
+        def find(pattern, enabled=False):
+            return {"label": pattern, "pinned_ref": "ref-top"} if offset["y"] == 0 else None
+
+        with patch.object(device, "scroll", side_effect=scroll), patch.object(device, "find", side_effect=find):
+            node = device.wait("Display name", enabled=True, scroll=2, timeout=1)
+        self.assertEqual("ref-top", node["pinned_ref"])
+
+    def test_sanitize_failure_captures_suite_location_and_redacts_sensitive_tokens(self):
+        from run import sanitize_failure
+
+        try:
+            raise AssertionError("TestSeat1 failed for ABCDEF parlor://join?c=ABCDEF user@example.test 192.168.1.9")
+        except AssertionError as error:
+            failure = sanitize_failure(error)
+        self.assertEqual("AssertionError", failure["failure_type"])
+        self.assertRegex(failure["failure_location"], r"test_installed_suite\.py:\d+ in test_sanitize_failure")
+        self.assertNotIn("ABCDEF", failure["failure_detail"])
+        self.assertNotIn("parlor://", failure["failure_detail"])
+        self.assertNotIn("user@example.test", failure["failure_detail"])
+        self.assertNotIn("192.168.1.9", failure["failure_detail"])
+        self.assertIn("TestSeat1 failed", failure["failure_detail"])
+
     def test_reset_checks_spent_story_then_reselects_it_at_zero(self):
         device = MagicMock()
         device.wait.return_value = {"states": ["disabled"]}
         reset_story_cycle(device)
-        ordered = [call.wait("1 of 7 used in this cycle", scroll=5), call.press("English"),
-                   call.wait(r"No stories are available in this language\. Choose another filter\."),
+        ordered = [call.wait("1 of 7 used in this cycle", scroll=5), call.press("English", scroll=5),
+                   call.wait(r"No stories are available in this language\. Choose another filter\.", scroll=5),
                    call.press("Reset repeat history", scroll=5), call.wait("0 of 7 used in this cycle", scroll=5),
                    call.press(folded_label("The Last Dinner"), scroll=5),
                    call.wait(r"Continue with The Last Dinner\.", scroll=3)]

@@ -74,12 +74,16 @@ class Device:
 
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
-        for direction in ("down", "up"):
-            for _ in range(scroll):
+        if scroll > 0:
+            for direction, steps in (("down", scroll), ("up", scroll * 2)):
+                for _ in range(steps):
+                    node = self.find(pattern, enabled)
+                    if node:
+                        return node
+                    self.scroll(direction)
                 node = self.find(pattern, enabled)
                 if node:
                     return node
-                self.scroll(direction)
         while time.monotonic() < deadline:
             node = self.find(pattern, enabled)
             if node:
@@ -99,8 +103,8 @@ class Device:
             return True
         return False
 
-    def field(self, pattern, text, *, clear=False):
-        node = self.wait(pattern, enabled=True, scroll=2)
+    def field(self, pattern, text, *, clear=False, scroll=4):
+        node = self.wait(pattern, enabled=True, scroll=scroll)
         self.click_node(node)
         self.action("text.insert", text=text, replace=clear, settle="fast")
         self.action("keyboard.dismiss")
