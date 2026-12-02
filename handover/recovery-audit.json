@@ -1,0 +1,28 @@
+{
+  "date_utc": "2026-12-02",
+  "handover_revision_fetched_from_github": "a13f48e8d0a2b08f042d2ff7ec0cc595058d1d1b",
+  "parlor_main": "396bc2cc3d367071fd9cb54f4be71fbef84c1468",
+  "independent_recovery": {
+    "fresh_bare_repo": true,
+    "local_object_alternates": false,
+    "fetched_four_remote_branches": true,
+    "verified_handover_readback_against_authoring_copy": true,
+    "all_worktree_heads_reachable": 59,
+    "all_local_branch_heads_reachable": 47,
+    "all_stash_heads_reachable": 4,
+    "preserved_snapshot_layers_reachable": 6,
+    "sample_untracked_stash_payload_readable": "scripts/verification/ios-input-boundaries/run_pin33.py",
+    "sample_dispatch_tokens_stripped": true
+  },
+  "related_upstreams": {
+    "ui_test_actions_remote_main_at_final_readback": "fc1ecef36c8e8c7cecb8565d7ec63bdc87e4ed55",
+    "consumer_acceptance_archive_ref": "refs/heads/archive/parlor-consumer-v41-2026-12-02",
+    "consumer_acceptance_tip_fetched_independently": "57da9beb59d6fbf796b2c77ef59bac114aa84c08"
+  },
+  "excluded": [
+    "bulk raw Actions artifacts and caches",
+    "unredacted private or ephemeral lab data",
+    "omitted historical conversation items"
+  ],
+  "local_deletion_performed": false
+}
