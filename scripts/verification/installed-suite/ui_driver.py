@@ -13,7 +13,10 @@ def labels(node):
     for value in values:
         if value:
             yield value
-            yield from value.split(", ")
+            for part in re.split(r", |\n", value):
+                part = part.strip()
+                if part and part != value:
+                    yield part
 
 
 def matching(nodes, pattern):
@@ -45,7 +48,17 @@ class Device:
         return reply["result"]
 
     def tree(self, format="compact", *, limit=450, **options):
-        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, max_text_len=512, **options)
+        for attempt in range(2):
+            try:
+                return self.action("tree.snapshot", format=format, force_refresh=True,
+                                   limit=limit, max_text_len=512, **options)
+            except Exception as error:
+                if (attempt == 0 and type(error).__name__ == "ClientError"
+                        and getattr(error, "retryable", False)
+                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready"}):
+                    time.sleep(1.0)
+                    continue
+                raise
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)
@@ -68,7 +81,7 @@ class Device:
                 y = int(view["height"] * 0.72)
                 self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
                 return
-            top, bottom = int(view["height"] * 0.27), int(view["height"] * 0.65)
+            top, bottom = int(view["height"] * 0.22), int(view["height"] * 0.76)
             start, end = (bottom, top) if direction == "down" else (top, bottom)
             self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
 
@@ -89,7 +102,21 @@ class Device:
             if node:
                 return node
             time.sleep(0.25)
-        raise AssertionError(f"{self.name}: expected accessible control {pattern}")
+        seen = []
+        try:
+            private = re.compile(r"dossier|secret|impostor|winker|alibi|motive|parlor://|\b[A-Z2-9]{6}\b", re.I)
+            for node in self.tree()["nodes"]:
+                for text in labels(node):
+                    if not private.search(text) and text not in seen:
+                        seen.append(text[:40])
+                    if len(seen) >= 8:
+                        break
+                if len(seen) >= 8:
+                    break
+        except Exception:
+            pass
+        sample = f" (visible={seen})" if seen else ""
+        raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
         self.action("element.click", ref=node["pinned_ref"], settle="fast")
