@@ -1,0 +1,345 @@
+"""Installed content, profile, and native sharing journeys on disposable devices."""
+
+import re
+import time
+from xml.etree import ElementTree
+
+from lobbies import BY_ID, ROOM_CODE, catalog, disabled
+from matches import WHODUNIT_VERDICT, word_bank
+from scenarios import GAMES_TAB, set_language
+from ui_driver import labels, matching
+
+WHODUNIT = BY_ID["whodunit"]
+WORD_IMPOSTOR = BY_ID["word-impostor"]
+STORY = "The Last Dinner"
+BUNDLED = r"Bundled · Offline"
+PASS_AND_PLAY = r"Pass and Play|Start a pass-and-play session on this device\."
+CONTINUE = r"Continue with this story"
+RESET_PACK = "Reset repeat history"
+PREFERRED = "Profile Lantern"
+PLAYERS = (PREFERRED, "Avery Finch", "Drew Rowan", "Riley Pike", "Morgan Vale", "Quinn Reed")
+PROFILE = r"Profile|Open profile\."
+HOST = {"en": r"Host a room|Open a room and show a code your friends can join\.",
+        "ar": r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."}
+JOIN = r"Join a room|Join with a code|Enter the host's room code to join their table\."
+BACK = r"Back|Return to the home screen\."
+NAME = {"en": "Your name", "ar": "اسمك"}
+SHARE = "Share summary"
+SHARE_DESCRIPTION = "Share the public results summary"
+HIGHLIGHTS = "Whodunit match highlights"
+OUTCOME = r"The investigators win|The culprit wins"
+INVESTIGATORS_WIN = r"The room has chosen correctly\."
+NATIVE_ALLOW = r"Allow|Allow while using the app|OK"
+WORD_STRINGS = "game-modes/word-impostor/src/commonMain/composeResources"
+PRIVATE_WORD_UI = r"Your secret word|You are the Impostor|Reveal my secret|كلمتك السرية|إنت الإمبوستر|اكشف سري"
+
+
+def allow_until(device, pattern, language):
+    deadline = time.monotonic() + 45
+    rationale = "Continue" if language == "en" else "متابعة"
+    while time.monotonic() < deadline:
+        if device.find(pattern):
+            return
+        if not device.maybe(rf"{rationale}|{NATIVE_ALLOW}"):
+            time.sleep(0.25)
+    raise AssertionError("Expected route did not open after the networking permission step")
+
+
+def open_name(device, game, language="en", *, host=True):
+    catalog(device, game, language)
+    device.press(HOST[language] if host else JOIN, scroll=5)
+    allow_until(device, NAME[language], language)
+
+
+def profile_before_match(device):
+    device.press(PROFILE, scroll=4)
+    device.wait("Matches played: 0", scroll=5)
+    device.field("Display name", PREFERRED, clear=True)
+    device.press("Save name", scroll=5)
+    device.wait("Clear saved name", scroll=5)
+    device.press(GAMES_TAB)
+    for host in (True, False):
+        open_name(device, WHODUNIT, host=host)
+        device.wait(f"Seat label in room: {PREFERRED}")
+        device.wait("Continue to Table" if host else "Continue to Code", enabled=True)
+        device.press(BACK)
+
+
+def story_library(device, used):
+    catalog(device, WHODUNIT)
+    device.press(PASS_AND_PLAY, scroll=5)
+    device.wait("STORY LIBRARY")
+    device.wait("Offline content packs", scroll=5)
+    device.wait("Whodunit case collection · 7 items", scroll=5)
+    device.wait(f"{used} of 7 used in this cycle", scroll=5)
+
+
+def start_story(device):
+    story_library(device, 0)
+    disabled(device, RESET_PACK)
+    device.press("English")
+    device.press(STORY, scroll=5)
+    device.wait(BUNDLED, scroll=5)
+    device.wait(r"Continue with The Last Dinner\.")
+    device.press(r"Continue with The Last Dinner\.|" + CONTINUE)
+    device.press(r"Classic Vote|Choose Classic Vote mode and proceed to player setup\.", scroll=5)
+    device.press("6", scroll=4)
+    for index, name in enumerate(PLAYERS, 1):
+        device.field(f"Player {index}", name)
+    device.press(r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
+    device.wait(STORY, scroll=5)
+    device.press(r"Continue|Advance from the public intro to the rules briefing\.", scroll=5)
+
+
+def center(node):
+    bounds = node["bounds"]
+    return {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + bounds["height"] / 2)}
+
+
+def finish_story(device):
+    for _ in range(3):
+        device.press(r"Continue|Advance to the next briefing card\.", scroll=5)
+    device.press(r"Begin the Investigation\.?", scroll=5)
+    seal = r"Press and hold the wax seal to reveal your dossier\."
+    for index, name in enumerate(PLAYERS):
+        device.press(rf"Pass to {name}\.")
+        device.wait(seal)
+        node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
+        if node is None:
+            raise AssertionError("Wax seal has no accessible bounds")
+        device.action("pointer.long_press", **center(node), duration_ms=1700)
+        device.press(r"I['’]m Done|Hide the dossier and pass the phone\.", scroll=6)
+        hide = (rf"Hide the phone\. Pass to {PLAYERS[index + 1]} when no one is watching\."
+                if index + 1 < len(PLAYERS) else r"Hide the phone\. Pass back to the table\.")
+        device.press(hide)
+    for _ in range(4):
+        device.press(r"Reveal the Clue|Reveal this round's clue\.", scroll=5)
+        device.press(r"Begin Discussion|Start the discussion timer\.", scroll=5)
+        device.press(r"Move On|Advance from discussion to the next round or the vote\.", scroll=5)
+    for index, name in enumerate(PLAYERS):
+        device.press(rf"Pass to {name}\.")
+        device.wait(rf"{name}, cast your vote\.")
+        # Five votes for the first seat guarantee a unique tally even though
+        # the culprit was assigned randomly.
+        device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
+    verdict = device.wait(WHODUNIT_VERDICT, scroll=5)
+    device.press(r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=5)
+    return "The investigators win" if matching([verdict], INVESTIGATORS_WIN) else "The culprit wins"
+
+
+def observed_nodes(device, **options):
+    tree = device.tree("full", limit=1500, **options)
+    if tree.get("truncated"):
+        raise AssertionError("Incomplete accessibility observation")
+    return tree["nodes"]
+
+
+def assert_share_card(nodes, private_values):
+    # The post-game route contains the summary and navigation actions. Check
+    # the entire tree for private data, and require only typed public lines
+    # between the summary heading and its Share control.
+    room_code = re.compile(rf"\b{ROOM_CODE}\b")
+    reserved = re.compile(r"@|://|\bwww\.|\b(?:\d{1,3}\.){3}\d{1,3}\b|"
+                          r"\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f:]+\b|"
+                          r"\b(?:room code|qr code|credential|secret|dossier|alibi|motive)\b", re.I)
+    for node in nodes:
+        for value in labels(node):
+            if (reserved.search(value) or room_code.search(value)
+                    or any(item.casefold() in value.casefold() for item in private_values)):
+                raise AssertionError("Private material in post-game accessibility")
+    start = next((node["bounds"] for node in matching(nodes, HIGHLIGHTS) if node.get("bounds")), None)
+    end = next((node["bounds"] for node in matching(nodes, rf"{SHARE}|{SHARE_DESCRIPTION}")
+                if node.get("bounds")), None)
+    if not start or not end or start["y"] >= end["y"]:
+        raise AssertionError("Public highlight heading and share action must be visible together")
+    content = set()
+    for node in nodes:
+        bounds = node.get("bounds")
+        if bounds and start["y"] <= bounds["y"] and bounds["y"] + bounds["height"] <= end["y"] + end["height"]:
+            content.update(labels(node))
+    outcomes = {value for value in content if re.fullmatch(OUTCOME, value)}
+    # A button can expose a merged content description plus visible label.
+    allowed = {HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}"}
+    if len(outcomes) != 1 or content - allowed - outcomes:
+        raise AssertionError("Result card differs from its public summary template")
+    return outcomes.pop()
+
+
+def android_chooser(device):
+    window = device.action("ui.active_window").get("window") or {}
+    return re.search(r"(?:^|[.$/])ChooserActivity\b", window.get("title", "")) is not None
+
+
+def visible_button(node):
+    return (node.get("role") == "button" and node.get("bounds") and node.get("enabled") is not False
+            and node.get("visible") is not False and not node.get("occluded"))
+
+
+def dismiss_native_share(device):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        if device.platform == "android":
+            if android_chooser(device):
+                device.action("keyboard.press", keys=["back"])
+                while time.monotonic() < deadline:
+                    if not android_chooser(device):
+                        return
+                    time.sleep(0.25)
+                break
+        else:
+            nodes = observed_nodes(device, scope="all")
+            if matching(nodes, r"Copy|AirDrop|Save to Files"):
+                close = next((node for node in matching(nodes, r"Close|Cancel|Dismiss|Close share sheet")
+                              if visible_button(node)), None)
+                if close:
+                    device.action("pointer.click", **center(close), settle="fast")
+                    while time.monotonic() < deadline:
+                        if not matching(observed_nodes(device, scope="all"), r"Copy|AirDrop|Save to Files"):
+                            return
+                        time.sleep(0.25)
+                    break
+        time.sleep(0.25)
+    raise AssertionError("Native share sheet was not observed opening and dismissing")
+
+
+def verify_share(device, expected_outcome):
+    device.wait(HIGHLIGHTS, scroll=5)
+    observed = assert_share_card(observed_nodes(device), (*PLAYERS, STORY))
+    if observed != expected_outcome:
+        raise AssertionError("Public highlight did not match the final verdict")
+    for _ in range(2):
+        device.press(rf"{SHARE}|{SHARE_DESCRIPTION}", scroll=5)
+        dismiss_native_share(device)
+        device.wait(rf"{SHARE}|{SHARE_DESCRIPTION}", enabled=True, scroll=5)
+        if assert_share_card(observed_nodes(device), (*PLAYERS, STORY)) != observed:
+            raise AssertionError("Returning from native share changed the match outcome")
+    device.press(r"Back to the Library|Return to the games library\.", scroll=5)
+
+
+def profile_history(device, played):
+    device.press(PROFILE, scroll=4)
+    device.wait(PREFERRED, scroll=5)
+    device.wait(f"Matches played: {played}", scroll=5)
+    for detail in ("Wins: 0", "Current win streak: 0", "Best win streak: 0", "Party Nights completed: 0",
+                   "Achievements", "Complete a match", "Recent matches"):
+        device.wait(re.escape(detail), scroll=5)
+    if played:
+        device.wait("Unlocked", scroll=5)
+        device.wait("Whodunit · 1 played · 0 wins", scroll=5)
+        device.wait("Shared-device match", scroll=5)
+        nodes = observed_nodes(device)
+        if len(matching(nodes, "Shared-device match")) != played:
+            raise AssertionError("Unexpected number of shared-device history rows")
+    else:
+        device.wait(r"Completed matches will appear here\.", scroll=5)
+        device.assert_absent("Unlocked|Shared-device match|Clear local history")
+
+
+def clear_profile_history(device):
+    confirmation = r"Clear your local history\?"
+    for choose in ("Cancel", "Clear local history"):
+        device.press("Clear local history", scroll=6)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            nodes = observed_nodes(device, scope="all")
+            title = next(iter(matching(nodes, confirmation)), None)
+            if title:
+                buttons = [node for node in matching(nodes, choose)
+                           if visible_button(node)
+                           and node.get("window_id") == title.get("window_id")]
+                if buttons:
+                    device.action("pointer.click", **center(buttons[-1]), settle="fast")
+                    break
+            time.sleep(0.25)
+        else:
+            raise AssertionError("Clear local history confirmation was not actionable")
+        deadline = time.monotonic() + 10
+        while matching(observed_nodes(device, scope="all"), confirmation):
+            if time.monotonic() >= deadline:
+                raise AssertionError("Clear local history confirmation did not close")
+            time.sleep(0.25)
+        if choose == "Cancel":
+            device.wait("Matches played: 1", scroll=6)
+    device.press(GAMES_TAB)
+
+
+def reset_story_cycle(device):
+    story_library(device, 1)
+    device.press("English")
+    device.wait(r"No stories are available in this language\. Choose another filter\.")
+    device.press(RESET_PACK, scroll=5)
+    device.wait("0 of 7 used in this cycle", scroll=5)
+    disabled(device, RESET_PACK)
+    device.press(STORY, scroll=5)
+    device.wait(r"Continue with The Last Dinner\.", scroll=3)
+    device.press(r"Return to the previous screen\.|Back")
+    device.press(BACK)
+
+
+def assert_word_setup(nodes, secrets):
+    if matching(nodes, PRIVATE_WORD_UI):
+        raise AssertionError("Word Impostor exposed private role UI in setup")
+    for node in nodes:
+        for value in labels(node):
+            if secrets.search(value):
+                raise AssertionError("Word Impostor exposed a secret word in setup")
+
+
+def check_word_packs(device, root, language):
+    apps = {"en": ("Offline content packs", "items", "{used} of {count} used in this cycle", "Continue to Table",
+                   "Start with 1 player"),
+            "ar": ("حزم محتوى بلا إنترنت", "عنصرًا", "استُخدم {used} من {count} في هذه الدورة",
+                   "المتابعة إلى الطاولة", r"ابدأ بلاعب واحد \(\d\)")}
+    heading, items, progress, enter, lobby = apps[language]
+    directory = "values" if language == "en" else "values-ar"
+    resource = root / WORD_STRINGS / directory / "strings.xml"
+    topics = {item.attrib["name"].removeprefix("wi_topic_"): item.text
+              for item in ElementTree.parse(resource).getroot() if item.attrib["name"].startswith("wi_topic_")}
+    words = "|".join(re.escape(word) for word in sorted(word_bank(root, language=language)))
+    secrets = re.compile(rf"(?<!\w)(?:{words})(?!\w)", re.I)
+    open_name(device, WORD_IMPOSTOR, language)
+    device.press(enter, scroll=5)
+    allow_until(device, lobby, language)
+    for _ in range(8):
+        assert_word_setup(observed_nodes(device), secrets)
+        device.scroll("down")
+    device.wait(heading, scroll=8)
+    for topic, title in topics.items():
+        count = len(word_bank(root, topic, language=language))
+        device.press(re.escape(title), scroll=8)
+        assert_word_setup(observed_nodes(device), secrets)
+        device.wait(re.escape(f"{title} · {count} {items}"), scroll=8)
+        device.wait(re.escape(progress.format(used=0, count=count)), scroll=4)
+        assert_word_setup(observed_nodes(device), secrets)
+
+
+def social_suite(device, root, journeys):
+    device.ready()
+    device.font("default")
+    set_language(device, "en")
+    device.press(GAMES_TAB)
+    profile_before_match(device)
+    start_story(device)
+    verify_share(device, finish_story(device))
+    journeys.append({"issue": 354, "checks": ["public-only-match-highlights", "native-share-open-and-dismiss-twice",
+                                             "same-outcome-and-enabled-share-after-each-dismissal"]})
+    profile_history(device, 1)
+    device.restart()
+    profile_history(device, 1)
+    clear_profile_history(device)
+    device.restart()
+    profile_history(device, 0)
+    device.press(GAMES_TAB)
+    journeys.append({"issue": 353, "checks": ["saved-name-prefills-host-and-join", "one-shared-device-match",
+                                             "stats-history-achievement-persist-on-restart", "cancel-keeps-history",
+                                             "confirm-clears-history-and-keeps-name-after-restart"]})
+    reset_story_cycle(device)
+    for language in ("en", "ar"):
+        device.restart()
+        set_language(device, language)
+        device.press(GAMES_TAB)
+        check_word_packs(device, root, language)
+    journeys.append({"issue": 352, "checks": ["bundled-story-selected-and-started", "repeat-history-zero-to-one",
+                                             "used-story-filtered-after-restart", "reset-restores-story-and-zero-progress",
+                                             "compatible-pack-labels-counts-progress-en-ar",
+                                             "no-secret-words-in-public-setup-en-ar"]})

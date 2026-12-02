@@ -39,8 +39,8 @@ class Device:
             raise RuntimeError(f"{self.name}: {name} returned {reply['error']['code']}")
         return reply["result"]
 
-    def tree(self, format="compact"):
-        return self.action("tree.snapshot", format=format, force_refresh=True, limit=450)
+    def tree(self, format="compact", *, limit=450, **options):
+        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, **options)
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)

@@ -1340,6 +1340,7 @@ class WorkflowContractTest(unittest.TestCase):
         workflow_contract.verify_installed_app_suite(text)
         for original, replacement in (
             ("workflow_dispatch:", "push:"),
+            ("social-features, ", ""),
             ("ubuntu-24.04", "self-hosted"),
             ("actions: read", "actions: write"),
             ("transport: local", "transport: cloudflare-quick"),

@@ -13,6 +13,7 @@ from ui_driver import labels, matching
 PRESETS = {
     "ghamza": ("2 lives", "1 round"),
     "word-impostor": ("Movies", "1 round"),
+    "egyptian-dominoes": ("Teams",),
 }
 UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")
 STARTED = {
@@ -28,8 +29,9 @@ SETTINGS = r"Settings|الإعدادات|Open settings\.|افتح الإعداد
 GAMES_TAB = r"Games|الألعاب|Open the game library\.|افتح مكتبة الألعاب\."
 
 
-def saved_preset_after_restart(host, game):
-    open_host(host, game)
+def saved_preset_after_restart(host, game, *, lobby_open=False):
+    if not lobby_open:
+        open_host(host, game)
     for choice in PRESETS[game.id]:
         host.press(choice, scroll=8)
     host.wait("Restore default rules", scroll=5)
@@ -49,11 +51,21 @@ def delete_preset(host):
     host.absent_until_stable("Load saved rules|Delete saved rules")
 
 
-def standalone(devices, game, report, *, preset=False):
+def standalone(devices, game, report, *, preset=False, reset_guests=None):
     host = devices[0]
+    teams = preset and game.id == "egyptian-dominoes"
+    if teams:
+        if len(devices) != 4 or reset_guests is None:
+            raise ValueError("Dominoes Teams preset requires four seats and fresh guest routes")
+        open_host(host, game)
+        code = code_on(host)
+        for device in devices[1:]:
+            join(host, device, game, code)
     if preset:
-        report["restart"] = saved_preset_after_restart(host, game)
+        report["restart"] = saved_preset_after_restart(host, game, lobby_open=teams)
         report["checks"].extend(["save", "process-restart", "incompatible-roster"])
+        if teams:
+            reset_guests()
         for _ in range(6):
             host.scroll("up")
     else:
@@ -61,8 +73,12 @@ def standalone(devices, game, report, *, preset=False):
     code = code_on(host)
     invitation(host, code, game)
     report["checks"].append("standalone-qr")
-    for device in devices[1:]:
+    for seat, device in enumerate(devices[1:], 2):
         join(host, device, game, code)
+        if teams and seat < 4:
+            disabled(host, "Load saved rules")
+    if teams:
+        report["checks"].append("teams-saved-at-four-and-load-blocked-at-one-two-three")
     report["checks"].append("named-admission")
     start = start_button(game, len(devices))
     host.wait(start, enabled=True, scroll=4)
@@ -117,6 +133,16 @@ def assert_preset(devices, game, root):
         for device in devices:
             device.wait(r"ROUND 1 / 1", scroll=2)
         matches.word(devices, matches.word_bank(root, "movies"))
+    elif game.id == "egyptian-dominoes":
+        for seat, device in enumerate(devices):
+            own_team = 1 + seat % 2
+            device.wait(f"Team {own_team} · Shared points: 0 · Your team", scroll=5)
+            device.wait(f"Team {3 - own_team} · Shared points: 0", scroll=5)
+            for first, second in ((0, 2), (1, 3)):
+                members = f"{devices[first].name} · {devices[second].name}"
+                device.wait(re.escape(members), scroll=5)
+            device.wait(r"Your tiles are covered\.", scroll=5)
+            device.assert_absent(matches.DOMINO_TILE)
 
 
 def play(devices, game, root):
@@ -183,9 +209,13 @@ def party_match(devices, game, root, report):
     report["checks"].append("party-score-retained-after-peer-restart")
 
 
-def set_visual(device, language, theme):
+def set_language(device, language):
     device.press(SETTINGS, scroll=4)
     device.press("English" if language == "en" else "العربية", scroll=5)
+
+
+def set_visual(device, language, theme):
+    set_language(device, language)
     theme_label = {("en", "light"): "Light", ("en", "dark"): "Dark",
                    ("ar", "light"): "فاتح", ("ar", "dark"): "داكن"}[language, theme]
     device.press(theme_label, scroll=6)
@@ -241,28 +271,3 @@ def visual(device, output, report):
             report["captures"].append(str(target.relative_to(output)))
             # The system back gesture does not depend on localized labels.
             device.press(r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\.", scroll=5)
-
-
-SOCIAL_HOOKS = {
-    352: ("content pack selection", "repeat history"),
-    353: ("profile history", "stats and achievements after restart"),
-    354: ("match highlights", "native share sheet open/dismiss", "private data exclusion"),
-}
-
-
-# Register feature-specific assertions here as their native routes land. Each
-# adapter owns its public entry and exit and raises on an unexpected result.
-SOCIAL_ADAPTERS = {}
-
-
-def social_hooks(device, adapters=None):
-    device.ready()
-    adapters = SOCIAL_ADAPTERS if adapters is None else adapters
-    report = []
-    for issue, assertions in SOCIAL_HOOKS.items():
-        result = {"issue": issue, "assertions": list(assertions), "status": "pending-feature-adapter"}
-        if issue in adapters:
-            adapters[issue](device)
-            result["status"] = "passed"
-        report.append(result)
-    return report

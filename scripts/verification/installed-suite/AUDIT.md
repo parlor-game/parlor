@@ -37,4 +37,4 @@ Six independent jobs could synchronize one Simulator each on an isolated mDNS an
 
 ## Hosted workflow status
 
-The workflow at this revision uses the archived hosted TAP/feth and certificate rendezvous, plus local-only v4.5.2 controllers. The new three-seat #351 dispatch covers Ghamza and Word Impostor in both host directions. Egyptian Dominoes Teams eligibility is still a four-seat acceptance case. Treat the earlier run receipts as historical evidence until the new suite is dispatched and produces its own passing artifacts. The #352–#354 hook manifest tracks future installed assertions.
+The workflow uses the archived hosted TAP/feth and certificate rendezvous, plus local-only v4.5.2 controllers. The #351 plan includes both host directions for Ghamza, Word Impostor and four-seat Egyptian Dominoes Teams. The single-device `social-features` plan covers #352–#354 on Android and iOS. Earlier receipts remain historical evidence. Installed acceptance requires passing artifacts from a dispatch of the updated workflow.

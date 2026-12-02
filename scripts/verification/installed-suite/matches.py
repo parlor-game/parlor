@@ -72,11 +72,12 @@ def ghamza(devices, lives=1):
     raise AssertionError("Ghamza did not complete all configured rounds")
 
 
-def word_bank(root, topic=None):
-    path = root / "game-modes/word-impostor/src/commonMain/composeResources/values/strings.xml"
+def word_bank(root, topic=None, *, language="en"):
+    directory = {"en": "values", "ar": "values-ar"}[language]
+    path = root / "game-modes/word-impostor/src/commonMain/composeResources" / directory / "strings.xml"
     prefix = f"wi_word_{topic}_" if topic else "wi_word_"
     return {item.text for item in ElementTree.parse(path).getroot()
-            if item.attrib.get("name", "").startswith(prefix) and item.text}
+            if item.attrib.get("name", "").startswith(prefix) and item.attrib["name"] != "wi_word_was" and item.text}
 
 
 def word(devices, words):

@@ -6,7 +6,7 @@ on:
       suite:
         description: Installed verification suite
         type: choice
-        options: [ux-and-single-device, multiplayer-presets-351, six-games-multiplayer]
+        options: [ux-and-single-device, social-features, multiplayer-presets-351, six-games-multiplayer]
         default: ux-and-single-device
         required: true
       game:

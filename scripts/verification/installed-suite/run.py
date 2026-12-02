@@ -14,11 +14,12 @@ from types import SimpleNamespace
 from control import RemoteUI, request_parts, worker
 from lobbies import BY_ID, GAMES, open_host
 from packages import APP_IDS, UITA_SHA, check_installed, command, revision
-from plan import PRESETS, UX
+from plan import PRESETS, SOCIAL, UX
 from scenarios import (
     UNSUPPORTED_PRESETS, assert_preset, delete_preset, party_match, play, recover,
-    saved_preset_after_restart, social_hooks, standalone, visual,
+    saved_preset_after_restart, standalone, visual,
 )
+from social import social_suite
 from ui_driver import Device
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -70,7 +71,6 @@ def local_suite(device, reset, evidence, report):
     visual(device, evidence / "public", report)
     if len(report["captures"]) != len(GAMES) * 8:
         raise AssertionError("Incomplete public visual matrix")
-    report["social_hooks"] = social_hooks(device)
     device.font("default")
     for game_id in ("ghamza", "word-impostor"):
         reset()
@@ -116,14 +116,17 @@ def host_suite(suite, host, guests, reset, proof, report):
         journey = {"game": game_id, "checks": []}
         report["journeys"].append(journey)
 
-        def reset_roster():
-            reset()
+        def reset_guests():
             for peer in seats[1:]:
                 peer.ui.call("prepare")
 
+        def reset_roster():
+            reset()
+            reset_guests()
+
         reset_roster()
         baseline = lan_counts(proof)
-        standalone(seats, game, journey, preset=suite == PRESETS)
+        standalone(seats, game, journey, preset=suite == PRESETS, reset_guests=reset_guests)
         verify_lan(proof, baseline, len(seats))
         if suite == PRESETS:
             assert_preset(seats, game, ROOT)
@@ -205,6 +208,9 @@ def observe(work):
 
         if suite == UX:
             local_suite(device, reset, proof, report)
+        elif suite == SOCIAL:
+            reset()
+            social_suite(device, ROOT, report["journeys"])
         elif number == 1:
             host_suite(suite, device, guests, reset, proof, report)
         elif not guest_suite(work, device, reset):

@@ -1,13 +1,17 @@
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from lobbies import BY_ID, verify_link
+from matches import word_bank
 from packages import bundle_manifest, digest, verify_package
-from plan import MULTIPLAYER, PRESETS, UX, plan
-from scenarios import public_nodes, social_hooks, standalone
+from plan import MULTIPLAYER, PRESETS, SOCIAL, UX, plan
+from scenarios import assert_preset, public_nodes, standalone
+from social import (HIGHLIGHTS, PLAYERS, SHARE, assert_share_card, assert_word_setup, check_word_packs,
+                    clear_profile_history, profile_history, reset_story_cycle, social_suite, verify_share)
 from ui_driver import actionable, labels
 
 
@@ -102,23 +106,72 @@ class JourneyTest(unittest.TestCase):
         row["states"] = []
         self.assertTrue(actionable(row))
 
+    def test_dominoes_saves_with_four_then_blocks_loading_until_four_rejoin(self):
+        actions = MagicMock(unsafe=True)
+        host = MagicMock(unsafe=True)
+        actions.attach_mock(host, "host")
+        host.restart.return_value = (101, 102)
+        devices = [host, *(MagicMock(unsafe=True) for _ in range(3))]
+        report = {"checks": []}
+        game = BY_ID["egyptian-dominoes"]
+        with (patch("scenarios.open_host", actions.open_host),
+              patch("scenarios.disabled", actions.disabled),
+              patch("scenarios.code_on", side_effect=["AAAAAA", "BBBBBB"]),
+              patch("scenarios.invitation", actions.invitation),
+              patch("scenarios.join", actions.join)):
+            standalone(devices, game, report, preset=True, reset_guests=actions.reset_guests)
+        calls = actions.mock_calls
+        ordered = [*(call.join(host, guest, game, "AAAAAA") for guest in devices[1:]),
+                   call.host.press("Teams", scroll=8), call.host.press("Save these rules", scroll=8),
+                   call.host.restart(), call.disabled(host, "Load saved rules"), call.reset_guests(),
+                   call.join(host, devices[1], game, "BBBBBB"), call.disabled(host, "Load saved rules"),
+                   call.join(host, devices[2], game, "BBBBBB"), call.disabled(host, "Load saved rules"),
+                   call.join(host, devices[3], game, "BBBBBB"), call.host.press("Load saved rules", scroll=8),
+                   call.host.press("Delete saved rules", scroll=5), call.host.press("Start with 4 players", scroll=6)]
+        cursor = 0
+        for step in ordered:
+            cursor = calls.index(step, cursor) + 1
+        self.assertEqual(3, calls.count(call.disabled(host, "Load saved rules")))
+        self.assertEqual({"previous_pid": 101, "restarted_pid": 102}, report["restart"])
+        with self.assertRaises(ValueError):
+            standalone(devices[:3], game, report, preset=True, reset_guests=actions.reset_guests)
+
+    def test_dominoes_observes_opposite_partners_and_covered_rack_on_every_client(self):
+        devices = [MagicMock(unsafe=True) for _ in range(4)]
+        for seat, device in enumerate(devices, 1):
+            device.name = f"TestSeat{seat}"
+        assert_preset(devices, BY_ID["egyptian-dominoes"], None)
+        for seat, device in enumerate(devices):
+            team = 1 + seat % 2
+            for label in (f"Team {team} · Shared points: 0 · Your team",
+                          f"Team {3 - team} · Shared points: 0",
+                          "TestSeat1 · TestSeat3", "TestSeat2 · TestSeat4"):
+                device.wait.assert_any_call(re.escape(label) if "TestSeat" in label else label, scroll=5)
+            device.wait.assert_any_call(r"Your tiles are covered\.", scroll=5)
+            device.assert_absent.assert_called_once()
+
 
 class HostedPlanTest(unittest.TestCase):
     def test_local_matrix_contains_two_disposable_hosted_jobs(self):
-        rows = plan(UX, "all", "both")
-        self.assertEqual([("ubuntu-24.04", "android"), ("macos-15", "ios")],
-                         [(row["runner"], row["target"]) for row in rows])
-        self.assertTrue(all(not row["distributed"] and row["seat"] == 1 for row in rows))
+        for suite in (UX, SOCIAL):
+            rows = plan(suite, "all", "both")
+            self.assertEqual([("ubuntu-24.04", "android"), ("macos-15", "ios")],
+                             [(row["runner"], row["target"]) for row in rows])
+            self.assertTrue(all(not row["distributed"] and row["seat"] == 1 for row in rows))
 
-    def test_preset_uses_two_isolated_three_seat_rosters(self):
+    def test_preset_uses_two_isolated_four_seat_rosters(self):
         rows = plan(PRESETS, "mafia", "android")
-        self.assertEqual(6, len(rows))
-        for host in ("android", "ios"):
+        self.assertEqual(8, len(rows))
+        self.assertEqual(2, sum(row["runner"] == "macos-15" for row in rows))
+        for host, layout in (("android", ["android", "ios", "android", "android"]),
+                             ("ios", ["ios", "android", "android", "android"])):
             roster = [row for row in rows if row["host"] == host]
-            self.assertEqual([1, 2, 3], [row["seat"] for row in roster])
-            self.assertEqual(host, roster[0]["target"])
-            self.assertEqual(1, sum(row["target"] == "ios" for row in roster))
-            self.assertTrue(all(json.loads(row["games"]) == ["ghamza", "word-impostor"] for row in roster))
+            self.assertEqual([1, 2, 3, 4], [row["seat"] for row in roster])
+            self.assertEqual(layout, [row["target"] for row in roster])
+            for row in roster:
+                self.assertTrue(row["distributed"])
+                self.assertEqual(layout, json.loads(row["layout"]))
+                self.assertEqual(["ghamza", "word-impostor", "egyptian-dominoes"], json.loads(row["games"]))
 
     def test_whodunit_and_all_reuse_a_six_seat_roster_in_each_direction(self):
         for game in ("all", "whodunit"):
@@ -223,19 +276,157 @@ class EvidenceTest(unittest.TestCase):
             self.assertEqual(profile, await_profile(work))
 
 
-
-class FeatureHookTest(unittest.TestCase):
-    def test_registered_hook_reports_pass_only_after_assertions(self):
+class ContentPackJourneyTest(unittest.TestCase):
+    def test_reset_checks_spent_story_then_reselects_it_at_zero(self):
         device = MagicMock()
-        adapter = MagicMock()
-        results = social_hooks(device, {353: adapter})
-        device.ready.assert_called_once_with()
-        adapter.assert_called_once_with(device)
-        self.assertEqual({352: "pending-feature-adapter", 353: "passed", 354: "pending-feature-adapter"},
-                         {result["issue"]: result["status"] for result in results})
+        device.wait.return_value = {"states": ["disabled"]}
+        reset_story_cycle(device)
+        ordered = [call.wait("1 of 7 used in this cycle", scroll=5), call.press("English"),
+                   call.wait(r"No stories are available in this language\. Choose another filter\."),
+                   call.press("Reset repeat history", scroll=5), call.wait("0 of 7 used in this cycle", scroll=5),
+                   call.press("The Last Dinner", scroll=5), call.wait(r"Continue with The Last Dinner\.", scroll=3)]
+        cursor = 0
+        for step in ordered:
+            cursor = device.mock_calls.index(step, cursor) + 1
 
-    def test_failed_hook_propagates_to_the_suite(self):
+    def test_checks_every_word_pack_and_matching_localized_count(self):
+        root = Path(__file__).resolve().parents[3]
+        for language, food, details, progress in (
+            ("en", "Food", "Food · 20 items", "0 of 20 used in this cycle"),
+            ("ar", "أكل", "أكل · 20 عنصرًا", "استُخدم 0 من 20 في هذه الدورة"),
+        ):
+            with self.subTest(language=language), patch("social.open_name"), patch("social.allow_until"):
+                device = MagicMock()
+                device.tree.return_value = {"nodes": []}
+                check_word_packs(device, root, language)
+                device.press.assert_any_call(food, scroll=8)
+                device.wait.assert_any_call(re.escape(details), scroll=8)
+                self.assertEqual(12, device.wait.call_args_list.count(call(re.escape(progress), scroll=4)))
+                self.assertEqual(12, sum(args.kwargs.get("scroll") == 8 for args in device.press.call_args_list))
+
+    def test_public_word_setup_rejects_role_markers_and_words_in_any_label_field(self):
+        root = Path(__file__).resolve().parents[3]
+        for language, word, role in (("en", "Pizza", "Your secret word"),
+                                      ("ar", "بيتزا", "إنت الإمبوستر")):
+            self.assertIn(word.casefold(), {item.casefold() for item in word_bank(root, "food", language=language)})
+            pattern = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", re.I)
+            assert_word_setup([{"label": "Offline content packs"}], pattern)
+            for tree in ([{"text": role}], [{"label": f"Unexpected value: {word}"}], [{"value": word}]):
+                with self.subTest(tree=tree), self.assertRaises(AssertionError):
+                    assert_word_setup(tree, pattern)
+
+
+class ProfileJourneyTest(unittest.TestCase):
+    def test_completed_profile_requires_exactly_one_row_and_checks_stats_and_achievement(self):
         device = MagicMock()
-        adapter = MagicMock(side_effect=AssertionError("Feature assertion failed"))
+        row = {"label": "Shared-device match"}
+        device.tree.return_value = {"nodes": [row]}
+        profile_history(device, 1)
+        for pattern in ("Matches played: 1", "Unlocked", "Shared-device match"):
+            device.wait.assert_any_call(pattern, scroll=5)
+        for invalid in ([], [row, row]):
+            device.tree.return_value = {"nodes": invalid}
+            with self.assertRaises(AssertionError):
+                profile_history(device, 1)
+
+    def test_clear_history_cancels_first_then_confirms_in_dialog_window(self):
+        device = MagicMock()
+        title = {"label": "Clear your local history?", "window_id": "dialog"}
+        underlay = {"label": "Clear local history", "window_id": "main", "role": "button",
+                    "bounds": {"x": 60, "y": 100, "width": 40, "height": 40}}
+        accept = {**underlay, "window_id": "dialog", "bounds": {**underlay["bounds"], "x": 400}}
+        cancel = {**accept, "label": "Cancel", "bounds": {**underlay["bounds"], "x": 300}}
+        device.tree.side_effect = [
+            {"nodes": [title, cancel, accept, underlay]}, {"nodes": []},
+            {"nodes": [title, cancel, accept, underlay]}, {"nodes": []},
+        ]
+        clear_profile_history(device)
+        self.assertEqual([call("pointer.click", x=320, y=120, settle="fast"),
+                          call("pointer.click", x=420, y=120, settle="fast")],
+                         device.action.call_args_list)
+        device.wait.assert_called_once_with("Matches played: 1", scroll=6)
+
+
+class NativeShareJourneyTest(unittest.TestCase):
+    @staticmethod
+    def card():
+        # Accessibility order may differ from visual order.
+        return [{"label": label, "bounds": {"y": y, "height": 10}} for y, label in
+                [(100, HIGHLIGHTS), (155, SHARE), (125, "The investigators win"), (181, "AFTER THE GAME")]]
+
+    def test_strict_public_template_and_private_screen_guard(self):
+        self.assertEqual("The investigators win", assert_share_card(self.card(), PLAYERS))
+        for label in (PLAYERS[0], "ABC234", "https://example.test", "192.0.2.123", "fe80::123",
+                      "Another public-looking sentence", "Your secret word", "abcd@example.test"):
+            with self.subTest(label=label), self.assertRaises(AssertionError):
+                injected = {"value": label, "bounds": {"y": 142, "height": 9}}
+                assert_share_card(self.card() + [injected], PLAYERS)
         with self.assertRaises(AssertionError):
-            social_hooks(device, {354: adapter})
+            assert_share_card(self.card() + [{"value": f"Other player: {PLAYERS[2]}"}], PLAYERS)
+        with self.assertRaises(AssertionError):
+            assert_share_card(self.card()[1:], PLAYERS)
+
+    def test_android_and_ios_dismiss_system_sheet_twice_and_keep_result(self):
+        for platform in ("android", "ios"):
+            with self.subTest(platform=platform):
+                device = MagicMock(platform=platform)
+                if platform == "android":
+                    native = {"window": {"title": "com.android.intentresolver/.ChooserActivity"}}
+                    device.action.side_effect = [native, {}, {}, native, {}, {}]
+                    device.tree.return_value = {"nodes": self.card()}
+                else:
+                    sheet = {"nodes": [{"label": "Copy"}, {"label": "Close", "role": "button",
+                              "bounds": {"x": 80, "y": 10, "width": 20, "height": 20}}]}
+                    result = {"nodes": self.card()}
+                    device.tree.side_effect = [result, sheet, result, result, sheet, result, result]
+                verify_share(device, "The investigators win")
+                self.assertEqual(2, device.wait.call_args_list.count(
+                    call(r"Share summary|Share the public results summary", enabled=True, scroll=5)))
+                if platform == "android":
+                    self.assertEqual(2, device.action.call_args_list.count(call("keyboard.press", keys=["back"])))
+                else:
+                    self.assertEqual([call("pointer.click", x=90, y=20, settle="fast")] * 2,
+                                     device.action.call_args_list)
+
+    def test_verdict_mismatch_fails_before_any_share(self):
+        device = MagicMock()
+        device.tree.return_value = {"nodes": self.card()}
+        with self.assertRaises(AssertionError):
+            verify_share(device, "The culprit wins")
+        device.press.assert_not_called()
+
+
+class SocialSuiteTest(unittest.TestCase):
+    def test_runs_concrete_journeys_with_restarts_and_no_data_clear(self):
+        device = MagicMock()
+        operations = MagicMock()
+        operations.attach_mock(device, "device")
+        proof = []
+        names = ("set_language", "profile_before_match", "start_story", "finish_story", "verify_share",
+                 "profile_history", "clear_profile_history", "reset_story_cycle", "check_word_packs")
+        from contextlib import ExitStack
+
+        with ExitStack() as stack:
+            for name in names:
+                stack.enter_context(patch(f"social.{name}", getattr(operations, name)))
+            social_suite(device, "root", proof)
+        expected = [call.profile_before_match(device), call.start_story(device), call.finish_story(device),
+                    call.verify_share(device, operations.finish_story.return_value),
+                    call.profile_history(device, 1), call.device.restart(), call.profile_history(device, 1),
+                    call.clear_profile_history(device), call.device.restart(), call.profile_history(device, 0),
+                    call.reset_story_cycle(device), call.device.restart(), call.set_language(device, "en"),
+                    call.check_word_packs(device, "root", "en"), call.device.restart(),
+                    call.set_language(device, "ar"), call.check_word_packs(device, "root", "ar")]
+        cursor = 0
+        for step in expected:
+            cursor = operations.mock_calls.index(step, cursor) + 1
+        device.action.assert_not_called()
+        self.assertEqual({352, 353, 354}, {entry["issue"] for entry in proof})
+
+    def test_failed_feature_propagates_without_pass_receipt(self):
+        proof = []
+        with (patch("social.set_language"), patch("social.profile_before_match"), patch("social.start_story"),
+              patch("social.finish_story", side_effect=AssertionError("incomplete result"))):
+            with self.assertRaisesRegex(AssertionError, "incomplete result"):
+                social_suite(MagicMock(), "root", proof)
+        self.assertEqual([], proof)
