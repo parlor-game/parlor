@@ -163,6 +163,22 @@ jobs:
       - name: Verify the installed bytes against the exact producer receipt
         timeout-minutes: 8
         run: bash scripts/verification/installed-suite/device.sh install
+      - name: Build the native share sheet observer
+        if: matrix.target == 'ios' && inputs.suite == 'social-features'
+        id: share-observer
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/parlor-share-observer"
+          xcodebuild build-for-testing \
+            -project "$LAN_UI_DIR/ios_xctest/UitaXCTestRunner.xcodeproj" \
+            -scheme UitaRunnerUITests -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$output" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          shopt -s nullglob
+          runs=("$output"/Build/Products/*.xctestrun)
+          [[ "${#runs[@]}" == 1 ]]
+          printf 'run=%s\n' "${runs[0]}" >> "$GITHUB_OUTPUT"
       - name: Attach the guest to the isolated LAN and probe directed paths
         if: matrix.distributed
         timeout-minutes: 18
@@ -196,6 +212,7 @@ jobs:
           app-ids: ${{ matrix.target == 'android' && 'me.parlor.android.debug' || 'me.parlor.ios.debug' }}
           app-installs: ${{ steps.session.outputs.installs }}
           ios-axe-path: ${{ steps.session.outputs.axe }}
+          ios-xctest-run: ${{ steps.share-observer.outputs.run }}
           device-isolation: '1'
           startup-timeout-seconds: '90'
           duration-minutes: ${{ matrix.distributed && '90' || '35' }}

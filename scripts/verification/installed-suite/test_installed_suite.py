@@ -5,14 +5,14 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, call, patch
 
-from lobbies import BY_ID, verify_link
-from matches import word_bank
+from lobbies import BY_ID, CLASSIC_VOTE, NATIVE_ALLOW, opened, start_button, verify_link, wait_network
+from matches import GHAMZA_RESULT, WORD_RESULT, ghamza, word, word_bank
 from packages import bundle_manifest, digest, verify_package
 from plan import MULTIPLAYER, PRESETS, SOCIAL, UX, plan
-from scenarios import assert_preset, public_nodes, standalone
+from scenarios import assert_preset, party_match, public_nodes, standalone
 from social import (HIGHLIGHTS, PLAYERS, SHARE, assert_share_card, assert_word_setup, check_word_packs,
                     clear_profile_history, profile_history, reset_story_cycle, social_suite, verify_share)
-from ui_driver import actionable, labels
+from ui_driver import Device, actionable, folded_label, labels, matching
 
 
 class InviteTest(unittest.TestCase):
@@ -74,6 +74,95 @@ class ReceiptTest(unittest.TestCase):
 
 
 class JourneyTest(unittest.TestCase):
+    def test_network_prompt_is_handled_after_beginning_the_native_operation(self):
+        device = MagicMock(spec=Device)
+        device.find.side_effect = [None, {"label": "Waiting for approval"}]
+        device.maybe.return_value = True
+        wait_network(device, "Waiting for approval")
+        device.maybe.assert_called_once_with(NATIVE_ALLOW)
+
+    def test_whodunit_classic_action_and_custom_lobby_start_descriptions(self):
+        self.assertTrue(matching([{"label": "Choose Classic Vote"}], CLASSIC_VOTE))
+        self.assertFalse(matching([{"label": "Classic Vote"}], CLASSIC_VOTE))
+        for game_id, label in (
+            ("whodunit", "Begin the game with the current roster."),
+            ("mafia", "Start the Mafia game"),
+            ("last-light", "Start the Last Light game"),
+        ):
+            game = BY_ID[game_id]
+            node = {"label": label}
+            with self.subTest(game=game_id):
+                self.assertTrue(matching([node], opened(game)))
+                self.assertTrue(matching([node], start_button(game, game.seats)))
+
+    def test_party_configures_playlist_after_admission_then_sets_readiness(self):
+        events = MagicMock()
+        host = MagicMock(spec=Device, platform="android")
+        guest = MagicMock(spec=Device, platform="ios")
+        host.name = "Host"
+        events.attach_mock(host, "host")
+        events.attach_mock(guest, "guest")
+        game = BY_ID["ghamza"]
+        with (patch("scenarios.code_on", return_value="ABCDEF"),
+              patch("scenarios.invitation"),
+              patch("scenarios.join_party", events.admit),
+              patch("scenarios.play")):
+            party_match([host, guest], game, None, {"checks": []})
+        expected = [
+            call.admit(host, guest, "ABCDEF"),
+            call.host.press("Add Ghamza", scroll=5),
+            call.host.press("Save playlist", scroll=6),
+            call.host.wait("Next game · Ghamza", scroll=6),
+            call.guest.press("Ready", scroll=3),
+            call.host.press("Start game", scroll=6),
+        ]
+        indices = [events.mock_calls.index(event) for event in expected]
+        self.assertEqual(indices, sorted(indices))
+
+    def test_word_guessing_opens_private_controls_and_accepts_the_final_title(self):
+        events = MagicMock()
+        host, peer, guest = [MagicMock(spec=Device, name=name) for name in ("Host", "Peer", "Guest")]
+        devices = [host, peer, guest]
+        for device, name in zip(devices, ("Host", "Peer", "Guest"), strict=True):
+            events.attach_mock(device, name)
+            device.name = name
+            device.find.side_effect = lambda pattern, is_host=device is host: (
+                is_host and pattern == "You are the Impostor")
+        pairs = iter(("Host asks Peer", "Peer asks Guest", "Guest asks Host"))
+
+        def observe(pattern, **_):
+            if pattern == r".+ asks .+":
+                return {"label": next(pairs)}
+            if pattern == WORD_RESULT:
+                return {"label": "Party champions: Host"}
+            return {}
+
+        host.wait.side_effect = observe
+        with patch("matches.public_result") as public_result:
+            word(devices, {"Pizza"})
+        for device in devices:
+            device.press.assert_any_call("Reveal my secret", scroll=4)
+        self.assertLess(events.mock_calls.index(call.Host.press("Reveal my secret", scroll=4)),
+                        events.mock_calls.index(call.Host.press("Pizza", scroll=5)))
+        self.assertTrue(matching([{"label": "Behind the words"}], WORD_RESULT))
+        self.assertTrue(matching([{"label": "Party champions: Host"}], WORD_RESULT))
+        public_result.assert_called_once_with(devices, WORD_RESULT, r".+ · Points: \d+ \(\+\d+\)")
+
+    def test_ghamza_observes_the_match_complete_label_instead_of_advancing(self):
+        host, first_guest, finalist = [MagicMock(spec=Device) for _ in range(3)]
+        host.name = "Host"
+        host.find.return_value = {"label": "You are the Winker"}
+        host.wait.return_value = {"label": "All rounds complete"}
+        for guest in (first_guest, finalist):
+            guest.find.return_value = None
+        devices = [host, first_guest, finalist]
+        with patch("matches.public_result") as public_result:
+            ghamza(devices)
+        host.wait.assert_called_once_with(GHAMZA_RESULT, scroll=4)
+        host.press.assert_has_calls([call("Reveal my role", scroll=3), call("I know my role · cover it", scroll=3)])
+        self.assertNotIn(call("New round · new secret", scroll=5), host.press.call_args_list)
+        public_result.assert_called_once_with(devices, GHAMZA_RESULT, r".+ wins this round")
+
     def test_preset_restarts_then_admits_before_load_and_starts_after_delete(self):
         actions = MagicMock(unsafe=True)
         host = actions.host = MagicMock(unsafe=True)
@@ -105,6 +194,15 @@ class JourneyTest(unittest.TestCase):
         self.assertFalse(actionable(row))
         row["states"] = []
         self.assertTrue(actionable(row))
+
+    def test_case_and_handoff_selectors_recognize_labels_folded_by_controller(self):
+        for expected, observed in (
+            ("The Last Dinner", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
+            ("Bundled · Offline", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
+            ("Pass to TestSeat2.", "PRIVATE SCREEN · Pass to TestSeat2. · Tap to continue"),
+        ):
+            self.assertTrue(matching([{"label": observed}], folded_label(expected)))
+        self.assertFalse(matching([{"label": "Pass to TestSeat20."}], folded_label("Pass to TestSeat2.")))
 
     def test_dominoes_saves_with_four_then_blocks_loading_until_four_rejoin(self):
         actions = MagicMock(unsafe=True)
@@ -284,7 +382,8 @@ class ContentPackJourneyTest(unittest.TestCase):
         ordered = [call.wait("1 of 7 used in this cycle", scroll=5), call.press("English"),
                    call.wait(r"No stories are available in this language\. Choose another filter\."),
                    call.press("Reset repeat history", scroll=5), call.wait("0 of 7 used in this cycle", scroll=5),
-                   call.press("The Last Dinner", scroll=5), call.wait(r"Continue with The Last Dinner\.", scroll=3)]
+                   call.press(folded_label("The Last Dinner"), scroll=5),
+                   call.wait(r"Continue with The Last Dinner\.", scroll=3)]
         cursor = 0
         for step in ordered:
             cursor = device.mock_calls.index(step, cursor) + 1
@@ -295,7 +394,7 @@ class ContentPackJourneyTest(unittest.TestCase):
             ("en", "Food", "Food · 20 items", "0 of 20 used in this cycle"),
             ("ar", "أكل", "أكل · 20 عنصرًا", "استُخدم 0 من 20 في هذه الدورة"),
         ):
-            with self.subTest(language=language), patch("social.open_name"), patch("social.allow_until"):
+            with self.subTest(language=language), patch("social.open_name"), patch("social.wait_network"):
                 device = MagicMock()
                 device.tree.return_value = {"nodes": []}
                 check_word_packs(device, root, language)

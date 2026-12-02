@@ -5,10 +5,14 @@ import time
 from xml.etree import ElementTree
 
 from lobbies import assert_covered, public_result
-from ui_driver import matching
+from ui_driver import folded_label, matching
 
 GHAMZA_ROLE = r"You are the Winker|You are a guest"
+GHAMZA_COMPLETE = "All rounds complete"
+GHAMZA_RESULT = rf"The secret is out|{GHAMZA_COMPLETE}"
 WORD_ROLE = r"Your secret word|You are the Impostor"
+WORD_CHAMPIONS = r"Party champions: .+"
+WORD_RESULT = rf"Behind the words|{WORD_CHAMPIONS}"
 LAST_LIGHT_CARD = r"(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\."
 WHODUNIT_VERDICT = (r"The room has chosen correctly\.|An innocent has been condemned\.|"
                     r"Indecision\. The killer escapes\.|The killer has survived to the final two\.")
@@ -65,8 +69,9 @@ def ghamza(devices, lives=1):
         finalist.wait(r"Who is the Winker\? Choose carefully\.", scroll=3)
         pick(finalist, [winker.name])
         finalist.press("Lock my guess", scroll=2)
-        public_result(devices, "The secret is out", r".+ wins this round")
-        if host.find("All rounds complete"):
+        result = host.wait(GHAMZA_RESULT, scroll=4)
+        public_result(devices, GHAMZA_RESULT, r".+ wins this round")
+        if matching([result], GHAMZA_COMPLETE):
             return
         host.press("New round · new secret", scroll=5)
     raise AssertionError("Ghamza did not complete all configured rounds")
@@ -114,12 +119,16 @@ def word(devices, words):
             pick(device, [item.name for item in devices if item is not device])
             device.press("Lock my vote", scroll=2)
         for device in devices:
+            device.wait("The final bluff", scroll=4)
+            device.press("Reveal my secret", scroll=4)
             if device is not impostor:
-                device.wait("Impostors are guessing privately. Keep the word secret.", scroll=4)
+                device.wait(r"Impostors are guessing privately\. Keep the word secret\.", scroll=4)
+                device.assert_absent(pick_secret)
         pick(impostor, words)
         impostor.press("Lock my guess", scroll=2)
-        public_result(devices, "Behind the words", r".+ · Points: \d+ \(\+\d+\)")
-        if host.find("Play again · reset scores|Party champions: .+|Back to party"):
+        result = host.wait(WORD_RESULT, scroll=4)
+        public_result(devices, WORD_RESULT, r".+ · Points: \d+ \(\+\d+\)")
+        if matching([result], WORD_CHAMPIONS):
             return
         host.press("Next round · new word", scroll=6)
     raise AssertionError("Word Impostor did not complete all configured rounds")
@@ -188,7 +197,7 @@ def mafia(devices):
     players = [device.name for device in devices]
 
     def move():
-        if host.maybe("Open vote|Continue|Acknowledge (?:verdict|night announcement)"):
+        if host.maybe("Open vote|End discussion and open the daily vote|Continue|Acknowledge (?:verdict|night announcement)"):
             return True
         for device in devices:
             if device.maybe(r"Reveal(?: private screen for .+)?"):
@@ -217,10 +226,14 @@ def whodunit(devices):
     players = "|".join(device.name for device in devices)
 
     def move():
-        if host.maybe("Continue|Reveal the Clue|Begin Discussion|Move On|Begin the Revote"):
+        if host.maybe(r"Continue|Advance from the public intro to the rules briefing\.|"
+                      r"Advance to the next briefing card\.|Begin the Investigation\.?|"
+                      r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"
+                      r"Move On|Advance from discussion to the next round or the vote\.|"
+                      r"Begin the Revote|Open the revote between the tied suspects\."):
             return True
         for device in devices:
-            if device.maybe(rf"Pass to {device.name}\."):
+            if device.maybe(folded_label(f"Pass to {device.name}.")):
                 return True
             seal = device.find(r"Press and hold the wax seal to reveal your dossier\.", enabled=True)
             if seal:

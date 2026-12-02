@@ -7,7 +7,7 @@ import time
 
 import matches
 from lobbies import (BY_ID, GAMES, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered, catalog, code_on,
-                     disabled, invitation, join, join_party, open_host, public_result, start_button)
+                     disabled, invitation, join, join_party, open_host, public_result, start_button, wait_network)
 from ui_driver import labels, matching
 
 PRESETS = {
@@ -17,7 +17,8 @@ PRESETS = {
 }
 UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")
 STARTED = {
-    "whodunit": r"Continue|Listen carefully|The host is reviewing the table rules.*|Hold tight|Press and hold the wax seal to reveal your dossier\.",
+    "whodunit": (r"Continue|Advance from the public intro to the rules briefing\.|Listen carefully|"
+                 r"The host is reviewing the table rules.*|Hold tight|Press and hold the wax seal to reveal your dossier\."),
     "mafia": r"Your role|Got it [—–-] hide screen|Reveal(?: private screen for .+)?|Everyone needs to see their role before the night begins\.",
     "last-light": r"Show hand|For your eyes only\.",
     "word-impostor": r"Reveal my secret",
@@ -161,14 +162,18 @@ def party_match(devices, game, root, report):
     host.field("Your player name", host.name, clear=True)
     host.press(re.escape(game.title), scroll=6)
     host.press("Create party", scroll=6)
+    wait_network(host, "Connected")
     host.wait("Invite players", scroll=4)
     code = code_on(host)
     invitation(host, code)
+    for device in devices[1:]:
+        join_party(host, device, code)
     host.press("Make a playlist|Edit playlist", scroll=7)
     host.press(rf"Add {re.escape(game.title)}", scroll=5)
     host.press("Save playlist", scroll=6)
+    host.wait(rf"Next game · {re.escape(game.title)}", scroll=6)
     for device in devices[1:]:
-        join_party(host, device, code)
+        device.press("Ready", scroll=3)
     assert_covered(devices)
     host.press("Start game", scroll=6)
     for device in devices:
@@ -176,8 +181,8 @@ def party_match(devices, game, root, report):
     play(devices, game, root)
     report["checks"].extend(["party-qr", "party-match-public-outcome"])
     if game.id == "whodunit":
-        host.press("Continue", scroll=5)
-    host.press(r"Back to party|Back to room|Retry return to party|Leave circle|Leave table|"
+        host.press(r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=5)
+    host.press(r"Back to party|Back to room|Retry return to party|Leave circle|Leave table|Leave party|"
                r"Play again · (?:new roles|reset scores)", scroll=7)
     count = "0" if game.id == "ghamza" else "1"
     for device in devices:

@@ -29,7 +29,7 @@ EXPECTED = {
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
 NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
-INSTALLED_APP_SUITE_SHA256 = "c84469834bf39c0a982faf37a0db6fa263ae83ebe06bb6ad337fa4d5a3533c53"
+INSTALLED_APP_SUITE_SHA256 = "8999683c181627edc2caa2505dceb492d648941808db58d40a531ca39fa75236"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 FREE_APPLE_RELEASE_RUNNER = "${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"

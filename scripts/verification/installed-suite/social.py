@@ -4,15 +4,16 @@ import re
 import time
 from xml.etree import ElementTree
 
-from lobbies import BY_ID, ROOM_CODE, catalog, disabled
+from lobbies import (BY_ID, CLASSIC_VOTE, HOST_NAME_CONFIRM, NETWORK_CONTINUE, PEER_NAME_CONFIRM,
+                     ROOM_CODE, catalog, disabled, wait_network)
 from matches import WHODUNIT_VERDICT, word_bank
 from scenarios import GAMES_TAB, set_language
-from ui_driver import labels, matching
+from ui_driver import folded_label, labels, matching
 
 WHODUNIT = BY_ID["whodunit"]
 WORD_IMPOSTOR = BY_ID["word-impostor"]
 STORY = "The Last Dinner"
-BUNDLED = r"Bundled · Offline"
+BUNDLED = folded_label("Bundled · Offline")
 PASS_AND_PLAY = r"Pass and Play|Start a pass-and-play session on this device\."
 CONTINUE = r"Continue with this story"
 RESET_PACK = "Reset repeat history"
@@ -23,32 +24,23 @@ HOST = {"en": r"Host a room|Open a room and show a code your friends can join\."
         "ar": r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."}
 JOIN = r"Join a room|Join with a code|Enter the host's room code to join their table\."
 BACK = r"Back|Return to the home screen\."
-NAME = {"en": "Your name", "ar": "اسمك"}
+HOST_CONFIRM = {"en": HOST_NAME_CONFIRM,
+                "ar": r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\."}
 SHARE = "Share summary"
 SHARE_DESCRIPTION = "Share the public results summary"
 HIGHLIGHTS = "Whodunit match highlights"
 OUTCOME = r"The investigators win|The culprit wins"
 INVESTIGATORS_WIN = r"The room has chosen correctly\."
-NATIVE_ALLOW = r"Allow|Allow while using the app|OK"
 WORD_STRINGS = "game-modes/word-impostor/src/commonMain/composeResources"
 PRIVATE_WORD_UI = r"Your secret word|You are the Impostor|Reveal my secret|كلمتك السرية|إنت الإمبوستر|اكشف سري"
-
-
-def allow_until(device, pattern, language):
-    deadline = time.monotonic() + 45
-    rationale = "Continue" if language == "en" else "متابعة"
-    while time.monotonic() < deadline:
-        if device.find(pattern):
-            return
-        if not device.maybe(rf"{rationale}|{NATIVE_ALLOW}"):
-            time.sleep(0.25)
-    raise AssertionError("Expected route did not open after the networking permission step")
 
 
 def open_name(device, game, language="en", *, host=True):
     catalog(device, game, language)
     device.press(HOST[language] if host else JOIN, scroll=5)
-    allow_until(device, NAME[language], language)
+    rationale = (NETWORK_CONTINUE if language == "en"
+                 else r"متابعة|تابع وأعد تنفيذ عملية الشبكة المحلية الفعلية\.")
+    wait_network(device, HOST_CONFIRM[language] if host else PEER_NAME_CONFIRM, rationale=rationale)
 
 
 def profile_before_match(device):
@@ -61,7 +53,7 @@ def profile_before_match(device):
     for host in (True, False):
         open_name(device, WHODUNIT, host=host)
         device.wait(f"Seat label in room: {PREFERRED}")
-        device.wait("Continue to Table" if host else "Continue to Code", enabled=True)
+        device.wait(HOST_NAME_CONFIRM if host else PEER_NAME_CONFIRM, enabled=True)
         device.press(BACK)
 
 
@@ -78,11 +70,11 @@ def start_story(device):
     story_library(device, 0)
     disabled(device, RESET_PACK)
     device.press("English")
-    device.press(STORY, scroll=5)
+    device.press(folded_label(STORY), scroll=5)
     device.wait(BUNDLED, scroll=5)
     device.wait(r"Continue with The Last Dinner\.")
     device.press(r"Continue with The Last Dinner\.|" + CONTINUE)
-    device.press(r"Classic Vote|Choose Classic Vote mode and proceed to player setup\.", scroll=5)
+    device.press(CLASSIC_VOTE, scroll=5)
     device.press("6", scroll=4)
     for index, name in enumerate(PLAYERS, 1):
         device.field(f"Player {index}", name)
@@ -102,7 +94,7 @@ def finish_story(device):
     device.press(r"Begin the Investigation\.?", scroll=5)
     seal = r"Press and hold the wax seal to reveal your dossier\."
     for index, name in enumerate(PLAYERS):
-        device.press(rf"Pass to {name}\.")
+        device.press(folded_label(f"Pass to {name}."))
         device.wait(seal)
         node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
         if node is None:
@@ -117,7 +109,7 @@ def finish_story(device):
         device.press(r"Begin Discussion|Start the discussion timer\.", scroll=5)
         device.press(r"Move On|Advance from discussion to the next round or the vote\.", scroll=5)
     for index, name in enumerate(PLAYERS):
-        device.press(rf"Pass to {name}\.")
+        device.press(folded_label(f"Pass to {name}."))
         device.wait(rf"{name}, cast your vote\.")
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
@@ -270,7 +262,7 @@ def reset_story_cycle(device):
     device.press(RESET_PACK, scroll=5)
     device.wait("0 of 7 used in this cycle", scroll=5)
     disabled(device, RESET_PACK)
-    device.press(STORY, scroll=5)
+    device.press(folded_label(STORY), scroll=5)
     device.wait(r"Continue with The Last Dinner\.", scroll=3)
     device.press(r"Return to the previous screen\.|Back")
     device.press(BACK)
@@ -286,11 +278,11 @@ def assert_word_setup(nodes, secrets):
 
 
 def check_word_packs(device, root, language):
-    apps = {"en": ("Offline content packs", "items", "{used} of {count} used in this cycle", "Continue to Table",
+    apps = {"en": ("Offline content packs", "items", "{used} of {count} used in this cycle",
                    "Start with 1 player"),
             "ar": ("حزم محتوى بلا إنترنت", "عنصرًا", "استُخدم {used} من {count} في هذه الدورة",
-                   "المتابعة إلى الطاولة", r"ابدأ بلاعب واحد \(\d\)")}
-    heading, items, progress, enter, lobby = apps[language]
+                   r"ابدأ بلاعب واحد \([1١]\)")}
+    heading, items, progress, lobby = apps[language]
     directory = "values" if language == "en" else "values-ar"
     resource = root / WORD_STRINGS / directory / "strings.xml"
     topics = {item.attrib["name"].removeprefix("wi_topic_"): item.text
@@ -298,8 +290,8 @@ def check_word_packs(device, root, language):
     words = "|".join(re.escape(word) for word in sorted(word_bank(root, language=language)))
     secrets = re.compile(rf"(?<!\w)(?:{words})(?!\w)", re.I)
     open_name(device, WORD_IMPOSTOR, language)
-    device.press(enter, scroll=5)
-    allow_until(device, lobby, language)
+    device.press(HOST_CONFIRM[language], scroll=5)
+    wait_network(device, lobby)
     for _ in range(8):
         assert_word_setup(observed_nodes(device), secrets)
         device.scroll("down")

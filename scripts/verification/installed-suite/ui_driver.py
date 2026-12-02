@@ -20,6 +20,11 @@ def matching(nodes, pattern):
     return [node for node in nodes if any(re.fullmatch(pattern, label, re.I) for label in labels(node))]
 
 
+def folded_label(text):
+    # The pinned controller joins descendants of unlabeled clickable nodes with a middle dot.
+    return rf"(?:.+ · )?{re.escape(text)}(?: · .+)?"
+
+
 def actionable(node):
     return (node.get("pinned_ref") and node.get("visible") is not False and node.get("enabled") is not False
             and not {"disabled", "occluded", "hidden"}.intersection(node.get("states", [])))
@@ -40,7 +45,7 @@ class Device:
         return reply["result"]
 
     def tree(self, format="compact", *, limit=450, **options):
-        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, **options)
+        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, max_text_len=512, **options)
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)

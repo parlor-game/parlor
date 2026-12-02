@@ -12,6 +12,16 @@ ROOM_CODE = f"[{ALPHABET}]{{6}}"
 PENDING = r"Waiting for approval(?: from .+)?|Your request was sent to the host\."
 WAIT_START = r"Waiting for the host to start.*|The host is configuring the game|You'll get your role as soon as the host taps Start\."
 REJOIN = r"Rejoin multiplayer game|Rejoin the previous multiplayer game\."
+CLASSIC_VOTE = r"Choose Classic Vote(?: mode and proceed to player setup\.)?"
+HOST_NAME_CONFIRM = r"Continue to Table|Save your name and continue to set up your table\."
+PEER_NAME_CONFIRM = r"Continue to Code|Save your name and continue to enter the room code\."
+NETWORK_CONTINUE = r"Continue|Continue and retry the real local-network operation\."
+NATIVE_ALLOW = r"Allow|Allow while using the app|OK"
+START_DESCRIPTIONS = {
+    "whodunit": r"Begin the game with the current roster\.",
+    "mafia": "Start the Mafia game",
+    "last-light": "Start the Last Light game",
+}
 PRIVATE = (
     r"You are the Winker|You are a guest|Your secret word|You are the Impostor|"
     r"Playable tile|Does not fit this turn|Selected tile|(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\.|"
@@ -45,22 +55,29 @@ def catalog(device, game, language="en"):
     device.wait("GAME SETUP" if language == "en" else "إعداد اللعبة")
 
 
-def permission_and_name(device, is_host):
-    deadline = time.monotonic() + 45
+def wait_network(device, pattern, *, rationale=None, timeout=45):
+    prompt = rf"{rationale}|{NATIVE_ALLOW}" if rationale else NATIVE_ALLOW
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if device.find("Your name", enabled=True):
-            break
-        if not device.maybe(r"Continue|Allow|Allow while using the app|OK"):
-            time.sleep(0.2)
+        if device.find(pattern):
+            return
+        if not device.maybe(prompt):
+            time.sleep(0.25)
+    raise AssertionError(f"{device.name}: expected route after networking permission: {pattern}")
+
+
+def permission_and_name(device, is_host):
+    confirm = HOST_NAME_CONFIRM if is_host else PEER_NAME_CONFIRM
+    wait_network(device, confirm, rationale=NETWORK_CONTINUE)
     device.field("Your name", device.name, clear=True)
-    device.press("Continue to Table" if is_host else "Continue to Code", scroll=3)
+    device.press(confirm, scroll=3)
 
 
 def opened(game):
     if game.id == "whodunit":
-        return r"Start Game \(\d+ players\)|Need at least \d+ players"
+        return rf"Start Game \(\d+ players\)|Need at least \d+ players|{START_DESCRIPTIONS[game.id]}"
     if game.id in {"mafia", "last-light"}:
-        return r"Start \(need at least \d+ players\)|Start with \d+ players"
+        return rf"Start \(need at least \d+ players\)|Start with \d+ players|{START_DESCRIPTIONS[game.id]}"
     return r"Start with 1 player"
 
 
@@ -70,8 +87,8 @@ def open_host(device, game):
     permission_and_name(device, True)
     if game.id == "whodunit":
         device.press(r"Continue with this story|Continue with .+\.", scroll=5)
-        device.press(r"Classic Vote|Choose Classic Vote mode.*", scroll=3)
-    device.wait(opened(game), scroll=5, timeout=50)
+        device.press(CLASSIC_VOTE, scroll=3)
+    wait_network(device, opened(game), timeout=50)
 
 
 def code_on(host):
@@ -125,12 +142,13 @@ def invitation(host, code, game=None):
 
 def start_button(game, seats):
     if game.id == "whodunit":
-        return rf"Start Game \({seats} players\)"
-    return f"Start with {seats} players"
+        return rf"Start Game \({seats} players\)|{START_DESCRIPTIONS[game.id]}"
+    label = f"Start with {seats} players"
+    return f"{label}|{START_DESCRIPTIONS[game.id]}" if game.id in START_DESCRIPTIONS else label
 
 
 def admitted(host, peer, *, party=False):
-    peer.wait(PENDING, timeout=40)
+    wait_network(peer, PENDING, timeout=40)
     requested = peer.name if party else rf"{peer.name} wants to join|Approve {peer.name}(?: to join this room\.)?"
     host.wait(requested, scroll=6)
     host.press(rf"Approve {peer.name}(?: to join this room\.)?|Approve", scroll=5)
@@ -145,7 +163,7 @@ def join(host, peer, game, code):
     peer.press(r"Join a room|Join with a code|Enter the host's room code to join their table\.", scroll=4)
     permission_and_name(peer, False)
     peer.field("Room code", code)
-    peer.press("Find the room", scroll=3)
+    peer.press(r"Find the room|Connect to the host using the entered room code\.", scroll=3)
     admitted(host, peer)
 
 
@@ -155,7 +173,6 @@ def join_party(host, peer, code):
     peer.field("Room code", code)
     peer.press("Request to join", scroll=4)
     admitted(host, peer, party=True)
-    peer.press("Ready", scroll=3)
 
 
 def assert_covered(devices):
