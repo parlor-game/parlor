@@ -1,5 +1,8 @@
 package com.parlor.games.lastlight.ui.flow.passandplay
 
+import org.koin.compose.getKoin
+import com.parlor.session.profile.publisher
+import com.parlor.session.profile.MatchCompletionObserver
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -187,6 +190,7 @@ private fun LocalSessionFlow(
     val store: SnapshotStore = koinInject()
     val clock: Clock = koinInject()
     val scope = rememberCoroutineScope()
+    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
     val visibility = LocalLastLightProcessVisibility.current
     val visibilityReader = LocalLastLightVisibilityReader.current
     val runtime = remember(match, definition, store, clock, visibilityReader) {
@@ -196,6 +200,7 @@ private fun LocalSessionFlow(
             reducerContext = DefaultReducerContext(clock, RandomSource.seeded(match.config.randomSeed)),
             scope = scope,
             restoredState = match.restoredState,
+            publishCompletion = completionObserver?.publisher(definition, match.config.sessionId),
         )
         LastLightLocalSession(match.config, controller, definition, store, clock, scope, visibilityReader = visibilityReader)
     }

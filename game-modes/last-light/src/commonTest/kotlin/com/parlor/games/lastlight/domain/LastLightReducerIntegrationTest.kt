@@ -98,6 +98,17 @@ class LastLightReducerIntegrationTest {
     }
 
     @Test
+    fun early_exit_result_is_excluded_from_profile_outcomes() {
+        val state = fixture.initial()
+        val seat = state.players.first().id
+        val ended = fixture.accepted(state, LastLightAction.EndGame)
+        assertEquals(GamePhase.FINISHED, ended.phase)
+        assertTrue(ended.public.endedEarly)
+        assertNull(fixture.definition.completedOutcome(ended, seat))
+        assertNull(fixture.definition.completedOutcome(LastLightProjectionPolicy.toPublic(ended).state, seat))
+    }
+
+    @Test
     fun fixedSeedsRunToFiniteWinnersThroughOnlyRecipientViews() {
         for (count in 2..6) for (seed in 0L..3L) {
             var state = fixture.initial(count, seed)
@@ -111,6 +122,8 @@ class LastLightReducerIntegrationTest {
             }
             assertEquals(1, state.public.roster.count { !it.eliminated })
             assertEquals(state.public.roster.single { !it.eliminated }.id, state.public.winnerId)
+            val result = assertNotNull(fixture.definition.completedOutcome(LastLightProjectionPolicy.toPublic(state).state, null))
+            assertEquals(listOf(PlayerId(assertNotNull(state.public.winnerId))), result.winsBySeat.orEmpty().filterValues { it }.keys.toList())
             assertTrue(state.public.outcomeSequence <= 6 * count - 1)
             assertSame(state, fixture.reduce(state, LastLightAction.NextRound))
             assertSame(state, fixture.reduce(state, LastLightAction.EndGame))

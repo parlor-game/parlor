@@ -1,5 +1,9 @@
 package com.parlor.games.dominoes
 
+import com.parlor.core.ids.PlayerId
+import com.parlor.engine.definition.CompletedOutcome
+import com.parlor.engine.definition.standingsFor
+import com.parlor.games.dominoes.domain.DominoPhase
 import com.parlor.core.localization.UiText
 import com.parlor.core.time.DurationRange
 import com.parlor.engine.definition.GameDefinition
@@ -33,5 +37,10 @@ class DominoDefinition : GameDefinition<DominoState, DominoAction, DominoChanged
     override fun createInitialState(config: SessionConfig) = rules.initial(config)
     override fun reducer() = rules
     override fun projectionPolicy() = DominoProjection
+    override fun completedOutcome(state: DominoState, localSeat: PlayerId?): CompletedOutcome? {
+        if (state.phase != DominoPhase.MatchResult) return null
+        return CompletedOutcome(state.public.token, state.public.matchWinners.standingsFor(state.players.map { it.id }))
+    }
+
     override fun snapshotCodec() = DominoSnapshotCodec()
 }

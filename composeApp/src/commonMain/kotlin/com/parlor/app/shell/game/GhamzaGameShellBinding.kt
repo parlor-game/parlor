@@ -46,6 +46,10 @@ internal class GhamzaGameShellBinding(override val definition: GhamzaDefinition)
     override fun disconnected(state: GhamzaState) = state.public.disconnected
     override fun isAborted(state: GhamzaState) = state.phase == GhamzaPhase.Aborted
     override fun isCompleted(state: GhamzaState) = state.phase == GhamzaPhase.MatchResult
+    // An empty set publishes the frozen roster without awarding a Party point.
+    override fun partyMatchWinners(state: GhamzaState): Set<PlayerId>? =
+        emptySet<PlayerId>().takeIf { isCompleted(state) }
+
     override fun isRematch(action: GhamzaAction) = action is GhamzaAction.Rematch
     override fun disconnectedAction(id: PlayerId) = GhamzaAction.Disconnected(id)
     override fun reconnectedAction(id: PlayerId) = GhamzaAction.Reconnected(id)

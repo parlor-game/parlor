@@ -216,7 +216,10 @@ interface RetainedMultiplayerRuntime {
     /** Read only the authoritative reducer. Peer runtimes never prove completion. */
     val isMatchCompleted: Boolean get() = false
 
-    /** Only public winners of a terminal host result, or null if the game does not score in Party Night. */
+    /**
+     * Public winners of a completed result. An empty set confirms participation
+     * without a winner, while null means the runtime has no standings receipt.
+     */
     val partyMatchWinners: Set<PlayerId>? get() = null
 
     suspend fun terminate(reason: SessionEndReason)

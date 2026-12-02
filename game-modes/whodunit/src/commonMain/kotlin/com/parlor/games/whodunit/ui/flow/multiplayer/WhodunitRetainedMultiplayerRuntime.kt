@@ -1,5 +1,7 @@
 package com.parlor.games.whodunit.ui.flow.multiplayer
 
+import com.parlor.networking.security.SecureIds
+import com.parlor.session.profile.matchCompletionPublisher
 import com.parlor.content.validation.ValidatedCase
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.ModeId
@@ -59,10 +61,11 @@ internal class WhodunitHostRuntime(
     override val runtimeKind: String = WHODUNIT_HOST_RUNTIME_KIND
 
     val playMode = PlayMode.MultiDevice(selfPlayerId = room.selfPlayerId, isHost = true)
+    private val matchId = room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
     private val rawSession = PassAndPlaySessionController(
         definition = definition,
         config = SessionConfig(
-            sessionId = room.matchProtocol?.sessionId ?: SessionId("mp-host-${seed.toString(16)}"),
+            sessionId = matchId,
             caseId = CaseId(case.envelope.caseId),
             modeId = modeId,
             players = players,
@@ -74,6 +77,7 @@ internal class WhodunitHostRuntime(
             case = case,
         ),
         scope = scope,
+        publishCompletion = scope.matchCompletionPublisher(definition, matchId, room.selfPlayerId, room.matchProtocol != null),
     )
     private val partySession: SessionController<WhodunitState, WhodunitAction, WhodunitEvent> =
         PartyAwareSession(rawSession, playMode, WhodunitReadinessGate)
@@ -84,6 +88,7 @@ internal class WhodunitHostRuntime(
         scope = scope,
         reconcileRoomTopology = true,
         requireStartHandshake = true,
+        sessionIdGenerator = { matchId.raw },
     )
     val session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent> =
         PublishingWhodunitSessionController(partySession, bridge)
@@ -174,6 +179,7 @@ internal class WhodunitPeerRuntime(
         scope = scope,
         protocol = protocol,
         acceptedStartOffer = acceptedStartOffer,
+        publishCompletion = scope.matchCompletionPublisher(definition, protocol.sessionId, selfPlayerId, protocol.partyId != null),
     )
     val playMode = PlayMode.MultiDevice(selfPlayerId = selfPlayerId, isHost = false)
     val session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent> =

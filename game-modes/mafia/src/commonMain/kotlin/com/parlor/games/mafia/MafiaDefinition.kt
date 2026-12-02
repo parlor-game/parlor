@@ -1,5 +1,9 @@
 package com.parlor.games.mafia
 
+import com.parlor.core.ids.PlayerId
+import com.parlor.engine.definition.CompletedOutcome
+import com.parlor.engine.definition.standingsFor
+import com.parlor.games.mafia.domain.state.partyMatchWinners
 import com.parlor.core.localization.UiText
 import com.parlor.core.time.DurationRange
 import com.parlor.engine.definition.GameDefinition
@@ -68,5 +72,10 @@ class MafiaDefinition(
 
     override fun reducer(): GameReducer<MafiaState, MafiaAction, MafiaEvent> = MafiaReducer
     override fun projectionPolicy(): ProjectionPolicy<MafiaState> = MafiaProjectionPolicy
+    override fun completedOutcome(state: MafiaState, localSeat: PlayerId?): CompletedOutcome? {
+        val winners = state.partyMatchWinners() ?: return null
+        return CompletedOutcome(winsBySeat = winners.standingsFor(state.players.map { it.id }))
+    }
+
     override fun snapshotCodec(): SnapshotCodec<MafiaState> = MafiaSnapshotCodec(json)
 }

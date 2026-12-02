@@ -43,6 +43,7 @@ import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.protocol.MAX_PARTY_PLAYLIST_MATCHES
+import com.parlor.networking.protocol.PublicPartyMatchScore
 import com.parlor.networking.protocol.PublicPartyPlaylist
 import com.parlor.networking.protocol.PublicPartyScoredSeat
 import com.parlor.session.lobby.PartyGame
@@ -158,13 +159,14 @@ internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<
             }
         }
     }
-    if (playlist.scores.isNotEmpty()) PartyStandings(playlist)
+    val scored = remember(playlist.scores) { playlist.scores.filter(PublicPartyMatchScore::hasWinner) }
+    if (scored.isNotEmpty()) PartyStandings(scored, playlist.completedMatchIds.size)
 }
 
 @Composable
-private fun PartyStandings(playlist: PublicPartyPlaylist) {
-    val standings = remember(playlist.scores) {
-        playlist.scores.flatMap { it.seats }.groupBy(PublicPartyScoredSeat::playerId)
+private fun PartyStandings(scores: List<PublicPartyMatchScore>, completedCount: Int) {
+    val standings = remember(scores) {
+        scores.flatMap { it.seats }.groupBy(PublicPartyScoredSeat::playerId)
             .values.map { finishes ->
                 PartyStanding(finishes.last().displayName, finishes.count(PublicPartyScoredSeat::won), finishes.size)
             }.sortedWith(compareByDescending<PartyStanding> { it.points }.thenBy { it.name })
@@ -174,7 +176,7 @@ private fun PartyStandings(playlist: PublicPartyPlaylist) {
         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
             PartyDetail(stringResource(Res.string.party_standings_policy))
             PartyDetail(stringResource(
-                Res.string.party_standings_scored_count, playlist.scores.size, playlist.completedMatchIds.size,
+                Res.string.party_standings_scored_count, scores.size, completedCount,
             ))
             standings.forEach { standing ->
                 PartyDetail(stringResource(

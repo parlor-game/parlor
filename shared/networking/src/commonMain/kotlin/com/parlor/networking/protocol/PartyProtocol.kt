@@ -56,8 +56,11 @@ data class PublicPartyScoredSeat(val playerId: PlayerId, val displayName: String
     }
 }
 
+/** An all-false receipt confirms participation in a completed match with no winner. */
 @Serializable
 data class PublicPartyMatchScore(val matchId: SessionId, val seats: List<PublicPartyScoredSeat>) {
+    val hasWinner: Boolean get() = seats.any(PublicPartyScoredSeat::won)
+
     init {
         require(seats.size in 2..MAX_PARTY_SEATS && seats.map(PublicPartyScoredSeat::playerId).distinct().size == seats.size)
     }

@@ -1,5 +1,8 @@
 package com.parlor.games.whodunit.ui.flow
 
+import org.koin.compose.getKoin
+import com.parlor.session.profile.publisher
+import com.parlor.session.profile.MatchCompletionObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -770,6 +773,7 @@ private fun SessionDrivenFlow(
     val snapshotStore: SnapshotStore = koinInject()
     val seedSource: SessionSeedSource = koinInject()
     val scope = rememberCoroutineScope()
+    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
 
     // Seed source: restored snapshot wins so the resumed random stream picks
     // up where it left off. Fresh sessions get a system-random seed.
@@ -799,6 +803,7 @@ private fun SessionDrivenFlow(
             reducerContext = ctx,
             scope = scope,
             restoredState = restoredState,
+            publishCompletion = completionObserver?.publisher(definition, sessionConfig.sessionId),
         )
         // Local modes need auto-ack at the session boundary so per-phase UI
         // buttons stay dumb. In MultiDevice the wrapper is a transparent

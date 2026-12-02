@@ -1,5 +1,7 @@
 package com.parlor.games.lastlight.ui.flow.multidevice
 
+import com.parlor.networking.security.SecureIds
+import com.parlor.session.profile.matchCompletionPublisher
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
@@ -49,10 +51,11 @@ internal class LastLightHostRuntime(
 ) : RetainedMultiplayerRuntime {
     override val runtimeKind = LAST_LIGHT_HOST_RUNTIME_KIND
 
+    private val matchId = room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
     private val rawSession = PassAndPlaySessionController(
         definition = definition,
         config = SessionConfig(
-            sessionId = room.matchProtocol?.sessionId ?: SessionId("last-light-host-${seed.toString(16)}"),
+            sessionId = matchId,
             caseId = LastLightIds.CaseId,
             modeId = LastLightIds.StandardModeId,
             players = players,
@@ -60,6 +63,7 @@ internal class LastLightHostRuntime(
         ),
         reducerContext = DefaultReducerContext(clock, RandomSource.seeded(seed)),
         scope = scope,
+        publishCompletion = scope.matchCompletionPublisher(definition, matchId, room.selfPlayerId, room.matchProtocol != null),
     )
     val bridge = LastLightHostRoomBridge(
         controller = rawSession,
@@ -67,6 +71,7 @@ internal class LastLightHostRuntime(
         players = players,
         scope = scope,
         reconcileRoomTopology = true,
+        sessionIdGenerator = { matchId.raw },
     )
     val session: SessionController<LastLightState, LastLightAction, LastLightEvent> =
         PublishingLastLightSessionController(rawSession, bridge)
@@ -96,10 +101,10 @@ internal class LastLightHostRuntime(
     }
 
     override val isMatchCompleted: Boolean
-        get() = rawSession.canonicalState.value.phase == GamePhase.FINISHED
+        get() = rawSession.canonicalState.value.let { it.phase == GamePhase.FINISHED && !it.public.endedEarly }
 
     override val partyMatchWinners: Set<PlayerId>?
-        get() = rawSession.canonicalState.value.takeIf { it.phase == GamePhase.FINISHED }
+        get() = rawSession.canonicalState.value.takeIf { it.phase == GamePhase.FINISHED && !it.public.endedEarly }
             ?.public?.winnerId?.let { setOf(PlayerId(it)) }
 
     override suspend fun terminate(reason: SessionEndReason) = bridge.terminate(reason)
@@ -138,6 +143,7 @@ internal class LastLightPeerRuntime(
         scope = scope,
         protocol = protocol,
         acceptedStartOffer = acceptedStartOffer,
+        publishCompletion = scope.matchCompletionPublisher(definition, protocol.sessionId, selfPlayerId, protocol.partyId != null),
     )
     val session: SessionController<LastLightState, LastLightAction, LastLightEvent> = bridge.controller
     val actions = LastLightActionSubmission(scope, session::submit, bridge.commandProgress)

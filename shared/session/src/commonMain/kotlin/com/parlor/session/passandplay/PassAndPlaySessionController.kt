@@ -18,6 +18,7 @@ import com.parlor.session.SubmissionReceipt
 import com.parlor.session.ViewerContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,6 +47,7 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     private val reducerContext: ReducerContext,
     private val scope: CoroutineScope,
     restoredState: S? = null,
+    private val publishCompletion: (suspend (S) -> Unit)? = null,
 ) : SessionController<S, A, E> {
 
     private val mutex = Mutex()
@@ -73,6 +75,9 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     private val privateFlows: MutableMap<PlayerId, StateFlow<PrivateProjection<S>>> = mutableMapOf()
 
     init {
+        if (restoredState != null && publishCompletion != null) {
+            scope.launch { publishCompletion.invoke(restoredState) }
+        }
         // Pre-seed the private-flow cache for every known player so
         // privateStateFor is a read-only lookup on the hot path. The player set
         // is fixed for a session, so this removes the unsynchronized getOrPut
@@ -114,7 +119,10 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
             val current = state.value
             val reduction = reducer.reduce(current, action, reducerContext)
             val changed = reduction.newState != current
-            if (changed) state.value = reduction.newState
+            if (changed) {
+                publishCompletion?.invoke(reduction.newState)
+                state.value = reduction.newState
+            }
             val turn = if (reduction.events.isEmpty()) {
                 null
             } else {

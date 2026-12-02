@@ -1,5 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
+import com.parlor.session.profile.matchCompletionPublisher
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
@@ -45,6 +46,8 @@ internal class PeerGameBridge<S : GameState, A : GameAction, E : GameEvent>(
     private val hostLostTimeoutMs: Long = HOST_REJOIN_GRACE_MS,
     private val acceptedStartOffer: HostMessage.SessionStarting? = null,
 ) {
+    private val publishCompletion =
+        scope.matchCompletionPublisher(spec.definition, protocol.sessionId, selfPlayerId, protocol.partyId != null)
     private val closeMutex = Mutex()
     private var closed = false
     private val _hostDisconnected = MutableSharedFlow<Unit>(replay = 1)
@@ -141,6 +144,7 @@ internal class PeerGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         if (publicState.players != expectedPlayers) return false
         if (spec.definition.projectionPolicy().toPublic(publicState).state != publicState) return false
         recordSnapshotRecovery(publicState, revision)
+        publishCompletion?.invoke(publicState)
         controller.installPlayerSnapshot(
             publicProjection = PublicProjection(publicState),
             playerProjection = PrivateProjection(playerState, selfPlayerId),

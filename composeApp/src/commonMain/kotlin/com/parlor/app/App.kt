@@ -33,7 +33,7 @@ import com.parlor.app.shell.home.HomeRecoveryAvailability
 import com.parlor.app.shell.home.LocalResumeFailureScreen
 import com.parlor.app.shell.home.rememberHomeCatalogScrollState
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
-import com.parlor.app.shell.profile.ProfileScreen
+import com.parlor.app.shell.profile.ProfileRoute
 import com.parlor.app.shell.settings.SettingsScreen
 import com.parlor.core.ids.SessionId
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -395,11 +395,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 )
                             },
                             profileContent = {
-                                ProfileScreen(
-                                    settings = settings,
-                                    scope = appScope,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
                             },
                             partyContent = {
                                 PartyScreen(

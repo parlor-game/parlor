@@ -48,6 +48,7 @@ class MafiaPeerRoomBridge(
     },
     private val hostLostTimeoutMs: Long = HOST_REJOIN_GRACE_MS,
     private val acceptedStartOffer: HostMessage.SessionStarting? = null,
+    private val publishCompletion: (suspend (MafiaState) -> Unit)? = null,
 ) {
     private val closeMutex = Mutex()
     private var closed = false
@@ -150,6 +151,7 @@ class MafiaPeerRoomBridge(
         // and relying on UI code not to read them.
         if (MafiaProjectionPolicy.toPublic(publicState).state != publicState) return false
         if (!MafiaPeerSnapshotValidator.isValid(publicState, ownPrivate, selfPlayerId)) return false
+        publishCompletion?.invoke(playerState)
         controller.installPlayerSnapshot(
             publicProjection = PublicProjection(publicState),
             playerProjection = PrivateProjection(playerState, selfPlayerId),

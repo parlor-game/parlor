@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +49,13 @@ import com.parlor.app.resources.profile_save
 import com.parlor.app.resources.profile_saved
 import com.parlor.app.resources.profile_subtitle
 import com.parlor.app.resources.settings_save_failed
+import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.settings.SettingsMutationDispatcher
+import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
+import com.parlor.storage.profile.InMemoryProfileStatsStore
+import com.parlor.storage.profile.ProfileStatsStore
+import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -65,6 +71,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.getKoin
 
 /** A device preference for the editable seat label, independent of authenticated room identity. */
 internal val LocalPreferredDisplayName = staticCompositionLocalOf<String?> { null }
@@ -81,7 +88,24 @@ internal fun OpenProfileButton(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun ProfileScreen(settings: SettingsStore, scope: CoroutineScope, modifier: Modifier = Modifier) {
+internal fun ProfileRoute(settings: SettingsStore, scope: CoroutineScope, games: GameShellRegistry, modifier: Modifier) {
+    val titles = buildMap {
+        for (binding in games.all) put(binding.definition.id, binding.catalogPresentation().title)
+    }
+    ProfileScreen(settings, scope, modifier, getKoin().getOrNull<ProfileStatsStore>(), titles)
+}
+
+@Composable
+internal fun ProfileScreen(
+    settings: SettingsStore,
+    scope: CoroutineScope,
+    modifier: Modifier = Modifier,
+    profileStats: ProfileStatsStore? = null,
+    gameTitles: Map<GameId, String> = emptyMap(),
+) {
+    val stats = remember(profileStats) { profileStats ?: InMemoryProfileStatsStore() }
+    val ledger by stats.ledger.collectAsState()
+    LaunchedEffect(stats) { stats.load() }
     val saved by settings.preferredDisplayName.collectAsState()
     var editing by remember { mutableStateOf(saved == null) }
     val guest = stringResource(Res.string.home_guest)
@@ -104,15 +128,14 @@ internal fun ProfileScreen(settings: SettingsStore, scope: CoroutineScope, modif
                 ProfileGreeting(saved ?: guest, Modifier.semantics { heading() })
                 LibraryText(caption, ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary)
             }
-            SeatIdentityCard(saved ?: guest, caption, emblemSize = 54.dp) {
-                if (!editing) {
-                    TextButton(onClick = { editing = true }) {
-                        LibraryText(
-                            stringResource(Res.string.profile_edit),
-                            ParlorTheme.typography.labelMedium,
-                            ParlorTheme.colors.accentEmber,
-                        )
-                    }
+            SeatIdentityCard(saved ?: guest, caption, emblemSize = 54.dp)
+            if (!editing) {
+                TextButton(onClick = { editing = true }) {
+                    LibraryText(
+                        stringResource(Res.string.profile_edit),
+                        ParlorTheme.typography.labelMedium,
+                        ParlorTheme.colors.accentEmber,
+                    )
                 }
             }
             if (editing) {
@@ -147,6 +170,10 @@ internal fun ProfileScreen(settings: SettingsStore, scope: CoroutineScope, modif
                         }
                     },
                 )
+            }
+            ProfileHistoryContent(ledger, gameTitles)
+            if (ledger.statistics.matchesPlayed > 0 || ledger.status != ProfileHistoryStatus.Ready) {
+                ResetProfileHistory(stats, scope)
             }
         }
     }

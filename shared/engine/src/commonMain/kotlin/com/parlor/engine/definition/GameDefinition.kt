@@ -1,6 +1,7 @@
 package com.parlor.engine.definition
 
 import com.parlor.core.ids.GameId
+import com.parlor.core.ids.PlayerId
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.projection.ProjectionPolicy
@@ -34,6 +35,12 @@ interface GameDefinition<S : GameState, A : GameAction, E : GameEvent> {
 
     /** Strips host-only and other-player private content per viewer. */
     fun projectionPolicy(): ProjectionPolicy<S>
+
+    /**
+     * Extracts only standings disclosed at genuine completion. A peer supplies its
+     * validated seated projection and may only know a subset of the standings.
+     */
+    fun completedOutcome(state: S, localSeat: PlayerId?): CompletedOutcome? = null
 
     /** Serialization for snapshots; used by storage to persist and resume. */
     fun snapshotCodec(): SnapshotCodec<S>

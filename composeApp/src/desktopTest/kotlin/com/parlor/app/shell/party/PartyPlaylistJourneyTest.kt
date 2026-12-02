@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.shell.game.DefaultGameShellRegistry
 import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.LastLightGameShellBinding
+import com.parlor.app.shell.profile.ProfileCompletionRecorder
+import com.parlor.app.storage.DesktopSnapshotFileSystem
 import com.parlor.core.ids.PartyId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
@@ -53,16 +55,22 @@ import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.session.multidevice.RetainedMultiplayerRuntime
+import com.parlor.storage.profile.InMemoryProfileStatsStore
+import com.parlor.storage.profile.MatchStanding
+import com.parlor.storage.profile.PersistentProfileStatsStore
 import com.parlor.storage.settings.InMemorySettingsStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -118,6 +126,63 @@ class PartyPlaylistJourneyTest {
         verifyBothLobbies(hostOwner, rejoiningOwner, wire)
     }
 
+    @Test
+    fun authoritative_playlist_receipts_restore_guest_profile_once_after_restart() = runTest {
+        val directory = Files.createTempDirectory("parlor-party-profile")
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val hostProfile = InMemoryProfileStatsStore()
+        val wire = PlaylistWire(games.map(PartyGame::protocol))
+        fun guestProfile() = PersistentProfileStatsStore(
+            DesktopSnapshotFileSystem(directory.resolve("profile"), ioDispatcher = dispatcher), dispatcher,
+        )
+        fun owner(recorder: ProfileCompletionRecorder) =
+            ProcessPartySessionOwner(wire, CoroutineScope(backgroundScope.coroutineContext + recorder))
+        val hostOwner = owner(ProfileCompletionRecorder(hostProfile))
+        val host = assertIs<ProcessPartySession.Host>(
+            assertIs<Result.Success<ProcessPartySession>>(hostOwner.host("Host", games.toSet(), games.first())).data,
+        )
+        try {
+            runCurrent()
+            assertEquals(Result.Success(Unit), host.configurePlaylist(games))
+            for ((index, game) in games.withIndex()) {
+                assertEquals(Result.Success(Unit), host.selectGame(game))
+                runCurrent()
+                wire.markGuestReady()
+                runCurrent()
+                val match = assertIs<Result.Success<ProcessMultiplayerSession>>(host.start()).data
+                val id = checkNotNull(match.room.matchProtocol).sessionId
+                assertEquals(Result.Success(Unit), host.confirmStarted(id))
+                assertEquals(index, hostProfile.ledger.value.statistics.matchesPlayed)
+                assertEquals(0, hostProfile.ledger.value.statistics.partyNights)
+                match.installTerminal(winners = if (index == 0) setOf(PlayerId("host")) else emptySet())
+                assertEquals(Result.Success(Unit), host.returnToLobby(id))
+                assertEquals(Result.Success(Unit), host.returnToLobby(id))
+            }
+            assertEquals(2, hostProfile.ledger.value.statistics.matchesPlayed)
+            assertEquals(1, hostProfile.ledger.value.statistics.wins)
+            assertEquals(1, hostProfile.ledger.value.statistics.partyNights)
+
+            repeat(2) {
+                val guestStore = guestProfile()
+                val guest = owner(ProfileCompletionRecorder(guestStore))
+                val resumed = assertIs<Result.Success<ProcessPartySession>>(guest.resume(wire.savedMembership, games.toSet()))
+                val receipt = checkNotNull(wire.latest)
+                wire.deliver(receipt)
+                wire.deliver(receipt)
+                runCurrent()
+                assertEquals(2, guestStore.ledger.value.statistics.matchesPlayed)
+                assertEquals(MatchStanding.NoWinner, guestStore.ledger.value.recentMatches.first().localStanding)
+                assertEquals(0, guestStore.ledger.value.statistics.wins)
+                assertEquals(1, guestStore.ledger.value.statistics.partyNights)
+                assertEquals(1, guestStore.ledger.value.leaderboard.single().wins)
+                assertEquals(Result.Success(Unit), guest.leave(resumed.data))
+            }
+        } finally {
+            hostOwner.leave(host)
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     private fun createThroughHostLobby(owner: ProcessPartySessionOwner, host: ProcessPartySession.Host, wire: PlaylistWire) =
         runComposeUiTest {
             setContent { RenderLobby(owner, wire, hostSettings) }
@@ -155,12 +220,12 @@ class PartyPlaylistJourneyTest {
             waitUntil { host.playlist?.games == games }
         }
 
-    private suspend fun ProcessMultiplayerSession.installTerminal() {
+    private suspend fun ProcessMultiplayerSession.installTerminal(winners: Set<PlayerId> = setOf(PlayerId("host"))) {
         getOrCreateRuntime("terminal-test") {
             object : RetainedMultiplayerRuntime {
                 override val runtimeKind = "terminal-test"
                 override val isMatchCompleted = true
-                override val partyMatchWinners = setOf(PlayerId("host"))
+                override val partyMatchWinners = winners
                 override suspend fun terminate(reason: SessionEndReason) = Unit
                 override suspend fun close() = Unit
             }

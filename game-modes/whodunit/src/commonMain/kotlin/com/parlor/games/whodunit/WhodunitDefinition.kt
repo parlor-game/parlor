@@ -1,5 +1,12 @@
 package com.parlor.games.whodunit
 
+import com.parlor.core.ids.PlayerId
+import com.parlor.engine.definition.CompletedOutcome
+import com.parlor.engine.definition.standingsFor
+import com.parlor.games.whodunit.domain.state.partyMatchWinners
+import com.parlor.games.whodunit.domain.state.completedPartyMatch
+import com.parlor.games.whodunit.domain.state.PlayerRole
+import com.parlor.games.whodunit.domain.event.Verdict
 import com.parlor.core.ids.CaseId
 import com.parlor.core.localization.UiText
 import com.parlor.core.time.DurationRange
@@ -68,6 +75,15 @@ class WhodunitDefinition(
     override fun reducer(): GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> = WhodunitReducer
 
     override fun projectionPolicy(): ProjectionPolicy<WhodunitState> = WhodunitProjectionPolicy
+
+    override fun completedOutcome(state: WhodunitState, localSeat: PlayerId?): CompletedOutcome? {
+        if (!state.completedPartyMatch) return null
+        val standings = state.partyMatchWinners()?.standingsFor(state.players.map { it.id })
+            ?: state.privatePerPlayer[localSeat]?.let { own ->
+                mapOf(requireNotNull(localSeat) to ((own.role == PlayerRole.Killer) == (state.public.verdict is Verdict.KillerWins)))
+            }.orEmpty()
+        return CompletedOutcome(state.public.roleAssignmentGeneration, standings)
+    }
 
     override fun snapshotCodec(): SnapshotCodec<WhodunitState> = WhodunitSnapshotCodec(json)
 }

@@ -13,6 +13,8 @@ import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.security.SecureIds
+import com.parlor.session.profile.MatchCompletionObserver
+import com.parlor.session.profile.recordPlaylist
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -121,6 +123,12 @@ internal class PartyPeerRoomBinding(
         val public = snapshot.lobby
         val roster = public.members.filter { it.inActiveMatch }.map { it.playerId }.toSet()
         val proposedMatch = public.activeMatchId
+        val progress = public.playlist
+        if (progress != null && progress != installed.value?.lobby?.playlist && progress.games.all(supportedGames::contains)) {
+            withContext(NonCancellable) {
+                scope.coroutineContext[MatchCompletionObserver]?.recordPlaylist(progress, self)
+            }
+        }
         if (active.value?.matchProtocol?.sessionId != proposedMatch || self !in roster) {
             clearActiveMatch()
         }
