@@ -174,3 +174,33 @@ export GRADLE_USER_HOME="$lab_root/gradle"
 ```
 
 Before any Production change, validate the Android package, all three Apple Release binaries, unchanged suites, optimized framework size, Swift Release cold launch, and device runtime, including representative session and transport workloads. Keep the 20–30m target measured end to end, including the job queues and join receipts.
+
+## Apple Debug cache and Swift shard lab
+
+Dispatch **Apple Debug cache and Swift shard lab** from a `perf/*` branch. GitHub requires the dispatch workflow to exist on the default branch before it can be dispatched. The lab uses one Apple Silicon runner with Xcode 26.3 (17C529). It records the triggering source, runner image, Kotlin and Gradle inputs, logs, timings and simulator cleanup receipts in the benchmark artifact.
+
+### Debug cache replay
+
+Select `debug-cache-bench`. The lab provisions the verified Kotlin/Native toolchain and Gradle dependencies once. It then measures `productionIosSimulatorRuntimeTests` and `:composeApp:linkDebugFrameworkIosSimulatorArm64` in independent cold/warm pairs. Each leg starts from the same clean project path, the same dependency seed, and the same provisioned Native distribution and platform libraries. The cold leg has an empty third-party Debug cache. The warm leg copies and verifies the cold leg's two cache directories. Gradle task output and configuration caching are off in both legs. The artifact includes Gradle's task profiles, elapsed times, cache verification and copy time, and the number and SHA-256 of the cached files. This comparison measures generated-cache replay after toolchain provisioning. Hosted cold provisioning, cross-run transfer, and compressed archive restore need separate measurement.
+
+KGP 2.4.10 passes `-Xauto-cache-from=<Gradle user home>` for eligible Debug links. This sets which KLIB inputs the compiler may cache. Gradle keeps the downloaded Native archive and published KLIBs under `~/.gradle/caches/modules-2/files-2.1/` and extracts the Native distribution artifact under `~/.gradle/caches/8.13/transforms/<transform-id>/transformed/`. The generated dependency cache lives with the installed compiler by default. [KGP 2.4.10 link options](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/2.4.10/kotlin-gradle-plugin-2.4.10-sources.jar) · [Kotlin 2.4.10 cache layout](https://github.com/JetBrains/kotlin/blob/v2.4.10/kotlin-native/backend.native/compiler/ir/backend.native/src/org/jetbrains/kotlin/backend/konan/NativeSecondStageCompilationConfig.kt#L518-L585)
+
+| Contents | Default path for Kotlin 2.4.10 on Apple Silicon |
+| --- | --- |
+| System Debug cache | `~/.konan/kotlin-native-prebuilt-macos-aarch64-2.4.10/klib/cache/ios_simulator_arm64-gSTATIC-system/` |
+| Auto-built third-party Debug cache | `~/.konan/kotlin-native-prebuilt-macos-aarch64-2.4.10/klib/cache/ios_simulator_arm64-gSTATIC-user-pl/<library>/<KLIB-and-dependency-hash>/` |
+
+The benchmark sets `KONAN_DATA_DIR` to a disposable directory. The cache key covers the runner OS and architecture, Kotlin version, Xcode build, target, and SHA-256 of the tracked Gradle scripts, catalog, dependency verification metadata, wrapper properties, root Gradle properties and convention plugin sources. The lab seals and verifies the exact file tree before replay, then checks that the warm link left the restored entries intact. GitHub Actions restores only the reviewed Gradle downloads. Generated KLIB cache bytes stay in scratch space for this run. Any future persistent writer must run on a trusted push to `main`. PR restores would need an exact key and a manifest authenticated independently of the cache payload.
+
+In baseline run 46321651485, **Run all KMP iOS simulator runtime tests** began at 23:09:30 UTC. It ran `scripts/verification/ios-readiness` (458 tests, 99.083s) and the protection-application controls (36 tests, 0.200s) in a temporary directory before invoking Gradle at about 23:11:12. The other roughly 62 seconds from job start went to runner setup, checkout, JDK setup, Gradle dependency restore (about 15 seconds), resource ownership, and Xcode/SDK checks. These controls remain in the production lane. [Production baseline](https://github.com/parlor-game/parlor/actions/runs/46321651485/attempts/1)
+
+### Swift host shards
+
+Select `swift-shard-bench`. The lab builds once with `build-for-testing`, explicitly boots two fresh journaled simulators of the same device type and runtime, and enumerates the built tests using the generated `.xctestrun`. It retains the 49 baseline identifiers and assigns new enumerated XCTest methods an initial one-second weight. Each shard runs on its own device and writes its own result bundle, with Xcode parallel testing disabled and no retry options. Enumeration uses the first device, so its setup may differ from the second device's. The report gives separate build, boot, enumeration and concurrent test timings. It checks the test tree and summary from each result bundle against its assigned IDs and owned device UUID, then verifies the combined count for every enumerated ID. The in-process finalizer attempts cleanup of both profiles on success, failure or cancellation. The workflow finalizer rechecks the ownership journals and publishes the cleanup receipts.
+
+| Shard | XCTest methods | UI journeys | Historical test time |
+| --- | ---: | ---: | ---: |
+| 1 | 27 | 5 | 473.671s |
+| 2 | 22 | 6 | 473.670s |
+
+The estimates come from the individual XCTest durations in the serial baseline. Simulator boot, enumeration, installation and concurrent runner contention are outside those estimates. [Swift baseline log](https://github.com/parlor-game/parlor/actions/runs/46321651485/job/141530906904)

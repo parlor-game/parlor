@@ -21,12 +21,14 @@ EXPECTED = {
     "production-promotion.yml",
     "ios-input-investigation.yml",
     "native-link-lab.yml",
+    "apple-debug-and-swift-lab.yml",
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
 }
 # Exact reviewed evidence-only workflow. Adding it never widens the generic
 # security contract: changed privileges, runners, triggers or uploads fail closed.
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
+APPLE_DEBUG_AND_SWIFT_LAB_SHA256 = "99a1fc654fd7266704280517ca2523f0de94b96296522dc36af8a9166d300e3e"
 NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
 INSTALLED_APP_SUITE_SHA256 = "8999683c181627edc2caa2505dceb492d648941808db58d40a531ca39fa75236"
@@ -2113,6 +2115,8 @@ def main() -> int:
     verify_validation(files["production-verification.yml"])
     verify_input_investigation(files["ios-input-investigation.yml"])
     verify_installed_app_suite(files["installed-app-suite.yml"])
+    if hashlib.sha256(files["apple-debug-and-swift-lab.yml"].encode("utf-8")).hexdigest() != APPLE_DEBUG_AND_SWIFT_LAB_SHA256:
+        fail("Apple Debug and Swift shard lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
         fail("Native link lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:

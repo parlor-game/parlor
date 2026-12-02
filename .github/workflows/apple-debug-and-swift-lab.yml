@@ -1,0 +1,62 @@
+name: Apple Debug cache and Swift shard lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Measure Debug KLIB cache replay or build and run the Swift host suite in two shards
+        required: true
+        type: choice
+        options: [debug-cache-bench, swift-shard-bench]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    # Keep only the cleanup and upload steps eligible after normal cancellation.
+    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/perf/')
+    name: Apple ${{ inputs.mode }}
+    runs-on: macos-15
+    timeout-minutes: 115
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      PARLOR_LAB_MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          check-latest: false
+      - name: Restore reviewed Gradle downloads
+        id: dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+      - name: Run the selected Apple benchmark
+        if: success() && !cancelled()
+        timeout-minutes: 105
+        shell: bash
+        env:
+          PARLOR_LAB_DEPENDENCY_HIT: ${{ steps.dependencies.outputs.cache-hit }}
+        run: |
+          exec python3 -B -m scripts.ci.apple_debug_swift_lab "$PARLOR_LAB_MODE" run --report "$RUNNER_TEMP/apple-debug-swift-lab"
+      - name: Verify simulator cleanup from the ownership journals
+        if: always()
+        shell: bash
+        run: |
+          python3 -B -m scripts.ci.apple_debug_swift_lab "$PARLOR_LAB_MODE" cleanup --report "$RUNNER_TEMP/apple-debug-swift-lab"
+      - name: Preserve Apple benchmark and cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apple-debug-swift-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/apple-debug-swift-lab/
+          if-no-files-found: warn
+          retention-days: 14
