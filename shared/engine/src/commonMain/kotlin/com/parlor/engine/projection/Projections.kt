@@ -19,9 +19,13 @@ data class PublicProjection<S : GameState>(override val state: S) : Projection<S
 data class PrivateProjection<S : GameState>(
     override val state: S,
     val playerId: PlayerId,
-) : Projection<S>
+) : Projection<S> {
+    override fun toString(): String = "PrivateProjection(redacted)"
+}
 
-data class HostProjection<S : GameState>(override val state: S) : Projection<S>
+data class HostProjection<S : GameState>(override val state: S) : Projection<S> {
+    override fun toString(): String = "HostProjection(redacted)"
+}
 
 /**
  * Strips host-only and other-player private content per viewer. Each

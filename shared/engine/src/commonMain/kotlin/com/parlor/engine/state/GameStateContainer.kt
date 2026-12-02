@@ -21,4 +21,6 @@ data class GameStateContainer<P, Pr, H>(
     val hostOnly: H,
     override val phase: GamePhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "GameStateContainer(redacted)"
+}

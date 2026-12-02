@@ -29,6 +29,8 @@ data class GameSnapshot(
      */
     val metadata: Map<String, String> = emptyMap(),
 ) {
+    override fun toString(): String = "GameSnapshot(redacted)"
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is GameSnapshot) return false

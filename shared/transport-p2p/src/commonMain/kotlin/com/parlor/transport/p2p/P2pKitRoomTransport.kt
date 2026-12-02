@@ -467,7 +467,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 P2pDiagnosticResult.FAILURE,
                 failure.toDiagnosticReason(),
             )
-            Result.Failure(NetError.TransportFailure(failure.message ?: "host failed"))
+            Result.Failure(NetError.TransportFailure("host failed"))
         }
     }
 
@@ -521,7 +521,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 P2pDiagnosticResult.FAILURE,
                 t.toDiagnosticReason(),
             )
-            return Result.Failure(NetError.TransportFailure(t.message ?: "kit initialization failed"))
+            return Result.Failure(NetError.TransportFailure("kit initialization failed"))
         }
         val discoveryStartedAtEpochMillis = nowMillis()
         try {
@@ -543,7 +543,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 P2pDiagnosticResult.FAILURE,
                 t.toDiagnosticReason(),
             )
-            return Result.Failure(NetError.TransportFailure(t.message ?: "join failed"))
+            return Result.Failure(NetError.TransportFailure("join failed"))
         }
         var openingRoom: PeerP2pRoom? = null
         var keepKitRunning = false
@@ -782,7 +782,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 P2pDiagnosticResult.FAILURE,
                 t.toDiagnosticReason(),
             )
-            Result.Failure(NetError.TransportFailure(t.message ?: "join failed"))
+            Result.Failure(NetError.TransportFailure("join failed"))
         } finally {
             if (!keepKitRunning) kit.closeUnreturnedPeerRoom(openingRoom, diagnostics)
         }
@@ -978,7 +978,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 failure.toDiagnosticReason(),
             )
             return Result.Failure(
-                NetError.TransportFailure(failure.message ?: "resume initialization failed"),
+                NetError.TransportFailure("resume initialization failed"),
             )
         }
         try {
@@ -999,7 +999,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 failure.toDiagnosticReason(),
             )
             return Result.Failure(
-                NetError.TransportFailure(failure.message ?: "resume initialization failed"),
+                NetError.TransportFailure("resume initialization failed"),
             )
         }
         var openingRoom: PeerP2pRoom? = null
@@ -1073,7 +1073,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 P2pDiagnosticResult.FAILURE,
                 failure.toDiagnosticReason(),
             )
-            Result.Failure(NetError.TransportFailure(failure.message ?: "resume failed"))
+            Result.Failure(NetError.TransportFailure("resume failed"))
         } finally {
             if (!keepKitRunning) kit.closeUnreturnedPeerRoom(openingRoom, diagnostics)
         }
@@ -1369,7 +1369,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         }
         val expectedFingerprint = try {
             PeerFingerprint(credential.hostFingerprint)
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        } catch (_: IllegalArgumentException) {
             return Result.Failure(
                 ResumeConnectionFailure(NetError.Unauthorized, invalidatesCredential = true),
             )
@@ -1446,7 +1446,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             failure.rethrowIfCancellation()
             Result.Failure(
                 ResumeConnectionFailure(
-                    NetError.TransportFailure(failure.message ?: "resume failed"),
+                    NetError.TransportFailure("resume failed"),
                 ),
             )
         } finally {
@@ -1627,7 +1627,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 roomId = roomId,
                 partyId = partyId,
             ).requireValid()
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
@@ -1658,7 +1658,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 issuedAtEpochMillis = issuedAtEpochMillis,
                 expiresAtEpochMillis = expiresAtEpochMillis,
             ).requireValid()
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
@@ -2269,14 +2269,18 @@ internal class HostP2pRoom(
         val generation: Long,
         val signal: CompletableDeferred<Unit> = CompletableDeferred(),
         var ready: Boolean = false,
-    )
+    ) {
+        override fun toString(): String = "ResumeReadyBarrier(redacted)"
+    }
     private data class AdmissionReadyBarrier(
         val session: P2pSession,
         val offerId: String,
         val generation: Long,
         val signal: CompletableDeferred<Unit> = CompletableDeferred(),
         var ready: Boolean = false,
-    )
+    ) {
+        override fun toString(): String = "AdmissionReadyBarrier(redacted)"
+    }
     private enum class CredentialTransactionKind { Admission, Resume }
     private data class HostCredential(
         val digest: ByteArray,
@@ -2287,6 +2291,8 @@ internal class HostP2pRoom(
         var previousDigest: ByteArray? = null,
         var previousGeneration: Long? = null,
     ) {
+        override fun toString(): String = "HostCredential(redacted)"
+
         fun wipe() {
             digest.fill(0)
             previousDigest?.fill(0)
@@ -2649,7 +2655,10 @@ internal class HostP2pRoom(
                     ConnectionState.Reconnecting -> {
                         wasReconnecting = true
                         stateMutex.withLock {
-                            if (sessionsByPlayer[playerId] === session) connectionRetention.connectionLost()
+                            if (sessionsByPlayer[playerId] !== session || session in lifecycleRetiredSessions) {
+                                return@withLock
+                            }
+                            connectionRetention.connectionLost()
                             val current = membersByPlayer[playerId]
                             if (current != null && current.connected) {
                                 membersByPlayer[playerId] = current.copy(connected = false)
@@ -3287,7 +3296,9 @@ internal class HostP2pRoom(
             val transaction: AdmissionOfferTransaction,
             val matchedGeneration: Long,
             val matchedDigest: ByteArray,
-        ) : ResumePreparation
+        ) : ResumePreparation {
+            override fun toString(): String = "ResumePreparation.Ready(redacted)"
+        }
     }
 
     override suspend fun approveAdmission(playerId: PlayerId): Result<Unit, NetError> {
@@ -4303,6 +4314,9 @@ internal class HostP2pRoom(
     }
 
     override suspend fun send(target: SendTarget, message: HostMessage): Result<Unit, NetError> {
+        if (target == SendTarget.Broadcast && message is HostMessage.PlayerSnapshot) {
+            return Result.Failure(NetError.Unauthorized)
+        }
         val partyHeader = when (message) {
             is HostMessage.PartySnapshot -> message.header
             is HostMessage.PartyCommandResult -> message.header
@@ -4332,7 +4346,7 @@ internal class HostP2pRoom(
             }
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             failure.rethrowIfCancellation()
-            Result.Failure(NetError.TransportFailure(failure.message ?: "send failed"))
+            Result.Failure(NetError.TransportFailure("send failed"))
         }
         if (result is Result.Success) {
             when (message) {
@@ -4354,7 +4368,7 @@ internal class HostP2pRoom(
         // off-lock so one slow peer cannot block membership state transitions.
         val targets = stateMutex.withLock { sessionsByPlayer.values.toList() }
         var delivered = 0
-        var firstFailure: Exception? = null
+        var sendFailed = false
         targets.forEach { session ->
             if (session.state.value == ConnectionState.Connected) {
                 try {
@@ -4362,16 +4376,14 @@ internal class HostP2pRoom(
                     delivered++
                 } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
                     failure.rethrowIfCancellation()
-                    if (firstFailure == null) firstFailure = failure
+                    sendFailed = true
                 }
             }
         }
         // A broadcast that reached zero connected peers is a delivery failure;
         // callers must not treat an undelivered snapshot as synchronized.
         return when {
-            firstFailure != null -> Result.Failure(
-                NetError.TransportFailure(firstFailure.message ?: "send failed"),
-            )
+            sendFailed -> Result.Failure(NetError.TransportFailure("send failed"))
             delivered == 0 -> Result.Failure(NetError.NotConnected)
             else -> Result.Success(Unit)
         }
@@ -5639,7 +5651,7 @@ internal class PeerP2pRoom(
             Result.Success(Unit)
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             failure.rethrowIfCancellation()
-            Result.Failure(NetError.TransportFailure(failure.message ?: "send failed"))
+            Result.Failure(NetError.TransportFailure("send failed"))
         }
         if (result is Result.Success && message is PeerMessage.ClientCommand) {
             diagnostics.event(

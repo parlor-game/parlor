@@ -1702,6 +1702,21 @@ class P2pKitRoomTransportLifecycleTest {
     }
 
     @Test
+    fun reconnecting_unadmitted_connection_cannot_disconnect_the_admitted_seat() = runBlocking {
+        val kit = FakeP2pKit(P2pPeerId("host-pid"))
+        val room = newHostRoom(kit)
+        val alice = FakeP2pSession(peer("alice-pid", "Alice"))
+        admit(room, kit, alice)
+        val secondConnection = FakeP2pSession(alice.peer)
+        attachSession(kit, secondConnection)
+
+        secondConnection.stateFlow.value = ConnectionState.Reconnecting
+
+        assertThat(room.members.value.single().connected).isTrue()
+        room.leave()
+    }
+
+    @Test
     fun retiring_a_frozen_disconnected_seat_revokes_rejoin_and_is_idempotent() = runBlocking {
         val kit = FakeP2pKit(P2pPeerId("host-pid"))
         val room = newHostRoom(kit)
@@ -3850,7 +3865,7 @@ class P2pKitRoomTransportLifecycleTest {
     }
 
     @Test
-    fun transient_process_resume_failure_retains_exact_credential() = runBlocking {
+    fun transient_process_resume_failure_redacts_details_and_retains_exact_credential() = runBlocking {
         val secureStorage = testSecureStorage()
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         val credential = resumableCredential(generation = 1L).copy(
@@ -3874,7 +3889,7 @@ class P2pKitRoomTransportLifecycleTest {
         )
 
         assertThat(transport.resumeLastSession()).isEqualTo(
-            Result.Failure(NetError.TransportFailure("transient discovery failure")),
+            Result.Failure(NetError.TransportFailure("resume failed")),
         )
         assertThat(store.loadResumeCandidate()).isEqualTo(Result.Success(credential))
         assertThat(kit.stopCalls).isEqualTo(1)
@@ -5250,7 +5265,7 @@ class P2pKitRoomTransportLifecycleTest {
     }
 
     @Test
-    fun host_broadcast_isolates_peer_failure_and_attempts_later_connected_peers() = runBlocking {
+    fun host_broadcast_redacts_peer_failure_and_attempts_later_connected_peers() = runBlocking {
         val kit = FakeP2pKit(P2pPeerId("host-pid"))
         val room = newHostRoom(kit)
         val failing = FakeP2pSession(peer("alice-pid", "Alice"))
@@ -5265,12 +5280,40 @@ class P2pKitRoomTransportLifecycleTest {
 
         assertThat(result).isInstanceOf(Result.Failure::class)
         assertThat((result as Result.Failure).error)
-            .isEqualTo(NetError.TransportFailure("injected Alice send failure"))
+            .isEqualTo(NetError.TransportFailure("send failed"))
         assertThat(
             healthy.sent
                 .filterIsInstance<P2pMessage.Binary>()
                 .map { codec.decode(it.bytes) },
         ).containsExactly(testTerminalMessage())
+        room.leave()
+    }
+
+    @Test
+    fun host_only_sends_a_player_snapshot_to_the_direct_recipient() = runBlocking {
+        val kit = FakeP2pKit(P2pPeerId("host-pid"))
+        val room = newHostRoom(kit)
+        val alice = FakeP2pSession(peer("alice-pid", "Alice"))
+        val bob = FakeP2pSession(peer("bob-pid", "Bob"))
+        admit(room, kit, alice)
+        admit(room, kit, bob)
+        alice.sent.clear()
+        bob.sent.clear()
+        val snapshot = HostMessage.PlayerSnapshot(
+            header = testEnvelopeHeader(sequence = 1, messageId = "snapshot-00000000000001"),
+            revision = 1L,
+            nextExpectedClientSequence = 1L,
+            publicPayload = byteArrayOf(),
+            privatePayload = byteArrayOf(1, 2, 3),
+        )
+
+        assertThat(room.send(SendTarget.Broadcast, snapshot)).isEqualTo(Result.Failure(NetError.Unauthorized))
+        assertThat(alice.sent).isEmpty()
+        assertThat(bob.sent).isEmpty()
+        assertThat(room.send(SendTarget.Direct(PlayerId("alice-pid")), snapshot))
+            .isInstanceOf(Result.Success::class)
+        assertThat(alice.sent).hasSize(1)
+        assertThat(bob.sent).isEmpty()
         room.leave()
     }
 

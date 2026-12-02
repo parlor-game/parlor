@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class ResumableCredentialStoreTest {
     private val storage = PlatformKeyedSecureStorage(InMemorySecureKeyValueBacking())
@@ -28,6 +29,15 @@ class ResumableCredentialStoreTest {
 
     private suspend fun selectedHandle(): CredentialDeletionSelection =
         (store.loadSelectedResumeCandidate() as Result.Success).data!!.selection
+
+    @Test
+    fun credential_diagnostic_omits_room_code_secret_and_offer_id() {
+        val credential = credential(offerId = "private-offer-id", generation = 1)
+        val diagnostic = credential.toString()
+        assertFalse(credential.roomCode in diagnostic)
+        assertFalse(credential.secret in diagnostic)
+        assertFalse(credential.offerId in diagnostic)
+    }
 
     @Test
     fun home_selection_cannot_delete_replaced_or_rotated_membership() = runTest {

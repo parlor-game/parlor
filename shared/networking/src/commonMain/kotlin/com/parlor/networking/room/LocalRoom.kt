@@ -245,6 +245,8 @@ data class RoomInfo(
     val partyId: PartyId? = null,
 ) {
     enum class Status { Idle, Hosting, Joined, Lost }
+
+    override fun toString(): String = "RoomInfo(status=$status)"
 }
 
 data class RoomMember(
