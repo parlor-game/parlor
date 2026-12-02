@@ -18,11 +18,8 @@ import com.parlor.session.SubmissionReceipt
 import com.parlor.session.ViewerContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-<<<<<<< HEAD
-import kotlinx.coroutines.launch
-=======
 import kotlinx.coroutines.NonCancellable
->>>>>>> 1f1e6213a (fix(session): harden production privacy and session ordering)
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
