@@ -1,5 +1,8 @@
 package com.parlor.games.mafia.ui.flow.passandplay
 
+import org.koin.compose.getKoin
+import com.parlor.session.profile.publisher
+import com.parlor.session.profile.MatchCompletionObserver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -230,6 +233,7 @@ private fun SessionDrivenFlow(
     val snapshotStore: SnapshotStore = koinInject()
     val seedSource: SessionSeedSource = koinInject()
     val scope = rememberCoroutineScope()
+    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
 
     val seed = remember(players, restoredState, seedSource) {
         restoredState?.hostOnly?.randomSeed ?: seedSource.nextSeed()
@@ -257,6 +261,7 @@ private fun SessionDrivenFlow(
                 reducerContext = ctx,
                 scope = scope,
                 restoredState = restoredState,
+                publishCompletion = completionObserver?.publisher(definition, sessionConfig.sessionId),
             )
             PartyAwareSession(
                 delegate = raw,

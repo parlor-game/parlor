@@ -122,4 +122,5 @@
     <string name="game_challenge_help">How does a challenge work?</string>
     <string name="game_challenge_help_hide">Hide challenge guide</string>
     <string name="game_challenge_help_body">Challenge the latest claim instead of playing. Every card must match the table rank or be Wild. One mismatch penalizes the claimant; a truthful claim penalizes you. A challenge ends the round. Emptying your hand does not win: the last survivor wins.</string>
+    <string name="summary_game_title">Last Light</string>
 </resources>

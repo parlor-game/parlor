@@ -8,17 +8,27 @@ import com.parlor.engine.reducer.ReducerContext
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
 import com.parlor.games.wordimpostor.WordImpostorIds
+import com.parlor.games.wordimpostor.content.WordImpostorPacks
 
 /** Private votes commit once; all impostors then guess independently. No optimistic peer state. */
 class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, WordImpostorChanged> {
-    fun initial(config: SessionConfig): WordImpostorState {
+    fun initial(config: SessionConfig, used: Set<Int> = emptySet()): WordImpostorState {
         require(config.modeId == WordImpostorIds.Standard && WordImpostorRoster.isValidPlayerId(config.sessionId.raw))
-        return initial(config.players, requireNotNull(WordImpostorSettings.fromCaseId(config.caseId.raw)), config.randomSeed)
+        val settings = requireNotNull(WordImpostorSettings.fromCaseId(config.caseId.raw))
+        return initial(config.players, settings, config.randomSeed, used = used)
     }
 
-    fun initial(players: List<Player>, settings: WordImpostorSettings, seed: Long, token: Long = 1L): WordImpostorState {
+    fun initial(
+        players: List<Player>,
+        settings: WordImpostorSettings,
+        seed: Long,
+        token: Long = 1L,
+        used: Set<Int> = emptySet(),
+    ): WordImpostorState {
         require(WordImpostorRoster.isValidRoster(players) && settings.supports(players.size) && token in 1..MAX_TOKEN)
-        return deal(players.toList(), settings, seed, token, 1, players.associate { it.id to 0 })
+        require(WordImpostorPacks.isValidCycle(settings.topic, used))
+        return deal(players.toList(), settings, seed, token, 1, players.associate { it.id to 0 }, used)
+            .let { it.copy(hostOnly = it.hostOnly.copy(startingCycle = used.toSet())) }
     }
 
     override fun reduce(
@@ -66,7 +76,8 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
             state.phase == WordImpostorPhase.MatchResult && action.token == state.public.token && action.token < MAX_TOKEN
         ) {
             initial(state.players, state.public.settings,
-                RandomSource.seeded(checkNotNull(state.hostOnly.seed)).nextLong(), action.token + 1)
+                RandomSource.seeded(checkNotNull(state.hostOnly.seed)).nextLong(), action.token + 1,
+                used = state.hostOnly.usedInCycle)
         } else state
         else -> state
     }
@@ -134,8 +145,11 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
     private fun nextRound(state: WordImpostorState, token: Long): WordImpostorState {
         if (state.phase != WordImpostorPhase.RoundResult || token != state.public.token || token >= MAX_TOKEN) return state
         return deal(state.players, state.public.settings, checkNotNull(state.hostOnly.seed), token + 1,
-            state.public.round + 1, state.public.scores).let {
-            it.copy(hostOnly = it.hostOnly.copy(firstToken = state.hostOnly.firstToken))
+            state.public.round + 1, state.public.scores, state.hostOnly.usedInCycle).let {
+            it.copy(hostOnly = it.hostOnly.copy(
+                firstToken = state.hostOnly.firstToken,
+                startingCycle = state.hostOnly.startingCycle,
+            ))
         }
     }
 
@@ -147,21 +161,25 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
 
     private fun deal(
         players: List<Player>, settings: WordImpostorSettings, seed: Long, token: Long, round: Int, scores: Map<PlayerId, Int>,
+        used: Set<Int>,
     ): WordImpostorState {
         val random = RandomSource.seeded(seed xor token)
         val impostors = random.shuffled(players).take(settings.impostors).map { it.id }.toSet()
-        val word = random.pick(WordTopicBank.words(settings.topic))
+        val (word, usedInCycle) = WordImpostorPacks.deal(settings.topic, used, random)
+        val bank = WordTopicBank.words(settings.topic)
         val cycle = random.shuffled(players)
         val interactions = cycle.mapIndexed { index, player -> QuestionPair(player.id, cycle[(index + 1) % cycle.size].id) }
         val questions = random.shuffled(WordTopicBank.questions(settings.topic)).take(players.size)
         val choices = impostors.associateWith {
-            val distractors = WordTopicBank.words(settings.topic).filter { it.group == word.group && it.id != word.id }
+            val distractors = bank.filter { it.group == word.group && it.id != word.id }
             random.shuffled(listOf(word.id) + random.shuffled(distractors).take(CHOICE_COUNT - 1).map { it.id })
         }
         return refreshPrivate(WordImpostorState(
             public = WordImpostorPublic(settings, round, token, emptySet(), interactions, 0, emptySet(), null, 0, scores),
             privatePerPlayer = emptyMap(),
-            hostOnly = WordImpostorHostOnly(seed, token, word.id, impostors, questions, choices),
+            hostOnly = WordImpostorHostOnly(
+                seed, token, word.id, impostors, questions, choices, usedInCycle = usedInCycle,
+            ),
             phase = WordImpostorPhase.Reveal, players = players,
         ))
     }

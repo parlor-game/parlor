@@ -1,5 +1,8 @@
 package com.parlor.games.whodunit.ui.flow
 
+import org.koin.compose.getKoin
+import com.parlor.session.profile.publisher
+import com.parlor.session.profile.MatchCompletionObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -228,6 +231,7 @@ fun WhodunitGameFlow(
     // [WhodunitMultiplayerPeerFlow].
     playMode: PlayMode = PlayMode.PassAndPlay,
     backRequestId: Long = 0L,
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) {
     val repository: CaseRepository = koinInject()
     val payloadValidator: PayloadValidator<WhodunitCase> = koinInject(qualifier = named("whodunit"))
@@ -366,6 +370,7 @@ fun WhodunitGameFlow(
             } else {
                 ConfiguredFlow(
                     case = case,
+                    recordCase = recordCase,
                     playMode = playMode,
                     onBackToLibrary = onBackToLibrary,
                     backRequestId = backRequestId,
@@ -678,6 +683,7 @@ private data class PreSession(
 @Composable
 private fun ConfiguredFlow(
     case: ValidatedCase<WhodunitCase>,
+    recordCase: (suspend (String) -> Boolean)? = null,
     playMode: PlayMode,
     onBackToLibrary: () -> Unit,
     backRequestId: Long,
@@ -741,6 +747,7 @@ private fun ConfiguredFlow(
         )
         else -> SessionDrivenFlow(
             case = case,
+            recordCase = recordCase,
             modeId = selectedMode,
             players = enteredPlayers,
             playMode = playMode,
@@ -764,12 +771,14 @@ private fun SessionDrivenFlow(
     modifier: Modifier = Modifier,
     restoredState: WhodunitState? = null,
     restoredSessionId: SessionId? = null,
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) {
     val clock: Clock = koinInject()
     val definition: WhodunitDefinition = koinInject()
     val snapshotStore: SnapshotStore = koinInject()
     val seedSource: SessionSeedSource = koinInject()
     val scope = rememberCoroutineScope()
+    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
 
     // Seed source: restored snapshot wins so the resumed random stream picks
     // up where it left off. Fresh sessions get a system-random seed.
@@ -799,6 +808,11 @@ private fun SessionDrivenFlow(
             reducerContext = ctx,
             scope = scope,
             restoredState = restoredState,
+            publishCompletion = completionObserver?.publisher(definition, sessionConfig.sessionId),
+            beforeCommit = { previous, next ->
+                restoredState != null || previous.phase !is WhodunitPhase.Setup ||
+                    next.phase is WhodunitPhase.Setup || recordCase?.invoke(case.envelope.caseId) != false
+            },
         )
         // Local modes need auto-ack at the session boundary so per-phase UI
         // buttons stay dumb. In MultiDevice the wrapper is a transparent
@@ -813,6 +827,7 @@ private fun SessionDrivenFlow(
     val canonicalState = requireNotNull(session.canonicalState) {
         "The local Whodunit flow requires an authoritative controller"
     }
+    val freshPackSession = restoredState == null && recordCase != null
     val contentIdentity = remember(case.envelope) { case.envelope.contentIdentity() }
     val snapshotWriter = remember(
         sessionConfig,
@@ -854,7 +869,9 @@ private fun SessionDrivenFlow(
     // than building an unbounded queue; the writer serializes UI flush/delete
     // requests with this collector.
     LaunchedEffect(canonicalState, snapshotWriter) {
-        canonicalState.collect { state -> snapshotWriter.persist(state) }
+        canonicalState.collect { state ->
+            if (!freshPackSession || state.phase !is WhodunitPhase.Setup) snapshotWriter.persist(state)
+        }
     }
     LaunchedEffect(persistenceStatus) {
         if (persistenceStatus is SnapshotWriteStatus.Failed) {
@@ -873,10 +890,11 @@ private fun SessionDrivenFlow(
         if (!exitInFlight) {
             exitInFlight = true
             scope.launch {
-                val result = if (discard) {
+                val current = canonicalState.value
+                val result = if (discard || (freshPackSession && current.phase is WhodunitPhase.Setup)) {
                     snapshotWriter.discard()
                 } else {
-                    snapshotWriter.persist(canonicalState.value)
+                    snapshotWriter.persist(current)
                 }
                 if (result is Result.Success) {
                     onBackToLibrary()
@@ -892,11 +910,16 @@ private fun SessionDrivenFlow(
     val state = publicProjection.state
     val payload = case.payload
 
-    // Auto-advance from Setup → roles assigned → PublicIntro.
+    // Record the case before the first role assignment. Resumes retain their existing cycle.
+    var historyFailed by remember(sessionConfig) { mutableStateOf(false) }
     LaunchedEffect(state.phase) {
         if (state.phase is WhodunitPhase.Setup) {
-            session.submit(WhodunitAction.AssignRoles(seed))
+            historyFailed = session.submit(WhodunitAction.AssignRoles(seed)) is Result.Failure
         }
+    }
+    if (historyFailed) {
+        ErrorScreen(DataError.IoError("content history unavailable"), onBackToLibrary, modifier)
+        return
     }
 
     // Product policy: Leave-confirmation time is excluded from Discussion.
@@ -994,6 +1017,7 @@ fun WhodunitMultiplayerHostFlow(
     modifier: Modifier = Modifier,
     onPartyEnd: ((SessionEndReason) -> Unit)? = null,
     onStarted: suspend () -> Unit = {},
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) {
     require((sessionOwner == null) == (onPartyEnd != null))
     val clock: Clock = koinInject()
@@ -1024,6 +1048,7 @@ fun WhodunitMultiplayerHostFlow(
                 seed = seed,
                 room = ownedSession.room,
                 scope = runtimeScope,
+                recordCase = recordCase,
             )
         }
     }

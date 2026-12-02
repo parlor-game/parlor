@@ -17,6 +17,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.parlor.app.di.contentModule
+import com.parlor.app.di.inMemoryContentHistoryModule
 import com.parlor.app.App
 import com.parlor.app.StartupMultiplayerRecoveryGate
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
@@ -123,7 +124,7 @@ class ResumeGameBindingTest {
                     KoinApplication(application = {
                         modules(
                             whodunitModule, mafiaModule, lastLightModule, dominoModule,
-                            ghamzaModule, wordImpostorModule, contentModule,
+                            ghamzaModule, wordImpostorModule, contentModule, inMemoryContentHistoryModule,
                             module {
                                 single { Json { encodeDefaults = true } }
                                 single<RoomTransport> { transport }

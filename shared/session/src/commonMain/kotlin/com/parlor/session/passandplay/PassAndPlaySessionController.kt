@@ -18,6 +18,8 @@ import com.parlor.session.SubmissionReceipt
 import com.parlor.session.ViewerContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Pass-and-play implementation: full state lives on this device. The UI advances
@@ -39,6 +42,8 @@ import kotlinx.coroutines.sync.withLock
  * @param restoredState When non-null, the controller starts with this state
  * after validated snapshot recovery. When null, the controller calls
  * `definition.createInitialState(config)`.
+ * When provided, [beforeCommit] accepts or rejects a changed state inside the canonical commit lock.
+ * It must never submit another action to this controller.
  */
 class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>(
     private val definition: GameDefinition<S, A, E>,
@@ -46,6 +51,8 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     private val reducerContext: ReducerContext,
     private val scope: CoroutineScope,
     restoredState: S? = null,
+    private val publishCompletion: (suspend (S) -> Unit)? = null,
+    private val beforeCommit: (suspend (previous: S, next: S) -> Boolean)? = null,
 ) : SessionController<S, A, E> {
 
     private val mutex = Mutex()
@@ -68,11 +75,14 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
 
     private val _events = MutableSharedFlow<E>(extraBufferCapacity = 64)
     override val events: SharedFlow<E> = _events.asSharedFlow()
-    private var eventTail = EventEmissionCompletion().also { it.complete() }
+    private val eventQueue = OrderedEventEmissionQueue<E>(mutex)
 
     private val privateFlows: MutableMap<PlayerId, StateFlow<PrivateProjection<S>>> = mutableMapOf()
 
     init {
+        if (restoredState != null && publishCompletion != null) {
+            scope.launch { publishCompletion.invoke(restoredState) }
+        }
         // Pre-seed the private-flow cache for every known player so
         // privateStateFor is a read-only lookup on the hot path. The player set
         // is fixed for a session, so this removes the unsynchronized getOrPut
@@ -111,23 +121,21 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
         // See PROBLEMS_PARLOR.md → session-01.
         val (stateChanged, eventTurn) = mutex.withLock {
             if (closed) return Result.Failure(SubmitError.SessionClosed)
+            if (eventQueue.isFull) return Result.Failure(SubmitError.CommandPending)
             val current = state.value
             val reduction = reducer.reduce(current, action, reducerContext)
             val changed = reduction.newState != current
-            if (changed) state.value = reduction.newState
-            val turn = if (reduction.events.isEmpty()) {
-                null
-            } else {
-                val completion = EventEmissionCompletion()
-                OrderedEventEmissionTurn(
-                    previous = eventTail,
-                    completion = completion,
-                    events = reduction.events,
-                ).also { eventTail = completion }
+            if (changed) {
+                if (beforeCommit?.invoke(current, reduction.newState) == false) {
+                    return Result.Failure(SubmitError.RejectedByReducer("Local content history is unavailable"))
+                }
+                publishCompletion?.invoke(reduction.newState)
             }
+            val turn = reduction.events.takeIf { it.isNotEmpty() }?.let(eventQueue::reserve)
+            if (changed) state.value = reduction.newState
             changed to turn
         }
-        eventTurn?.emitTo(_events::emit)
+        if (eventTurn != null) eventQueue.emit(eventTurn, _events::emit)
         return Result.Success(SubmissionReceipt(stateChanged))
     }
 
@@ -142,41 +150,43 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     }
 }
 
-/** A commit-ordered event batch reserved while the canonical-state mutex is held. */
-internal class OrderedEventEmissionTurn<E>(
-    private val previous: EventEmissionCompletion,
-    private val completion: EventEmissionCompletion,
-    private val events: List<E>,
+/** Orders a bounded number of committed batches using the canonical-state mutex. */
+internal class OrderedEventEmissionQueue<E>(
+    private val mutex: Mutex,
 ) {
-    suspend fun emitTo(emit: suspend (E) -> Unit) {
-        var predecessorFinished = false
-        try {
-            previous.await()
-            predecessorFinished = true
-            events.forEach { event -> emit(event) }
-        } finally {
-            // Cancelling a waiting submit skips only its own events. Its
-            // successor must still wait for the earlier active emitter.
-            completion.complete(after = previous.takeUnless { predecessorFinished })
+    class Turn<E>(val events: List<E>) {
+        val ready = CompletableDeferred<Unit>()
+    }
+
+    private val pending = ArrayDeque<Turn<E>>()
+
+    /** Read capacity and reserve a batch under [mutex], before committing the action. */
+    val isFull: Boolean get() = pending.size == MAX_PENDING_BATCHES
+
+    fun reserve(events: List<E>): Turn<E> {
+        check(!isFull)
+        return Turn(events).also { turn ->
+            pending.addLast(turn)
+            if (pending.size == 1) turn.ready.complete(Unit)
         }
     }
-}
 
-/**
- * A cancelled wait forwards its predecessor instead of prematurely releasing
- * the order barrier. Follow skipped gates iteratively: no blocking cancellation,
- * cleanup coroutine, recursive completion callbacks or new event queue.
- * A normally finished emitter stores null, releasing prior gate references.
- */
-internal class EventEmissionCompletion {
-    private val result = CompletableDeferred<EventEmissionCompletion?>()
-
-    suspend fun await() {
-        var gate: EventEmissionCompletion? = this
-        while (gate != null) gate = gate.result.await()
+    suspend fun emit(turn: Turn<E>, emit: suspend (E) -> Unit) {
+        try {
+            turn.ready.await()
+            turn.events.forEach { event -> emit(event) }
+        } finally {
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    val wasFirst = pending.firstOrNull() === turn
+                    pending.remove(turn)
+                    if (wasFirst) pending.firstOrNull()?.ready?.complete(Unit)
+                }
+            }
+        }
     }
 
-    fun complete(after: EventEmissionCompletion? = null) {
-        result.complete(after)
+    private companion object {
+        const val MAX_PENDING_BATCHES = 64
     }
 }

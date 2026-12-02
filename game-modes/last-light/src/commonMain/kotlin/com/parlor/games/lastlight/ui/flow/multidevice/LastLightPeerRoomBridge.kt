@@ -47,6 +47,7 @@ class LastLightPeerRoomBridge(
     val protocol: SessionProtocol,
     private val hostLostTimeoutMs: Long = HOST_REJOIN_GRACE_MS,
     private val acceptedStartOffer: HostMessage.SessionStarting? = null,
+    private val publishCompletion: (suspend (LastLightState) -> Unit)? = null,
 ) {
     private val closeMutex = Mutex()
     private var closed = false
@@ -154,6 +155,7 @@ class LastLightPeerRoomBridge(
         if (LastLightProjectionPolicy.toPublic(publicState).state != publicState) return false
         if (!LastLightPeerSnapshotValidator.isValid(publicState, ownPrivate, selfPlayerId)) return false
         recordSnapshotRecovery(publicState, revision)
+        publishCompletion?.invoke(playerState)
         controller.installPlayerSnapshot(
             publicProjection = PublicProjection(publicState),
             playerProjection = PrivateProjection(playerState, selfPlayerId),

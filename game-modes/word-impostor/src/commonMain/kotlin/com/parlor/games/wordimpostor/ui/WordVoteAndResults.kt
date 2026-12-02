@@ -20,6 +20,7 @@ import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.localization.asBidiArgument
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorPhase
@@ -176,6 +177,7 @@ internal fun WordResults(
 ) {
     val result = checkNotNull(state.public.result)
     val matchFinished = state.phase == WordImpostorPhase.MatchResult
+    PublicMatchSummary(state.completedMatchOutcome())
     val winners = state.matchWinners()
     if (winners != null) {
         WordTitle(stringResource(Res.string.wi_champions, state.names(winners)))

@@ -132,6 +132,7 @@ fun WhodunitHostSessionFlow(
     onOpenNetworkSettings: (() -> Unit)? = null,
     backRequestId: Long = 0L,
     modifier: Modifier = Modifier,
+    recordCase: (suspend (String) -> Boolean)? = null,
 ) {
     val repository: CaseRepository = koinInject()
     val payloadValidator: PayloadValidator<WhodunitCase> = koinInject(qualifier = named("whodunit"))
@@ -356,6 +357,7 @@ fun WhodunitHostSessionFlow(
                         modeId = modeId,
                         players = players,
                         ownedSession = checkNotNull(ownedSession),
+                        recordCase = recordCase,
                         sessionOwner = sessionOwner,
                         onBackToLibrary = onBackToLibrary,
                         onRetryStart = {

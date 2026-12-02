@@ -150,4 +150,5 @@
     <string name="game_challenge_help">كيف يعمل التحدي؟</string>
     <string name="game_challenge_help_hide">إخفاء دليل التحدي</string>
     <string name="game_challenge_help_body">تحدَّ الادعاء الأخير بدلًا من لعب أوراق. يجب أن تطابق كل ورقة رتبة الطاولة أو تكون ورقة حرة. ورقة واحدة غير مطابقة تعاقب صاحب الادعاء؛ والادعاء الصادق يعاقبك أنت. ينهي التحدي الجولة. نفاد أوراقك لا يعني الفوز: يفوز آخر لاعب باقٍ.</string>
+    <string name="summary_game_title">الضوء الأخير</string>
 </resources>

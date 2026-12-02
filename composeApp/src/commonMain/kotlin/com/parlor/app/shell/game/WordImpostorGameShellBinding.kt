@@ -3,11 +3,17 @@ package com.parlor.app.shell.game
 import com.parlor.designsystem.icons.ParlorArtwork
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.parlor.app.shell.content.ContentPackChoice
+import com.parlor.app.shell.content.ContentPackSelector
+import com.parlor.app.shell.content.tryRecord
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
+import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
 import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.WordImpostorIds
+import com.parlor.games.wordimpostor.content.WordImpostorPacks
+import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorAuthority
 import com.parlor.games.wordimpostor.domain.WordImpostorChanged
@@ -24,21 +30,42 @@ import com.parlor.games.wordimpostor.resources.wi_tagline
 import com.parlor.games.wordimpostor.resources.wi_title
 import com.parlor.games.wordimpostor.ui.WordImpostorSettingsContent
 import com.parlor.games.wordimpostor.ui.WordImpostorTable
+import com.parlor.games.wordimpostor.ui.wordPackTitle
+import com.parlor.storage.content.ContentHistoryStore
+import com.parlor.storage.content.InMemoryContentHistoryStore
 import com.parlor.session.multidevice.PlayerSnapshotPayload
 import com.parlor.app.resources.Res as AppRes
 import com.parlor.app.resources.catalog_genre_word_impostor
 import org.jetbrains.compose.resources.stringResource
 
 /** Composition-root binding; the room, rejoin and authority machinery remains game-neutral. */
-internal class WordImpostorGameShellBinding(override val definition: WordImpostorDefinition) :
+internal class WordImpostorGameShellBinding(
+    override val definition: WordImpostorDefinition,
+    private val history: ContentHistoryStore = InMemoryContentHistoryStore(),
+) :
     MultiplayerOnlyGameShellBinding<WordImpostorState, WordImpostorAction, WordImpostorChanged>() {
     override val version = WordImpostorIds.VERSION
     override val modeId = WordImpostorIds.Standard
     override val defaultCaseId = WordImpostorSettings().caseId
     override val abortAction = WordImpostorAction.Abort
 
-    override fun acceptsSettings(caseId: String, players: Int): Boolean =
-        players in definition.supportedPlayerCounts && WordImpostorSettings.fromCaseId(caseId)?.supports(players) == true
+    override fun acceptsSettings(caseId: String, players: Int): Boolean {
+        val settings = WordImpostorSettings.fromCaseId(caseId) ?: return false
+        return settings.supports(players) && WordImpostorPacks.resolve(settings.topic) != null
+    }
+
+    override fun initialHostState(config: SessionConfig): WordImpostorState {
+        val settings = requireNotNull(WordImpostorSettings.fromCaseId(config.caseId.raw))
+        val pack = requireNotNull(WordImpostorPacks.resolve(settings.topic))
+        return definition.createHostState(config, history.used(pack))
+    }
+
+    override suspend fun recordHostDeal(previous: WordImpostorState?, next: WordImpostorState): Boolean {
+        if (previous?.public?.token == next.public.token) return true
+        val wordId = checkNotNull(next.hostOnly.wordId)
+        val pack = requireNotNull(WordImpostorPacks.resolve(next.public.settings.topic))
+        return history.tryRecord(pack, WordImpostorPacks.canonicalWordId(wordId))
+    }
     override fun validRoster(players: List<Player>) = WordImpostorRoster.isValidRoster(players)
     override fun isPlayerAction(action: WordImpostorAction) = WordImpostorAuthority.isPlayerAction(action)
     override fun isAllowed(action: WordImpostorAction, actor: PlayerId, host: PlayerId, state: WordImpostorState) =
@@ -68,8 +95,23 @@ internal class WordImpostorGameShellBinding(override val definition: WordImposto
     )
 
     @Composable
+    override fun PartyRules(playerCount: Int) {
+        WordImpostorSettingsContent(defaultCaseId, playerCount, enabled = false, onChange = {})
+    }
+
+    @Composable
     override fun Settings(caseId: CaseId, playerCount: Int, enabled: Boolean, onChange: (CaseId) -> Unit) {
-        WordImpostorSettingsContent(caseId, playerCount, enabled, onChange)
+        val settings = requireNotNull(WordImpostorSettings.fromCaseId(caseId.raw))
+        WordImpostorSettingsContent(caseId, playerCount, enabled, onChange) {
+            val choices = WordImpostorPacks.catalog.compatible(definition.id, version).map { pack ->
+                val topic = WordTopic.entries.first { WordImpostorPacks.idFor(it) == pack.metadata.id }
+                ContentPackChoice(pack, stringResource(wordPackTitle(topic)))
+            }
+            ContentPackSelector(choices, WordImpostorPacks.idFor(settings.topic), history, enabled) { pack ->
+                val topic = WordTopic.entries.first { WordImpostorPacks.idFor(it) == pack.metadata.id }
+                onChange(settings.copy(topic = topic).caseId)
+            }
+        }
     }
 
     @Composable

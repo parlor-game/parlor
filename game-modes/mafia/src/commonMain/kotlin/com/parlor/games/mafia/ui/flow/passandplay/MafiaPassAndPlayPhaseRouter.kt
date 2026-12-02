@@ -30,6 +30,7 @@ import com.parlor.games.mafia.resources.vote_outcome_eliminated
 import com.parlor.games.mafia.resources.vote_outcome_max_revotes
 import com.parlor.games.mafia.resources.vote_outcome_tied
 import com.parlor.games.mafia.resources.vote_revote_eyebrow_format
+import com.parlor.games.mafia.ui.completedMatchOutcome
 import com.parlor.games.mafia.ui.screens.announce.NightAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.discussion.DiscussionScreen
 import com.parlor.games.mafia.ui.screens.handoff.MafiaHideAndPassScreen
@@ -127,6 +128,7 @@ internal fun MafiaPassAndPlayPhaseRouter(
             MafiaPhase.PostGame -> PostGameScreen(
                 winner = state.public.winner,
                 finalRoles = finalRoles(state),
+                summary = state.completedMatchOutcome(),
                 onExit = onBackToHome,
                 modifier = Modifier.fillMaxSize(),
             )

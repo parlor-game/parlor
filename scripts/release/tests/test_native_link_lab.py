@@ -55,3 +55,33 @@ class NativeLinkLabTest(unittest.TestCase):
         for field in ("run_attempt", "mode", "jdk", "dependency_cache_match", "logical_cpus"):
             with self.subTest(field=field), self.assertRaises(RuntimeError):
                 compare_reports(baseline, {**candidate, field: "other"})
+
+    def test_toolchain_comparison_requires_distinct_stable_kotlin_and_cold_gradle_homes(self):
+        baseline = dict.fromkeys(MATCHED_FIELDS, "same")
+        baseline.update(
+            schema=1, result="PASS", role="baseline", run_id="1", run_attempt="1",
+            source_sha="a" * 40, mode="plan", gradle_wall_seconds=80, native_phase_ms={},
+            dependency_cache_step_window_seconds=0, dependency_cache_match="",
+            dependency_cache_exact_hit=False, gradle_home_empty=True,
+            konan_before={"entries": [], "kib": 0},
+            kotlin_version="2.4.10", gradle_distribution="gradle-8.13-bin.zip",
+            gradle_distribution_sha256="a" * 64,
+        )
+        candidate = {
+            **baseline, "source_sha": "b" * 40, "role": "candidate",
+            "kotlin_version": "2.5.0", "gradle_distribution": "gradle-8.14-bin.zip",
+            "gradle_distribution_sha256": "b" * 64,
+        }
+        comparison = compare_reports(baseline, candidate, "toolchain")
+        self.assertEqual(comparison["toolchains"]["candidate"]["kotlin_version"], "2.5.0")
+        self.assertEqual(comparison["toolchains"]["candidate"]["gradle_distribution_sha256"], "b" * 64)
+        with self.assertRaises(RuntimeError):
+            compare_reports(baseline, candidate)
+        for field, value in (
+            ("kotlin_version", "2.5.0-RC2"), ("kotlin_version", "2.4.10"),
+            ("gradle_home_empty", False), ("gradle_distribution_sha256", None),
+            ("dependency_cache_exact_hit", True), ("dependency_cache_match", "a-cache"),
+            ("konan_before", "warm"), ("xcode", "other"),
+        ):
+            with self.subTest(field=field, value=value), self.assertRaises(RuntimeError):
+                compare_reports(baseline, {**candidate, field: value}, "toolchain")

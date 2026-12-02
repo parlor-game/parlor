@@ -58,6 +58,7 @@ class WhodunitPeerRoomBridge(
     },
     private val hostLostTimeoutMs: Long = HOST_REJOIN_GRACE_MS,
     private val acceptedStartOffer: HostMessage.SessionStarting? = null,
+    private val publishCompletion: (suspend (WhodunitState) -> Unit)? = null,
 ) {
     private val closeMutex = Mutex()
     private var closed = false
@@ -180,6 +181,7 @@ class WhodunitPeerRoomBridge(
         // Keep the public bucket structurally public. The UI may combine its
         // own private projection locally, but no private slice is relabelled as
         // public where a future logger or rebroadcast path could consume it.
+        publishCompletion?.invoke(playerState)
         controller.installPlayerSnapshot(
             publicProjection = PublicProjection(publicState),
             playerProjection = PrivateProjection(playerState, selfPlayerId),

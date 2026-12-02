@@ -50,16 +50,38 @@ MATCHED_FIELDS = (
     "logical_cpus", "jdk", "kotlin_version", "gradle_distribution", "dependency_cache_match",
     "dependency_cache_exact_hit", "konan_before", "gradle_task_output_cache", "gradle_configuration_cache",
 )
+TOOLCHAIN_FIELDS = ("kotlin_version", "gradle_distribution", "gradle_distribution_sha256")
 
 
-def compare_reports(baseline: dict, candidate: dict) -> dict:
+def check_cold_toolchain(report: dict) -> None:
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", report.get("kotlin_version") or ""):
+        raise RuntimeError("Toolchain comparison requires stable Kotlin versions")
+    if not re.fullmatch(r"[0-9a-f]{64}", report.get("gradle_distribution_sha256") or ""):
+        raise RuntimeError("Toolchain comparison requires a checksummed Gradle wrapper")
+    if (report.get("gradle_home_empty") is not True or report.get("dependency_cache_exact_hit") is not False or
+            report.get("dependency_cache_match") or report.get("dependency_cache_step_window_seconds") != 0):
+        raise RuntimeError("Toolchain comparison requires cold Gradle homes")
+    if report.get("konan_before") != {"entries": [], "kib": 0}:
+        raise RuntimeError("Toolchain comparison requires cold Kotlin/Native state")
+
+
+def compare_reports(baseline: dict, candidate: dict, comparison: str = "source") -> dict:
     if (baseline.get("role") != "baseline" or candidate.get("role") != "candidate" or
             any(r.get("result") != "PASS" or r.get("schema") != 1 for r in (baseline, candidate)) or
             not baseline.get("run_id") or not baseline.get("run_attempt") or
             any(baseline.get(key) != candidate.get(key) for key in ("run_id", "run_attempt"))):
         raise RuntimeError("Expected the two successful roles from the same lab attempt")
+    matched_fields = MATCHED_FIELDS
+    if comparison == "toolchain":
+        check_cold_toolchain(baseline)
+        check_cold_toolchain(candidate)
+        if baseline["kotlin_version"] == candidate["kotlin_version"]:
+            raise RuntimeError("Toolchain comparison requires distinct Kotlin versions")
+        matched_fields = tuple(field for field in MATCHED_FIELDS if field not in TOOLCHAIN_FIELDS)
+    elif comparison != "source":
+        raise ValueError(f"Unknown comparison: {comparison}")
     mismatches = [
-        field for field in MATCHED_FIELDS
+        field for field in matched_fields
         if field not in baseline or field not in candidate or baseline[field] != candidate[field]
     ]
     if mismatches:
@@ -70,8 +92,12 @@ def compare_reports(baseline: dict, candidate: dict) -> dict:
         for name, duration in baseline["native_phase_ms"].items()
         if name in candidate["native_phase_ms"]
     }
-    return {"schema": 1, "mode": baseline["mode"], "run_id": baseline["run_id"],
+    return {"schema": 1, "mode": baseline["mode"], "comparison": comparison, "run_id": baseline["run_id"],
             "baseline_sha": baseline["source_sha"], "candidate_sha": candidate["source_sha"],
+            "toolchains": {
+                r["role"]: {field: r.get(field) for field in TOOLCHAIN_FIELDS}
+                for r in (baseline, candidate)
+            },
             "baseline_gradle_seconds": before, "candidate_gradle_seconds": after,
             "gradle_delta_seconds": after - before, "native_phase_delta_ms": phase_deltas,
             "dependency_cache_window_seconds": {
@@ -111,6 +137,8 @@ def run(args: argparse.Namespace) -> None:
                "-Pkotlin.internal.compiler.arguments.log.level=warning", f"-Pkonan.data.dir={native_data}"]
     command += ["--dry-run"] if args.mode == "plan" else ["--profile"]
     konan_before = konan_state(root, native_data)
+    gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
+    gradle_home_empty = not gradle_home.exists() or not any(gradle_home.iterdir())
     start = time.monotonic_ns()
     started_at = datetime.now(timezone.utc).isoformat()
     with (out / "gradle.log").open("wb") as log:
@@ -118,10 +146,10 @@ def run(args: argparse.Namespace) -> None:
     seconds = (time.monotonic_ns() - start) / 1e9
     with (root / "gradle/libs.versions.toml").open("rb") as catalog:
         kotlin_version = tomllib.load(catalog)["versions"]["kotlin"]
-    gradle_distribution = next(
-        line.split("=", 1)[1].replace(r"\:", ":")
+    wrapper = dict(
+        line.split("=", 1)
         for line in (root / "gradle/wrapper/gradle-wrapper.properties").read_text().splitlines()
-        if line.startswith("distributionUrl=")
+        if line.startswith(("distributionUrl=", "distributionSha256Sum="))
     )
     report = {"schema": 1, "run_id": os.environ.get("GITHUB_RUN_ID"),
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"), "source_sha": head,
@@ -132,7 +160,9 @@ def run(args: argparse.Namespace) -> None:
               "runner_image_version": os.environ.get("ImageVersion"),
               "logical_cpus": output(root, "sysctl", "-n", "hw.logicalcpu"),
               "jdk": output(root, "java", "--version").splitlines()[0],
-              "kotlin_version": kotlin_version, "gradle_distribution": gradle_distribution,
+              "kotlin_version": kotlin_version, "gradle_distribution": wrapper["distributionUrl"].replace(r"\:", ":"),
+              "gradle_distribution_sha256": wrapper.get("distributionSha256Sum"),
+              "gradle_home_empty": gradle_home_empty,
               "dependency_cache_step_window_seconds": int(os.environ["PARLOR_LAB_CACHE_SECONDS"]),
               "dependency_cache_match": os.environ.get("PARLOR_LAB_CACHE_MATCH"),
               "dependency_cache_exact_hit": os.environ.get("PARLOR_LAB_CACHE_HIT") == "true",
@@ -166,8 +196,10 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "compare":
         parser.add_argument("baseline", type=Path)
         parser.add_argument("candidate", type=Path)
+        parser.add_argument("--comparison", choices=("source", "toolchain"), default="source")
         args = parser.parse_args(sys.argv[2:])
-        report = compare_reports(json.loads(args.baseline.read_text()), json.loads(args.candidate.read_text()))
+        report = compare_reports(json.loads(args.baseline.read_text()), json.loads(args.candidate.read_text()),
+                                 args.comparison)
         print(json.dumps(report, indent=2, sort_keys=True))
         return
     parser.add_argument("--source", type=Path, required=True)

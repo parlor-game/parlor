@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.App
 import com.parlor.app.StartupMultiplayerRecoveryGate
 import com.parlor.app.di.contentModule
+import com.parlor.app.di.inMemoryContentHistoryModule
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.core.random.SessionSeedSource
 import com.parlor.core.result.Result
@@ -123,6 +124,10 @@ class PublicSetupInputJourneyTest {
                     tapPublicControl(game)
                     tapPublicControl("Start a pass-and-play session on this device.")
                     onNodeWithText(destination).assertIsDisplayed()
+                    if (game == "Open Whodunit and pick how you want to play.") {
+                        onNodeWithText("Offline content packs").assertIsDisplayed()
+                        onNodeWithText("Whodunit case collection · 7 items").assertIsDisplayed()
+                    }
                     runOnIdle { assertEquals(0, fixture.transport.lanCalls.get()) }
                 }
             }
@@ -149,7 +154,7 @@ class PublicSetupInputJourneyTest {
             KoinApplication(application = {
                 modules(
                     whodunitModule, mafiaModule, lastLightModule, dominoModule,
-                    ghamzaModule, wordImpostorModule, contentModule,
+                    ghamzaModule, wordImpostorModule, contentModule, inMemoryContentHistoryModule,
                     module {
                         single { Json { encodeDefaults = true } }
                         single<RoomTransport> { fixture.transport }

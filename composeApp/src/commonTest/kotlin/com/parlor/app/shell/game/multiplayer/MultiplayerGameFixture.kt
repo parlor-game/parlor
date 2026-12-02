@@ -32,7 +32,10 @@ import com.parlor.session.multidevice.PeerCommandProgress
 import com.parlor.session.multidevice.ValidatedSessionStart
 import com.parlor.session.multidevice.awaitAuthoritativeSessionStart
 import com.parlor.session.passandplay.PassAndPlaySessionController
+import com.parlor.session.profile.MatchCompletionObserver
+import com.parlor.session.profile.publisher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -65,22 +68,27 @@ internal class MultiplayerGameFixture<S : GameState, A : GameAction, E : GameEve
     private val handshake: Boolean = true,
     reconcileMembers: Boolean = false,
     rejoinGraceMs: Long = 200L,
+    hostCompletion: MatchCompletionObserver? = null,
+    private val peerCompletions: Map<PlayerId, MatchCompletionObserver> = emptyMap(),
 ) {
     val scope = testScope.backgroundScope
     val bus = InMemoryRoomBus()
     private val inboxes = players.drop(1).associate { it.id to Channel<HostMessage>(128) }
     val hostRoom = RecordingGameHostRoom(bus, players, ::deliver)
+    private val sessionId = SessionId("test-session-$seed")
     val session = PassAndPlaySessionController<S, A, E>(
         definition = spec.definition,
-        config = SessionConfig(SessionId("test-session-$seed"), caseId, spec.modeId, players, seed),
+        config = SessionConfig(sessionId, caseId, spec.modeId, players, seed),
         reducerContext = DefaultReducerContext(FakeClock(Instant.fromEpochSeconds(0)), RandomSource.seeded(seed)),
         scope = scope,
+        publishCompletion = hostCompletion?.publisher(spec.definition, sessionId, gameHostId),
     )
     val host = HostedGameBridge(
         spec, session, hostRoom, players, scope,
         rejoinGraceMs = rejoinGraceMs, heartbeatIntervalMs = 0L,
         startRetryMs = 10L, startMaxRetryMs = 20L, startDeadlineMs = 80L,
         requireStartHandshake = handshake, reconcileRoomTopology = reconcileMembers,
+        sessionIdGenerator = { sessionId.raw },
     )
     val peerRooms = players.drop(1).associate { player ->
         bus.registerPeer(player.id)
@@ -114,10 +122,11 @@ internal class MultiplayerGameFixture<S : GameState, A : GameAction, E : GameEve
         assertSynchronized()
     }
 
-    fun createPeer(id: PlayerId): PeerGameBridge<S, A, E> {
+    fun createPeer(id: PlayerId, completion: MatchCompletionObserver? = peerCompletions[id]): PeerGameBridge<S, A, E> {
         val started = starts[id]
+        val peerScope = if (completion == null) scope else CoroutineScope(scope.coroutineContext + completion)
         return PeerGameBridge(
-            spec, peerRooms.getValue(id), id, session.currentState(), scope,
+            spec, peerRooms.getValue(id), id, session.currentState(), peerScope,
             started?.protocol ?: host.protocol, hostLostTimeoutMs = 200L, acceptedStartOffer = started?.offer,
         )
     }

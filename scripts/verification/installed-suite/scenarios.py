@@ -1,0 +1,278 @@
+"""Installed-app verification routes and their evidence boundaries."""
+
+import itertools
+import json
+import re
+import time
+
+import matches
+from lobbies import (BY_ID, GAMES, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered, catalog, code_on,
+                     disabled, invitation, join, join_party, open_host, public_result, start_button, wait_network)
+from ui_driver import labels, matching
+
+PRESETS = {
+    "ghamza": ("2 lives", "1 round"),
+    "word-impostor": ("Movies", "1 round"),
+    "egyptian-dominoes": ("Teams",),
+}
+UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")
+STARTED = {
+    "whodunit": (r"Continue|Advance from the public intro to the rules briefing\.|Listen carefully|"
+                 r"The host is reviewing the table rules.*|Hold tight|Press and hold the wax seal to reveal your dossier\."),
+    "mafia": r"Your role|Got it [—–-] hide screen|Reveal(?: private screen for .+)?|Everyone needs to see their role before the night begins\.",
+    "last-light": r"Show hand|For your eyes only\.",
+    "word-impostor": r"Reveal my secret",
+    "ghamza": r"Reveal my role",
+    "egyptian-dominoes": r"Show my tiles",
+}
+AWAY = r"A player is away|Waiting for .+ to reconnect|(?:.+ disconnected.*)|Reconnecting safely|Waiting for the table to reconnect"
+SETTINGS = r"Settings|الإعدادات|Open settings\.|افتح الإعدادات\."
+GAMES_TAB = r"Games|الألعاب|Open the game library\.|افتح مكتبة الألعاب\."
+
+
+def saved_preset_after_restart(host, game, *, lobby_open=False):
+    if not lobby_open:
+        open_host(host, game)
+    for choice in PRESETS[game.id]:
+        host.press(choice, scroll=8)
+    host.wait("Restore default rules", scroll=5)
+    host.press("Save these rules", scroll=8)
+    host.wait("Delete saved rules", scroll=4)
+    before, after = host.restart()
+    open_host(host, game)
+    host.wait("Delete saved rules", scroll=8)
+    host.assert_absent("Restore default rules")
+    disabled(host, "Load saved rules")
+    host.wait(r"Saved rules aren.t available for this game version or number of players\.", scroll=3)
+    return {"previous_pid": before, "restarted_pid": after}
+
+
+def delete_preset(host):
+    host.press("Delete saved rules", scroll=5)
+    host.absent_until_stable("Load saved rules|Delete saved rules")
+
+
+def standalone(devices, game, report, *, preset=False, reset_guests=None):
+    host = devices[0]
+    teams = preset and game.id == "egyptian-dominoes"
+    if teams:
+        if len(devices) != 4 or reset_guests is None:
+            raise ValueError("Dominoes Teams preset requires four seats and fresh guest routes")
+        open_host(host, game)
+        code = code_on(host)
+        for device in devices[1:]:
+            join(host, device, game, code)
+    if preset:
+        report["restart"] = saved_preset_after_restart(host, game, lobby_open=teams)
+        report["checks"].extend(["save", "process-restart", "incompatible-roster"])
+        if teams:
+            reset_guests()
+        for _ in range(6):
+            host.scroll("up")
+    else:
+        open_host(host, game)
+    code = code_on(host)
+    invitation(host, code, game)
+    report["checks"].append("standalone-qr")
+    for seat, device in enumerate(devices[1:], 2):
+        join(host, device, game, code)
+        if teams and seat < 4:
+            disabled(host, "Load saved rules")
+    if teams:
+        report["checks"].append("teams-saved-at-four-and-load-blocked-at-one-two-three")
+    report["checks"].append("named-admission")
+    start = start_button(game, len(devices))
+    host.wait(start, enabled=True, scroll=4)
+    for device in devices[1:]:
+        device.wait(WAIT_START, scroll=3)
+    assert_covered(devices)
+    if preset:
+        host.press("Load saved rules", scroll=8)
+        host.wait("Restore default rules", scroll=4)
+        delete_preset(host)
+        report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
+    host.press(start, scroll=6)
+    for device in devices:
+        device.wait(STARTED[game.id], scroll=3)
+    report["checks"].append("all-installed-seats-started")
+
+
+def recover(devices, game, *, party):
+    host = devices[0]
+    peer = next(device for device in devices[1:] if device.platform != host.platform)
+    before = peer.tag()
+    peer.action("app.terminate", id=peer.app_id)
+    if not before or peer.action("app.status", id=peer.app_id)["running"]:
+        raise AssertionError("Peer process did not terminate")
+    host.wait(AWAY if not party else rf"{AWAY}|{peer.name} · Reconnecting", scroll=3, timeout=35)
+    peer.action("app.launch", id=peer.app_id)
+    peer.ready()
+    if not peer.tag() or peer.tag() == before:
+        raise AssertionError("Recovered peer did not start a new process")
+    deadline = time.monotonic() + 70
+    while time.monotonic() < deadline:
+        if peer.find(STARTED[game.id]):
+            return
+        if peer.maybe(r"Resume saved party" if party else REJOIN):
+            break
+        if party and peer.maybe("Party room"):
+            peer.press("Resume saved party", scroll=4)
+            break
+        time.sleep(0.3)
+    peer.wait(STARTED[game.id], scroll=3, timeout=40)
+
+
+def assert_preset(devices, game, root):
+    if game.id == "ghamza":
+        for device in devices:
+            device.wait(r"ROUND 1 / 1", scroll=2)
+            device.press("Reveal my role", scroll=3)
+            device.press("I know my role · cover it", scroll=3)
+        for device in devices:
+            device.wait(r".+ · Lives left: 2|Lives left · 2", scroll=5)
+    elif game.id == "word-impostor":
+        for device in devices:
+            device.wait(r"ROUND 1 / 1", scroll=2)
+        matches.word(devices, matches.word_bank(root, "movies"))
+    elif game.id == "egyptian-dominoes":
+        for seat, device in enumerate(devices):
+            own_team = 1 + seat % 2
+            device.wait(f"Team {own_team} · Shared points: 0 · Your team", scroll=5)
+            device.wait(f"Team {3 - own_team} · Shared points: 0", scroll=5)
+            for first, second in ((0, 2), (1, 3)):
+                members = f"{devices[first].name} · {devices[second].name}"
+                device.wait(re.escape(members), scroll=5)
+            device.wait(r"Your tiles are covered\.", scroll=5)
+            device.assert_absent(matches.DOMINO_TILE)
+
+
+def play(devices, game, root):
+    if game.id == "word-impostor":
+        matches.word(devices, matches.word_bank(root))
+    else:
+        {
+            "whodunit": matches.whodunit, "mafia": matches.mafia, "last-light": matches.last_light,
+            "ghamza": matches.ghamza, "egyptian-dominoes": matches.dominoes,
+        }[game.id](devices)
+
+
+def party_match(devices, game, root, report):
+    host = devices[0]
+    host.press("Party room", scroll=6)
+    host.field("Your player name", host.name, clear=True)
+    host.press(re.escape(game.title), scroll=6)
+    host.press("Create party", scroll=6)
+    wait_network(host, "Connected")
+    host.wait("Invite players", scroll=4)
+    code = code_on(host)
+    invitation(host, code)
+    for device in devices[1:]:
+        join_party(host, device, code)
+    host.press("Make a playlist|Edit playlist", scroll=7)
+    host.press(rf"Add {re.escape(game.title)}", scroll=5)
+    host.press("Save playlist", scroll=6)
+    host.wait(rf"Next game · {re.escape(game.title)}", scroll=6)
+    for device in devices[1:]:
+        device.press("Ready", scroll=3)
+    assert_covered(devices)
+    host.press("Start game", scroll=6)
+    for device in devices:
+        device.wait(STARTED[game.id], scroll=3)
+    play(devices, game, root)
+    report["checks"].extend(["party-qr", "party-match-public-outcome"])
+    if game.id == "whodunit":
+        host.press(r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=5)
+    host.press(r"Back to party|Back to room|Retry return to party|Leave circle|Leave table|Leave party|"
+               r"Play again · (?:new roles|reset scores)", scroll=7)
+    count = "0" if game.id == "ghamza" else "1"
+    for device in devices:
+        device.wait("1 of 1 matches completed", scroll=9)
+        if count == "1":
+            device.wait("1 of 1 completed matches scored", scroll=9)
+        else:
+            device.assert_absent("Standings|1 of 1 completed matches scored")
+
+    score = r".+ · Points: \d+ · Played: \d+"
+    before = public_result(devices, "Standings", score) if count == "1" else set()
+    report["checks"].append("party-score-and-playlist-agree")
+    # A resumed seat must still observe the completed playlist. This is distinct
+    # from the in-match reconnect tested in the standalone leg.
+    peer = next(device for device in devices[1:] if device.platform != host.platform)
+    peer.restart()
+    if not peer.find("1 of 1 matches completed"):
+        if not peer.find("Resume saved party", enabled=True):
+            peer.press("Party room", scroll=6)
+        peer.press("Resume saved party", scroll=6)
+    peer.wait("1 of 1 matches completed", scroll=9)
+    if count == "1":
+
+        peer.wait("1 of 1 completed matches scored", scroll=9)
+        if public_result([peer], "Standings", score) != before:
+            raise AssertionError("Party standings changed after process recreation")
+    else:
+        peer.assert_absent("Standings|1 of 1 completed matches scored")
+    report["checks"].append("party-score-retained-after-peer-restart")
+
+
+def set_language(device, language):
+    device.press(SETTINGS, scroll=4)
+    device.press("English" if language == "en" else "العربية", scroll=5)
+
+
+def set_visual(device, language, theme):
+    set_language(device, language)
+    theme_label = {("en", "light"): "Light", ("en", "dark"): "Dark",
+                   ("ar", "light"): "فاتح", ("ar", "dark"): "داكن"}[language, theme]
+    device.press(theme_label, scroll=6)
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        selection = matching(device.tree()["nodes"], theme_label)
+        if any({"selected", "checked"}.intersection(node.get("states", [])) for node in selection):
+            break
+        time.sleep(0.25)
+    else:
+        raise AssertionError("Appearance selector did not report the requested theme")
+    device.press(GAMES_TAB, scroll=4)
+
+
+PUBLIC_HEADING = {"en": "GAME SETUP", "ar": "إعداد اللعبة"}
+FORBIDDEN_CAPTURE = rf"{PRIVATE}|ROOM CODE|رمز الغرفة|Room QR code|parlor://.*"
+
+
+def public_nodes(device, game, language):
+    snapshot = device.tree("full")
+    nodes = snapshot["nodes"]
+    title = re.escape(game.title if language == "en" else game.arabic)
+    if not matching(nodes, PUBLIC_HEADING[language]) or not matching(nodes, title):
+        raise AssertionError("Expected the requested public game setup screen")
+    if matching(nodes, FORBIDDEN_CAPTURE) or any(
+        re.fullmatch(ROOM_CODE, label) for node in nodes for label in labels(node)
+    ):
+        raise AssertionError("Private or invitation UI cannot be exported")
+    safe = {"label", "name", "text", "role", "states", "bounds", "enabled", "visible"}
+    return [{key: value for key, value in node.items() if key in safe} for node in nodes]
+
+
+def visual(device, output, report):
+    for language, theme, size in itertools.product(("en", "ar"), ("light", "dark"), ("default", "large")):
+        font = device.font(size)
+        # Restart after the OS content size is set and verify the localized
+        # setup heading on each captured route.
+        device.restart()
+        set_visual(device, language, theme)
+        for game in GAMES:
+            catalog(device, game, language)
+            public_nodes(device, game, language)
+            capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+            if not capture.get("stable") or not capture.get("snapshot_id"):
+                raise AssertionError("Public screenshot did not stabilize with native accessibility")
+            tree = public_nodes(device, game, language)
+            target = output / device.platform / language / theme / size / game.id
+            target.mkdir(parents=True)
+            (target / "setup.png").write_bytes(capture["png"])
+            (target / "setup.json").write_text(json.dumps(
+                {"platform": device.platform, "language": language, "theme": theme,
+                 "font_readback": font, "game": game.id, "nodes": tree}, ensure_ascii=False, indent=2) + "\n")
+            report["captures"].append(str(target.relative_to(output)))
+            # The system back gesture does not depend on localized labels.
+            device.press(r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\.", scroll=5)

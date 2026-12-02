@@ -3,6 +3,7 @@ package com.parlor.app.shell.game
 import com.parlor.designsystem.icons.ParlorArtwork
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -12,6 +13,10 @@ import androidx.compose.ui.Modifier
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.catalog_genre_whodunit
+import com.parlor.app.resources.content_whodunit_collection
+import com.parlor.app.shell.content.ContentPackChoice
+import com.parlor.app.shell.content.ContentPackSelector
+import com.parlor.app.shell.content.tryRecord
 import com.parlor.app.resources.party_rules_whodunit
 import com.parlor.app.resources.home_whodunit_open
 import com.parlor.app.resources.home_whodunit_open_description
@@ -26,6 +31,8 @@ import com.parlor.app.shell.multiplayer.NameInputScreen
 import com.parlor.games.whodunit.ui.flow.multiplayer.WhodunitPeerSessionFlow
 import com.parlor.app.shell.playmode.PlayModePickerScreen
 import com.parlor.content.repository.CaseRepository
+import com.parlor.content.schema.CaseSummary
+import com.parlor.core.random.RandomSource
 import com.parlor.core.ids.ModeId
 import com.parlor.engine.definition.GameDefinition
 import com.parlor.designsystem.theme.ParlorAccent
@@ -34,6 +41,9 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.WhodunitPlayModePolicy
+import com.parlor.games.whodunit.content.WhodunitPacks
+import com.parlor.storage.content.ContentHistoryStore
+import com.parlor.storage.content.InMemoryContentHistoryStore
 import com.parlor.games.whodunit.ui.flow.WhodunitGameFlow
 import com.parlor.games.whodunit.ui.flow.multiplayer.WhodunitHostRoomBridge
 import com.parlor.games.whodunit.ui.screens.setup.ModeSelectionScreen
@@ -51,6 +61,7 @@ internal val SHIPPED_WHODUNIT_PLAYER_COUNTS: IntRange = 6..6
 
 internal class WhodunitGameShellBinding(
     private val whodunitDefinition: WhodunitDefinition,
+    private val history: ContentHistoryStore = InMemoryContentHistoryStore(),
 ) : GameShellBinding, PartyGameShell {
     override val definition: GameDefinition<*, *, *> = whodunitDefinition
     override val capabilities = GameShellCapabilities(
@@ -91,7 +102,15 @@ internal class WhodunitGameShellBinding(
         onReturnToParty: () -> Unit,
         onHostStarted: suspend () -> Unit,
         modifier: Modifier,
-    ) = WhodunitPartyMatch(session, onEndHostMatch, onReturnToParty, onHostStarted, modifier)
+    ) = WhodunitPartyMatch(
+        session, onEndHostMatch, onReturnToParty, onHostStarted, modifier,
+        chooseCase = { eligible ->
+            WhodunitPacks.resolve()?.let { pack ->
+                pack.draw(history.used(pack), RandomSource.seeded(checkNotNull(session.hostSeed)), eligible)
+            }
+        },
+        recordCase = { history.recordWhodunitCase(it) },
+    )
 
     @Composable
     override fun Content(
@@ -104,6 +123,7 @@ internal class WhodunitGameShellBinding(
         ParlorAccentScope(ParlorAccent.Amber) {
             WhodunitShellContent(
                 launch = launch,
+                history = history,
                 presentation = catalogPresentation(),
                 capabilities = capabilities,
                 supportedPlayerCounts = SHIPPED_WHODUNIT_PLAYER_COUNTS,
@@ -136,6 +156,7 @@ private enum class WhodunitShellScreen {
 @Composable
 private fun WhodunitShellContent(
     launch: GameShellLaunch,
+    history: ContentHistoryStore,
     presentation: GameCatalogPresentation,
     capabilities: GameShellCapabilities,
     supportedPlayerCounts: IntRange,
@@ -207,8 +228,9 @@ private fun WhodunitShellContent(
             modifier = modifier,
         )
 
-        WhodunitShellScreen.LocalCasePicker -> WhodunitCasePickerScreen(
+        WhodunitShellScreen.LocalCasePicker -> WhodunitPackPicker(
             repository = caseRepository,
+            history = history,
             onCasePicked = { summary ->
                 localCaseId = summary.caseId
                 screen = WhodunitShellScreen.LocalGame
@@ -223,6 +245,7 @@ private fun WhodunitShellContent(
             resumeSessionId = resumeSessionId,
             caseId = localCaseId,
             playMode = localPlayMode,
+            recordCase = { history.recordWhodunitCase(it) },
             backRequestId = activeBackRequestId,
         )
 
@@ -248,8 +271,9 @@ private fun WhodunitShellContent(
             modifier = modifier,
         )
 
-        WhodunitShellScreen.HostCasePicker -> WhodunitCasePickerScreen(
+        WhodunitShellScreen.HostCasePicker -> WhodunitPackPicker(
             repository = caseRepository,
+            history = history,
             onCasePicked = { summary ->
                 hostCaseId = summary.caseId
                 hostCaseModes = summary.supportedModes
@@ -279,7 +303,7 @@ private fun WhodunitShellContent(
         }
 
         WhodunitShellScreen.HostLobby -> {
-            if (hostCaseId.isBlank() || hostName.isBlank()) {
+            if (WhodunitPacks.resolve()?.ordinal(hostCaseId) == null || hostName.isBlank()) {
                 InvalidGameRouteFallback(onExit)
             } else {
                 WhodunitHostSessionFlow(
@@ -287,6 +311,7 @@ private fun WhodunitShellContent(
                     caseId = hostCaseId,
                     modeId = hostModeId,
                     hostName = hostName,
+                    recordCase = { history.recordWhodunitCase(it) },
                     onBackToLibrary = onExit,
                     onOpenNetworkSettings = openNetworkSettings,
                     backRequestId = activeBackRequestId,
@@ -371,6 +396,39 @@ private fun WhodunitShellContent(
             modifier = modifier,
         )
     }
+}
+
+@Composable
+private fun WhodunitPackPicker(
+    repository: CaseRepository,
+    history: ContentHistoryStore,
+    onCasePicked: (CaseSummary) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
+    val pack = WhodunitPacks.resolve()
+    if (pack == null) {
+        InvalidGameRouteFallback(onBack)
+        return
+    }
+    val histories by history.history.collectAsState()
+    val available = pack.available(histories[ContentHistoryStore.key(pack)].orEmpty()).toSet()
+    WhodunitCasePickerScreen(
+        repository = repository,
+        availableCaseIds = available,
+        packControls = {
+            val choice = ContentPackChoice(pack, stringResource(Res.string.content_whodunit_collection))
+            ContentPackSelector(listOf(choice), pack.metadata.id, history, enabled = true, onSelect = {})
+        },
+        onCasePicked = { if (it.caseId in available) onCasePicked(it) },
+        onBack = onBack,
+        modifier = modifier,
+    )
+}
+
+private suspend fun ContentHistoryStore.recordWhodunitCase(caseId: String): Boolean {
+    val pack = WhodunitPacks.resolve() ?: return false
+    return pack.ordinal(caseId) != null && tryRecord(pack, caseId)
 }
 
 private fun whodunitRouteAfterPeerName(hasInvitation: Boolean): WhodunitShellScreen =

@@ -21,6 +21,8 @@ import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.registry.GameRegistry
+import com.parlor.storage.content.ContentHistoryStore
+import com.parlor.storage.content.PersistentContentHistoryStore
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -42,12 +44,13 @@ import org.koin.dsl.module
  */
 val contentModule: Module = module {
 
-    single { WhodunitGameShellBinding(get()) }
+    single<ContentHistoryStore> { PersistentContentHistoryStore(get()) }
+    single { WhodunitGameShellBinding(get(), get()) }
     single { MafiaGameShellBinding(get()) }
     single { LastLightGameShellBinding(get()) }
     single { DominoGameShellBinding(get()) }
     single { GhamzaGameShellBinding(get()) }
-    single { WordImpostorGameShellBinding(get()) }
+    single { WordImpostorGameShellBinding(get(), get()) }
 
     single<GameShellRegistry> {
         DefaultGameShellRegistry(

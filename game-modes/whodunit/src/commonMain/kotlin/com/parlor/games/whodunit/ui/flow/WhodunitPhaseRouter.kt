@@ -56,6 +56,7 @@ import com.parlor.games.whodunit.resources.round_context_table
 import com.parlor.games.whodunit.resources.vote_next_voter_fallback
 import com.parlor.games.whodunit.resources.vote_voter_fallback
 import com.parlor.games.whodunit.resources.whodunit_vote_counting
+import com.parlor.games.whodunit.ui.completedMatchOutcome
 import com.parlor.games.whodunit.ui.components.HideScreen
 import com.parlor.games.whodunit.ui.screens.peer.PeerWaitingForHostScreen
 import com.parlor.games.whodunit.ui.screens.postgame.PostGameScreen
@@ -320,6 +321,7 @@ private fun HostPhaseScreens(
             onBackToLibrary = onBackToLibrary,
             modifier = modifier,
             returnToParty = returnToParty,
+            summary = state.completedMatchOutcome(),
         )
     }
 }
@@ -473,6 +475,7 @@ private fun PeerPhaseScreens(
             body = stringResource(Res.string.peer_postgame_body),
             waitingHint = stringResource(Res.string.peer_leave_room),
             modifier = modifier,
+            summary = state.completedMatchOutcome(),
         )
     }
 }

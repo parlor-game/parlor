@@ -40,3 +40,137 @@ References: [Kotlin/Native performance](https://kotlinlang.org/docs/native-impro
 Dispatch **Native link lab** on a reviewed `perf/*` branch with a distinct full baseline SHA from its ancestry. Select `plan` first. The candidate is the branch's exact triggering commit. Both roles run the same simulator ARM64 Release target, sequentially on one ARM64 runner and verified Xcode build. This prevents a hosted-image rollout from invalidating two expensive links. Each role starts with an isolated checkout and its own Gradle and Kotlin/Native state. The same copy of the exact dependency-cache restore seeds both Gradle homes. Both modes report provenance, the restore window and hit status, Gradle wall time and task outcomes. Link mode additionally requires real optimized compilation and records Native phases, output architecture, checksum and size. The lab disables Gradle task output and configuration caches for paired measurements. Runtime acceptance is a separate job. [Gradle cache isolation](https://docs.gradle.org/current/userguide/dependency_caching.html) · [Kotlin/Native data directory](https://kotlinlang.org/docs/native-improving-compilation-time.html)
 
 Checksum-verify the report artifact. It contains paired reports and `comparison.json`, reproducible with `python3 scripts/ci/native_link_lab.py compare BASELINE.json CANDIDATE.json`. Use Actions timestamps for queue, Xcode/toolchain setup and upload/cleanup. Treat a failed plan or skipped link as incomplete compiler evidence. Before qualifying a compiler change, run the Release wrapper and a cold-launch XCTest on the exact candidate, then validate the other two Release architectures. Promote only with measured savings and passing functional gates. Require a full protected PR and a separate full Production run after merge. Keep device and Store gates in place.
+
+## Phase 1.3 findings, December 2, 2026
+
+### Production baseline
+
+Run `46321651485` started at 23:08:26 UTC and its last aggregate finished at 00:25:52, for **77m26s**. The numbers below use Actions step timestamps and the build logs from that attempt. Workflow lines refer to `396bc2cc3d367071fd9cb54f4be71fbef84c1468`. [Production run](https://github.com/parlor-game/parlor/actions/runs/46321651485)
+
+| Lane | Observed time | Where the time went |
+| --- | ---: | --- |
+| Release simulator ARM64 + wrapper | 77m05s | Static analysis at lines 1413–1429 took 2m58s. The wrapper step at 1445–1478 took 72m21s, including 71m22s in Gradle. Xcode's Kotlin build phase calls `embedAndSignAppleFrameworkForXcode`, which invokes `linkReleaseFrameworkIosSimulatorArm64` once. Xcode reported 0.99s of Swift compilation. Setup, inspection, uploads and cleanup account for the remaining 1m46s. |
+| Release device ARM64 | 63m02s | The strict Gradle link step at lines 1634–1647 took 61m34s. Checkout, exact dependency-cache restore, validation, inspection and custody account for 1m28s. |
+| Release simulator x64 | 59m22s, plus a 16m52s queue | No `needs` on the job at lines 1722–1739. The Gradle link step at 1799–1812 took 57m47s. The first five macOS jobs started at 23:08:29–30, including the Intel Desktop producer at line 541. KMP runtime at lines 812–816 finished at 23:25:15 and x64 started three seconds later. This is consistent with GitHub Free's shared five-job macOS cap. Actions exposes timing here and does not expose the scheduler's admission decision. The workflow-level concurrency at lines 60–63 applies across runs of the same ref. |
+| Swift host acceptance | 38m18s | The identity check at lines 1202–1218 took 8s. The Xcode step at lines 1220–1240 took 36m49s, including 15m51s in Gradle for the Debug framework, 15m47s for all 49 XCTest cases, and 5m11s for other Xcode/simulator work. The 11 UI journeys consumed 15m41s of XCTest time. The Arabic and English additional-game journeys alone totaled 7m12s. |
+| KMP simulator and joins | 16m46s KMP runtime, 15–17s per join | `ios-kmp` runs the KMP simulator tests at 888–914. Swift and KMP runtime meet at 1313. All three Release jobs meet at 1890. The Android join at 381 finished 21m27s into the run. |
+
+The simulator wrapper and x64 release jobs finished only 54s apart. Moving all 2m58s of analysis off the wrapper onto the existing device job would save about **54s** on this attempt with the same queue. Starting x64 immediately with today's job durations would give the wrapper sole control of the wall time. After accelerating Release, the measured Swift join creates a **38m40s** wall-time floor unless that lane also improves. [Simulator wrapper log](https://github.com/parlor-game/parlor/actions/runs/46321651485/job/141530906850) · [Swift host log](https://github.com/parlor-game/parlor/actions/runs/46321651485/job/141530906904) · [Actions limits](https://docs.github.com/en/actions/reference/limits)
+
+### Kotlin 2.5.0 compatibility
+
+| Component | Evidence and decision |
+| --- | --- |
+| Stable compiler and Gradle | JetBrains published stable 2.5.0 at 11:33:06 UTC. The release JAR SHA-256 is `2817131f1ce7490a06c3e015b1b0e71eb7bcc3b7d7f31f3f59e6ceef27422630`. Its `GradleCompatibilityCheck` bytecode raises a fatal diagnostic below **8.14**. Parlor pins **8.13**. The catalog-only Linux probe failed strict verification on the new multiplatform marker before it reached plugin application. The catalog experiment was reverted. [Release assets and changelog](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0) · [KGP compatibility](https://kotlinlang.org/docs/gradle-configure-project.html) |
+| Kotlin/Native and Xcode | Maven Central supplies the stable Apple Silicon archive. The stable tag assets omit a macOS Intel distribution and the expected Central and JetBrains download URLs returned 404. Production's Intel lane explicitly downloads the selected Native distribution (lines 587–590). That gate needs a publishable Intel distribution before the upgrade. The ARM64 archive still lists `ios_x64` as a target and lists only `ios_simulator_arm64` and `ios_arm64` among cacheable iOS targets on a macOS ARM64 host. Standard KGP cache selection therefore excludes the x64 Release lane on that host. The archive also references Xcode 26.4 toolchain build `17E192`, so exercise C interop and real wrapper/runtime against Parlor's qualified Xcode 26.3 `17C529`. [Native archive publications](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-native-prebuilt/2.5.0/) |
+| Compose and Navigation3 | Central metadata for pinned Compose 1.10.3 UI, foundation, runtime and resources has all three targets. Compose 1.11.0, 1.12.0 and 1.13.0 publish ARM64 device/simulator and omit x64 for those artifacts. Pinned JetBrains Navigation3 UI 1.0.0-alpha06 publishes x64. Sampled 1.1.0 omits it. A Kotlin 2.5.0 JVM smoke compile used the 2.5.0 Compose compiler plugin against both pinned publications. Keep the pins and verify Native compilation on Mac. [Compose UI 1.10.3](https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui/1.10.3/ui-1.10.3.module) · [Compose UI 1.11.0](https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui/1.11.0/ui-1.11.0.module) · [Navigation3 UI alpha06](https://repo.maven.apache.org/maven2/org/jetbrains/androidx/navigation3/navigation3-ui/1.0.0-alpha06/navigation3-ui-1.0.0-alpha06.module) |
+| P2pKit 0.7.0-rc3 | Both Central publications expose `iosX64`, `iosArm64` and `iosSimulatorArm64` variants. Keep both on the same version. Current provenance covers their Kotlin 2.4 metadata. The JVM smoke compiled against both pinned JARs, including the public LAN DSL. Kotlin 2.5 C interop and framework linkage still require the three exact Release links. [Core metadata](https://repo.maven.apache.org/maven2/io/github/apdelrahman1911/p2p-core/0.7.0-rc3/p2p-core-0.7.0-rc3.module) · [LAN metadata](https://repo.maven.apache.org/maven2/io/github/apdelrahman1911/p2p-transport-lan/0.7.0-rc3/p2p-transport-lan-0.7.0-rc3.module) |
+| Detekt and build logic | Detekt 1.23.7 embeds Kotlin 2.0.10. Parlor's convention uses plain authored-source tasks and separate type-aware tasks. The convention build compiles against KGP through `compileOnly(libs.kotlin.gradle.plugin)` using the wrapper's Kotlin DSL. Verify both `productionStaticAnalysis` and `productionAppleStaticAnalysis` after a wrapper upgrade as well as the focused plain `staticAnalysis`. [Detekt 1.23.7 catalog](https://github.com/detekt/detekt/blob/v1.23.7/gradle/libs.versions.toml) |
+| Android analyzers | JetBrains lists AGP 8.13.2 in its supported range, but analyzer compatibility is separate. R8 9.1.41 accepted a minimal 2.5.0 classfile and reported that metadata 2.4.0 was its maximum. It renamed a method while leaving the old JVM signature in the metadata. R8 9.3.38 had the same diagnostic. Standalone R8 9.4.38 and 9.5.34 correctly wrote the renamed signature into the 2.5 metadata. 9.4.38 is a candidate to test with AGP 8.13.2. Lint 9.1.1 resolves analyzer 32.1.1. Its embedded Kotlin metadata reader accepted 2.4.0 and rejected 2.5.0. The 32.3.1 and 32.5.0 readers accepted 2.5.0 in the same probe. Test the 9.3.1 Lint override with `:composeApp:verifyReleaseLintWarnings` before selecting a pin. [Android Kotlin compatibility](https://developer.android.com/build/kotlin-support) · [Google R8 publications](https://dl.google.com/dl/android/maven2/com/android/tools/r8/maven-metadata.xml) |
+
+The compiler switch is `-Pkotlin.native.binary.enableReleaseBinaryCache=true`, which KGP maps to `-Xbinary=enableReleaseBinaryCache=true`. The KGP switch is `-Pkotlin.internal.native.enableReleaseBinaryCache=true`. In the stable plugin it allows `-Xauto-cache-from=<Gradle user home>` when the target is cacheable and caching is enabled. The checksummed 2.5.0 Linux Native CLI built an auto-cached test dependency at LLVM O3 and skipped recompiling that dependency on a second optimized invocation. That confirms the KT-89013 fix on the CLI. The cold sample included toolchain downloads and provides no Parlor performance estimate. KT-89531, the duplicate thread-local access issue, was still submitted. Release caches remain experimental. [Kotlin Native build performance](https://kotlinlang.org/docs/native-improving-compilation-time.html) · [KT-80373](https://youtrack.jetbrains.com/issue/KT-80373) · [KT-89013](https://youtrack.jetbrains.com/issue/KT-89013) · [KT-89531](https://youtrack.jetbrains.com/issue/KT-89531)
+
+Keep dependency verification strict. A future upgrade must verify the Kotlin plugin markers, the selected KGP/serialization/Compose compiler/plugin variants and their transitive build-tools, compiler, commonizer, standard library and test artifacts. It also needs checksums for each required Native host distribution and any approved analyzer changes. Review the resolved graph and compare new artifacts against publisher data before adding checksums for the exact new artifacts. The local lab prototype requires no verification metadata update.
+
+### Ranked changes and benchmark sequence
+
+1. **Treat Kotlin 2.5.0 as a lab candidate pending toolchain and Intel distribution compatibility.** A reviewed experiment needs a checksummed Gradle wrapper of at least 8.14 and proven analyzers. Once it passes strict Linux and macOS plans, use the opt-in `toolchain` comparison below with Release caches off on both sides. Both Gradle homes start empty. The report records both wrapper checksums, both versions, cold state and the common runner identity. The result measures the upgrade as a whole. Then use two exact 2.5.0 revisions differing only in the two cache flags and use `source` to measure the cold-cache effect. For the warm effect, re-run the cache-enabled link from a fresh checkout of its exact SHA with the same isolated Gradle and Konan homes. Preseed identical downloads for cache-off and cache-on measurements and report seed preparation and warm restore separately. Track Gradle wall time, phase logs, `-opt`, `-Xauto-cache-from`, cache contents, final architecture, bytes and checksum. Even a large ARM64 gain leaves the 59m22s x64 lane and its queue to solve separately. At the observed queue delay, x64 must finish in about 13 minutes to make the 30-minute target. With no queue, it still needs close to a 50% reduction.
+2. **Profile and shorten Swift acceptance independently.** Collect Xcode timing and `.xcresult` durations with the same 49 cases and existing simulator ownership. Build the Debug app and tests once using the existing scheme/configuration, then benchmark `test-without-building` on the same pinned simulator runtime. Two balanced test shards have an ideal upper bound of about 8m saved from the measured XCTest phase before clone, transfer and contention overhead. A queue-free target still needs a further Debug build or simulator startup improvement to have margin under 30m. Test concurrent isolated simulators as a separate experiment with explicit ownership and an exact test-ID union, preserving all Arabic and English journeys, identity checks and source-bound cleanup. Keep the Production serial policy until that evidence passes.
+3. **Run Apple static analysis on the existing device producer.** The device job completes and retires its optimized link, then runs `productionAppleStaticAnalysis` in a separate owned cycle. The Release join requires that cycle and its retained evidence along with all three Release links. See the timing projection below.
+4. **Measure Native toolchain restores before persisting executable caches.** Production restores Gradle `modules-2` and wrapper archives in about 19–26s in the observed Apple jobs. The Gradle task and configuration caches in `gradle.properties:6–8` are local to each runner. The workflow does not restore `~/.konan`, Gradle task outputs or the project configuration graph. In this run the LLVM/libffi archive extraction messages span well under one second, so downloads alone are unlikely to move the critical path. A trusted-main-only toolchain restore with exact Kotlin/host/Xcode keys could help on slower network runs. For generated Native caches, require immutable trusted-main writes, read-only retrieval, an exact dependency/KLIB closure hash, host and target arch, Kotlin, Xcode/SDK, compiler flags, build mode and validation of restored files. Benchmark net restore time and hit rate before considering reuse.
+5. **Remove redundant builds only when the artifact path preserves full checks.** KMP simulator test executables and the embedded Debug framework use different link products. Reuse verified dependencies or proven relocatable inputs, and keep the links distinct. Android navigation and restart assemble the same Debug app/test pair, but the Android join already finished at 21m27s and a new producer dependency could lengthen that path. Keep separate Android Release and Debug evidence. Native task outputs and Swift DerivedData require a separate provenance and relocatability review.
+
+### P1.3 scheduling projection
+
+All times are relative to the baseline workflow start. Five jobs started in the
+first four seconds. Completing `ios-kmp` freed a slot at 16m49s and `ios-release-x64`
+started three seconds later. GitHub publishes the shared five-job cap. These
+timestamps do not reveal its admission policy. [Production run](https://github.com/parlor-game/parlor/actions/runs/46321651485) · [Actions limits](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners)
+
+| macOS job | Start | Duration | Finish |
+| --- | ---: | ---: | ---: |
+| `desktop-macos-x64` | 0m04s | 18m28s | 18m32s |
+| `ios-kmp` | 0m03s | 16m46s | 16m49s |
+| `ios` | 0m03s | 38m18s | 38m21s |
+| `ios-release-simulator` | 0m03s | 77m05s | 77m08s |
+| `ios-release-device` | 0m03s | 63m02s | 63m05s |
+| `ios-release-x64` | 16m52s | 59m22s | 76m14s |
+
+The simulator lane gives up 2m58s of analysis and 7s of associated ownership
+and finalization. Holding step costs constant, it finishes at 74m03s and the
+device finishes around 66m10s. With the same queue and 18s end-to-end join
+overhead, x64 governs a **76m32s** run, **54s** below the 77m26s baseline.
+Advancing x64 by at least another 2m11s would bring the projection to
+**74m21s**. These are schedule calculations. The simulator wrapper previously
+reused some analysis-generated build outputs, including
+build-logic compilation and generated resources. A fresh wrapper build can
+recover part of that work, so hosted timing is needed to measure the actual gain.
+
+- **Runner admission.** Workflow declaration order is insufficient to guarantee
+  admission. Deferring Intel Desktop until KMP completes could make all three
+  Release jobs eligible in the first wave, under the observed capacity. It
+  would move the Intel finish from 18m32s to about 35m20s, delay the common
+  aggregate, and couple independent jobs. KMP's 15m22s test step includes
+  its 13m39s Gradle aggregate as well as required native-readiness controls.
+  Its test executables and the Swift Debug framework are separate link products.
+  The Intel Desktop step tests host-specific graphs and exercises the Intel
+  Native distribution download.
+- **Caches.** The ARM64 Apple jobs restored the reviewed Gradle dependency and
+  wrapper cache in about 19–26s. The Intel Desktop restore took 45s and its
+  LLVM archive download took about 14s. Saving that download alone would still
+  leave Intel Desktop behind KMP in the baseline schedule. A future immutable
+  archive trial would need exact architecture, Kotlin and toolchain keys,
+  verified archive bytes and separate restore/download timing. Keep generated
+  Native caches and Gradle task outputs out of this trial.
+- **Swift acceptance.** Arabic and English additional-game journeys took
+  232.434s and 200.065s. Each traverses Host and Join for three games, including
+  fresh launches, catalog scrolling, accessibility queries, idle waits, text
+  commit, and exact transition checks. The remaining 38 tests outside the 11
+  journeys took about 6.5s. The Production runner creates one fresh simulator
+  and lets Xcode start it. Its log has a 4m19s build-to-test gap without a
+  boot/install breakdown. The readiness diagnostics use explicit boot and
+  bootstatus in separate guarded paths. Production has no second boot command
+  or fixed sleeps in the Swift journeys. Timeout logs describe bounds on
+  condition waits. [Swift host log](https://github.com/parlor-game/parlor/actions/runs/46321651485/job/141530906904)
+- **Swift lab design.** Compare one `build-for-testing` followed by one serial
+  `test-without-building` against the existing `test` command on the same host
+  and runtime. Record build, boot, install, test and cleanup separately. Then
+  benchmark two method-level shards on two explicitly journaled fresh
+  simulators, with Xcode parallel testing disabled for each invocation. Xcode
+  automatically distributes whole classes and uses clones. The 11 long
+  methods share one class, and the current cleanup rejects unjournaled clones.
+  The observed method times can be partitioned into 473.5s and 473.8s including
+  the 38 short cases. That gives an ideal 7m53.5s reduction before boot and
+  contention, lowering the Swift join floor from 38m40s to about 30m47s, with
+  zero full-run gain under the current Release timings. Retain both source-bound
+  result bundles. Require the exact enumerated 49-ID union with every ID
+  passing once and both simulator receipts before qualification. Exercise
+  partial creation, a failed shard, cancellation and upload failure before
+  considering a Production change. [Xcode test enumeration](https://developer.apple.com/documentation/xcode-release-notes/xcode-15-release-notes) · [Xcode simulator parallelization](https://developer.apple.com/documentation/xcode-release-notes/xcode-10-release-notes)
+
+The dispatch commands below are for the reviewer after publishing a compatible experiment ref. Use plan before link on the same `macos-15` job definition and review the artifact before any qualification run.
+
+```bash
+baseline=396bc2cc3d367071fd9cb54f4be71fbef84c1468
+experiment=perf/ci-kotlin-250-optimization
+gh workflow run native-link-lab.yml --ref "$experiment" \
+  -f baseline_sha="$baseline" -f comparison=toolchain -f mode=plan
+gh workflow run native-link-lab.yml --ref "$experiment" \
+  -f baseline_sha="$baseline" -f comparison=toolchain -f mode=link
+```
+
+For a local optimized link on that pinned Mac, use a fresh exact-SHA checkout for each measurement. To measure the warm link, carry the isolated homes to the second checkout while leaving its target outputs absent. Keep these flags scoped to the cache-enabled experiment.
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+export GRADLE_USER_HOME="$lab_root/gradle"
+./gradlew :composeApp:linkReleaseFrameworkIosSimulatorArm64 \
+  --dependency-verification=strict --max-workers=3 --no-daemon \
+  --no-build-cache --no-configuration-cache --profile --console=plain \
+  -Pkonan.data.dir="$lab_root/konan" -Pparlor.profileIosReleaseLink=true \
+  -Pkotlin.internal.compiler.arguments.log.level=warning \
+  -Pkotlin.native.binary.enableReleaseBinaryCache=true \
+  -Pkotlin.internal.native.enableReleaseBinaryCache=true
+```
+
+Before any Production change, validate the Android package, all three Apple Release binaries, unchanged suites, optimized framework size, Swift Release cold launch, and device runtime, including representative session and transport workloads. Keep the 20–30m target measured end to end, including the job queues and join receipts.

@@ -1,5 +1,7 @@
 package com.parlor.games.mafia.ui.flow.multidevice
 
+import com.parlor.networking.security.SecureIds
+import com.parlor.session.profile.matchCompletionPublisher
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
@@ -53,10 +55,11 @@ internal class MafiaHostRuntime(
 ) : RetainedMultiplayerRuntime {
     override val runtimeKind: String = MAFIA_HOST_RUNTIME_KIND
 
+    private val matchId = room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
     private val rawSession = PassAndPlaySessionController(
         definition = definition,
         config = SessionConfig(
-            sessionId = room.matchProtocol?.sessionId ?: SessionId("mafia-mp-host-${seed.toString(16)}"),
+            sessionId = matchId,
             caseId = CaseId("default"),
             modeId = MafiaIds.ClassicModeId,
             players = players,
@@ -67,6 +70,7 @@ internal class MafiaHostRuntime(
             random = RandomSource.seeded(seed),
         ),
         scope = scope,
+        publishCompletion = scope.matchCompletionPublisher(definition, matchId, room.selfPlayerId, room.matchProtocol != null),
     )
     val playMode = PlayMode.MultiDevice(selfPlayerId = room.selfPlayerId, isHost = true)
     private val partySession: SessionController<MafiaState, MafiaAction, MafiaEvent> =
@@ -78,6 +82,7 @@ internal class MafiaHostRuntime(
         scope = scope,
         reconcileRoomTopology = true,
         requireStartHandshake = true,
+        sessionIdGenerator = { matchId.raw },
     )
     val session: SessionController<MafiaState, MafiaAction, MafiaEvent> =
         PublishingMafiaSessionController(partySession, bridge)
@@ -159,6 +164,7 @@ internal class MafiaPeerRuntime(
         scope = scope,
         protocol = protocol,
         acceptedStartOffer = acceptedStartOffer,
+        publishCompletion = scope.matchCompletionPublisher(definition, protocol.sessionId, selfPlayerId, protocol.partyId != null),
     )
     val playMode = PlayMode.MultiDevice(selfPlayerId = selfPlayerId, isHost = false)
     val session: SessionController<MafiaState, MafiaAction, MafiaEvent> =

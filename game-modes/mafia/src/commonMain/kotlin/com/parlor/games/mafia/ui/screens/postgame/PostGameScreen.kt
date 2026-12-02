@@ -18,6 +18,8 @@ import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.results.PublicMatchOutcome
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
@@ -41,6 +43,7 @@ fun PostGameScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
+    summary: PublicMatchOutcome? = null,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val winnerColor = when (winner) {
@@ -61,6 +64,7 @@ fun PostGameScreen(
             )
         },
     ) {
+        PublicMatchSummary(summary)
         ParlorCard(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = ParlorTheme.spacing.l,

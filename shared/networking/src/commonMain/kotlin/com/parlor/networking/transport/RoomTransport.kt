@@ -240,7 +240,9 @@ data class JoinConfig(
     val party: PartyAdmissionContext? = null,
     val partyInvitation: PartyJoinInvitation? = null,
     val onApprovalPending: ((ApprovalWait) -> Unit)? = null,
-)
+) {
+    override fun toString(): String = "JoinConfig(redacted)"
+}
 
 /** Host-authenticated lobby details. This local countdown is indicative. */
 data class ApprovalWait(val lobby: AdmissionLobbyInfo, val deadline: TimeMark)

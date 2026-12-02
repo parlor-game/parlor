@@ -1,0 +1,99 @@
+import asyncio
+import json
+from contextlib import suppress
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from control import Broker, LIMIT, RemoteUI, encode, read, request_parts
+
+
+class ProtocolTest(unittest.IsolatedAsyncioTestCase):
+    async def test_length_and_termination_are_required(self):
+        for payload in (b'{"valid": true}', b""):
+            reader = asyncio.StreamReader()
+            reader.feed_data(payload)
+            reader.feed_eof()
+            with self.assertRaises(ConnectionError):
+                await read(reader, 1)
+        with self.assertRaises(ValueError):
+            encode({"data": "x" * LIMIT})
+
+    async def test_round_trip_preserves_nested_ui_data(self):
+        message = {"result": {"label": "اسم اللاعب", "nodes": [{"label": "Play"}]}}
+        reader = asyncio.StreamReader()
+        reader.feed_data(encode(message))
+        self.assertEqual(message, await read(reader, 1))
+
+    async def test_worker_auth_rejects_unknown_duplicate_and_host_certs(self):
+        guest = hashlib.sha256(b"guest").digest()
+        host = hashlib.sha256(b"host").digest()
+        broker = Broker({guest: 2, host: 1})
+        broker.guests[2] = object()
+        for certificate in (b"unknown", b"host", b"guest"):
+            writer = Mock()
+            writer.get_extra_info.return_value.getpeercert.return_value = certificate
+            await broker.attach(None, writer)
+            writer.close.assert_called_once()
+
+    async def test_malformed_or_unsupported_operation_is_rejected(self):
+        for request in ({}, {"operation": "app.wait_ready", "args": []},
+                        {"operation": "shell", "args": {"cmd": "echo"}}):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                request_parts(request)
+
+    async def test_host_guest_exchange_routes_a_request_and_finishes(self):
+        guest_cert = b"synthetic guest certificate"
+        broker = Broker({hashlib.sha256(guest_cert).digest(): 2})
+        reader = asyncio.StreamReader()
+        writer = Mock(drain=AsyncMock())
+        writer.get_extra_info.return_value.getpeercert.return_value = guest_cert
+        writer.write.side_effect = lambda payload: reader.feed_data(
+            encode({"result": {"received": request_parts(json.loads(payload))[0]}})
+        )
+        task = asyncio.create_task(broker.attach(reader, writer))
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "control.sock")
+            server = await asyncio.start_unix_server(broker.call, path, limit=LIMIT)
+            try:
+                seat = RemoteUI(path, 2)
+                result = await asyncio.to_thread(seat.call, "app.status", {"id": "my.app"})
+                self.assertEqual({"received": "app.status"}, result)
+                result = await asyncio.to_thread(seat.call, "finish", {"passed": True})
+                self.assertEqual({"received": "finish"}, result)
+                await asyncio.wait_for(task, 1)
+                self.assertFalse(broker.guests)
+                with self.assertRaises(ConnectionError):
+                    await asyncio.to_thread(seat.call, "app.status", wait=0)
+            finally:
+                server.close()
+                await server.wait_closed()
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    async def test_host_rejects_concurrent_action_without_replaying_it(self):
+        broker = Broker({})
+        broker.busy.add(2)
+        reader = asyncio.StreamReader()
+        reader.feed_data(encode({"seat": 2, "request": {"operation": "app.status", "args": {}}}))
+        writer = Mock(drain=AsyncMock())
+        await broker.call(reader, writer)
+        writer.write.assert_called_once_with(encode({"failed": True}))
+
+    async def test_timeout_retires_guest_without_retrying_mutation(self):
+        broker = Broker({})
+        departed = asyncio.Event()
+        guest = Mock(drain=AsyncMock())
+        broker.guests[2] = asyncio.StreamReader(), guest, departed
+        reader = asyncio.StreamReader()
+        action = {"operation": "app.restart", "args": {"id": "my.app"}}
+        reader.feed_data(encode({"seat": 2, "request": action}))
+        reply = Mock(drain=AsyncMock())
+        with patch("control.CALL_TIMEOUT", 0.02):
+            await broker.call(reader, reply)
+        self.assertTrue(departed.is_set())
+        guest.write.assert_called_once_with(encode(action))
+        reply.write.assert_called_once_with(encode({"failed": True}))

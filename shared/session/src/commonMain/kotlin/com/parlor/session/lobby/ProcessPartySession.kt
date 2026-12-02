@@ -26,6 +26,8 @@ import com.parlor.networking.transport.ResumablePartySessionInfo
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.session.multidevice.MultiplayerSessionRoute
 import com.parlor.session.multidevice.ProcessMultiplayerSession
+import com.parlor.session.profile.MatchCompletionObserver
+import com.parlor.session.profile.recordPlaylist
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -182,7 +184,14 @@ sealed class ProcessPartySession private constructor(room: LocalRoom) {
         val approvals = owner.pending
         val lastCompletedGame = completedGame.asStateFlow()
 
-        internal suspend fun prepareHosting(): Result<Unit, NetError> = owner.prepareHosting()
+        internal suspend fun prepareHosting(): Result<Unit, NetError> = owner.prepareHosting().also {
+            if (it is Result.Success) recordPlaylist()
+        }
+
+        private suspend fun recordPlaylist() {
+            val progress = owner.state.value.publicLobby().playlist ?: return
+            scope.coroutineContext[MatchCompletionObserver]?.recordPlaylist(progress, selfPlayerId)
+        }
 
         internal suspend fun closeUninstalled() {
             scope.cancel()
@@ -255,7 +264,10 @@ sealed class ProcessPartySession private constructor(room: LocalRoom) {
                 val completed = decision.reason == SessionEndReason.Completed
                 owner.returnToLobby(id, completed, decision.winners).toUnit().also {
                     if (it is Result.Success) {
-                        if (completed) completedGame.value = session.route.gameId
+                        if (completed) {
+                            completedGame.value = session.route.gameId
+                            recordPlaylist()
+                        }
                         try {
                             session.closeRuntimeAndScope()
                         } finally {

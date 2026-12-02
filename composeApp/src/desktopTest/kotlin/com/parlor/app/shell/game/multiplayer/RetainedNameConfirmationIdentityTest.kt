@@ -14,6 +14,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import com.parlor.app.di.contentModule
+import com.parlor.app.di.inMemoryContentHistoryModule
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBackRequest
@@ -143,7 +144,7 @@ class RetainedNameConfirmationIdentityTest {
                 setContent {
                     KoinApplication(application = { modules(
                         whodunitModule, mafiaModule, lastLightModule, dominoModule,
-                        ghamzaModule, wordImpostorModule, contentModule, module {
+                        ghamzaModule, wordImpostorModule, contentModule, inMemoryContentHistoryModule, module {
                         single<Json> { Json }
                         single<RoomTransport> { transport }
                         single { owner }

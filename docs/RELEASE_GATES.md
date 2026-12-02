@@ -114,14 +114,16 @@ The six required check groups cover these full producers and joins:
   cancelled, missing, stale or non-ARM64 outputs fail closed. Passing Intel UI
   evidence never substitutes for this ARM64 gate.
 - Apple Release: three independent standard free macOS checkouts with identical
-  pinned Xcode/SDK-floor guards. `ios-release-simulator` runs complete
-  `productionAppleStaticAnalysis`, plist/privacy validation and the unsigned
-  Swift Release wrapper/package/notices/identity/version inspection. Its normal
-  strict Gradle resource/embed task links `iosSimulatorArm64` Release once.
-  `ios-release-device` links optimized `iosArm64`; `ios-release-x64` links
-  optimized `iosX64`. The Linux `ios-release` join retains the original required
-  check name and rejects any unsuccessful, skipped, cancelled, missing-custody
-  or differing-source lane. The local `productionAppleCheck` stays unchanged.
+  pinned Xcode/SDK-floor guards. `ios-release-simulator` runs plist/privacy
+  validation and inspects the unsigned Swift Release package, notices, identity
+  and version. Its normal strict Gradle resource/embed task links
+  `iosSimulatorArm64` Release once.
+  `ios-release-device` links optimized `iosArm64` and runs complete
+  `productionAppleStaticAnalysis` after retiring the link cycle.
+  `ios-release-x64` links optimized `iosX64`. The Linux `ios-release` join retains
+  the original required check name and rejects any unsuccessful, skipped,
+  cancelled, missing-custody or differing-source lane. The local
+  `productionAppleCheck` stays unchanged.
 
 Both runtime jobs are independent of all Release workers. Six standard macOS
 producers (three Release, two runtime and Desktop x64) share GitHub Free's
@@ -132,11 +134,12 @@ Swift evidence is `ios-swift-verification`, and their join retains
 `ios-runtime-gate-verification`. Simulator Release package evidence remains
 `ios-release-verification`, with distinct device, Intel-simulator and Release-join
 records. Every lane keeps source/run/job ownership and cleanup receipts.
-`ios-kmp` owns `apple-aggregate`; `ios` owns `apple-ui`;
-`ios-release-simulator` owns `apple-aggregate`/`apple-wrapper`; each link-only lane
-owns `apple-aggregate`. Every cycle immediately stops Gradle and retires owned
-resources. Successful upload custody precedes output deletion; only then can
-Release lane identity be published to the required join. Dependency-only caches
+`ios-kmp` and `ios-release-x64` own `apple-aggregate`. The Swift runtime owns
+`apple-ui`, and the simulator Release job owns `apple-wrapper`. The device
+Release job owns `apple-aggregate` and `apple-static-analysis`. Its evidence
+includes the Detekt reports and both cycle receipts. Every cycle immediately
+stops Gradle and retires owned resources. Successful upload custody precedes
+output deletion and publication of Release lane identity. Dependency-only caches
 never restore workspace outputs or verification reports.
 
 `verification_scope=ios-protection-probe` selects only the standalone diagnostic job. It runs

@@ -33,7 +33,7 @@ import com.parlor.app.shell.home.HomeRecoveryAvailability
 import com.parlor.app.shell.home.LocalResumeFailureScreen
 import com.parlor.app.shell.home.rememberHomeCatalogScrollState
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
-import com.parlor.app.shell.profile.ProfileScreen
+import com.parlor.app.shell.profile.ProfileRoute
 import com.parlor.app.shell.settings.SettingsScreen
 import com.parlor.core.ids.SessionId
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -52,6 +52,10 @@ import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.app.shell.party.PartyScreen
+import com.parlor.app.shell.results.LocalResultShareAction
+import com.parlor.app.shell.results.MatchSummaryShareCard
+import com.parlor.app.shell.results.rememberResultShareAction
+import com.parlor.designsystem.results.LocalPublicMatchSummary
 import com.parlor.session.multidevice.routeOrNull
 import com.parlor.storage.settings.SettingsStore
 import com.parlor.storage.snapshot.SnapshotStore
@@ -109,8 +113,11 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                 val isLight = ParlorTheme.colors.isLight
                 SideEffect { onPaletteApplied(isLight) }
             }
+            val shareAction = rememberResultShareAction(toast = toastState)
             CompositionLocalProvider(
                 LocalParlorToastState provides toastState,
+                LocalResultShareAction provides shareAction,
+                LocalPublicMatchSummary provides { MatchSummaryShareCard(it) },
                 LocalPreferredDisplayName provides preferredDisplayName,
             ) {
                 val resumeOpenFailedText = stringResource(Res.string.home_resume_open_failed)
@@ -395,11 +402,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 )
                             },
                             profileContent = {
-                                ProfileScreen(
-                                    settings = settings,
-                                    scope = appScope,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
                             },
                             partyContent = {
                                 PartyScreen(

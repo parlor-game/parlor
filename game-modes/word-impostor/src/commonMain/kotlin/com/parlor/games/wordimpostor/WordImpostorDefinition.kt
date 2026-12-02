@@ -1,5 +1,8 @@
 package com.parlor.games.wordimpostor
 
+import com.parlor.core.ids.PlayerId
+import com.parlor.engine.definition.CompletedOutcome
+import com.parlor.engine.definition.standingsFor
 import com.parlor.core.localization.UiText
 import com.parlor.core.time.DurationRange
 import com.parlor.engine.definition.GameDefinition
@@ -31,7 +34,13 @@ class WordImpostorDefinition : GameDefinition<WordImpostorState, WordImpostorAct
         override val estimatedDuration = metadata.estimatedDuration
     })
     override fun createInitialState(config: SessionConfig) = rules.initial(config)
+    fun createHostState(config: SessionConfig, used: Set<Int>) = rules.initial(config, used)
     override fun reducer() = rules
     override fun projectionPolicy() = WordImpostorProjection
+    override fun completedOutcome(state: WordImpostorState, localSeat: PlayerId?): CompletedOutcome? {
+        val winners = state.matchWinners() ?: return null
+        return CompletedOutcome(state.public.token, winners.standingsFor(state.players.map { it.id }))
+    }
+
     override fun snapshotCodec() = WordImpostorSnapshotCodec()
 }

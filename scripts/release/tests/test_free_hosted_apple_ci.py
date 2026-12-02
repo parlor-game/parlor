@@ -66,14 +66,15 @@ class AppleReleaseGateTest(unittest.TestCase):
             root = Path(temporary).resolve()
             prefix = root / "claim"
             source = dict(root=str(root), head=self.head, tree=self.tree, outputs=[])
-            task = dict(GITHUB_JOB="ios-release-simulator", GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1")
+            task = dict(GITHUB_JOB="ios-release-device", GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1")
             claim = {**source, "task": task}
             cleanup = dict(task=task, result="PASS", errors=[], retained=[], preparation_outcome="success",
                            gradle_stop=dict(exit_code=0), upload=dict(outcome="success", artifact_id="456", artifact_digest="c" * 64),
                            apple_cleanup={})
             receipts = {}
-            for cycle in ("apple-aggregate", "apple-wrapper"):
-                receipt = dict(task=task, result="PASS", source={k: source[k] for k in ("root", "head", "tree")},
+            for cycle in ("apple-aggregate", "apple-static-analysis"):
+                receipt = dict(schema=1, cycle=cycle, task=task, result="PASS",
+                               source={k: source[k] for k in ("root", "head", "tree")},
                                prepare_outcome="success", run_outcome="success", errors=[])
                 path = Path(str(prefix) + "-stop-" + cycle + ".json")
                 path.write_text(json.dumps(receipt))
@@ -88,9 +89,33 @@ class AppleReleaseGateTest(unittest.TestCase):
                 for cycle, (receipt, path) in receipts.items():
                     for result in ("failure", "cancelled", "skipped"):
                         path.write_text(json.dumps({**receipt, "run_outcome": result}))
+                        changed_cleanup = deepcopy(cleanup)
+                        changed_cleanup["apple_cleanup"][cycle]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                        cleanup_path.write_text(json.dumps(changed_cleanup))
                         with self.subTest(cycle=cycle, result=result), self.assertRaises(RuntimeError):
                             gate.lane_identity(root, prefix, task)
                     path.write_text(json.dumps(receipt))
+                analysis_cycle = "apple-static-analysis"
+                analysis_receipt, analysis_path = receipts[analysis_cycle]
+                for change in ({"cycle": "apple-aggregate"}, {"schema": 2},
+                               {"task": {**task, "GITHUB_JOB": "ios-release-simulator"}}):
+                    analysis_path.write_text(json.dumps({**analysis_receipt, **change}))
+                    changed_cleanup = deepcopy(cleanup)
+                    changed_cleanup["apple_cleanup"][analysis_cycle]["sha256"] = hashlib.sha256(analysis_path.read_bytes()).hexdigest()
+                    cleanup_path.write_text(json.dumps(changed_cleanup))
+                    with self.subTest(change=change), self.assertRaisesRegex(RuntimeError, "unsuccessful native cycle"):
+                        gate.lane_identity(root, prefix, task)
+                analysis_path.unlink()
+                cleanup_path.write_text(json.dumps(cleanup))
+                with self.assertRaisesRegex(RuntimeError, "Missing, redirected or excessive"):
+                    gate.lane_identity(root, prefix, task)
+                analysis_path.write_text(json.dumps(analysis_receipt))
+                changed_cleanup = deepcopy(cleanup)
+                del changed_cleanup["apple_cleanup"][analysis_cycle]
+                cleanup_path.write_text(json.dumps(changed_cleanup))
+                with self.assertRaisesRegex(RuntimeError, "omitted an assigned cycle"):
+                    gate.lane_identity(root, prefix, task)
+                cleanup_path.write_text(json.dumps(cleanup))
                 claim_path.write_text(json.dumps({**claim, "head": "f" * 40}))
                 with self.assertRaises(RuntimeError):
                     gate.lane_identity(root, prefix, task)

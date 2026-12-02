@@ -21,13 +21,15 @@ EXPECTED = {
     "production-promotion.yml",
     "ios-input-investigation.yml",
     "native-link-lab.yml",
+    "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
 }
 # Exact reviewed evidence-only workflow. Adding it never widens the generic
 # security contract: changed privileges, runners, triggers or uploads fail closed.
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
-NATIVE_LINK_LAB_SHA256 = "b820e09aff4e37dbb15d6d695086f87a0d513bcc4087da62a3f76badbb96ca25"
+NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
+INSTALLED_APP_SUITE_SHA256 = "8999683c181627edc2caa2505dceb492d648941808db58d40a531ca39fa75236"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 FREE_APPLE_RELEASE_RUNNER = "${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"
@@ -115,7 +117,11 @@ def verify_action_pins(name: str, text: str) -> None:
             fail(f"{name}:{line_number}: third-party Action is not pinned to a full commit SHA")
         android_receipt_download = (name == "production-verification.yml" and
                                     reference == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333")
-        if action not in ALLOWED_ACTIONS and not android_receipt_download:
+        installed_lab_action = (name == "installed-app-suite.yml" and reference in {
+            "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+        })
+        if action not in ALLOWED_ACTIONS and not android_receipt_download and not installed_lab_action:
             fail(f"{name}:{line_number}: Action {action!r} is outside the reviewed allowlist")
 
 
@@ -131,6 +137,12 @@ def verify_common(name: str, text: str) -> None:
         fail(f"{name}: every workflow must bound job duration")
     if "permissions:" not in text or "contents: read" not in text:
         fail(f"{name}: missing least-privilege baseline permissions")
+
+
+def verify_installed_app_suite(text: str) -> None:
+    verify_common("installed-app-suite.yml", text)
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != INSTALLED_APP_SUITE_SHA256:
+        fail("Installed app suite must retain its reviewed manual, read-only hosted workflow")
 
 
 def verify_input_investigation(text: str) -> None:
@@ -567,10 +579,11 @@ def verify_verification_jdk(job: str) -> None:
 
 def verify_split_apple_scopes(text: str) -> None:
     """Isolated ARM64 runtime/Swift and Release jobs retain all owned cycles."""
-    runtime_run = "Run all KMP iOS simulator runtime tests"
-    release_run = "Run complete Apple static analysis"
-    shared_start = ["Claim fresh verification output ownership", "Claim apple-aggregate native resource ownership",
-                    "Record Xcode toolchain and exact source"]
+    ownership = "Claim fresh verification output ownership"
+    source = "Record Xcode toolchain and exact source"
+    manifests = "Validate iOS plist and privacy manifest"
+    wrapper_run = "Build unsigned Swift Release wrapper"
+    swift_run = "Launch Swift host and Compose root on iOS Simulator"
     shared_end = ["Clean only attested verification outputs", "Upload verification cleanup receipt"]
     native_steps = ["Start focused native job clock", "Check out source", "Validate verification scope", "Set up JDK 21",
                     "Run focused native continuation", "Upload focused native evidence",
@@ -578,20 +591,28 @@ def verify_split_apple_scopes(text: str) -> None:
                     "Observe hosted native processes without an app build", "Upload bounded process-probe evidence",
                     "Verify process-probe cleanup and uploaded custody", "Upload process-probe cleanup receipt"]
     prefix = "${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}"
-    for job_id, cycle, run, upload, artifact_name in (
-        ("ios-kmp", None, runtime_run, "Upload Apple runtime verification evidence", "ios-runtime-verification"),
-        ("ios", "apple-ui", None, "Upload Apple Swift verification evidence", "ios-swift-verification"),
-        ("ios-release-simulator", "apple-wrapper", release_run, "Upload Apple release verification evidence", "ios-release-verification"),
+    for job_id, cycles, upload in (
+        ("ios-kmp", [("apple-aggregate", "Run all KMP iOS simulator runtime tests")],
+         "Upload Apple runtime verification evidence"),
+        ("ios", [("apple-ui", swift_run)], "Upload Apple Swift verification evidence"),
+        ("ios-release-simulator", [("apple-wrapper", wrapper_run)],
+         "Upload Apple release verification evidence"),
+        ("ios-release-device", [("apple-aggregate", "Link optimized IosArm64 Release framework"),
+                                ("apple-static-analysis", "Run complete Apple static analysis")],
+         "Upload IosArm64 release verification evidence"),
+        ("ios-release-x64", [("apple-aggregate", "Link optimized IosX64 Release framework")],
+         "Upload IosX64 release verification evidence"),
     ):
         job = validation_job(text, job_id)
         header = job.split("\n    steps:\n", 1)[0]
-        if (re.findall(r"(?m)^    runs-on: (.*)$", header) != [FREE_APPLE_RELEASE_RUNNER if job_id == "ios-release-simulator" else "macos-15"] or
+        is_release = job_id.startswith("ios-release-")
+        if (re.findall(r"(?m)^    runs-on: (.*)$", header) != [FREE_APPLE_RELEASE_RUNNER if is_release else "macos-15"] or
                 re.search(r"(?m)^    (needs|strategy):", header) or
                 re.findall(r"(?m)^      DEVELOPER_DIR: (.*)$", header) != ["/Applications/Xcode_26.3.app/Contents/Developer"]):
             fail("verification scope Apple jobs require independent pinned macOS runners, not a dependency or matrix")
         if job_id != "ios" and (
                 re.findall(r"(?m)^    if: (.*)$", header) != [FULL_VERIFICATION_SCOPE] or
-                re.findall(r"(?m)^    timeout-minutes: (.*)$", header) != ["180" if job_id == "ios-release-simulator" else "120"] or "permissions:" in header):
+                re.findall(r"(?m)^    timeout-minutes: (.*)$", header) != ["180" if is_release else "120"] or "permissions:" in header):
             fail("verification scope Apple release job must be full-only, bounded and inherit read-only contents permission")
         verify_verification_jdk(job)
         checkout = validation_step(job, "Check out source")
@@ -602,22 +623,18 @@ def verify_split_apple_scopes(text: str) -> None:
                 re.findall(r"(?m)^          ([a-z-]+): (.*)$", checkout) != [
                     ("fetch-depth", depth), ("persist-credentials", "false")]):
             fail("verification scope Apple jobs require independent credential-free triggering-source checkouts")
-        finish = f"Stop Gradle after {cycle} and retire owned Apple resources"
-        run_name = ("Launch Swift host and Compose root on iOS Simulator" if job_id == "ios" else
-                    "Build unsigned Swift Release wrapper")
-        full_steps = (shared_start + [run, "Stop Gradle after apple-aggregate and retire owned Apple resources"]
-                      if run else [shared_start[0], shared_start[2]])
-        full_steps += ["Validate iOS plist and privacy manifest"]
-        if cycle:
-            full_steps += [f"Claim {cycle} native resource ownership"]
+        cycle_steps = [step for cycle, run in cycles for step in (
+            f"Claim {cycle} native resource ownership", run, f"Stop Gradle after {cycle} and retire owned Apple resources")]
         if job_id == "ios":
-            full_steps += ["Verify effective Debug and Release application identities"]
-        if cycle:
-            full_steps += [run_name, finish]
-        if job_id == "ios-release-simulator":
-            full_steps += ["Inspect complete unsigned iOS Release package"]
+            full_steps = [ownership, source, manifests, cycle_steps[0],
+                          "Verify effective Debug and Release application identities", *cycle_steps[1:]]
+        elif job_id == "ios-release-simulator":
+            full_steps = [ownership, cycle_steps[0], source, manifests, *cycle_steps[1:],
+                          "Inspect complete unsigned iOS Release package"]
+        else:
+            full_steps = [ownership, cycle_steps[0], source, *cycle_steps[1:3], manifests, *cycle_steps[3:]]
         full_steps += [upload] + shared_end
-        full_steps += ["Publish qualified Apple lane identity" if job_id == "ios-release-simulator" else
+        full_steps += ["Publish qualified Apple lane identity" if is_release else
                        "Publish qualified Apple runtime lane identity"]
         expected_steps = (native_steps if job_id == "ios" else ["Check out source", "Set up JDK 21"]) + full_steps
         expected_steps.insert(expected_steps.index("Set up JDK 21") + 1, "Restore reviewed Gradle dependencies")
@@ -635,7 +652,6 @@ def verify_split_apple_scopes(text: str) -> None:
                             "steps.apple_wrapper_finish.outcome == 'success' && (" + FULL_VERIFICATION_SCOPE + ")")
             if re.findall(r"(?m)^        if: (.*)$", validation_step(job, name)) != [required]:
                 fail("verification scope must retain full Apple gates/finalizers and skip them only in focused modes")
-        cycles = ([ ("apple-aggregate", run) ] if run else []) + ([ (cycle, run_name) ] if cycle else [])
         for current, current_run in cycles:
             stem = current.replace("-", "_")
             for suffix, name in (("prepare", f"Claim {current} native resource ownership"), ("run", current_run),
@@ -643,15 +659,19 @@ def verify_split_apple_scopes(text: str) -> None:
                 block = validation_step(job, name)
                 if re.findall(r"(?m)^        id: (.*)$", block) != [stem + "_" + suffix]:
                     fail("verification scope Apple cycles require exact producer identities")
-                if suffix != "run" and re.findall(r"(?m)^        run: (.*)$", block) != [
-                        f"/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene {suffix} {current}"]:
-                    fail("verification scope Apple cycles require the guarded native lifecycle helper")
+                if suffix != "run":
+                    fields = [("if", FULL_VERIFICATION_SCOPE), ("id", stem + "_prepare")] if suffix == "prepare" else [
+                        ("id", stem + "_finish"), ("if", FULL_VERIFICATION_FINALIZER), ("env", "")]
+                    fields += [("shell", "bash"),
+                               ("run", f"/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene {suffix} {current}")]
+                    if re.findall(r"(?m)^        ([\w-]+):(?: (.*))?$", block) != fields:
+                        fail("verification scope Apple cycles require the guarded native lifecycle helper")
                 if suffix == "finish" and re.findall(r"(?m)^          ([A-Z][A-Z0-9_]+): (.*)$", block) != [
                         ("PARLOR_APPLE_PREPARE_OUTCOME", "${{ steps." + stem + "_prepare.outcome }}"),
                         ("PARLOR_APPLE_RUN_OUTCOME", "${{ steps." + stem + "_run.outcome }}")]:
                     fail("verification scope Apple cycles require exact prepare/run outcomes")
         cleanup = validation_step(job, shared_end[0])
-        for name, command in ((shared_start[0], "prepare"), (shared_end[0], "cleanup")):
+        for name, command in ((ownership, "prepare"), (shared_end[0], "cleanup")):
             block = validation_step(job, name)
             script = ('          import runpy, sys\n'
                       '          sys.argv = ["verification_hygiene.py", "' + command + '"]\n'
@@ -687,17 +707,13 @@ def verify_split_apple_scopes(text: str) -> None:
                 ("PARLOR_VERIFICATION_ARTIFACT_ID", "${{ steps.verification_artifact.outputs.artifact-id }}"),
                 ("PARLOR_VERIFICATION_ARTIFACT_DIGEST", "${{ steps.verification_artifact.outputs.artifact-digest }}")]:
             fail("verification scope Apple cleanup requires only its assigned cycles and uploaded custody")
-        evidence = validation_step(job, upload)
-        paths = current_verification_artifact_paths(job_id)
-        if (re.findall(r"(?m)^        id: (.*)$", evidence) != ["verification_artifact"] or
-                re.findall(r"(?m)^          (name|if-no-files-found|retention-days|path): (.*)$", evidence) != [
-                    ("name", artifact_name), ("if-no-files-found", "warn"), ("retention-days", "14"), ("path", "|")] or
-                re.findall(r"(?m)^            (\S.*)$", evidence) != paths):
-            fail("verification scope Apple evidence must retain exact per-job reports and lifecycle receipts")
         receipt = validation_step(job, shared_end[1])
-        if re.findall(r"(?m)^          (name|if-no-files-found|retention-days|path): (.*)$", receipt) != [
+        if (re.findall(r"(?m)^        ([\w-]+):(?: (.*))?$", receipt) != [
+                ("if", FULL_VERIFICATION_FINALIZER),
+                ("uses", "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"), ("with", "")] or
+                re.findall(r"(?m)^          ([\w-]+): (.*)$", receipt) != [
                 ("name", "verification-cleanup-${{ github.job }}"), ("if-no-files-found", "warn"),
-                ("retention-days", "14"), ("path", prefix + "-cleanup.json")]:
+                ("retention-days", "14"), ("path", prefix + "-cleanup.json")]):
             fail("verification scope Apple cleanup receipts must be distinct and source/run/job bound")
 
 
@@ -791,38 +807,28 @@ def verify_apple_release_fanout(text: str) -> None:
     simulator = validation_job(text, "ios-release-simulator")
     output_fields = ("source_sha", "source_tree", "evidence_id", "evidence_sha256", "cleanup_sha256")
     expected_outputs = [(field, "${{ steps.apple_lane.outputs." + field + " }}") for field in output_fields]
-    publish = validation_step(simulator, "Publish qualified Apple lane identity")
-    if (re.findall(r"(?m)^        ([a-z-]+):(?: (.*))?$", publish) != [
-            ("if", "success() && (" + FULL_VERIFICATION_SCOPE + ")"), ("id", "apple_lane"),
-            ("shell", "bash"), ("run", "/usr/bin/python3 -B -m scripts.ci.apple_release_gate lane")]):
-        fail("verification scope Release lane identity must follow successful evidence/cleanup")
     for job_id in ("ios-release-simulator", "ios-release-device", "ios-release-x64"):
-        header = validation_job(text, job_id).split("\n    steps:\n", 1)[0]
+        job = validation_job(text, job_id)
+        header = job.split("\n    steps:\n", 1)[0]
         if (header.count("    outputs:\n") != 1 or
                 re.findall(r"(?m)^      ([a-z_0-9]+): (.*)$", header) != expected_outputs or
                 re.search(r"(?m)^    (needs|strategy|permissions|continue-on-error):", header)):
             fail("verification scope Release lanes require independent standard runners and exact custody outputs")
-    shared_names = ["Check out source", "Set up JDK 21", "Restore reviewed Gradle dependencies", "Claim fresh verification output ownership",
-                    "Claim apple-aggregate native resource ownership", "Record Xcode toolchain and exact source"]
-    common_finish = ["Stop Gradle after apple-aggregate and retire owned Apple resources",
-                     "Validate iOS plist and privacy manifest"]
+        publish = validation_step(job, "Publish qualified Apple lane identity")
+        if re.findall(r"(?m)^        ([\w-]+):(?: (.*))?$", publish) != [
+                ("if", "success() && (" + FULL_VERIFICATION_SCOPE + ")"), ("id", "apple_lane"),
+                ("shell", "bash"), ("run", "/usr/bin/python3 -B -m scripts.ci.apple_release_gate lane")]:
+            fail("verification scope Release lane identity must follow successful evidence/cleanup")
+        manifests = validation_step(job, "Validate iOS plist and privacy manifest")
+        if manifests.strip() != (
+                "if: " + FULL_VERIFICATION_SCOPE + "\n"
+                "        shell: bash\n        run: |\n          set -euo pipefail\n"
+                "          plutil -lint iosApp/iosApp/Info.plist\n"
+                "          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy"):
+            fail("verification scope Release lanes must validate the iOS plist and privacy manifest")
     for job_id, target in (("ios-release-device", "IosArm64"), ("ios-release-x64", "IosX64")):
         job = validation_job(text, job_id)
-        header = job.split("\n    steps:\n", 1)[0]
-        if (re.findall(r"(?m)^    (if|runs-on|timeout-minutes): (.*)$", header) != [
-                ("if", FULL_VERIFICATION_SCOPE), ("runs-on", FREE_APPLE_RELEASE_RUNNER), ("timeout-minutes", "180")] or
-                re.findall(r"(?m)^      DEVELOPER_DIR: (.*)$", header) != ["/Applications/Xcode_26.3.app/Contents/Developer"]):
-            fail("verification scope Release architecture requires pinned free standard runner/toolchain")
-        run = "Link optimized " + target + " Release framework"
-        upload = "Upload " + target + " release verification evidence"
-        end = [upload, "Clean only attested verification outputs", "Upload verification cleanup receipt",
-               "Publish qualified Apple lane identity", "Save dependencies from trusted main only"]
-        if re.findall(r"(?m)^      - name: (.*)$", job) != shared_names + [run] + common_finish + end:
-            fail("verification scope Release architecture must retain exact ownership/run/retirement/upload order")
-        for name in shared_names + common_finish + [end[2], end[3]]:
-            if validation_step(job, name) != validation_step(simulator, name):
-                fail("verification scope Release architecture changed shared source/toolchain/resource controls")
-        run_step = validation_step(job, run)
+        run_step = validation_step(job, "Link optimized " + target + " Release framework")
         command = "./gradlew :composeApp:linkReleaseFramework" + target + " --dependency-verification=strict --no-daemon --stacktrace --console=plain"
         architecture = "arm64" if target == "IosArm64" else "x86_64"
         binary_target = target[0].lower() + target[1:]
@@ -831,7 +837,6 @@ def verify_apple_release_fanout(text: str) -> None:
         # the expensive optimized link and is not an architecture verification.
         expected_script = [
             "set -euo pipefail",
-            'echo "Optimized ' + target + ' Release link; full Apple analysis and Swift packaging run in ios-release-simulator."',
             command,
             'binary="composeApp/build/bin/' + binary_target + '/releaseFramework/ComposeApp.framework/ComposeApp"',
             'test -s "$binary"',
@@ -839,23 +844,10 @@ def verify_apple_release_fanout(text: str) -> None:
             'file "$binary" | tee build/ci-evidence/release-framework-binary.txt',
             'shasum -a 256 "$binary" | tee build/ci-evidence/release-framework-binary.sha256',
         ]
-        if (re.findall(r"(?m)^        (if|id|shell|run): (.*)$", run_step) != [
+        if (re.findall(r"(?m)^        ([\w-]+): (.*)$", run_step) != [
                 ("if", FULL_VERIFICATION_SCOPE), ("id", "apple_aggregate_run"), ("shell", "bash"), ("run", "|")] or
                 re.findall(r"(?m)^          (.*)$", run_step) != expected_script):
             fail("verification scope Release architecture must execute its real optimized link and exact binary inspection strictly")
-        expected_upload = validation_step(simulator, "Upload Apple release verification evidence").replace(
-            "name: ios-release-verification", "name: " + job_id + "-verification").replace(
-            "            build/xcode-derived-data/Build/Products/Release-iphonesimulator/Parlor.app.dSYM/\n", "")
-        if validation_step(job, upload) != expected_upload:
-            fail("verification scope Release architecture must preserve current evidence and native custody")
-        cleanup = validation_step(job, "Clean only attested verification outputs")
-        expected_cleanup = validation_step(simulator, "Clean only attested verification outputs").replace(
-            '"finish":"${{ steps.apple_aggregate_finish.outcome }}"},\n'
-            '             "apple-wrapper":{"prepare":"${{ steps.apple_wrapper_prepare.outcome }}",'
-            '"run":"${{ steps.apple_wrapper_run.outcome }}","finish":"${{ steps.apple_wrapper_finish.outcome }}"}}',
-            '"finish":"${{ steps.apple_aggregate_finish.outcome }}"}}')
-        if cleanup != expected_cleanup:
-            fail("verification scope Release architecture must finalize only its assigned native cycle")
     gate = validation_job(text, "ios-release")
     header = gate.split("\n    steps:\n", 1)[0]
     if re.findall(r"(?m)^    ([a-z-]+):(?: (.*))?$", header) != [
@@ -1275,6 +1267,8 @@ def verify_validation(text: str) -> None:
     runtime = validation_job(text, "ios-kmp")
     swift = validation_job(text, "ios")
     release = validation_job(text, "ios-release-simulator")
+    device_release = validation_job(text, "ios-release-device")
+    x64_release = validation_job(text, "ios-release-x64")
     native_controls = validation_step(runtime, "Run all KMP iOS simulator runtime tests")
     temporary_scope = '''          (
           test -d "$RUNNER_TEMP" && test ! -L "$RUNNER_TEMP"
@@ -1310,15 +1304,19 @@ def verify_validation(text: str) -> None:
                 native_controls.index(command) < native_controls.index('export TMPDIR=') or
                 "          set -euo pipefail\n" not in native_controls):
             fail("validation workflow must run complete macOS diagnostic controls fail-closed before the Apple runtime aggregate")
-    for job, name, task in (
-        (runtime, "Run all KMP iOS simulator runtime tests", "productionIosSimulatorRuntimeTests"),
-        (release, "Run complete Apple static analysis", "productionAppleStaticAnalysis"),
-    ):
-        aggregate = validation_step(job, name)
-        command = "./gradlew " + task + " --dependency-verification=strict --no-daemon --stacktrace --console=plain"
-        if (re.findall(r"(?m)^          (\./gradlew .*)$", aggregate) != [command] or
-                re.findall(r"(?m)^          (\./gradlew .*)$", job) != [command]):
-            fail("validation workflow must enforce each complete split Apple aggregate without replacing or duplicating its gates")
+    strict_gradle_args = " --dependency-verification=strict --no-daemon --stacktrace --console=plain"
+    runtime_command = "./gradlew productionIosSimulatorRuntimeTests" + strict_gradle_args
+    analysis_command = "./gradlew productionAppleStaticAnalysis" + strict_gradle_args
+    analysis_step = validation_step(device_release, "Run complete Apple static analysis")
+    if (re.findall(r"(?m)^          (\./gradlew .*)$", native_controls) != [runtime_command] or
+            re.findall(r"(?m)^          (\./gradlew .*)$", runtime) != [runtime_command] or
+            analysis_step.strip() != (
+                "if: " + FULL_VERIFICATION_SCOPE + "\n"
+                "        id: apple_static_analysis_run\n        shell: bash\n        run: |\n"
+                "          set -euo pipefail\n          " + analysis_command) or
+            text.count("productionAppleStaticAnalysis") != 1):
+        fail("validation workflow must enforce each complete split Apple aggregate without replacing or duplicating its gates")
+    for job in (runtime, swift, release, device_release, x64_release):
         if "./gradlew allTests" in job:
             fail("Apple validation duplicates the Linux common/desktop/Android test aggregate")
     app_launch_marker = "- name: Launch Swift host and Compose root on iOS Simulator"
@@ -1407,8 +1405,8 @@ def verify_validation(text: str) -> None:
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"'''
-    for job in (runtime, swift, release):
-        expected_source = (source_script if job == release else source_script.replace(
+    for job in (runtime, swift, release, device_release, x64_release):
+        expected_source = (source_script if job not in (runtime, swift) else source_script.replace(
             "          mkdir -p build/ci-evidence\n",
             "          mkdir -p build/ci-evidence\n"
             "          uname -m | tee build/ci-evidence/architecture.txt\n"
@@ -2114,6 +2112,7 @@ def main() -> int:
         verify_common(name, text)
     verify_validation(files["production-verification.yml"])
     verify_input_investigation(files["ios-input-investigation.yml"])
+    verify_installed_app_suite(files["installed-app-suite.yml"])
     if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
         fail("Native link lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:

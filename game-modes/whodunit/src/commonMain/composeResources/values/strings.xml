@@ -374,4 +374,7 @@
     <string name="timer_total_format">/ %1$s:%2$s</string>
     <string name="net_error_approval_expired">This join request expired. Ask the player to join again.</string>
     <string name="net_error_stale_room">This room has closed or been replaced. Ask the host for a new invitation.</string>
+    <string name="summary_game_title">Whodunit</string>
+    <string name="summary_table_victory">The investigators win</string>
+    <string name="summary_killer_victory">The culprit wins</string>
 </resources>

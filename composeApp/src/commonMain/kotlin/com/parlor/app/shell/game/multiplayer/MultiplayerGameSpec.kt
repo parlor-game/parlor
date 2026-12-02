@@ -8,6 +8,7 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.definition.GameDefinition
 import com.parlor.engine.event.GameEvent
+import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.GameState
 import com.parlor.engine.state.Player
 import com.parlor.networking.protocol.HostMessage
@@ -21,6 +22,8 @@ internal interface MultiplayerGameSpec<S : GameState, A : GameAction, E : GameEv
     val modeId: ModeId
     val defaultCaseId: CaseId
     val abortAction: A
+    fun initialHostState(config: SessionConfig): S = definition.createInitialState(config)
+    suspend fun recordHostDeal(previous: S?, next: S): Boolean = true
     fun acceptsSettings(caseId: String, players: Int): Boolean
     fun validRoster(players: List<Player>): Boolean
     fun isPlayerAction(action: A): Boolean

@@ -80,6 +80,8 @@ fun WhodunitCasePickerScreen(
     onCasePicked: (CaseSummary) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    availableCaseIds: Set<String>? = null,
+    packControls: (@Composable () -> Unit)? = null,
 ) {
     val casesResult by produceState<Result<List<CaseSummary>, DataError>?>(
         initialValue = null,
@@ -120,7 +122,8 @@ fun WhodunitCasePickerScreen(
                     modifier = Modifier.weight(1f),
                 )
                 is Result.Success -> CaseLibrary(
-                    cases = state.data,
+                    cases = state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds },
+                    packControls = packControls,
                     filter = filter,
                     selectedCaseId = selectedCaseId,
                     onFilterSelected = { filter = it },
@@ -142,6 +145,7 @@ private fun CaseLibrary(
     onCaseSelected: (CaseSummary) -> Unit,
     onContinue: (CaseSummary) -> Unit,
     modifier: Modifier = Modifier,
+    packControls: (@Composable () -> Unit)? = null,
 ) {
     if (cases.isEmpty()) {
         EmptyState(
@@ -160,6 +164,7 @@ private fun CaseLibrary(
     ) {
         FilterRow(filter = filter, onSelected = onFilterSelected)
         if (visibleCases.isEmpty()) {
+            packControls?.invoke()
             EmptyState(
                 title = stringResource(Res.string.case_picker_filter_empty),
                 modifier = Modifier.weight(1f),
@@ -172,6 +177,7 @@ private fun CaseLibrary(
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
             ) {
+                if (packControls != null) item { packControls() }
                 items(visibleCases, key = { it.caseId }) { summary ->
                     CaseRow(
                         summary = summary,

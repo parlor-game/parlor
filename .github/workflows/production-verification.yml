@@ -1338,8 +1338,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
     name: iOS Release simulator and Swift wrapper
     runs-on: ${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}
-    # All Apple analysis stays here; the normal Xcode build links simulator
-    # Release once. Device/x64 links use isolated standard free runners.
+    # The normal Xcode build links simulator ARM64 Release once.
     timeout-minutes: 180
     outputs:
       source_sha: ${{ steps.apple_lane.outputs.source_sha }}
@@ -1386,11 +1385,11 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Claim apple-aggregate native resource ownership
+      - name: Claim apple-wrapper native resource ownership
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_prepare
+        id: apple_wrapper_prepare
         shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-wrapper
 
       - name: Record Xcode toolchain and exact source
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
@@ -1410,24 +1409,6 @@ jobs:
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
-      - name: Run complete Apple static analysis
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_run
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Complete Apple type-aware static analysis; productionAppleCheck release linkage-only coverage is split across isolated iosArm64, iosX64 and the normal Xcode iosSimulatorArm64 Release link. Simulator runtime tests run separately in ios."
-          ./gradlew productionAppleStaticAnalysis --dependency-verification=strict --no-daemon --stacktrace --console=plain
-
-      - name: Stop Gradle after apple-aggregate and retire owned Apple resources
-        id: apple_aggregate_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
-        env:
-          PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
-          PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
-
       - name: Validate iOS plist and privacy manifest
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         shell: bash
@@ -1435,12 +1416,6 @@ jobs:
           set -euo pipefail
           plutil -lint iosApp/iosApp/Info.plist
           plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
-
-      - name: Claim apple-wrapper native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_wrapper_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-wrapper
 
       - name: Build unsigned Swift Release wrapper
         if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
@@ -1519,8 +1494,7 @@ jobs:
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
-            {"apple-aggregate":{"prepare":"${{ steps.apple_aggregate_prepare.outcome }}","run":"${{ steps.apple_aggregate_run.outcome }}","finish":"${{ steps.apple_aggregate_finish.outcome }}"},
-             "apple-wrapper":{"prepare":"${{ steps.apple_wrapper_prepare.outcome }}","run":"${{ steps.apple_wrapper_run.outcome }}","finish":"${{ steps.apple_wrapper_finish.outcome }}"}}
+            {"apple-wrapper":{"prepare":"${{ steps.apple_wrapper_prepare.outcome }}","run":"${{ steps.apple_wrapper_run.outcome }}","finish":"${{ steps.apple_wrapper_finish.outcome }}"}}
           PARLOR_VERIFICATION_UPLOAD_OUTCOME: ${{ steps.verification_artifact.outcome }}
           PARLOR_VERIFICATION_ARTIFACT_ID: ${{ steps.verification_artifact.outputs.artifact-id }}
           PARLOR_VERIFICATION_ARTIFACT_DIGEST: ${{ steps.verification_artifact.outputs.artifact-digest }}
@@ -1558,8 +1532,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
     name: iOS Release device arm64
     runs-on: ${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}
-    # Only this architecture links here; complete Apple analysis and the
-    # normal Swift wrapper build remain in the simulator Release lane.
+    # Run complete Apple analysis here after retiring the device link.
     timeout-minutes: 180
     outputs:
       source_sha: ${{ steps.apple_lane.outputs.source_sha }}
@@ -1637,7 +1610,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Optimized IosArm64 Release link; full Apple analysis and Swift packaging run in ios-release-simulator."
           ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --dependency-verification=strict --no-daemon --stacktrace --console=plain
           binary="composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework/ComposeApp"
           test -s "$binary"
@@ -1662,6 +1634,29 @@ jobs:
           plutil -lint iosApp/iosApp/Info.plist
           plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
 
+      - name: Claim apple-static-analysis native resource ownership
+        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+        id: apple_static_analysis_prepare
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-static-analysis
+
+      - name: Run complete Apple static analysis
+        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+        id: apple_static_analysis_run
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew productionAppleStaticAnalysis --dependency-verification=strict --no-daemon --stacktrace --console=plain
+
+      - name: Stop Gradle after apple-static-analysis and retire owned Apple resources
+        id: apple_static_analysis_finish
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        env:
+          PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_static_analysis_prepare.outcome }}
+          PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_static_analysis_run.outcome }}
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-static-analysis
+
       - name: Upload IosArm64 release verification evidence
         id: verification_artifact
         if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
@@ -1685,7 +1680,8 @@ jobs:
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
-            {"apple-aggregate":{"prepare":"${{ steps.apple_aggregate_prepare.outcome }}","run":"${{ steps.apple_aggregate_run.outcome }}","finish":"${{ steps.apple_aggregate_finish.outcome }}"}}
+            {"apple-aggregate":{"prepare":"${{ steps.apple_aggregate_prepare.outcome }}","run":"${{ steps.apple_aggregate_run.outcome }}","finish":"${{ steps.apple_aggregate_finish.outcome }}"},
+             "apple-static-analysis":{"prepare":"${{ steps.apple_static_analysis_prepare.outcome }}","run":"${{ steps.apple_static_analysis_run.outcome }}","finish":"${{ steps.apple_static_analysis_finish.outcome }}"}}
           PARLOR_VERIFICATION_UPLOAD_OUTCOME: ${{ steps.verification_artifact.outcome }}
           PARLOR_VERIFICATION_ARTIFACT_ID: ${{ steps.verification_artifact.outputs.artifact-id }}
           PARLOR_VERIFICATION_ARTIFACT_DIGEST: ${{ steps.verification_artifact.outputs.artifact-digest }}
@@ -1802,7 +1798,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Optimized IosX64 Release link; full Apple analysis and Swift packaging run in ios-release-simulator."
           ./gradlew :composeApp:linkReleaseFrameworkIosX64 --dependency-verification=strict --no-daemon --stacktrace --console=plain
           binary="composeApp/build/bin/iosX64/releaseFramework/ComposeApp.framework/ComposeApp"
           test -s "$binary"

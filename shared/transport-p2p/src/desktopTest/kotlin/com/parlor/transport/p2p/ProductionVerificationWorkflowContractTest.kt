@@ -626,6 +626,7 @@ class ProductionVerificationWorkflowContractTest {
         val runtimeJob = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
         val swiftJob = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
         val releaseJob = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
+        val deviceJob = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release-x64:\n")
         assertContains(
             releaseJob.substringBefore("\n    steps:\n"),
             "timeout-minutes: 180",
@@ -651,8 +652,9 @@ class ProductionVerificationWorkflowContractTest {
             "xcrun --sdk iphoneos --show-sdk-version",
             "xcrun --sdk iphonesimulator --show-sdk-version",
             "productionIosSimulatorRuntimeTests",
-            "productionAppleCheck",
-            "Apple type-aware static analysis",
+            "productionAppleStaticAnalysis",
+            "linkReleaseFrameworkIosArm64",
+            "linkReleaseFrameworkIosX64",
             "--dependency-verification=strict",
             "xcodebuild",
             "-configuration Release",
@@ -661,7 +663,6 @@ class ProductionVerificationWorkflowContractTest {
             "CODE_SIGNING_REQUIRED=NO",
             "plutil -lint",
             "runtime tests",
-            "linkage-only",
         ).forEach { required ->
             assertContains(
                 workflow,
@@ -678,19 +679,20 @@ class ProductionVerificationWorkflowContractTest {
             "./gradlew productionIosSimulatorRuntimeTests --dependency-verification=strict --no-daemon",
             message = "The runtime job must run every executable KMP simulator test",
         )
-        val appleReleaseStep = releaseJob
+        val appleAnalysisStep = deviceJob
             .substringAfter("- name: Run complete Apple static analysis")
             .substringBefore("\n      - name:")
         assertContains(
-            appleReleaseStep,
+            appleAnalysisStep,
             "./gradlew productionAppleStaticAnalysis --dependency-verification=strict --no-daemon",
-            message = "The simulator lane retains complete Apple analysis; the required join retains all Release architectures",
+            message = "The device lane retains complete Apple analysis; the required join retains all Release architectures",
         )
         assertFalse(
-            "./gradlew allTests" in runtimeJob || "./gradlew allTests" in releaseJob,
+            "./gradlew allTests" in runtimeJob || "./gradlew allTests" in releaseJob || "./gradlew allTests" in deviceJob,
             "Apple CI must not duplicate the Linux common/desktop/Android aggregate",
         )
         assertFalse("./gradlew productionAppleCheck" in runtimeJob)
+        assertFalse("./gradlew productionAppleStaticAnalysis" in releaseJob)
         assertFalse("./gradlew productionIosSimulatorRuntimeTests" in releaseJob)
 
         val simulatorRuntimeGate = rootBuild
@@ -858,11 +860,21 @@ class ProductionVerificationWorkflowContractTest {
         val runtime = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
         val swift = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
         val release = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
-        listOf(runtime to listOf("apple-aggregate"), swift to listOf("apple-ui"),
-            release to listOf("apple-aggregate", "apple-wrapper"))
+        val device = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release-x64:\n")
+        listOf(
+            runtime to listOf("apple-aggregate"),
+            swift to listOf("apple-ui"),
+            release to listOf("apple-wrapper"),
+            device to listOf("apple-aggregate", "apple-static-analysis"),
+        )
             .forEach { (job, cycles) ->
                 val header = job.substringBefore("\n    steps:")
-                assertContains(header, if (job != release) "runs-on: macos-15" else "runs-on: \${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}")
+                val expectedRunner = if (job == release || job == device) {
+                    "runs-on: \${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"
+                } else {
+                    "runs-on: macos-15"
+                }
+                assertContains(header, expectedRunner)
                 assertContains(header, "DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer")
                 assertFalse("needs:" in header || "strategy:" in header)
                 listOf(
@@ -877,12 +889,12 @@ class ProductionVerificationWorkflowContractTest {
                 ).forEach { required -> assertContains(job, required) }
                 assertEquals(
                     cycles,
-                    Regex("scripts\\.ci\\.apple_verification_hygiene finish (apple-[a-z]+)")
+                    Regex("scripts\\.ci\\.apple_verification_hygiene finish (apple-[a-z-]+)")
                         .findAll(job).map { it.groupValues[1] }.toList(),
                 )
                 val cleanup = job.substringAfter("- name: Clean only attested verification outputs")
                     .substringBefore("\n      - name:")
-                assertEquals(cycles, Regex("\"(apple-[a-z]+)\":").findAll(cleanup).map { it.groupValues[1] }.toList())
+                assertEquals(cycles, Regex("\"(apple-[a-z-]+)\":").findAll(cleanup).map { it.groupValues[1] }.toList())
                 assertContains(cleanup, "steps.verification_artifact.outputs.artifact-id")
                 assertContains(cleanup, "steps.verification_artifact.outputs.artifact-digest")
             }
@@ -903,7 +915,7 @@ class ProductionVerificationWorkflowContractTest {
         assertContains(join, "if-no-files-found: error")
         assertContains(runtime, "**/build/test-results/**/*.xml")
         assertContains(release, "name: ios-release-verification")
-        assertContains(release, "**/build/reports/detekt/")
+        assertContains(device, "**/build/reports/detekt/")
         assertContains(release, "Inspect complete unsigned iOS Release package")
         assertFalse("- name: Build unsigned Swift Release wrapper" in runtime)
         assertFalse("- name: Launch Swift host and Compose root on iOS Simulator" in release)

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.localization.asBidiArgument
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.games.lastlight.ui.PendingAction
 import com.parlor.games.lastlight.ui.theme.DeckButton
 import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
@@ -346,6 +347,7 @@ internal fun MatchResultScreen(
 ) {
     var showReveal by rememberSaveable(view.winnerId, view.roundNumber) { mutableStateOf(false) }
     val continuation: @Composable () -> Unit = {
+        PublicMatchSummary(view.completedMatchOutcome())
         if (isHost) {
             DeckButton(
                 text = stringResource(

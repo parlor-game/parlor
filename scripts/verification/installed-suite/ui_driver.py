@@ -1,0 +1,147 @@
+"""Bounded accessibility interactions against the pinned controller API."""
+
+from dataclasses import dataclass
+import re
+import time
+
+BIDI = dict.fromkeys([0x200E, 0x200F, *range(0x2066, 0x206A)])
+
+
+def labels(node):
+    values = (str(node.get(key) or "").translate(BIDI).strip()
+              for key in ("label", "name", "text", "value"))
+    for value in values:
+        if value:
+            yield value
+            yield from value.split(", ")
+
+
+def matching(nodes, pattern):
+    return [node for node in nodes if any(re.fullmatch(pattern, label, re.I) for label in labels(node))]
+
+
+def folded_label(text):
+    # The pinned controller joins descendants of unlabeled clickable nodes with a middle dot.
+    return rf"(?:.+ · )?{re.escape(text)}(?: · .+)?"
+
+
+def actionable(node):
+    return (node.get("pinned_ref") and node.get("visible") is not False and node.get("enabled") is not False
+            and not {"disabled", "occluded", "hidden"}.intersection(node.get("states", [])))
+
+
+@dataclass
+class Device:
+    ui: object
+    platform: str
+    app_id: str
+    name: str
+    font: object
+
+    def action(self, name, **params):
+        reply = self.ui.action(name, params)
+        if not reply["ok"]:
+            raise RuntimeError(f"{self.name}: {name} returned {reply['error']['code']}")
+        return reply["result"]
+
+    def tree(self, format="compact", *, limit=450, **options):
+        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, max_text_len=512, **options)
+
+    def find(self, pattern, enabled=False):
+        matches = matching(self.tree()["nodes"], pattern)
+        return next((node for node in matches if not enabled or actionable(node)), None)
+
+    def scroll(self, direction):
+        from agent import ClientError
+
+        try:
+            self.action("element.scroll", selector={"role": "scrollarea"}, direction=direction,
+                        distance=0.58, settle="fast")
+        except (ClientError, RuntimeError):
+            # Compose's scroll semantics are not always published as a
+            # scrollarea. Scroll inside the body, away from sticky actions.
+            view = self.action("device.info")["viewport"]
+            x = int(view["width"] * 0.5)
+            if direction in {"left", "right"}:
+                left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
+                start, end = (right, left) if direction == "right" else (left, right)
+                y = int(view["height"] * 0.72)
+                self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
+                return
+            top, bottom = int(view["height"] * 0.27), int(view["height"] * 0.65)
+            start, end = (bottom, top) if direction == "down" else (top, bottom)
+            self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
+
+    def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
+        deadline = time.monotonic() + timeout
+        for direction in ("down", "up"):
+            for _ in range(scroll):
+                node = self.find(pattern, enabled)
+                if node:
+                    return node
+                self.scroll(direction)
+        while time.monotonic() < deadline:
+            node = self.find(pattern, enabled)
+            if node:
+                return node
+            time.sleep(0.25)
+        raise AssertionError(f"{self.name}: expected accessible control {pattern}")
+
+    def click_node(self, node):
+        self.action("element.click", ref=node["pinned_ref"], settle="fast")
+
+    def press(self, pattern, **kwargs):
+        self.click_node(self.wait(pattern, enabled=True, **kwargs))
+
+    def maybe(self, pattern):
+        if node := self.find(pattern, enabled=True):
+            self.click_node(node)
+            return True
+        return False
+
+    def field(self, pattern, text, *, clear=False):
+        node = self.wait(pattern, enabled=True, scroll=2)
+        self.click_node(node)
+        self.action("text.insert", text=text, replace=clear, settle="fast")
+        self.action("keyboard.dismiss")
+
+    def tag(self):
+        return self.action("app.status", id=self.app_id).get("pid")
+
+    def ready(self):
+        from agent import ClientError
+
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            try:
+                reply = self.ui.wait_ready(self.app_id, timeout_ms=6000, require_tree=True)
+                if reply["ok"] and reply["result"]["ready"]:
+                    return
+            except ClientError as error:
+                if error.code not in {"app_not_ready", "driver_not_ready"} or not error.retryable:
+                    raise
+            time.sleep(0.25)
+        raise TimeoutError(f"{self.name}: app accessibility tree did not become ready")
+
+    def restart(self):
+        before = self.tag()
+        self.action("app.restart", id=self.app_id)
+        self.ready()
+        after = self.tag()
+        if not before or not after or before == after:
+            raise AssertionError(f"{self.name}: expected a new app process")
+        return before, after
+
+    def assert_absent(self, pattern):
+        if self.find(pattern):
+            raise AssertionError(f"{self.name}: unexpected accessible control {pattern}")
+
+    def absent_until_stable(self, pattern):
+        count = 0
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            count = count + 1 if not self.find(pattern) else 0
+            if count == 3:
+                return
+            time.sleep(0.3)
+        raise AssertionError("Deleted controls remained in the accessibility tree")

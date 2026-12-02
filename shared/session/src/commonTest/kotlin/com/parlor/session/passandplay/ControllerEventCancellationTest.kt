@@ -22,6 +22,8 @@ import com.parlor.engine.testing.fakes.RrState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -33,6 +35,59 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ControllerEventCancellationTest {
+    @Test
+    fun stalled_event_consumer_bounds_queued_submits_and_cancelled_batches_free_capacity() = runTest {
+        val players = List(3) { seat -> Player(PlayerId("p$seat"), "Player $seat", seat) }
+        val definition = BurstEventDefinition(players.first().id)
+        val controller = PassAndPlaySessionController(
+            definition,
+            SessionConfig(SessionId("event-order"), CaseId("none"), ModeId("round-robin"), players, 42L),
+            DefaultReducerContext(FakeClock(Instant.fromEpochSeconds(1_700_000_000)), RandomSource.seeded(42)),
+            backgroundScope,
+        )
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            controller.events.collect { awaitCancellation() }
+        }
+        val burst = RrAction.Announce(players.first().id)
+        val queued = List(64) { backgroundScope.launch { controller.submit(burst) } }
+        runCurrent()
+
+        val next = RrAction.Announce(players[1].id)
+        val rejected = backgroundScope.async { controller.submit(next) }
+        runCurrent()
+        assertTrue(rejected.isCompleted)
+        assertEquals(Result.Failure(SubmitError.CommandPending), rejected.await())
+        assertEquals(listOf(players.first().id), controller.currentState().announcedBy)
+
+        queued[1].cancelAndJoin()
+        val accepted = backgroundScope.launch { controller.submit(next) }
+        runCurrent()
+        assertEquals(players.take(2).map { it.id }, controller.currentState().announcedBy)
+        assertTrue(accepted.isActive)
+    }
+
+    @Test
+    fun rejected_before_commit_does_not_leak_event_queue_capacity() = runTest {
+        val players = List(3) { seat -> Player(PlayerId("p$seat"), "Player $seat", seat) }
+        val definition = BurstEventDefinition(players.first().id)
+        var allowCommit = false
+        val controller = PassAndPlaySessionController(
+            definition,
+            SessionConfig(SessionId("event-before-commit"), CaseId("none"), ModeId("round-robin"), players, 42L),
+            DefaultReducerContext(FakeClock(Instant.fromEpochSeconds(1_700_000_000)), RandomSource.seeded(42)),
+            backgroundScope,
+            beforeCommit = { _, _ -> allowCommit },
+        )
+        repeat(70) {
+            val result = controller.submit(RrAction.Announce(players.first().id))
+            assertTrue(result is Result.Failure && result.error is SubmitError.RejectedByReducer)
+        }
+        allowCommit = true
+        val accepted = controller.submit(RrAction.Announce(players.first().id))
+        assertTrue(accepted is Result.Success)
+        assertEquals(listOf(players.first().id), controller.currentState().announcedBy)
+    }
+
     @Test
     fun cancelling_a_queued_submit_preserves_commit_order_under_real_flow_backpressure() = runTest {
         val players = List(3) { seat -> Player(PlayerId("p$seat"), "Player $seat", seat) }

@@ -1,5 +1,8 @@
 package com.parlor.games.ghamza
 
+import com.parlor.core.ids.PlayerId
+import com.parlor.engine.definition.CompletedOutcome
+import com.parlor.games.ghamza.domain.GhamzaPhase
 import com.parlor.core.localization.UiText
 import com.parlor.core.time.DurationRange
 import com.parlor.engine.definition.GameDefinition
@@ -33,5 +36,10 @@ class GhamzaDefinition : GameDefinition<GhamzaState, GhamzaAction, GhamzaChanged
     override fun createInitialState(config: SessionConfig) = rules.initial(config)
     override fun reducer() = rules
     override fun projectionPolicy() = GhamzaProjection
+    override fun completedOutcome(state: GhamzaState, localSeat: PlayerId?): CompletedOutcome? {
+        if (state.phase != GhamzaPhase.MatchResult) return null
+        return CompletedOutcome(generation = state.public.token)
+    }
+
     override fun snapshotCodec() = GhamzaSnapshotCodec()
 }

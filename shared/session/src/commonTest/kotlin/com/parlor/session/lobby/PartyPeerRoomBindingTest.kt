@@ -18,6 +18,7 @@ import com.parlor.networking.protocol.RoomMessage
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInfo
+import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.room.RoomMember
 import com.parlor.networking.room.SendTarget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,45 @@ class PartyPeerRoomBindingTest {
     private val mafia = GameProtocolRef(GameId("mafia"), 2)
     private val word = GameProtocolRef(GameId("word-impostor"), 1)
     private val matchId = SessionId("first-match")
+
+    @Test
+    fun leaving_resolves_pending_readiness_without_waiting_for_an_acknowledgement_timeout() = runTest {
+        val room = PeerRoom()
+        val peer = PartyPeerRoomBinding(room, setOf(mafia), backgroundScope)
+        room.messages.send(snapshot(1))
+        runCurrent()
+        val request = async { peer.setReady(true) }
+        runCurrent()
+        assertFalse(request.isCompleted)
+
+        assertEquals(Result.Success(Unit), peer.leave())
+        runCurrent()
+
+        assertEquals(true, request.isCompleted)
+        assertEquals(Result.Failure(NetError.NotConnected), request.await())
+        assertEquals(Result.Failure(NetError.SessionSuspended), peer.setReady(true))
+        assertEquals(1, room.sent.size)
+    }
+
+    @Test
+    fun room_expiry_resolves_pending_readiness_and_seals_late_snapshots() = runTest {
+        val room = PeerRoom()
+        val peer = PartyPeerRoomBinding(room, setOf(mafia), backgroundScope)
+        room.messages.send(snapshot(1))
+        runCurrent()
+        val request = async { peer.setReady(true) }
+        runCurrent()
+
+        room.lifecycle.value = RoomLifecycleState.Expired
+        runCurrent()
+        room.messages.send(snapshot(2, PartyLobbyPhase.MatchStarting, matchId))
+        runCurrent()
+
+        assertEquals(true, request.isCompleted)
+        assertEquals(Result.Failure(NetError.NotConnected), request.await())
+        assertNull(peer.match.value)
+        assertEquals(1L, peer.state.value?.revision)
+    }
 
     @Test
     fun lobby_commands_and_match_changes_require_the_authenticated_partys_authority() = runTest {
@@ -118,6 +158,7 @@ class PartyPeerRoomBindingTest {
         override val isHost = false
         override val info = MutableStateFlow(RoomInfo("ABCDEF", "Host", host, RoomInfo.Status.Joined, partyId = party))
         override val members = MutableStateFlow<List<RoomMember>>(emptyList())
+        override val lifecycle = MutableStateFlow<RoomLifecycleState>(RoomLifecycleState.Active)
         override val selfPlayerId = remote
         val messages = Channel<RoomMessage>(16)
         override val incoming = messages.receiveAsFlow()

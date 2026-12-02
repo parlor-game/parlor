@@ -74,7 +74,8 @@ class AppleRuntimeGateTest(unittest.TestCase):
                            apple_cleanup={})
             receipts = {}
             for cycle in ("apple-ui",):
-                receipt = dict(task=task, result="PASS", source={k: source[k] for k in ("root", "head", "tree")},
+                receipt = dict(schema=1, cycle=cycle, task=task, result="PASS",
+                               source={k: source[k] for k in ("root", "head", "tree")},
                                prepare_outcome="success", run_outcome="success", errors=[])
                 path = Path(str(prefix) + "-stop-" + cycle + ".json")
                 path.write_text(json.dumps(receipt))
@@ -91,7 +92,14 @@ class AppleRuntimeGateTest(unittest.TestCase):
                         path.write_text(json.dumps({**receipt, "run_outcome": result}))
                         with self.subTest(cycle=cycle, result=result), self.assertRaises(RuntimeError):
                             gate.lane_identity(root, prefix, task)
+                    path.write_text(json.dumps({**receipt, "cycle": "apple-static-analysis"}))
+                    changed_cleanup = deepcopy(cleanup)
+                    changed_cleanup["apple_cleanup"][cycle]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                    cleanup_path.write_text(json.dumps(changed_cleanup))
+                    with self.assertRaisesRegex(RuntimeError, "unsuccessful native cycle"):
+                        gate.lane_identity(root, prefix, task)
                     path.write_text(json.dumps(receipt))
+                    cleanup_path.write_text(json.dumps(cleanup))
                 claim_path.write_text(json.dumps({**claim, "head": "f" * 40}))
                 with self.assertRaises(RuntimeError):
                     gate.lane_identity(root, prefix, task)

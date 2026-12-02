@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.App
 import com.parlor.app.StartupMultiplayerRecoveryGate
 import com.parlor.app.di.contentModule
+import com.parlor.app.di.inMemoryContentHistoryModule
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.Result
@@ -96,7 +97,7 @@ class HostOpeningIntentTest {
                 setContent {
                     KoinApplication(application = {
                         modules(whodunitModule, mafiaModule, lastLightModule, dominoModule,
-                            ghamzaModule, wordImpostorModule, contentModule, module {
+                            ghamzaModule, wordImpostorModule, contentModule, inMemoryContentHistoryModule, module {
                                 single { Json { encodeDefaults = true } }
                                 single<RoomTransport> { transport }
                                 single { owner }

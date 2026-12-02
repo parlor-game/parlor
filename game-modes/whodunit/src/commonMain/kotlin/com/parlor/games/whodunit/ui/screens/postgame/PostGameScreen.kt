@@ -16,6 +16,8 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.results.PublicMatchOutcome
+import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.postgame_back_to_library
@@ -37,6 +39,7 @@ fun PostGameScreen(
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
+    summary: PublicMatchOutcome? = null,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
@@ -68,6 +71,7 @@ fun PostGameScreen(
             )
         },
     ) {
+        PublicMatchSummary(summary)
         ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.l) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
