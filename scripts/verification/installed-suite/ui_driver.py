@@ -125,10 +125,11 @@ class Device:
             return False
         cy = bounds["y"] + bounds["height"] / 2
         bottom_margin = min(120, int(height * 0.16)) if self.platform == "ios" else max(72, int(height * 0.06))
-        top_margin = 64 if self.platform == "ios" else max(64, int(height * 0.05))
+        top_margin = 88 if self.platform == "ios" else max(140, int(height * 0.08))
+        top_edge = 44 if self.platform == "ios" else 96
         if direction == "down":
             return cy > height - bottom_margin or bounds["y"] + bounds["height"] > height - 20
-        return cy < top_margin or bounds["y"] < 20
+        return cy < top_margin or bounds["y"] < top_edge
 
     def _public_visible_sample(self, limit=8):
         seen = []

@@ -161,7 +161,7 @@ def capture_variant(device, language, theme, capture):
 
     device.press(party, scroll=6)
     device.field(localized("Your player name", "اسمك في اللعب"), device.name)
-    device.press(localized("Create party", "أنشئ غرفة"), scroll=10)
+    device.press(localized("Create party", "أنشئ غرفة"), scroll=18)
     wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
     party_marker = localized(
         r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",

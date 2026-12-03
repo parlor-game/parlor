@@ -208,6 +208,10 @@ def visible_button(node):
             and node.get("visible") is not False and not node.get("occluded"))
 
 
+ANDROID_SHEET = r"Copy|Quick Share|Nearby|Share with|Sharing text|No apps can perform this action"
+PARLOR_POST_GAME = r"Back to the Library|Play Again.*"
+
+
 def dismiss_native_share(device):
     deadline = time.monotonic() + 25
     last_window = None
@@ -219,6 +223,14 @@ def dismiss_native_share(device):
                 device.action("keyboard.press", keys=["back"])
                 while time.monotonic() < deadline:
                     if not android_chooser(device):
+                        return
+                    time.sleep(0.25)
+                break
+            nodes = observed_nodes(device, scope="all")
+            if matching(nodes, ANDROID_SHEET) and not matching(nodes, PARLOR_POST_GAME):
+                device.action("keyboard.press", keys=["back"])
+                while time.monotonic() < deadline:
+                    if matching(observed_nodes(device, scope="all"), PARLOR_POST_GAME):
                         return
                     time.sleep(0.25)
                 break
@@ -235,7 +247,8 @@ def dismiss_native_share(device):
                         time.sleep(0.25)
                     break
         time.sleep(0.25)
-    suffix = f" (window={last_window!r})" if last_window is not None else ""
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    suffix = f" (window={last_window!r}, visible={seen})" if last_window is not None else ""
     raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
