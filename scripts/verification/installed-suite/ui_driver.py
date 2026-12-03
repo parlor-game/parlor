@@ -13,7 +13,7 @@ def labels(node):
     for value in values:
         if value:
             yield value
-            for part in re.split(r", |\n", value):
+            for part in re.split(r", |\n| · ", value):
                 part = part.strip()
                 if part and part != value:
                     yield part
@@ -65,23 +65,25 @@ class Device:
         return next((node for node in matches if not enabled or actionable(node)), None)
 
     def scroll(self, direction):
-        try:
-            self.action("element.scroll", direction=direction, distance=0.65, settle="fast")
-        except Exception as error:
-            if type(error).__name__ not in {"ClientError", "RuntimeError"}:
-                raise
-            # Fallback to direct viewport swipe away from system bars and sticky actions.
-            view = self.action("device.info")["viewport"]
-            x = int(view["width"] * 0.5)
-            if direction in {"left", "right"}:
-                left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
-                start, end = (right, left) if direction == "right" else (left, right)
-                y = int(view["height"] * 0.72)
-                self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
+        if self.platform != "ios":
+            try:
+                self.action("element.scroll", direction=direction, distance=0.58, settle="fast")
                 return
-            top, bottom = int(view["height"] * 0.22), int(view["height"] * 0.76)
-            start, end = (bottom, top) if direction == "down" else (top, bottom)
-            self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
+            except Exception as error:
+                if type(error).__name__ not in {"ClientError", "RuntimeError"}:
+                    raise
+        # Mid-viewport swipe stays well clear of the iOS Dynamic Island and bottom home indicator.
+        view = self.action("device.info")["viewport"]
+        x = int(view["width"] * 0.5)
+        if direction in {"left", "right"}:
+            left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
+            start, end = (right, left) if direction == "right" else (left, right)
+            y = int(view["height"] * 0.70)
+            self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
+            return
+        top, bottom = int(view["height"] * 0.24), int(view["height"] * 0.72)
+        start, end = (bottom, top) if direction == "down" else (top, bottom)
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
 
     def _public_visible_sample(self, limit=8):
         seen = []

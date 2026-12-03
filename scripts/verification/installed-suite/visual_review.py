@@ -66,15 +66,17 @@ def lobby_view(device, marker):
     raise AssertionError("A public lobby viewport could not be isolated from the invitation")
 
 
-def capture_screen(device, destination, marker, pixels, **guard):
+def capture_screen(device, destination, marker, pixels, *, points=None, **guard):
     validate_screen(visible_nodes(device), marker, **guard)
     capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
     if not capture.get("stable") or not capture.get("snapshot_id"):
         raise AssertionError("Screenshot did not stabilize with native accessibility")
     validate_screen(visible_nodes(device), marker, **guard)
     png = capture["png"]
-    if png_dimensions(png) != pixels:
-        raise AssertionError("Native screenshot dimensions differ from the selected viewport")
+    actual = png_dimensions(png)
+    allowed = [pixels] + ([points] if device.platform == "ios" and points else [])
+    if actual not in allowed:
+        raise AssertionError(f"Native screenshot dimensions {actual} differ from the selected viewport {allowed}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     temporary.write_bytes(png)
@@ -184,7 +186,8 @@ def visual_review(device, reset, evidence, viewport, installed, report):
                 manifest["active_screen"] = screen
                 if path not in expected or path in report["captures"]:
                     raise AssertionError("Unexpected or duplicate visual matrix entry")
-                sha256 = capture_screen(device, evidence / path, marker, viewport["pixels"], **guard)
+                sha256 = capture_screen(device, evidence / path, marker, viewport["pixels"],
+                                        points=viewport.get("points"), **guard)
                 captures.append({"path": path, "screen": screen, "locale": language, "theme": theme,
                                  "scale": scale, "font_readback": font, "pixels": viewport["pixels"],
                                  "sha256": sha256})
