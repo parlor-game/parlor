@@ -5,6 +5,7 @@ Never touches Android, Java, Kotlin/Gradle caches, checkout outputs, or evidence
 Fixed unused-tool roots only; no caller-controlled deletion paths or background sampler.
 """
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -78,11 +79,13 @@ def reclaim(roots=TOOL_ROOTS, delete=delete_tool, usage=shutil.disk_usage):
     # Validate every root before the first deletion, not halfway through cleanup.
     tools = checked_tools(roots)
     before = usage('/')
-    entries = []
-    for path, exists in tools:
-        if exists:
-            delete(path)
-        entries.append({'tool_root':str(path), 'result':'REMOVED' if exists else 'NOT_INSTALLED'})
+    present = [path for path, exists in tools if exists]
+    # These fixed roots are disjoint. Wait for every worker before measuring
+    # disk space, and consume the results to propagate deletion failures.
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        list(workers.map(delete, present))
+    entries = [{'tool_root':str(path), 'result':'REMOVED' if exists else 'NOT_INSTALLED'}
+               for path, exists in tools]
     after = usage('/')
     return {'before':dict(zip(('total','used','free'), before)),
             'after':dict(zip(('total','used','free'), after)),

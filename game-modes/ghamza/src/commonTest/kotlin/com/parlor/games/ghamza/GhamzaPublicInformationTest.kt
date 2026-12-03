@@ -12,6 +12,7 @@ import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.protocol.GhamzaCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -22,6 +23,21 @@ import kotlin.test.assertTrue
  */
 class GhamzaPublicInformationTest {
     private val reducer = GhamzaReducer()
+
+    @Test
+    fun role_diagnostics_are_identical_for_winker_and_guest() {
+        val state = readyState(count = 4, attempts = 2, rounds = 3)
+        val winker = requireNotNull(state.hostOnly.winker)
+        val guest = guests(state).first().id
+        val winkerView = GhamzaProjection.toPlayer(state, winker).state
+        val guestView = GhamzaProjection.toPlayer(state, guest).state
+        assertEquals(winkerView.toString(), guestView.toString())
+        assertEquals(winkerView.privatePerPlayer.getValue(winker).toString(), guestView.privatePerPlayer.getValue(guest).toString())
+        val diagnostics = listOf(state, state.hostOnly, state.privatePerPlayer).joinToString()
+        assertFalse("winker=" in diagnostics)
+        assertFalse("role=" in diagnostics)
+        assertFalse("history=" in diagnostics)
+    }
 
     @Test
     fun finalGuestCanDeduceWinkerFromPublicReportsWithoutPrivateRoles() {

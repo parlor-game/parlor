@@ -1,5 +1,6 @@
 package com.parlor.networking.protocol
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.cbor.Cbor
 import kotlinx.serialization.decodeFromByteArray
@@ -31,6 +32,14 @@ class RoomMessageCodec {
         require(frame.size <= MAX_ROOM_FRAME_BYTES) {
             "Encoded room frame exceeds $MAX_ROOM_FRAME_BYTES bytes"
         }
-        return cbor.decodeFromByteArray(RoomMessage.serializer(), frame)
+        return try {
+            RoomFrameBounds(frame).requireSingleValue()
+            cbor.decodeFromByteArray(RoomMessage.serializer(), frame)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            // Serializer errors can include untrusted type names or field values.
+            throw IllegalArgumentException("Invalid room frame")
+        }
     }
 }

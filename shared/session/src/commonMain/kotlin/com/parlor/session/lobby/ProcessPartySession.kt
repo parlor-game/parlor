@@ -262,20 +262,22 @@ sealed class ProcessPartySession private constructor(room: LocalRoom) {
                 pendingReturn = decision
                 runtime?.terminate(decision.reason)
                 val completed = decision.reason == SessionEndReason.Completed
-                owner.returnToLobby(id, completed, decision.winners).toUnit().also {
-                    if (it is Result.Success) {
-                        if (completed) {
-                            completedGame.value = session.route.gameId
-                            recordPlaylist()
-                        }
-                        try {
-                            session.closeRuntimeAndScope()
-                        } finally {
-                            playing.value = null
-                            pendingReturn = null
-                        }
+                val result = owner.returnToLobby(id, completed, decision.winners).toUnit()
+                if (result is Result.Failure) return@withContext result
+                try {
+                    if (completed) {
+                        completedGame.value = session.route.gameId
+                        recordPlaylist()
+                    }
+                } finally {
+                    try {
+                        session.closeRuntimeAndScope()
+                    } finally {
+                        playing.value = null
+                        pendingReturn = null
                     }
                 }
+                result
             }
         }
 

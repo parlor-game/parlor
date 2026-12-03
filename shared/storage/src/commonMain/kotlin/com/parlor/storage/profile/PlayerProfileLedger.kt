@@ -30,7 +30,8 @@ data class MatchHistoryRecord(
         require(localSeatIndex == null || localSeatIndex in participants.indices)
     }
 
-    val localStanding: MatchStanding? get() = localSeatIndex?.let { participants[it].standing }
+    internal val localParticipant: MatchParticipant? get() = localSeatIndex?.let(participants::get)
+    val localStanding: MatchStanding? get() = localParticipant?.standing
 }
 
 @Serializable

@@ -21,6 +21,8 @@ data class DiscoveredRoom(
     val roomTag: String? = null,
     /** Opaque transport-owned candidate for a subsequent code-based join. */
     val selection: DiscoveredRoomSelection? = null,
-)
+) {
+    override fun toString(): String = "DiscoveredRoom(redacted)"
+}
 
 interface DiscoveredRoomSelection

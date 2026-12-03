@@ -219,7 +219,7 @@ def set_language(device, language):
     device.press("English" if language == "en" else "العربية", scroll=5)
 
 
-def set_visual(device, language, theme):
+def set_visual(device, language, theme, *, return_to_games=True):
     set_language(device, language)
     theme_label = {("en", "light"): "Light", ("en", "dark"): "Dark",
                    ("ar", "light"): "فاتح", ("ar", "dark"): "داكن"}[language, theme]
@@ -232,7 +232,8 @@ def set_visual(device, language, theme):
         time.sleep(0.25)
     else:
         raise AssertionError("Appearance selector did not report the requested theme")
-    device.press(GAMES_TAB, scroll=4)
+    if return_to_games:
+        device.press(GAMES_TAB, scroll=4)
 
 
 PUBLIC_HEADING = {"en": "GAME SETUP", "ar": "إعداد اللعبة"}

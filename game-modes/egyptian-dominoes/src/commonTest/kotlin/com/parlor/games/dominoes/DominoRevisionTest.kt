@@ -4,6 +4,7 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.engine.state.Player
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoCompetition
+import com.parlor.games.dominoes.domain.DominoEnd
 import com.parlor.games.dominoes.domain.DominoPhase
 import com.parlor.games.dominoes.domain.DominoProjection
 import com.parlor.games.dominoes.domain.DominoReducer
@@ -107,10 +108,77 @@ class DominoRevisionTest {
             val own = DominoCodec.decodePlayer(public, DominoCodec.encodePrivate(scored, id), id)
             assertEquals(setOf(id), own.privatePerPlayer.keys)
             assertEquals(DominoProjection.toPlayer(scored, id).state, own)
+            assertEquals(scored.toString(), own.toString())
         }
+        val diagnostics = listOf(scored, scored.hostOnly, scored.privatePerPlayer).joinToString()
+        assertFalse("DominoTile" in diagnostics)
+        assertFalse("requiredOpening=" in diagnostics)
         val duplicated = scored.copy(public = scored.public.copy(scores = scored.public.scores + (ids[2] to 25)))
         assertFalse(DominoValidation.publicState(duplicated))
         assertFails { DominoCodec.encodePublic(duplicated) }
+    }
+
+    @Test fun finishing_by_going_out_cannot_also_report_a_blocked_board_or_a_pass() {
+        val settings = DominoSettings()
+        val finished = (0L..30L).asSequence().map { ending(settings, it).finished }.first {
+            val result = checkNotNull(it.public.result)
+            !result.blocked && result.remainingPips.values.count { pips -> pips == 0 } == 1
+        }
+        val result = checkNotNull(finished.public.result)
+        val public = finished.public
+        assertTrue(DominoValidation.publicState(finished))
+        val blocked = finished.copy(public = public.copy(consecutivePasses = finished.players.size, result = result.copy(blocked = true)))
+        val passed = finished.copy(public = public.copy(consecutivePasses = 1))
+        assertFails { DominoCodec.encodePublic(blocked) }
+        assertFails { DominoCodec.encodePublic(passed) }
+    }
+
+    @Test fun an_opening_double_leaves_exactly_two_matching_ends() {
+        val initial = (0L..30L).asSequence().map { reducer.initial(players(4), DominoSettings(), it) }.first { state ->
+            val opener = checkNotNull(state.public.turn)
+            val next = state.players[(state.players.indexOfFirst { it.id == opener } + 1) % state.players.size].id
+            state.privatePerPlayer.getValue(next).hand.any { it.contains(6) }
+        }
+        val opened = reducer.apply(initial, legal(initial))
+        assertEquals(DominoTile(6, 6), opened.public.chain.single().tile)
+        val next = checkNotNull(opened.public.turn)
+        val hand = opened.privatePerPlayer.getValue(next).hand
+        val tile = hand.first { it.contains(6) }
+        assertTrue(hand.filterNot { it.contains(6) }.all { DominoRules.playableEnds(opened, next, it).isEmpty() })
+        assertEquals(DominoEnd.entries.toSet(), DominoRules.playableEnds(opened, next, tile))
+        val placements = DominoEnd.entries.map { end ->
+            reducer.apply(opened, DominoAction.Place(next, opened.public.token, opened.public.move, tile.id, end))
+        }
+        assertEquals(listOf(tile, DominoTile(6, 6)), placements[0].public.chain.map { it.tile })
+        assertEquals(listOf(DominoTile(6, 6), tile), placements[1].public.chain.map { it.tile })
+        assertTrue(placements.all(DominoValidation::publicState))
+    }
+
+    @Test fun unplayable_last_draw_keeps_the_turn_and_enables_pass() {
+        val state = (0L..200L).asSequence().flatMap { seed ->
+            val initial = reducer.initial(players(2), DominoSettings(), seed)
+            generateSequence(initial) { if (it.phase == DominoPhase.Playing) reducer.apply(it, legal(it)) else null }
+        }.first { candidate ->
+            val chain = candidate.public.chain
+            val turn = candidate.public.turn
+            val tile = candidate.hostOnly.stock.singleOrNull()
+            turn != null && tile != null && DominoRules.canDraw(candidate, turn) &&
+                !tile.contains(chain.first().left) && !tile.contains(chain.last().right)
+        }
+        val by = checkNotNull(state.public.turn)
+        val token = state.public.token
+        val move = state.public.move
+        val earlyPass = DominoAction.Pass(by, token, move)
+        assertEquals(state, reducer.apply(state, earlyPass))
+        val afterDraw = reducer.apply(state, DominoAction.Draw(by, token, move))
+        assertEquals(by, afterDraw.public.turn)
+        assertEquals(0, afterDraw.public.stockCount)
+        assertFalse(DominoRules.canDraw(afterDraw, by))
+        assertTrue(DominoRules.canPass(afterDraw, by))
+        assertEquals(afterDraw, reducer.apply(afterDraw, earlyPass))
+        val afterPass = reducer.apply(afterDraw, earlyPass.copy(move = afterDraw.public.move))
+        assertEquals(1, afterPass.public.consecutivePasses)
+        assertNotEquals(by, afterPass.public.turn)
     }
 
     @Test fun team_points_exclude_partner_and_blocked_totals_and_ties_are_combined() {

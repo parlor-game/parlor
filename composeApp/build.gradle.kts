@@ -130,8 +130,16 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = false
-            if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64" && buildType == NativeBuildType.RELEASE) {
-                freeCompilerArgs += "-Xprofile-phases"
+            if (buildType == NativeBuildType.RELEASE) {
+                if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
+                    freeCompilerArgs += "-Xprofile-phases"
+                }
+                if (providers.gradleProperty("parlor.iosReleaseSmallBinary").orNull == "true") {
+                    binaryOption("smallBinary", "true")
+                }
+                if (providers.gradleProperty("parlor.iosReleaseSkipRedundantInitElim").orNull == "true") {
+                    freeCompilerArgs += "-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase"
+                }
             }
         }
     }
@@ -164,14 +172,12 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
                 implementation(libs.compose.resources)
-                implementation(libs.compose.ui.tooling.preview)
                 implementation(libs.androidx.navigation3.runtime)
                 implementation(libs.jetbrains.navigation3.ui)
 
                 // Koin
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
-                implementation(libs.koin.compose.viewmodel)
 
                 // Kotlinx
                 implementation(libs.kotlinx.coroutines.core)
@@ -227,6 +233,15 @@ kotlin {
                 implementation(libs.compose.ui.test)
             }
         }
+    }
+}
+
+// Gradle forks the desktop test JVM. Explicit capture runs must write fresh evidence.
+providers.systemProperty("parlor.visualReviewOutDir").orNull?.let { outputDirectory ->
+    tasks.named<Test>("desktopTest") {
+        systemProperty("parlor.visualReviewOutDir", outputDirectory)
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("Visual review writes to a caller-supplied directory") { true }
     }
 }
 

@@ -22,6 +22,18 @@ class LastLightProjectionTest {
     private val fixture = LastLightTestFixture()
 
     @Test
+    fun diagnostic_strings_omit_hands_pending_cards_and_fuse_steps() {
+        val initial = fixture.initial()
+        val state = fixture.accepted(initial, fixture.legalAction(initial))
+        val actor = PlayerId(assertNotNull(state.public.turnPlayerId))
+        val own = state.privatePerPlayer.getValue(actor)
+        val strings = listOf(state, state.hostOnly, own, LastLightProjectionPolicy.toPlayer(state, actor)).joinToString()
+        for (card in own.hand + state.hostOnly.pendingCards) assertFalse(card.id in strings)
+        assertFalse("burnoutSteps" in strings)
+        assertFalse("randomSeed" in strings)
+    }
+
+    @Test
     fun everyRecipientGetsOnlyTheirOwnHandAndNoHostAuthorityKeysOrCards() {
         val state = fixture.initial()
         val publicBytes = LastLightProjectionCodec.encodePublic(state)

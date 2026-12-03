@@ -5,6 +5,8 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.engine.state.Player
+import com.parlor.networking.room.DiscoveredRoom
+import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.transport.JoinConfig
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -12,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
@@ -22,24 +25,36 @@ class RoomMessageCodecTest {
     @Test
     fun `diagnostic strings omit admission secrets and private payloads`() {
         val secret = "private-credential-marker"
+        val offerId = "private-offer-marker"
         val roomCode = "ABCDEF"
         val player = PlayerId("test-peer")
-        val offer = ResumableCredentialOffer("offer", player, "host", "fingerprint", secret, 1, 1, 2)
+        val offer = ResumableCredentialOffer(offerId, player, "host", "fingerprint", secret, 1, 1, 2)
         val payload = byteArrayOf(12, 34, 56)
         val sensitiveValues = listOf(
             offer,
             HostMessage.AdmissionOffered(offer, "Host"),
             HostMessage.ResumeOffered(offer, "Host"),
             HostMessage.AdmissionAccepted(player, secret),
+            HostMessage.AdmissionCommitted(player, offerId, 1),
+            HostMessage.ResumeCommitted(player, offerId, 1),
+            PeerMessage.AdmissionConfirmed(player, offerId, 1),
+            PeerMessage.AdmissionCommitAck(player, offerId, 1),
+            PeerMessage.AdmissionReady(player, offerId, 1),
+            PeerMessage.ResumeConfirmed(player, offerId, 1),
+            PeerMessage.ResumeCommitAck(player, offerId, 1),
+            PeerMessage.ResumeReady(player, offerId, 1),
             PeerMessage.AdmissionRequest(ProtocolVersion(), player, roomCode, "Peer", secret),
             PeerMessage.ResumeRequested(ProtocolVersion(), player, roomCode, "Peer", secret, 1),
             JoinConfig(roomCode, "Peer", secret),
+            RoomInfo(roomCode, "Host", player, RoomInfo.Status.Hosting),
+            DiscoveredRoom(roomCode, "Host", player),
             HostMessage.PlayerSnapshot(header(), 1, 1, byteArrayOf(), payload),
             PeerMessage.ClientCommand(header(), player, "cmd", 1, 0, payload),
         )
         sensitiveValues.forEach { value ->
             val diagnostic = value.toString()
             assertFalse(secret in diagnostic)
+            assertFalse(offerId in diagnostic)
             assertFalse(roomCode in diagnostic)
             assertFalse(payload.contentToString() in diagnostic)
         }
@@ -86,6 +101,28 @@ class RoomMessageCodecTest {
         assertFailsWith<IllegalArgumentException> {
             codec.decode(ByteArray(MAX_ROOM_FRAME_BYTES + 1))
         }
+    }
+
+    @Test
+    fun `rejects a truncated frame or more than one root value`() {
+        val encoded = codec.encode(HostMessage.AdmissionRejected(AdmissionRejection.WrongCode))
+        val invalidFrames = listOf(encoded.copyOf(encoded.size - 1), encoded + encoded)
+        invalidFrames.forEach { frame ->
+            val failure = assertFailsWith<IllegalArgumentException> { codec.decode(frame) }
+            assertEquals("Invalid room frame", failure.message)
+            assertNull(failure.cause)
+        }
+    }
+
+    @Test
+    fun `frame structure bounds nesting and accepts definite containers`() {
+        val arrayOfOne = 0x81.toByte()
+        val emptyArray = 0x80.toByte()
+        val shallow = byteArrayOf(arrayOfOne, emptyArray)
+        RoomFrameBounds(shallow).requireSingleValue()
+
+        val deep = ByteArray(32) { arrayOfOne } + emptyArray
+        assertFailsWith<IllegalArgumentException> { RoomFrameBounds(deep).requireSingleValue() }
     }
 
     @Test

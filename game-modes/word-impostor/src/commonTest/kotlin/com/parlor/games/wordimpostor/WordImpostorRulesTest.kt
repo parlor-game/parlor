@@ -124,26 +124,33 @@ class WordImpostorRulesTest {
     }
 
     @Test fun hostPacksPreventRepeatsAcrossRoundsRematchesAndNewSessions() {
-        val topic = WordTopic.Animals
+        WordTopic.entries.forEach(::verifyPackCycle)
+    }
+
+    private fun verifyPackCycle(topic: WordTopic) {
         val pack = checkNotNull(WordImpostorPacks.resolve(topic))
         assertEquals(setOf("en", "ar"), pack.metadata.locales)
+        assertEquals(20, pack.metadata.itemCount)
+        assertNull(WordImpostorPacks.catalog.resolve(WordImpostorIds.Game, WordImpostorIds.VERSION + 1, pack.metadata.id))
         val settings = WordImpostorSettings(topic, rounds = 3)
         val config = SessionConfig(SessionId("session"), settings.caseId, WordImpostorIds.Standard, players(3), 5)
         val definition = WordImpostorDefinition()
         assertFails { definition.createInitialState(config.copy(caseId = CaseId("missing-impostors-1-rounds-3"))) }
         var state = definition.createHostState(config, emptySet())
         val seen = mutableSetOf<String>()
+        val hiddenWords = WordTopicBank.words(topic).map { word -> word.id }
         repeat(pack.metadata.itemCount) {
             assertTrue(seen.add(checkNotNull(state.hostOnly.wordId)))
-            val hiddenWords = WordTopicBank.words(topic).map { word -> word.id }
             val public = WordImpostorCodec.encodePublic(state).decodeToString()
             assertTrue(hiddenWords.none { word -> word in public })
             assertFalse("usedInCycle" in public)
+            assertFalse("startingCycle" in public)
             assertFalse(pack.metadata.id in public)
-            state.hostOnly.impostors.forEach { player ->
-                val private = WordImpostorCodec.encodePrivate(state, player).decodeToString()
-                assertTrue(hiddenWords.none { word -> word in private })
+            state.players.forEach { player ->
+                val private = WordImpostorCodec.encodePrivate(state, player.id).decodeToString()
+                if (player.id in state.hostOnly.impostors) assertTrue(hiddenWords.none { word -> word in private })
                 assertFalse("startingCycle" in private)
+                assertFalse("usedInCycle" in private)
             }
             val finished = finishRound(state)
             if (finished.phase == WordImpostorPhase.RoundResult) {
@@ -159,7 +166,30 @@ class WordImpostorRulesTest {
         assertEquals(1, state.hostOnly.usedInCycle.size)
     }
 
+    @Test fun guessAcceptsOnlyTheCanonicalChoiceIdAndDiagnosticsOmitSecrets() {
+        val initial = reducer.initial(players(3), WordImpostorSettings(rounds = 1), seed = 5, used = setOf(0, 1))
+        val guessing = openGuessing(initial)
+        val wordId = checkNotNull(guessing.hostOnly.wordId)
+        val guess = WordImpostorAction.Guess(guessing.hostOnly.impostors.single(), guessing.public.token, wordId)
+        for (altered in listOf(wordId.uppercase(), " $wordId ", "$wordId\u0301", "أكلة", "اكله")) {
+            assertEquals(guessing, reducer.apply(guessing, guess.copy(wordId = altered)))
+        }
+        assertEquals(WordImpostorPhase.MatchResult, reducer.apply(guessing, guess).phase)
+        val diagnostics = listOf(guessing, guessing.hostOnly, guessing.privatePerPlayer).joinToString()
+        for (secret in listOf("startingCycle", "usedInCycle", wordId, "choices", "guesses")) {
+            assertFalse(secret in diagnostics)
+        }
+    }
+
     private fun finishRound(initial: WordImpostorState): WordImpostorState {
+        var state = openGuessing(initial)
+        state.hostOnly.impostors.forEach { player ->
+            state = reducer.apply(state, WordImpostorAction.Guess(player, state.public.token, checkNotNull(state.hostOnly.wordId)))
+        }
+        return state
+    }
+
+    private fun openGuessing(initial: WordImpostorState): WordImpostorState {
         var state = initial
         val token = state.public.token
         state.players.forEach { state = reducer.apply(state, WordImpostorAction.Ready(it.id, token)) }
@@ -170,9 +200,6 @@ class WordImpostorRulesTest {
         state.players.forEach { player ->
             val target = state.players.first { it.id != player.id }
             state = reducer.apply(state, WordImpostorAction.Vote(player.id, token, target.id))
-        }
-        state.hostOnly.impostors.forEach { player ->
-            state = reducer.apply(state, WordImpostorAction.Guess(player, token, checkNotNull(state.hostOnly.wordId)))
         }
         return state
     }

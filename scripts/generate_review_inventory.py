@@ -39,6 +39,7 @@ MODULE_CONSUMERS = {
     ":shared:transport-p2p": "app composition and transport contract tests only",
     ":shared:design-system": "game UIs and the app shell",
     ":shared:content": "Whodunit content pipeline, start protocol, and app composition",
+    ":shared:content-testing": "test source sets only",
     ":shared:engine-testing": "test source sets only",
     ":shared:networking-testing": "test source sets only",
     ":game-modes:whodunit": "registered app-shell binding and Whodunit runtime",
@@ -176,7 +177,7 @@ def classification_for(path: str, source_set: str) -> str:
 
 
 def reachability_for(path: str, source_set: str, classification: str, module: str) -> str:
-    if module in {":shared:engine-testing", ":shared:networking-testing"}:
+    if module in {":shared:content-testing", ":shared:engine-testing", ":shared:networking-testing"}:
         return "NON-RUNTIME: test fixture module; absent from shipping runtime graphs"
     if classification == "production-source":
         if path.startswith("iosApp/"):

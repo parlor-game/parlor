@@ -6,7 +6,7 @@
   "resource_count": 27,
   "catalog": {
     "path": "gradle/libs.versions.toml",
-    "sha256": "b42ac5ad5f559355ac21aed14742d21e533a0c0f1e2f6702601d6b19336fbddd",
+    "sha256": "cb4ae72161b45adb9fdb06d1c632238d61c245c25c95cf65f202ea1677f5fdbb",
     "pins": {
       "qrcode-kotlin": "4.5.0",
       "kotlin": "2.4.10",

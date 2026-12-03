@@ -1,4 +1,9 @@
-"""Measure one real, clean Apple Release link or preflight its task graph."""
+"""Measure one real, clean Apple Release link or preflight its task graph.
+
+Memory peaks are sampled. Java RSS includes the Gradle JVMs in the build's
+process tree and may count shared pages more than once. The VM page and swap
+counters are runner-wide.
+"""
 from __future__ import annotations
 
 import argparse
@@ -10,19 +15,131 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 TASK = ":composeApp:linkReleaseFrameworkIosSimulatorArm64"
 FRAMEWORK = Path("composeApp/build/bin/iosSimulatorArm64/releaseFramework/ComposeApp.framework/ComposeApp")
 LINK = re.compile(r"(?m)^(?:> Task )?(:\S+:link(?:Debug|Release)Framework\w+)(?: (.*))?$")
 PHASE = re.compile(r"(?m)^([A-Za-z][A-Za-z0-9]+): ([0-9]+) msec$")
+MEMORY_INTERVAL_SECONDS = 15
 
 
 def output(root: Path, *command: str) -> str:
     return subprocess.check_output(command, cwd=root, text=True).strip()
+
+
+def vm_stat(text: str) -> dict:
+    page_size = re.search(r"page size of ([0-9]+) bytes", text)
+    pages = dict(re.findall(r"(?m)^([^:\n]+):[ \t]+([0-9]+)\.?$", text))
+    if page_size is None or not pages:
+        raise ValueError("Unrecognized vm_stat output")
+    return {"page_size_bytes": int(page_size[1]), "pages": {key: int(value) for key, value in pages.items()}}
+
+
+def swap_usage(text: str) -> dict:
+    fields = re.findall(r"\b(total|used|free)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*([BKMGT])\b", text)
+    values = {f"{key}_bytes": int(Decimal(value) * 1024 ** "BKMGT".index(unit))
+              for key, value, unit in fields}
+    if set(values) != {"total_bytes", "used_bytes", "free_bytes"}:
+        raise ValueError("Unrecognized sysctl vm.swapusage output")
+    return values
+
+
+def gradle_java_rss(text: str, gradle_pid: int) -> dict:
+    children: dict[int, list[int]] = {}
+    java_rss = {}
+    for row in text.splitlines():
+        if not row.strip():
+            continue
+        pid, parent, rss, name = row.split(maxsplit=3)
+        pid = int(pid)
+        children.setdefault(int(parent), []).append(pid)
+        if name.strip() == "java":
+            java_rss[pid] = int(rss) * 1024
+
+    tree = [gradle_pid]
+    for pid in tree:
+        tree.extend(children.get(pid, ()))
+    usage = [java_rss[pid] for pid in tree if pid in java_rss]
+    return {"rss_bytes": sum(usage), "largest_process_rss_bytes": max(usage, default=0),
+            "process_count": len(usage)}
+
+
+def memory_sample(stage: str, start: int, gradle_pid: int | None = None) -> dict:
+    sample = {"stage": stage, "elapsed_seconds": (time.monotonic_ns() - start) / 1e9}
+    probes = {
+        "vm_stat": (("vm_stat",), vm_stat),
+        "swap": (("sysctl", "-n", "vm.swapusage"), swap_usage),
+    }
+    if gradle_pid is not None:
+        probes["gradle_java"] = (("ps", "-ax", "-o", "pid=,ppid=,rss=,ucomm="),
+                                 lambda text: gradle_java_rss(text, gradle_pid))
+    if stage == "before":
+        probes["physical_memory_bytes"] = (("sysctl", "-n", "hw.memsize"), int)
+
+    for key, (command, parse) in probes.items():
+        try:
+            result = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL, timeout=3,
+                                             env={**os.environ, "LC_ALL": "C"})
+            sample[key] = parse(result)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            sample.setdefault("errors", {})[key] = str(error)
+    return sample
+
+
+def summarize_memory(samples: list[dict]) -> dict:
+    before, after = samples[0], samples[-1]
+    summary = {"physical_memory_bytes": before.get("physical_memory_bytes")}
+    for group, field, name in (
+        ("gradle_java", "rss_bytes", "peak_gradle_java_rss_bytes"),
+        ("gradle_java", "largest_process_rss_bytes", "peak_single_java_rss_bytes"),
+        ("swap", "used_bytes", "peak_swap_used_bytes"),
+    ):
+        summary[name] = max((sample[group][field] for sample in samples if group in sample), default=None)
+
+    before_swap, after_swap = (sample.get("swap", {}).get("used_bytes") for sample in (before, after))
+    summary["swap_used_change_bytes"] = (after_swap - before_swap
+                                         if before_swap is not None and after_swap is not None else None)
+    for counter in ("Pageouts", "Swapins", "Swapouts"):
+        values = [sample.get("vm_stat", {}).get("pages", {}).get(counter) for sample in (before, after)]
+        summary[f"{counter.lower()}_during_build_pages"] = (
+            values[1] - values[0] if None not in values else None
+        )
+    return summary
+
+
+def measure_gradle(root: Path, command: list[str], log) -> tuple[int, float, dict]:
+    sample_start = time.monotonic_ns()
+    samples = [memory_sample("before", sample_start)]
+    stop = threading.Event()
+
+    def sample_during(gradle_pid: int) -> None:
+        while not stop.is_set():
+            started = time.monotonic()
+            samples.append(memory_sample("during", sample_start, gradle_pid))
+            stop.wait(max(0, MEMORY_INTERVAL_SECONDS - (time.monotonic() - started)))
+
+    start = time.monotonic_ns()
+    with subprocess.Popen(command, cwd=root, stdout=log, stderr=subprocess.STDOUT) as build:
+        sampler = threading.Thread(target=sample_during, args=(build.pid,))
+        sampler.start()
+        try:
+            exit_code = build.wait()
+            seconds = (time.monotonic_ns() - start) / 1e9
+        finally:
+            stop.set()
+            sampler.join()
+            samples.append(memory_sample("after", sample_start))
+    return exit_code, seconds, {
+        "interval_seconds": MEMORY_INTERVAL_SECONDS,
+        "samples": samples,
+        "summary": summarize_memory(samples),
+    }
 
 
 def execution_evidence(log: str, mode: str) -> dict:
@@ -92,7 +209,7 @@ def compare_reports(baseline: dict, candidate: dict, comparison: str = "source")
         for name, duration in baseline["native_phase_ms"].items()
         if name in candidate["native_phase_ms"]
     }
-    return {"schema": 1, "mode": baseline["mode"], "comparison": comparison, "run_id": baseline["run_id"],
+    report = {"schema": 1, "mode": baseline["mode"], "comparison": comparison, "run_id": baseline["run_id"],
             "baseline_sha": baseline["source_sha"], "candidate_sha": candidate["source_sha"],
             "toolchains": {
                 r["role"]: {field: r.get(field) for field in TOOLCHAIN_FIELDS}
@@ -103,6 +220,19 @@ def compare_reports(baseline: dict, candidate: dict, comparison: str = "source")
             "dependency_cache_window_seconds": {
                 r["role"]: r["dependency_cache_step_window_seconds"] for r in (baseline, candidate)
             }}
+    if any("memory" in role for role in (baseline, candidate)):
+        before_memory, after_memory = (role.get("memory", {}).get("summary", {})
+                                       for role in (baseline, candidate))
+        report["memory"] = {
+            "baseline": before_memory,
+            "candidate": after_memory,
+            "delta": {
+                name: after_memory[name] - value
+                for name, value in before_memory.items()
+                if value is not None and after_memory.get(name) is not None
+            },
+        }
+    return report
 
 
 def konan_state(root: Path, data: Path) -> dict:
@@ -139,11 +269,9 @@ def run(args: argparse.Namespace) -> None:
     konan_before = konan_state(root, native_data)
     gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
     gradle_home_empty = not gradle_home.exists() or not any(gradle_home.iterdir())
-    start = time.monotonic_ns()
     started_at = datetime.now(timezone.utc).isoformat()
     with (out / "gradle.log").open("wb") as log:
-        build = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT, check=False)
-    seconds = (time.monotonic_ns() - start) / 1e9
+        exit_code, seconds, memory = measure_gradle(root, command, log)
     with (root / "gradle/libs.versions.toml").open("rb") as catalog:
         kotlin_version = tomllib.load(catalog)["versions"]["kotlin"]
     wrapper = dict(
@@ -155,7 +283,7 @@ def run(args: argparse.Namespace) -> None:
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"), "source_sha": head,
               "source_tree": tree, "role": args.role, "mode": args.mode,
               "started_at": started_at, "finished_at": datetime.now(timezone.utc).isoformat(),
-              "gradle_wall_seconds": seconds, "exit_code": build.returncode,
+              "gradle_wall_seconds": seconds, "exit_code": exit_code, "memory": memory,
               "xcode": xcode, "macos": platform.mac_ver()[0], "architecture": platform.machine(),
               "runner_image_version": os.environ.get("ImageVersion"),
               "logical_cpus": output(root, "sysctl", "-n", "hw.logicalcpu"),
@@ -170,8 +298,8 @@ def run(args: argparse.Namespace) -> None:
               "gradle_task_output_cache": False, "gradle_configuration_cache": False,
               "command": command}
     try:
-        if build.returncode:
-            raise RuntimeError(f"Gradle exited with {build.returncode}. Inspect gradle.log.")
+        if exit_code:
+            raise RuntimeError(f"Gradle exited with {exit_code}. Inspect gradle.log.")
         report.update(execution_evidence((out / "gradle.log").read_text(errors="replace"), args.mode))
         if args.mode == "link":
             binary = root / FRAMEWORK

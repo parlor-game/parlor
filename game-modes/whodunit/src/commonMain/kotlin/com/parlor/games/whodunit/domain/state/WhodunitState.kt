@@ -24,7 +24,9 @@ data class WhodunitState(
     val hostOnly: WhodunitHostOnly,
     override val phase: WhodunitPhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "WhodunitState(phase=${phase.id}, playerCount=${players.size})"
+}
 
 internal val WhodunitState.completedPartyMatch: Boolean
     get() = phase == WhodunitPhase.PostGame && when (val verdict = public.verdict) {
@@ -126,7 +128,9 @@ data class WhodunitPrivate(
     val dossierUnlocked: Boolean = false,
     /** Legacy snapshot field. Current game version never opens a canonical review overlay. */
     val privateReviewOpen: Boolean = false,
-)
+) {
+    override fun toString(): String = "WhodunitPrivate([redacted])"
+}
 
 /** Host-only — never transmitted to peers; never logged. */
 @Serializable
@@ -137,7 +141,9 @@ data class WhodunitHostOnly(
     val seatToCharacter: Map<PlayerId, CharacterId>,
     val redHerringTargets: List<CharacterId>,
     val drawnClueIds: Set<ClueId> = emptySet(),
-)
+) {
+    override fun toString(): String = "WhodunitHostOnly([redacted])"
+}
 
 @Serializable
 enum class PlayerRole { Innocent, Killer }

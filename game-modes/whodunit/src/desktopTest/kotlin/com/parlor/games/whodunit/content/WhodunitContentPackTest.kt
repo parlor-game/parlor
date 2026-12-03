@@ -34,6 +34,19 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalResourceApi::class)
 class WhodunitContentPackTest {
     @Test
+    fun absent_or_out_of_range_history_keeps_all_seven_cases_eligible() {
+        val pack = checkNotNull(WhodunitPacks.resolve())
+        val invalid = setOf(Int.MIN_VALUE, -1, pack.metadata.itemCount, Int.MAX_VALUE)
+        val cases = pack.available(emptySet())
+        assertEquals(7, cases.size)
+        assertEquals(cases, pack.available(invalid))
+        val first = checkNotNull(pack.draw(invalid, RandomSource.seeded(12)))
+        val used = pack.record(invalid, first)
+        assertEquals(1, pack.progress(used))
+        assertEquals(cases - first, pack.available(used + invalid))
+    }
+
+    @Test
     fun offlinePackStartsEachValidatedCaseOnceAndKeepsOtherCasesAndSolutionsPrivate() = runTest {
         val pack = checkNotNull(WhodunitPacks.resolve())
         val game = WhodunitIds.GameId

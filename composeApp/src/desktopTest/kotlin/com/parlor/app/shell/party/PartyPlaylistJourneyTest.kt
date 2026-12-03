@@ -268,7 +268,7 @@ class PartyPlaylistJourneyTest {
 }
 
 /** Crosses the real party codec while leaving native transport and gameplay to device acceptance. */
-private class PlaylistWire(private val games: List<GameProtocolRef>) : RoomTransport {
+internal class PlaylistWire(private val games: List<GameProtocolRef>) : RoomTransport {
     override val capability = TransportCapability(false, 0, 16_384)
     private val hostId = PlayerId("host")
     private val guestId = PlayerId("guest")

@@ -211,7 +211,7 @@ private fun HostPartyControls(
     } else if (canStartSelected && needsReady) {
         PartyDetail(stringResource(Res.string.party_cant_start_ready))
     }
-    if (next == null || playlist?.completedMatchIds?.isEmpty() == true) {
+    if (next == null || playlist.completedMatchIds.isEmpty()) {
         val editorLabel = if (next == null) Res.string.party_playlist_editor else Res.string.party_playlist_edit
         PartyButton(editorLabel, enabled = canChange,
             variant = ParlorButtonVariant.Secondary, onClick = commands.editPlaylist)

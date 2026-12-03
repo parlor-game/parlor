@@ -1,0 +1,62 @@
+name: iOS Release link and runtime experiment
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Candidate to compare with a same-run baseline, or baseline alone.
+        type: choice
+        required: true
+        default: baseline
+        options:
+          - baseline
+          - g1gc-3584m
+          - skip-init-elim
+          - small-binary-and-skip-init-elim
+          - g1gc-and-small-binary-and-skip-init-elim
+      run_release_smoke:
+        description: Build the Release Swift wrapper and run cold-launch and interaction XCTest.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/perf/')
+    runs-on: macos-15
+    timeout-minutes: 275
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          check-latest: false
+      - name: Measure iOS Release link and qualify runtime
+        id: measure
+        timeout-minutes: 260
+        env:
+          PROFILE: ${{ inputs.profile }}
+          RUN_RELEASE_SMOKE: ${{ inputs.run_release_smoke }}
+        run: |
+          python3 -B -m scripts.ci.ios_release_tuning_lab run \
+            --profile "$PROFILE" --run-release-smoke "$RUN_RELEASE_SMOKE"
+      - name: Verify or recover owned simulator cleanup
+        if: always() && steps.measure.outcome != 'skipped'
+        timeout-minutes: 10
+        run: python3 -B -m scripts.ci.ios_release_tuning_lab cleanup
+      - name: Preserve benchmark and qualification evidence
+        if: always() && steps.measure.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-release-tuning-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/parlor-ios-release-tuning-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: error
+          retention-days: 14

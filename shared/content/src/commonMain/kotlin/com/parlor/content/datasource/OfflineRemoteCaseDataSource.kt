@@ -15,9 +15,8 @@ import com.parlor.core.result.Result
  * to exercise its normal cache/bundled fallback and validation path without
  * packaging a test transport or claiming that content can be refreshed.
  *
- * Replacing this binding with [KtorRemoteCaseDataSource] is a deliberate
- * release decision that also requires a real HTTPS endpoint, trust policy,
- * observability, and compatibility tests.
+ * Shipping a remote adapter requires a real HTTPS endpoint, trust policy,
+ * observability, and compatibility tests. The Ktor adapter lives in tests.
  */
 class OfflineRemoteCaseDataSource : RemoteCaseDataSource {
     override suspend fun listCases(gameId: GameId): Result<List<CaseSummary>, NetworkError> =

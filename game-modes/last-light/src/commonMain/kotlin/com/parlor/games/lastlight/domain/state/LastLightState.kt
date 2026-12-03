@@ -22,7 +22,9 @@ data class LastLightState(
     val hostOnly: LastLightHostOnly,
     override val phase: GamePhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "LastLightState(phase=$phase, playerCount=${players.size})"
+}
 
 @Serializable
 data class LastLightPublic(
@@ -45,7 +47,9 @@ data class LastLightPublic(
 )
 
 @Serializable
-data class LastLightPrivate(val hand: List<Card> = emptyList())
+data class LastLightPrivate(val hand: List<Card> = emptyList()) {
+    override fun toString(): String = "LastLightPrivate([redacted])"
+}
 
 /** None of these fields are serializable through the peer projection codec. */
 @Serializable
@@ -59,6 +63,8 @@ data class LastLightHostOnly(
     /** Bounded replay proof, used to reject impossible or altered persisted authority state. */
     val history: List<LastLightHistoryEntry> = emptyList(),
 ) {
+    override fun toString(): String = "LastLightHostOnly([redacted])"
+
     companion object {
         val Redacted = LastLightHostOnly()
     }

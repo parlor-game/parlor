@@ -43,6 +43,8 @@ internal data class ResumableSessionCredential(
     val roomId: RoomId? = null,
     val partyId: PartyId? = null,
 ) {
+    override fun toString(): String = "ResumableSessionCredential(redacted)"
+
     fun requireValid(): ResumableSessionCredential = apply {
         require(schemaVersion == CREDENTIAL_SCHEMA_VERSION)
         require(offerId.isSafeIdentifier())
@@ -467,7 +469,7 @@ private fun StoredCredentialRecord.resumeCandidate(): ResumableSessionCredential
 private fun ResumableSessionCredential.validOrNull(): ResumableSessionCredential? =
     try {
         requireValid()
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    } catch (_: IllegalArgumentException) {
         null
     }
 

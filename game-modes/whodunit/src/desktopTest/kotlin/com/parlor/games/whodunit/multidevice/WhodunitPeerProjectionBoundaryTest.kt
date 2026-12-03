@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertFalse
 
 /** Regression coverage for the game-specific public/private snapshot boundary. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -100,6 +101,37 @@ class WhodunitPeerProjectionBoundaryTest {
         messageId = "whodunit-snapshot-0000$sequence",
         sequence = sequence,
     )
+
+    @Test
+    fun diagnostic_strings_do_not_expose_unrevealed_assignments_or_clues() {
+        val original = canonicalSecretState()
+        val state = original.copy(hostOnly = original.hostOnly.copy(
+            drawnClueIds = setOf(ClueId("unrevealed-clue")),
+        ))
+        val private = state.privatePerPlayer.getValue(alice)
+        val playerView = WhodunitProjectionPolicy.toPlayer(state, alice)
+        val diagnostics = listOf(state, state.hostOnly, private, playerView).joinToString()
+        for (secret in listOf("heir", "doctor", "unrevealed-clue", "9001", "role=Killer", "killerId=")) {
+            assertFalse(secret in diagnostics, "Diagnostic output exposed $secret")
+        }
+    }
+
+    @Test
+    fun serialized_innocent_snapshot_omits_other_assignments_and_the_unrevealed_clue() {
+        val original = canonicalSecretState()
+        val state = original.copy(hostOnly = original.hostOnly.copy(
+            drawnClueIds = setOf(ClueId("unrevealed-clue")),
+        ))
+        val public = WhodunitProjectionPolicy.toPublic(state).state
+        val own = WhodunitProjectionPolicy.toPlayer(state, bob).state.privatePerPlayer.getValue(bob)
+        val publicPayload = json.encodeToString(public)
+        val privatePayload = json.encodeToString(own)
+        for (secret in listOf("\"heir\"", "\"chef\"", "\"Killer\"", "unrevealed-clue", "9001")) {
+            assertFalse(secret in publicPayload || secret in privatePayload, "Innocent snapshot exposed $secret")
+        }
+        assertFalse("\"doctor\"" in publicPayload)
+        assertThat(own.characterId).isEqualTo(CharacterId("doctor"))
+    }
 
     @Test
     fun peer_redacts_an_accidentally_canonical_initial_placeholder() = runTest {

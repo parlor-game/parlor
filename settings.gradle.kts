@@ -42,6 +42,7 @@ include(":shared:session")
 include(":shared:content")
 include(":shared:networking")
 // Test fixtures are isolated from every shipping source-set dependency.
+include(":shared:content-testing")
 include(":shared:networking-testing")
 include(":shared:storage")
 

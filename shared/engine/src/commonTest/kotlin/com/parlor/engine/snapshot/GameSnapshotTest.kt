@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
@@ -91,6 +92,13 @@ class GameSnapshotTest {
         assertEquals(snapshot().copy(metadata = emptyMap()), decoded)
         val reencoded = json.encodeToString(GameSnapshot.serializer(), decoded)
         assertEquals(decoded, json.decodeFromString(GameSnapshot.serializer(), reencoded))
+    }
+
+    @Test
+    fun snapshot_diagnostic_omits_payload_and_metadata() {
+        val snapshot = snapshot()
+        assertFalse(snapshot.payload.contentToString() in snapshot.toString())
+        assertFalse("synthetic" in snapshot.toString())
     }
 
     private fun snapshot() = GameSnapshot(

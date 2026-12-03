@@ -216,7 +216,9 @@ sealed interface HostMessage : RoomMessage {
         val playerId: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : HostMessage
+    ) : HostMessage {
+        override fun toString(): String = "AdmissionCommitted(redacted)"
+    }
 
     /** Rotated credential offered after a valid pinned resume request. */
     @Serializable
@@ -231,7 +233,9 @@ sealed interface HostMessage : RoomMessage {
         val playerId: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : HostMessage
+    ) : HostMessage {
+        override fun toString(): String = "ResumeCommitted(redacted)"
+    }
 
     @Serializable
     data class AdmissionRejected(val reason: AdmissionRejection) : HostMessage
@@ -355,7 +359,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "AdmissionConfirmed(redacted)"
+    }
 
     /** Best-effort acknowledgement that the peer promoted the initial credential. */
     @Serializable
@@ -363,7 +369,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "AdmissionCommitAck(redacted)"
+    }
 
     /** Peer inbound collector is attached; host may now publish lobby/game frames. */
     @Serializable
@@ -371,7 +379,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "AdmissionReady(redacted)"
+    }
 
     /** Requests replacement of a dead physical connection for a logical membership. */
     @Serializable
@@ -395,7 +405,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "ResumeConfirmed(redacted)"
+    }
 
     /** Best-effort acknowledgement that the rotated generation is active. */
     @Serializable
@@ -403,7 +415,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "ResumeCommitAck(redacted)"
+    }
 
     /**
      * Sent only after the peer has attached its replacement-session inbound
@@ -415,7 +429,9 @@ sealed interface PeerMessage : RoomMessage {
         val actor: PlayerId,
         val offerId: String,
         val generation: Long,
-    ) : PeerMessage
+    ) : PeerMessage {
+        override fun toString(): String = "ResumeReady(redacted)"
+    }
 
     /**
      * A command against an exact host revision. The transport overwrites

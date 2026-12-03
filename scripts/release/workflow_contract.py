@@ -21,15 +21,19 @@ EXPECTED = {
     "production-promotion.yml",
     "ios-input-investigation.yml",
     "native-link-lab.yml",
+    "apple-debug-and-swift-lab.yml",
+    "ios-release-tuning-lab.yml",
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
 }
 # Exact reviewed evidence-only workflow. Adding it never widens the generic
 # security contract: changed privileges, runners, triggers or uploads fail closed.
 INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
+APPLE_DEBUG_AND_SWIFT_LAB_SHA256 = "99a1fc654fd7266704280517ca2523f0de94b96296522dc36af8a9166d300e3e"
 NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
+IOS_RELEASE_TUNING_LAB_SHA256 = "a095e9afb01730b3004472acf596a64bee674708bb483a04f84bb5d407fc1e48"
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
-INSTALLED_APP_SUITE_SHA256 = "8999683c181627edc2caa2505dceb492d648941808db58d40a531ca39fa75236"
+INSTALLED_APP_SUITE_SHA256 = "9c45ea35dbdff5506a54f0cc24d34b72c1c2071785a4c443e95c905eff794c57"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 FREE_APPLE_RELEASE_RUNNER = "${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"
@@ -154,13 +158,17 @@ def verify_input_investigation(text: str) -> None:
 def verify_android_runtime_smoke(name: str, text: str) -> None:
     required = (
         "scripts/android/run_release_managed_device_smoke.sh",
-        "system-images;android-35;google_apis;x86_64",
-        "test -c /dev/kvm",
-        "sudo chmod 0666 /dev/kvm",
-        ".toolchains.android_managed_device.system_image_revision",
         "**/build/reports/androidTests/managedDevice/",
         "**/build/outputs/androidTest-results/managedDevice/",
     )
+    # Production SDK admission is checked inside the exact lane-specific step.
+    if name == "testing-candidate.yml preflight":
+        required += (
+            "system-images;android-35;google_apis;x86_64",
+            "test -c /dev/kvm",
+            "sudo chmod 0666 /dev/kvm",
+            ".toolchains.android_managed_device.system_image_revision",
+        )
     for token in required:
         if token not in text:
             fail(f"{name}: release managed-device smoke gate is missing {token!r}")
@@ -175,12 +183,63 @@ def validation_step(text: str, name: str) -> str:
 
 
 def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android") -> None:
-    """Both existing runtime lanes must be provisioned/revision-checked up front."""
+    """Check lane-specific packages and exact revisions before any Android build."""
     if job_name not in {"desktop-android", "preflight"}:
         fail("Android SDK provisioning has an unreviewed job")
     job = validation_job(text, job_name)
     block = validation_step(job, "Install pinned Android SDK packages")
-    expected = r'''        timeout-minutes: 11
+    if job_name == "desktop-android":
+        expected = "        if: " + ANDROID_RUNTIME_SCOPE + "\n" + r'''        timeout-minutes: 11
+        shell: bash
+        env:
+          PARLOR_ANDROID_LANE: ${{ matrix.lane }}
+          PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
+        run: |
+          set -euo pipefail
+          packages=("platforms;android-36" "build-tools;36.0.0" "emulator")
+          case "$PARLOR_ANDROID_LANE" in
+            common-and-package) image_apis=() ;;
+            managed-release) image_apis=(35) ;;
+            managed-navigation|process-restart) image_apis=(34) ;;
+            diagnostic)
+              test "$PARLOR_ANDROID_SCOPE" = "android-cleanup-only"
+              image_apis=(35 34)
+              ;;
+            *) echo "Unreviewed Android SDK lane" >&2; exit 2 ;;
+          esac
+
+          if (( ${#image_apis[@]} )); then
+            test -c /dev/kvm
+            sudo chmod 0666 /dev/kvm
+            test -r /dev/kvm
+            test -w /dev/kvm
+            packages+=("platform-tools")
+          fi
+
+          image_revisions=()
+          for api in "${image_apis[@]}"; do
+            case "$api" in
+              35) image_policy=".toolchains.android_managed_device" ;;
+              34) image_policy=".toolchains.android_navigation_device" ;;
+            esac
+            image_package=$(jq -er "$image_policy.system_image_package" config/release-policy.json)
+            test "$image_package" = "system-images;android-${api};google_apis;x86_64"
+            packages+=("$image_package")
+            image_revisions+=("$(jq -er "$image_policy.system_image_revision" config/release-policy.json)")
+          done
+
+          /usr/bin/timeout --signal=TERM --kill-after=10s 600s \
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" "${packages[@]}"
+          for index in "${!image_apis[@]}"; do
+            api=${image_apis[$index]}
+            image_properties="${ANDROID_HOME}/system-images/android-${api}/google_apis/x86_64/source.properties"
+            test -s "$image_properties"
+            image_revision=$(sed -n 's/^Pkg.Revision=//p' "$image_properties" | tr -d '\r')
+            test "$image_revision" = "${image_revisions[$index]}"
+          done
+'''
+    else:
+        expected = r'''        timeout-minutes: 11
         shell: bash
         run: |
           set -euo pipefail
@@ -211,10 +270,8 @@ def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android"
           image_revision=$(sed -n 's/^Pkg.Revision=//p' "$image_properties" | tr -d '\r')
           test "$image_revision" = "$(jq -r '.toolchains.android_navigation_device.system_image_revision' config/release-policy.json)"
 '''
-    if job_name == "desktop-android":
-        expected = "        if: " + ANDROID_RUNTIME_SCOPE + "\n" + expected
     if block != expected:
-        fail("Android SDK provisioning must retain bounded installation of both reviewed images and exact revision guards")
+        fail("Android SDK provisioning must retain lane-specific bounded installation and exact image revision guards")
 
 
 def validation_job(text: str, name: str) -> str:
@@ -386,7 +443,7 @@ def verify_windows_checkout(text: str) -> None:
         fail("Windows checkout requires checked Git success, exact triggering HEAD, clean source and x64 host")
 
 
-HOSTED_CAPACITY_SCRIPT_SHA256 = '2e5264048a5eba7165e98543440124bc3a706d93f3a9ab40c7b4c26888d681fa'
+HOSTED_CAPACITY_SCRIPT_SHA256 = 'c5a074d0719d058d9df02fe3731b1642123949ef8377ad24540c77857b4b6abf'
 
 
 def verify_hosted_linux_capacity(job: str) -> None:
@@ -2113,8 +2170,12 @@ def main() -> int:
     verify_validation(files["production-verification.yml"])
     verify_input_investigation(files["ios-input-investigation.yml"])
     verify_installed_app_suite(files["installed-app-suite.yml"])
+    if hashlib.sha256(files["apple-debug-and-swift-lab.yml"].encode("utf-8")).hexdigest() != APPLE_DEBUG_AND_SWIFT_LAB_SHA256:
+        fail("Apple Debug and Swift shard lab must retain the reviewed read-only benchmark workflow")
     if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
         fail("Native link lab must retain the reviewed read-only benchmark workflow")
+    if hashlib.sha256(files["ios-release-tuning-lab.yml"].encode("utf-8")).hexdigest() != IOS_RELEASE_TUNING_LAB_SHA256:
+        fail("iOS Release tuning lab must retain the reviewed manual, read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:
         fail("Android runtime benchmark must retain the reviewed read-only benchmark workflow")
     for name in STORE_WORKFLOWS:

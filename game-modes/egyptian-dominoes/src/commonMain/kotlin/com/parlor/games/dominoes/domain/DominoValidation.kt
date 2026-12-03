@@ -71,10 +71,12 @@ object DominoValidation {
         if (stockPips !in 0..state.public.stockCount * MAX_PIPS) return false
         val winner = result.winner
         if (winner != null && winner !in ids) return false
-        if (!result.blocked && (winner == null || state.public.handCounts[winner] != 0)) return false
+        val emptyHands = state.public.handCounts.filterValues { it == 0 }.keys
         if (result.blocked) {
-            if (state.public.consecutivePasses != ids.size) return false
+            if (emptyHands.isNotEmpty() || state.public.consecutivePasses != ids.size) return false
             if (winner != DominoScoring.blockedWinner(state, result.remainingPips)) return false
+        } else {
+            if (winner == null || emptyHands != setOf(winner) || state.public.consecutivePasses != 0) return false
         }
         val expectedPoints = DominoScoring.points(state, result.remainingPips, winner, result.blocked)
         return result.points == expectedPoints && (winner == null || DominoScoring.scoreFor(state, winner) >= expectedPoints)

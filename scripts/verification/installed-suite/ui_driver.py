@@ -13,7 +13,10 @@ def labels(node):
     for value in values:
         if value:
             yield value
-            yield from value.split(", ")
+            for part in re.split(r", |\n", value):
+                part = part.strip()
+                if part and part != value:
+                    yield part
 
 
 def matching(nodes, pattern):
@@ -45,21 +48,29 @@ class Device:
         return reply["result"]
 
     def tree(self, format="compact", *, limit=450, **options):
-        return self.action("tree.snapshot", format=format, force_refresh=True, limit=limit, max_text_len=512, **options)
+        for attempt in range(2):
+            try:
+                return self.action("tree.snapshot", format=format, force_refresh=True,
+                                   limit=limit, max_text_len=512, **options)
+            except Exception as error:
+                if (attempt == 0 and type(error).__name__ == "ClientError"
+                        and getattr(error, "retryable", False)
+                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready"}):
+                    time.sleep(1.0)
+                    continue
+                raise
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)
         return next((node for node in matches if not enabled or actionable(node)), None)
 
     def scroll(self, direction):
-        from agent import ClientError
-
         try:
-            self.action("element.scroll", selector={"role": "scrollarea"}, direction=direction,
-                        distance=0.58, settle="fast")
-        except (ClientError, RuntimeError):
-            # Compose's scroll semantics are not always published as a
-            # scrollarea. Scroll inside the body, away from sticky actions.
+            self.action("element.scroll", direction=direction, distance=0.65, settle="fast")
+        except Exception as error:
+            if type(error).__name__ not in {"ClientError", "RuntimeError"}:
+                raise
+            # Fallback to direct viewport swipe away from system bars and sticky actions.
             view = self.action("device.info")["viewport"]
             x = int(view["width"] * 0.5)
             if direction in {"left", "right"}:
@@ -68,24 +79,53 @@ class Device:
                 y = int(view["height"] * 0.72)
                 self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
                 return
-            top, bottom = int(view["height"] * 0.27), int(view["height"] * 0.65)
+            top, bottom = int(view["height"] * 0.22), int(view["height"] * 0.76)
             start, end = (bottom, top) if direction == "down" else (top, bottom)
             self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
 
+    def _public_visible_sample(self, limit=8):
+        seen = []
+        private = re.compile(r"dossier|secret|impostor|winker|alibi|motive|parlor://|\b[A-Z2-9]{6}\b", re.I)
+        chrome = re.compile(r"^(?:\d{1,2}:\d{2}(?:\s*[AP]M)?|Battery\b.*|\d+\s*percent\.?|Wifi\b.*|Mobile signal\b.*)$", re.I)
+        try:
+            for node in self.tree()["nodes"]:
+                for text in labels(node):
+                    if not private.search(text) and not chrome.match(text) and text not in seen:
+                        seen.append(text[:40])
+                    if len(seen) >= limit:
+                        return seen
+        except Exception:
+            pass
+        return seen
+
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
-        for direction in ("down", "up"):
-            for _ in range(scroll):
+        down_seen = []
+        if scroll > 0:
+            for direction, steps in (("down", scroll), ("up", scroll * 2)):
+                for _ in range(steps):
+                    node = self.find(pattern, enabled)
+                    if node:
+                        return node
+                    self.scroll(direction)
                 node = self.find(pattern, enabled)
                 if node:
                     return node
-                self.scroll(direction)
+                if direction == "down":
+                    down_seen = self._public_visible_sample()
         while time.monotonic() < deadline:
             node = self.find(pattern, enabled)
             if node:
                 return node
             time.sleep(0.25)
-        raise AssertionError(f"{self.name}: expected accessible control {pattern}")
+        end_seen = self._public_visible_sample()
+        parts = []
+        if down_seen:
+            parts.append(f"down={down_seen}")
+        if end_seen:
+            parts.append(f"end={end_seen}")
+        sample = f" ({', '.join(parts)})" if parts else ""
+        raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
         self.action("element.click", ref=node["pinned_ref"], settle="fast")
@@ -99,8 +139,8 @@ class Device:
             return True
         return False
 
-    def field(self, pattern, text, *, clear=False):
-        node = self.wait(pattern, enabled=True, scroll=2)
+    def field(self, pattern, text, *, clear=False, scroll=4):
+        node = self.wait(pattern, enabled=True, scroll=scroll)
         self.click_node(node)
         self.action("text.insert", text=text, replace=clear, settle="fast")
         self.action("keyboard.dismiss")

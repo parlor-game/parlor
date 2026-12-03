@@ -252,7 +252,7 @@ private fun String.isValidCaseVersion(): Boolean {
     return try {
         SemVer.parse(this)
         true
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    } catch (_: IllegalArgumentException) {
         false
     }
 }

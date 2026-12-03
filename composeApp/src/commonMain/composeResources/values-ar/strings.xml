@@ -379,7 +379,7 @@
     <string name="profile_achievement_first_win">فُز بمباراة من مقعدك على الشبكة المحلية</string>
     <string name="profile_achievement_streak">فُز بثلاث مباريات متتالية على الشبكة المحلية</string>
     <string name="profile_achievement_first_night">أكمل قائمة مباريات ليلة لعب</string>
-    <string name="profile_achievement_complete">تم فتحه</string>
+    <string name="profile_achievement_complete">تم تحقيقه</string>
     <string name="profile_achievement_progress">التقدّم: %1$d من %2$d</string>
     <string name="profile_history">المباريات الأخيرة</string>
     <string name="profile_history_empty">ستظهر المباريات المكتملة هنا.</string>
@@ -420,5 +420,5 @@
     <string name="content_history_exhausted">استُخدمت جميع العناصر. يبدأ الاختيار التالي دورة جديدة.</string>
     <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
     <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
-    <string name="content_whodunit_collection">مجموعة قضايا من القاتل</string>
+    <string name="content_whodunit_collection">مجموعة قضايا لعبة «من القاتل»</string>
 </resources>

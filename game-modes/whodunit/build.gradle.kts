@@ -37,6 +37,7 @@ kotlin {
             implementation(project(":shared:networking-testing"))
         }
         desktopTest.dependencies {
+            implementation(project(":shared:content-testing"))
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)
         }

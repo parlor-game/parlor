@@ -51,7 +51,9 @@ data class GhamzaPublic(
 )
 
 @Serializable
-data class GhamzaPrivate(val role: GhamzaRole? = null)
+data class GhamzaPrivate(val role: GhamzaRole? = null) {
+    override fun toString(): String = "GhamzaPrivate(redacted)"
+}
 
 @Serializable
 data class GhamzaHostOnly(
@@ -59,7 +61,9 @@ data class GhamzaHostOnly(
     val firstToken: Long = 0L,
     val winker: PlayerId? = null,
     val history: List<GhamzaAction> = emptyList(),
-)
+) {
+    override fun toString(): String = "GhamzaHostOnly(redacted)"
+}
 
 @Serializable
 data class GhamzaState(
@@ -68,4 +72,6 @@ data class GhamzaState(
     val hostOnly: GhamzaHostOnly,
     override val phase: GhamzaPhase,
     override val players: List<Player>,
-) : GameState
+) : GameState {
+    override fun toString(): String = "GhamzaState(phase=$phase, round=${public.round})"
+}

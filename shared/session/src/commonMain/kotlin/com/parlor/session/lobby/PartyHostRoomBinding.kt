@@ -85,9 +85,23 @@ internal class PartyHostRoomBinding(
         }
     }
 
-    suspend fun approve(player: PlayerId): Result<Unit, NetError> =
-        if (state.value.phase == PartyPhase.Lobby) room.approveAdmission(player)
-        else Result.Failure(NetError.SessionStarted)
+    suspend fun approve(player: PlayerId): Result<Unit, NetError> = transactions.withLock {
+        reconcileMembers()
+        val current = state.value
+        if (current.phase != PartyPhase.Lobby) return@withLock Result.Failure(NetError.SessionStarted)
+        val request = pending.value.firstOrNull { it.playerId == player }
+            ?: return@withLock Result.Failure(NetError.NotConnected)
+        if (request.isRejoin) return@withLock room.approveAdmission(player)
+        val remaining = current.playlist?.let { it.games.drop(it.results.size) }.orEmpty()
+        if (remaining.any { it.protocol !in request.partySupportedGames }) {
+            return@withLock Result.Failure(NetError.IncompatibleProtocol)
+        }
+        val seatCountAfterApproval = room.members.value.size + 2 // The host and the guest being approved.
+        if (remaining.any { seatCountAfterApproval > it.playerCounts.last }) {
+            return@withLock Result.Failure(NetError.RoomFull)
+        }
+        room.approveAdmission(player)
+    }
 
     suspend fun reject(player: PlayerId): Result<Unit, NetError> = room.rejectAdmission(player)
 

@@ -23,12 +23,14 @@ import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
+import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.ackBriefingForAll
 import com.parlor.games.whodunit.ackIntroForAll
 import com.parlor.games.whodunit.accuseWithAllOtherVoters
+import com.parlor.games.whodunit.castSplitVote
 import com.parlor.games.whodunit.revealRolesAndAdvance
 import com.parlor.games.whodunit.ui.flow.multiplayer.WhodunitHostRoomBridge
 import com.parlor.networking.protocol.CommandStatus
@@ -46,6 +48,7 @@ import com.parlor.networking.room.RoomMember
 import com.parlor.networking.room.SendTarget
 import com.parlor.networking.testing.InMemoryRoomBus
 import com.parlor.networking.testing.InMemoryPeerRoom
+import com.parlor.session.SubmissionReceipt
 import com.parlor.session.passandplay.PassAndPlaySessionController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -72,6 +75,7 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.test.Test
+import kotlin.test.assertIs
 import com.parlor.core.result.Result as PResult
 
 /**
@@ -288,17 +292,21 @@ class PartyConnectionEventsTest {
     }
 
     @Test
-    fun retained_peer_completes_rejoin_start_replay_without_a_second_lobby_collector() = runTest {
+    fun retained_peer_rejoins_a_timed_investigation_and_converges_after_a_tied_revote() = runTest {
         val scope = TestScope(UnconfinedTestDispatcher(testScheduler))
         val bus = InMemoryRoomBus()
-        listOf(alice, bob, carol).forEach(bus::registerPeer)
+        val roster = players + Player(PlayerId("eve"), "Eve", seat = 4)
+        val peerIds = roster.map { it.id } - hostId
+        peerIds.forEach(bus::registerPeer)
+        val mode = WhodunitIds.EliminationModeId
         val payload = loadCase()
-        val session = buildHostSession(payload)
+        val session = buildHostSession(payload, modeId = mode, roster = roster)
+        advanceToTimedRound(session, roster)
         val room = PartyEventsHostRoom(bus, hostId)
         val bridge = WhodunitHostRoomBridge(
             session,
             room,
-            players,
+            roster,
             scope,
             json,
             rejoinGraceMs = 500L,
@@ -308,7 +316,7 @@ class PartyConnectionEventsTest {
             startDeadlineMs = 30L,
             requireStartHandshake = true,
         )
-        val startId = completeStartHandshake(bridge, room, bus)
+        val startId = completeStartHandshake(bridge, room, bus, peerIds, mode)
         val acceptedOffer = room.sent
             .mapNotNull { it.second as? HostMessage.SessionStarting }
             .first()
@@ -342,6 +350,12 @@ class PartyConnectionEventsTest {
 
         assertThat(session.hostState.value.state.public.disconnectedPlayers)
             .doesNotContain(alice)
+        val hostState = session.hostState.value.state
+        val rejoined = peerBridge.controller.privateStateFor(alice).value.state
+        assertThat(rejoined.phase).isEqualTo(WhodunitPhase.Round(1))
+        assertThat(rejoined.public).isEqualTo(session.publicState.value.state.public)
+        assertThat(rejoined.privatePerPlayer).isEqualTo(mapOf(alice to hostState.privatePerPlayer.getValue(alice)))
+        assertThat(rejoined.hostOnly.seatToCharacter).isEqualTo(emptyMap())
         assertThat(
             room.sent.any {
                 it.first == SendTarget.Direct(alice) &&
@@ -354,6 +368,32 @@ class PartyConnectionEventsTest {
                     it.second is HostMessage.SessionStartCommitted
             },
         ).isTrue()
+
+        suspend fun applyHost(action: WhodunitAction) {
+            val applied = assertIs<PResult.Success<SubmissionReceipt>>(bridge.submitHostAction(action))
+            assertThat(applied.data.stateChanged).isTrue()
+        }
+        // A disconnect pauses the investigation until the host explicitly resumes it.
+        assertThat(rejoined.public.paused).isTrue()
+        applyHost(WhodunitAction.Resume)
+        applyHost(WhodunitAction.AdvanceFromDiscussion)
+        val ballot = assertIs<VoteState.Collecting>(session.currentState().public.voteState).ballotPlayerIds
+        val (targetA, targetB) = ballot.filter { it != hostState.hostOnly.killerId }
+        session.castSplitVote(ballot, targetA, 2, targetB, 2)
+        applyHost(WhodunitAction.CloseVote)
+        runCurrent()
+        val tied = peerBridge.controller.publicState.value.state
+        assertThat(tied.phase).isEqualTo(WhodunitPhase.TiedRevote)
+        assertThat(tied.public).isEqualTo(session.publicState.value.state.public)
+
+        applyHost(WhodunitAction.OpenVote)
+        session.castSplitVote(ballot, targetA, 2, targetB, 2)
+        applyHost(WhodunitAction.CloseVote)
+        runCurrent()
+        val nextRound = peerBridge.controller.publicState.value.state
+        assertThat(nextRound.phase).isEqualTo(WhodunitPhase.Round(2))
+        assertThat(nextRound.public.eliminatedPlayers.isEmpty()).isTrue()
+        assertThat(nextRound.public).isEqualTo(session.publicState.value.state.public)
 
         peerBridge.close()
         bridge.close()
@@ -867,12 +907,13 @@ class PartyConnectionEventsTest {
 
     private suspend fun advanceToTimedRound(
         session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+        roster: List<Player> = players,
     ) {
-        session.ackIntroForAll(players)
+        session.ackIntroForAll(roster)
         session.submit(WhodunitAction.AdvanceFromIntro)
-        session.ackBriefingForAll(players)
+        session.ackBriefingForAll(roster)
         for (index in 1..4) session.submit(WhodunitAction.AdvanceBriefingCard(index))
-        session.revealRolesAndAdvance(players)
+        session.revealRolesAndAdvance(roster)
         session.submit(WhodunitAction.RevealNextClue)
         session.submit(WhodunitAction.StartDiscussionTimer(180))
     }
@@ -894,11 +935,13 @@ class PartyConnectionEventsTest {
         bridge: WhodunitHostRoomBridge,
         room: PartyEventsHostRoom,
         bus: InMemoryRoomBus,
+        peerIds: List<PlayerId> = listOf(alice, bob, carol),
+        mode: ModeId = WhodunitIds.ClassicVoteModeId,
     ): String {
         val announcing = async {
             bridge.announceStart(
                 caseId = "last-dinner",
-                modeId = WhodunitIds.ClassicVoteModeId.raw,
+                modeId = mode.raw,
                 caseVersion = "1.0.0",
                 caseDigest = "0".repeat(64),
             )
@@ -908,7 +951,7 @@ class PartyConnectionEventsTest {
             .mapNotNull { it.second as? HostMessage.SessionStarting }
             .first()
             .startId
-        listOf(alice, bob, carol).forEach { playerId ->
+        peerIds.forEach { playerId ->
             bus.fromPeer(
                 PeerMessage.SessionStartReady(
                     peerHeader(bridge, "initial-ready-${playerId.raw}"),
@@ -919,7 +962,7 @@ class PartyConnectionEventsTest {
         }
         runCurrent()
         assertThat(announcing.await() is PResult.Success).isTrue()
-        listOf(alice, bob, carol).forEach { playerId ->
+        peerIds.forEach { playerId ->
             bus.fromPeer(
                 PeerMessage.SessionStartCommitAck(
                     peerHeader(bridge, "initial-ack-${playerId.raw}"),
