@@ -352,7 +352,13 @@ def visual(device, output, report):
         for game in GAMES:
             catalog(device, game, language)
             public_nodes(device, game, language)
-            capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+            capture = None
+            for attempt in range(2):
+                capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+                if capture.get("stable") and capture.get("snapshot_id"):
+                    break
+                if attempt == 0:
+                    time.sleep(0.5)
             if not capture.get("stable") or not capture.get("snapshot_id"):
                 raise AssertionError("Public screenshot did not stabilize with native accessibility")
             tree = public_nodes(device, game, language)

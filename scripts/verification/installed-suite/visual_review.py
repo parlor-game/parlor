@@ -4,6 +4,7 @@ import hashlib
 from itertools import product
 import re
 import struct
+import time
 
 from lobbies import BY_ID, GAMES, NETWORK_CONTINUE, ROOM_CODE, catalog, wait_network
 from scenarios import GAMES_TAB, PUBLIC_HEADING, public_nodes, set_visual
@@ -70,7 +71,13 @@ def lobby_view(device, marker):
 
 def capture_screen(device, destination, marker, pixels, *, points=None, **guard):
     validate_screen(visible_nodes(device), marker, **guard)
-    capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+    capture = None
+    for attempt in range(2):
+        capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+        if capture.get("stable") and capture.get("snapshot_id"):
+            break
+        if attempt == 0:
+            time.sleep(0.5)
     if not capture.get("stable") or not capture.get("snapshot_id"):
         raise AssertionError("Screenshot did not stabilize with native accessibility")
     validate_screen(visible_nodes(device), marker, **guard)
