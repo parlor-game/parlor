@@ -372,7 +372,7 @@ class Device:
                 if reply["ok"] and reply["result"]["ready"]:
                     return
             except ClientError as error:
-                if error.code not in {"app_not_ready", "driver_not_ready"} or not error.retryable:
+                if error.code not in {"app_not_ready", "driver_not_ready", "driver_timeout"} or not error.retryable:
                     raise
             time.sleep(0.25)
         raise TimeoutError(f"{self.name}: app accessibility tree did not become ready")

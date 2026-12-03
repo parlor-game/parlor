@@ -120,7 +120,11 @@ def finish_story(device, language="en"):
         node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
         if node is None:
             raise AssertionError("Wax seal has no accessible bounds")
-        device.action("pointer.long_press", **center(node), duration_ms=2600)
+        for _ in range(2):
+            device.action("pointer.long_press", **center(node), duration_ms=2600)
+            time.sleep(0.5)
+            if not device.find(seal):
+                break
         press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=24)
         if index + 1 < len(PLAYERS):
             next_name = re.escape(PLAYERS[index + 1])
