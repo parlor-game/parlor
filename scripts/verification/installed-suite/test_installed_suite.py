@@ -747,6 +747,8 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         android._cached_viewport = {"width": 1080, "height": 2280}
         self.assertEqual("bottom", android._edge_clip_side({"bounds": {"x": 40, "y": 1440, "width": 200, "height": 132}}))
         self.assertIsNone(android._edge_clip_side({"bounds": {"x": 40, "y": 900, "width": 200, "height": 132}}))
+        # Full-screen privacy shield overlays span y=0..height and must never be treated as edge-clipped.
+        self.assertIsNone(android._edge_clip_side({"bounds": {"x": 0, "y": 0, "width": 1080, "height": 2280}}))
 
     def test_compact_snapshot_resolves_real_bounds_from_cached_full_snapshot(self):
         swipes = []

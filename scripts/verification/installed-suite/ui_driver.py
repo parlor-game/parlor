@@ -163,6 +163,10 @@ class Device:
         except Exception:
             return None
         cy = bounds["y"] + bounds["height"] / 2
+        # Full-screen tap overlays (e.g. "Hide the phone. Pass to ..." privacy shields)
+        # intentionally span from y=0 to y=height; never treat them as edge-clipped.
+        if bounds["height"] >= height * 0.50:
+            return None
         # Keep scrolled targets inside the safe middle band [10%..60%] so taps never hit
         # StickyActionBar (up to ~32% height with gradient fade on 19:9 host lobbies),
         # DossierCard's 106pt bottom inset on iOS, or the edge-to-edge top status bar.
