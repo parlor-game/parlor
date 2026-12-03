@@ -747,3 +747,35 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         android._cached_viewport = {"width": 1080, "height": 2280}
         self.assertEqual("bottom", android._edge_clip_side({"bounds": {"x": 40, "y": 1440, "width": 200, "height": 132}}))
         self.assertIsNone(android._edge_clip_side({"bounds": {"x": 40, "y": 900, "width": 200, "height": 132}}))
+
+    def test_compact_snapshot_resolves_real_bounds_from_cached_full_snapshot(self):
+        swipes = []
+        state = {"y": 1750}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 1080, "height": 2280}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    state["y"] = 900
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    if params.get("format") == "full":
+                        self.assertFalse_flag = params.get("force_refresh", True)
+                        return {"ok": True, "result": {"nodes": [
+                            {"id": "n1", "label": "Save these rules", "role": "button",
+                             "bounds": {"x": 40, "y": state["y"], "width": 400, "height": 120}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"id": "n1", "pinned_ref": "@e1-s1", "label": "Save these rules", "role": "button"},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        ui = FakeUI()
+        with patch("ui_driver.time.sleep"):
+            device = Device(ui, "android", "me.parlor.android.debug", "Seat1", MagicMock())
+            node = device.wait("Save these rules", enabled=True, scroll=4)
+        self.assertEqual(1, len(swipes))
+        self.assertFalse(ui.assertFalse_flag)
+        self.assertEqual(900, device._node_bounds(node)["y"])

@@ -113,10 +113,35 @@ class Device:
         self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
         time.sleep(0.40 if self.platform == "ios" else 0.18)
 
+    def _node_bounds(self, node):
+        if not isinstance(node, dict):
+            return None
+        bounds = node.get("bounds")
+        if bounds:
+            return bounds
+        cached = node.get("_resolved_bounds")
+        if cached is not None:
+            return cached or None
+        node_id = node.get("id")
+        if not node_id:
+            return None
+        try:
+            full_nodes = self.action(
+                "tree.snapshot", format="full", force_refresh=False, limit=450, max_text_len=512
+            ).get("nodes") or []
+        except Exception:
+            return None
+        for candidate in full_nodes:
+            if candidate.get("id") == node_id and candidate.get("bounds"):
+                node["_resolved_bounds"] = candidate["bounds"]
+                return candidate["bounds"]
+        node["_resolved_bounds"] = False
+        return None
+
     def _offscreen(self, node):
         if not isinstance(node, dict):
             return False
-        bounds = node.get("bounds")
+        bounds = self._node_bounds(node)
         if not bounds:
             return False
         if bounds.get("height", 0) < 20 or bounds.get("width", 0) < 20:
@@ -130,9 +155,9 @@ class Device:
     def _edge_clip_side(self, node):
         if self._offscreen(node):
             return "offscreen"
-        if not isinstance(node, dict) or not node.get("bounds"):
+        bounds = self._node_bounds(node)
+        if not bounds:
             return None
-        bounds = node["bounds"]
         try:
             height = self._viewport()["height"]
         except Exception:
@@ -169,9 +194,19 @@ class Device:
         return seen
 
     def _scroll_signature(self):
+        nodes = self.tree().get("nodes") or []
+        if nodes and any(n.get("id") and not n.get("bounds") for n in nodes):
+            try:
+                full_nodes = self.action(
+                    "tree.snapshot", format="full", force_refresh=False, limit=450, max_text_len=512
+                ).get("nodes") or []
+                if full_nodes:
+                    nodes = full_nodes
+            except Exception:
+                pass
         return tuple(
             (tuple(labels(node)), (node.get("bounds") or {}).get("y"))
-            for node in (self.tree().get("nodes") or [])
+            for node in nodes
         )
 
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
@@ -226,13 +261,13 @@ class Device:
             time.sleep(0.25)
         end_seen = self._public_visible_sample()
         parts = []
+        last_click = getattr(self, "_last_click", None)
+        if last_click:
+            parts.append(f"last_click={last_click}")
         if down_seen:
             parts.append(f"down={down_seen}")
         if end_seen:
             parts.append(f"end={end_seen}")
-        last_click = getattr(self, "_last_click", None)
-        if last_click:
-            parts.append(f"last_click={last_click}")
         sample = f" ({', '.join(parts)})" if parts else ""
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
@@ -246,7 +281,7 @@ class Device:
     def press(self, pattern, **kwargs):
         for attempt in range(2):
             node = self.wait(pattern, enabled=True, **kwargs)
-            self._last_click = (pattern[:28], node.get("role"), node.get("bounds"), node.get("states"))
+            self._last_click = (pattern[:28], node.get("role"), self._node_bounds(node), node.get("states"))
             try:
                 self.click_node(node)
                 return
