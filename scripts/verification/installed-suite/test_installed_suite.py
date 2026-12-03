@@ -486,7 +486,7 @@ class ContentPackJourneyTest(unittest.TestCase):
         first = ui.action.call_args_list[1].args[1]
         second = ui.action.call_args_list[2].args[1]
         self.assertEqual((int(1280 * 0.56), int(1280 * 0.22)), (first["y"], first["end_y"]))
-        self.assertEqual((int(1280 * 0.78), int(1280 * 0.42)), (second["y"], second["end_y"]))
+        self.assertEqual((int(1280 * 0.64), int(1280 * 0.30)), (second["y"], second["end_y"]))
 
     def test_sanitize_failure_captures_suite_location_and_redacts_sensitive_tokens(self):
         from run import sanitize_failure
@@ -723,3 +723,27 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(AssertionError, "Appearance selector"):
                             set_visual(device, "en", theme, return_to_games=False)
+
+    def test_ios_disables_fast_settle_polling_and_bottom_limit_clears_sticky_bar(self):
+        calls = []
+
+        class FakeUI:
+            def action(self, name, params):
+                calls.append((name, params))
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            ios = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            ios.click_node({"pinned_ref": "r1"})
+            ios.scroll("down")
+            android = Device(FakeUI(), "android", "me.parlor.android.debug", "Seat1", MagicMock())
+            android.click_node({"pinned_ref": "r2"})
+        self.assertEqual("off", calls[0][1]["settle"])
+        self.assertEqual("off", calls[2][1]["settle"])
+        self.assertEqual("fast", calls[3][1]["settle"])
+        # Target at 65% of height is treated as bottom-clipped so taps never hit StickyActionBar.
+        android._cached_viewport = {"width": 1080, "height": 2280}
+        self.assertEqual("bottom", android._edge_clip_side({"bounds": {"x": 40, "y": 1440, "width": 200, "height": 132}}))
+        self.assertIsNone(android._edge_clip_side({"bounds": {"x": 40, "y": 900, "width": 200, "height": 132}}))

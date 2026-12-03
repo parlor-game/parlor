@@ -195,7 +195,7 @@ def sanitize_failure(error):
             location = f"{frame_path.name}:{frame.lineno} in {frame.name}"
             break
     raw = " ".join(str(error).split())
-    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:240]
+    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:480]
     return {"failure_type": type(error).__name__, "failure_location": location, "failure_detail": detail}
 
 

@@ -81,27 +81,37 @@ class Device:
         return next((node for node in actionable_nodes if node.get("role") == "button"),
                     actionable_nodes[0] if actionable_nodes else None)
 
+    def _settle(self):
+        # On iOS, ui-test-actions settle="fast" polls AXe describe-ui continuously
+        # during Compose Multiplatform's 500ms NavDisplay slide transition, which
+        # can trigger an upstream AccessibilityElement SIGSEGV on detached nodes.
+        # Disable settle polling on iOS and sleep explicitly past the transition.
+        return "off" if self.platform == "ios" else "fast"
+
     def scroll(self, direction):
-        # Alternate upper-middle (22%..56%) and lower-middle (42%..78%) bands so both
+        # Alternate upper-middle (22%..56%) and mid (30%..64%) bands so both
         # sticky-bottom-footer layouts (host lobby) and tall-fixed-header layouts
-        # (200%-scale case picker on small phones) scroll cleanly on every viewport.
+        # (200%-scale case picker on small phones) scroll cleanly on every viewport
+        # without ever starting a drag inside StickyActionBar.
         view = self._viewport()
         x = int(view["width"] * 0.5)
         if direction in {"left", "right"}:
             left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
             start, end = (right, left) if direction == "right" else (left, right)
-            y = int(view["height"] * 0.70)
-            self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
+            y = int(view["height"] * 0.62)
+            self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle=self._settle())
+            if self.platform == "ios":
+                time.sleep(0.35)
             return
         phase = getattr(self, "_scroll_phase", 0)
         self._scroll_phase = phase + 1
-        top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.42, 0.78)
+        top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.30, 0.64)
         top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
         # Slow drag (650ms) + brief settle avoids high-velocity fling deceleration on both
         # Android and iOS so the next click fires onClick instead of cancelling a fling.
-        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle="fast")
-        time.sleep(0.18)
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
+        time.sleep(0.40 if self.platform == "ios" else 0.18)
 
     def _offscreen(self, node):
         if not isinstance(node, dict):
@@ -128,10 +138,10 @@ class Device:
         except Exception:
             return None
         cy = bounds["y"] + bounds["height"] / 2
-        # Keep scrolled targets inside the safe middle band [10%..68%] so taps never hit
-        # StickyActionBar (~25..30% height on host lobbies), DossierCard's 106pt bottom
-        # inset on iOS, or the edge-to-edge top status bar.
-        bottom_limit = int(height * 0.68)
+        # Keep scrolled targets inside the safe middle band [10%..60%] so taps never hit
+        # StickyActionBar (up to ~32% height with gradient fade on 19:9 host lobbies),
+        # DossierCard's 106pt bottom inset on iOS, or the edge-to-edge top status bar.
+        bottom_limit = int(height * 0.60)
         top_margin = max(88, int(height * 0.10)) if self.platform == "ios" else max(140, int(height * 0.10))
         top_edge = 44 if self.platform == "ios" else 96
         if cy < top_margin or bounds["y"] < top_edge:
@@ -205,7 +215,7 @@ class Device:
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
                 clip = self._edge_clip_side(node) if node and enabled else None
-                if node and (clip is None or (direction == "up" and not self._offscreen(node))):
+                if node and (clip is None or (direction == "up" and clip == "top" and not self._offscreen(node))):
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
@@ -227,11 +237,11 @@ class Device:
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
-        self.action("element.click", ref=node["pinned_ref"], settle="fast")
+        self.action("element.click", ref=node["pinned_ref"], settle=self._settle())
         if self.platform == "ios":
-            # Give Compose Multiplatform iOS enough time to finish NavDisplay crossfade
-            # and AccessibilityElement teardown before AXe describe-ui inspects the tree.
-            time.sleep(0.55)
+            # Wait past Compose Multiplatform iOS's 500ms NavDisplay slide transition
+            # and AccessibilityElement teardown before the next AXe describe-ui call.
+            time.sleep(0.70)
 
     def press(self, pattern, **kwargs):
         for attempt in range(2):
@@ -285,8 +295,9 @@ class Device:
                     time.sleep(0.35)
                     continue
                 raise
-        self.action("text.insert", text=text, replace=clear, settle="fast")
+        self.action("text.insert", text=text, replace=clear, settle=self._settle())
         if self.platform == "ios":
+            time.sleep(0.35)
             if not self.maybe("Allow Paste"):
                 time.sleep(0.35)
                 self.maybe("Allow Paste")

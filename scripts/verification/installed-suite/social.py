@@ -301,7 +301,10 @@ def clear_profile_history(device):
                              and node.get("window_id") == title.get("window_id")]
                 buttons = [node for node in in_dialog if visible_button(node)] or in_dialog
                 if buttons:
-                    device.action("pointer.click", **center(buttons[-1]), settle="fast")
+                    settle = "off" if getattr(device, "platform", None) == "ios" else "fast"
+                    device.action("pointer.click", **center(buttons[-1]), settle=settle)
+                    if settle == "off":
+                        time.sleep(0.70)
                     break
             time.sleep(0.25)
         else:
@@ -364,9 +367,16 @@ def check_word_packs(device, root, language):
     device.wait(heading, scroll=8)
     for topic, title in topics.items():
         count = len(word_bank(root, topic, language=language))
-        device.press(re.escape(title), scroll=8)
-        assert_word_setup(observed_nodes(device), secrets)
-        device.wait(re.escape(f"{title} · {count} {items}"), scroll=8)
+        details = re.escape(f"{title} · {count} {items}")
+        for attempt in range(2):
+            device.press(re.escape(title), scroll=8)
+            assert_word_setup(observed_nodes(device), secrets)
+            try:
+                device.wait(details, scroll=8)
+                break
+            except AssertionError:
+                if attempt == 1:
+                    raise
         device.wait(re.escape(progress.format(used=0, count=count)), scroll=4)
         assert_word_setup(observed_nodes(device), secrets)
 
