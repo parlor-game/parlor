@@ -75,7 +75,11 @@ class Device:
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)
-        return next((node for node in matches if not enabled or actionable(node)), None)
+        if not enabled:
+            return matches[0] if matches else None
+        actionable_nodes = [node for node in matches if actionable(node)]
+        return next((node for node in actionable_nodes if node.get("role") == "button"),
+                    actionable_nodes[0] if actionable_nodes else None)
 
     def scroll(self, direction):
         # Alternate upper-middle (22%..56%) and lower-middle (42%..78%) bands so both
@@ -216,19 +220,23 @@ class Device:
             parts.append(f"down={down_seen}")
         if end_seen:
             parts.append(f"end={end_seen}")
+        last_click = getattr(self, "_last_click", None)
+        if last_click:
+            parts.append(f"last_click={last_click}")
         sample = f" ({', '.join(parts)})" if parts else ""
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
         self.action("element.click", ref=node["pinned_ref"], settle="fast")
         if self.platform == "ios":
-            # Give Compose Multiplatform iOS one frame to finish AccessibilityElement
-            # teardown on route transitions before AXe describe-ui inspects the tree.
-            time.sleep(0.25)
+            # Give Compose Multiplatform iOS enough time to finish NavDisplay crossfade
+            # and AccessibilityElement teardown before AXe describe-ui inspects the tree.
+            time.sleep(0.55)
 
     def press(self, pattern, **kwargs):
         for attempt in range(2):
             node = self.wait(pattern, enabled=True, **kwargs)
+            self._last_click = (pattern[:28], node.get("role"), node.get("bounds"), node.get("states"))
             try:
                 self.click_node(node)
                 return

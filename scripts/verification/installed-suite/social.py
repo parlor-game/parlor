@@ -290,19 +290,27 @@ def clear_profile_history(device):
     for choose in ("Cancel", "Clear local history"):
         device.press("Clear local history", scroll=6)
         deadline = time.monotonic() + 20
+        title = None
         while time.monotonic() < deadline:
             nodes = observed_nodes(device, scope="all")
             title = next(iter(matching(nodes, confirmation)), None)
             if title:
-                buttons = [node for node in matching(nodes, choose)
-                           if visible_button(node)
-                           and node.get("window_id") == title.get("window_id")]
+                in_dialog = [node for node in matching(nodes, choose)
+                             if node.get("bounds") and node.get("enabled") is not False
+                             and node.get("visible") is not False and not node.get("occluded")
+                             and node.get("window_id") == title.get("window_id")]
+                buttons = [node for node in in_dialog if visible_button(node)] or in_dialog
                 if buttons:
                     device.action("pointer.click", **center(buttons[-1]), settle="fast")
                     break
             time.sleep(0.25)
         else:
-            raise AssertionError("Clear local history confirmation was not actionable")
+            seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+            last_click = getattr(device, "_last_click", None)
+            raise AssertionError(
+                f"Clear local history confirmation was not actionable "
+                f"(choose={choose!r}, title={title is not None}, last_click={last_click}, visible={seen})"
+            )
         deadline = time.monotonic() + 10
         while matching(observed_nodes(device, scope="all"), confirmation):
             if time.monotonic() >= deadline:
