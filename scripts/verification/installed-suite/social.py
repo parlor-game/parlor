@@ -182,6 +182,7 @@ def assert_share_card(nodes, private_values):
     allowed = {
         HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE,
         f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}",
+        f"{SHARE_DESCRIPTION} · {SHARE}", f"{SHARE} · {SHARE_DESCRIPTION}",
     }
     if len(outcomes) != 1 or content - allowed - outcomes:
         raise AssertionError("Result card differs from its public summary template")

@@ -138,8 +138,10 @@ def capture_variant(device, language, theme, capture):
     device.field(name, device.name)
     device.press(advance, scroll=5)
     wait_network(device, localized("Start with 1 player", r"ابدأ بلاعب واحد \([1١]\)"), timeout=50)
-    host_marker = localized(r"Make it your game|Rule presets|Players · 1",
-                            r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]")
+    host_marker = localized(
+        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS",
+        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات",
+    )
     capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
     device.press(localized("Leave", "خروج"), scroll=4)
 
@@ -147,9 +149,21 @@ def capture_variant(device, language, theme, capture):
     device.field(localized("Your player name", "اسمك في اللعب"), device.name)
     device.press(localized("Create party", "أنشئ غرفة"), scroll=10)
     wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
-    party_marker = localized(r"Start game|Start Party Night|Make a playlist|Change game",
-                             r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|تغيير اللعبة")
-    capture("party-night", party_marker, code=lobby_view(device, party_marker))
+    party_marker = localized(
+        r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",
+        r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
+    )
+    try:
+        party_code = lobby_view(device, party_marker)
+    except AssertionError:
+        # On tall viewports (e.g. iPhone 17 Pro Max 956pt), a 1-player empty Party
+        # lobby can keep the top room-code card in view at max scroll; adding one
+        # game to the playlist adds the playlist card so the code scrolls offscreen.
+        device.press(localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب"), scroll=8)
+        device.press(localized("Add Whodunit", "أضف من القاتل"), scroll=6)
+        device.press(localized("Save playlist", "احفظ قائمة اللعب"), scroll=6)
+        party_code = lobby_view(device, party_marker)
+    capture("party-night", party_marker, code=party_code)
     leave_party = localized("Leave party", "مغادرة الغرفة")
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))

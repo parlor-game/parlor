@@ -133,7 +133,17 @@ class Device:
         self.action("element.click", ref=node["pinned_ref"], settle="fast")
 
     def press(self, pattern, **kwargs):
-        self.click_node(self.wait(pattern, enabled=True, **kwargs))
+        for attempt in range(2):
+            node = self.wait(pattern, enabled=True, **kwargs)
+            try:
+                self.click_node(node)
+                return
+            except Exception as error:
+                if (attempt == 0 and type(error).__name__ == "ClientError"
+                        and getattr(error, "code", None) == "element_not_actionable"):
+                    time.sleep(0.35)
+                    continue
+                raise
 
     def maybe(self, pattern):
         if node := self.find(pattern, enabled=True):
