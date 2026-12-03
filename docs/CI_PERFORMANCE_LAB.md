@@ -204,3 +204,22 @@ Select `swift-shard-bench`. The lab builds once with `build-for-testing`, explic
 | 2 | 22 | 6 | 473.670s |
 
 The estimates come from the individual XCTest durations in the serial baseline. Simulator boot, enumeration, installation and concurrent runner contention are outside those estimates. [Swift baseline log](https://github.com/parlor-game/parlor/actions/runs/46321651485/job/141530906904)
+
+## Phase 1.3 iOS Release tuning lab and promotion, December 3, 2026
+
+After trimming 16 unused transitive iOS KLIBs (`82 -> 66`) in PR #376 (Production verification run [`46951941678`](https://github.com/parlor-game/parlor/actions/runs/46951941678)), `ios-release-tuning-lab.yml` and `apple-debug-and-swift-lab.yml` ran matched-runner measurements on `main` (`8d0c9ea8a`, `macos-15`, 7 GiB RAM, 3 vCPUs, Xcode 26.3 `17C529`, JDK 21):
+
+| Run | Workflow / profile | Gradle Release link | Kotlin/Native `Compiler` | Peak Gradle+Konan RSS | `ComposeApp.framework` bytes | Release wrapper + XCTest smoke |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| [`47007980701`](https://github.com/parlor-game/parlor/actions/runs/47007980701) | `baseline` (`-Xmx6g -XX:+UseParallelGC`, `-opt`) | 61m17s (`3677.248s`) | 55m12s (`3312.354s`, init-elim `2284.193s`) | 3745.7 MiB | 67,338,360 (64.22 MiB) | PASS |
+| [`47007980701`](https://github.com/parlor-game/parlor/actions/runs/47007980701) | `g1gc-and-small-binary-and-skip-init-elim` (`-Xmx3584m -XX:+UseG1GC -XX:MinHeapFreeRatio=20 -XX:MaxHeapFreeRatio=20`, `-opt`, `-Xbinary=smallBinary=true`, `-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase`) | **23m01s (`1381.102s`, −62.4%)** | **16m08s (`967.660s`, −70.8%)** | **2241.0 MiB (−40.2%)** | **59,403,112 (56.65 MiB, −11.8%)** | **PASS** |
+| [`47007989425`](https://github.com/parlor-game/parlor/actions/runs/47007989425) | `baseline` | 44m06s (`2646.294s`) | 40m46s (`2445.744s`, init-elim `1440.145s`) | 3392.2 MiB | 67,338,360 (64.22 MiB) | PASS |
+| [`47007989425`](https://github.com/parlor-game/parlor/actions/runs/47007989425) | `g1gc-3584m` alone (init-elim enabled) | FAIL at 8m20s (`500.212s`) | OOM in `RemoveRedundantCallsToStaticInitializersPhase` (`CallGraphBuilder.build`) | 2281.9 MiB | — | NOT_RUN |
+| [`47008006911`](https://github.com/parlor-game/parlor/actions/runs/47008006911) | `apple-debug-and-swift-lab` (`swift-shard-bench`) | `build-for-testing` `1452.7s` (24m13s) | — | — | — | Dual-simulator boot starved `-enumerate-tests` (300s timeout); rejected on 7 GiB VMs |
+
+### Root cause and promoted production settings
+
+1. **Root cause:** `RemoveRedundantCallsToStaticInitializersPhase` built an unbounded reversed call graph that exhausted a 3.5 GiB heap (`47007989425`) and forced `-Xmx6g` on a 7 GiB `macos-15` VM into 1.6–1.8 GiB of active swap (`47007980701`), consuming 69% of the Kotlin/Native `Compiler` phase (`2284.2s` of `3312.4s`).
+2. **Promoted settings:** `gradle.properties` now defaults to `org.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8 -XX:+UseG1GC -XX:MinHeapFreeRatio=20 -XX:MaxHeapFreeRatio=20`, and `composeApp/build.gradle.kts` enables `-Xbinary=smallBinary=true` and `-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase` for all three iOS Release frameworks (`iosArm64`, `iosSimulatorArm64`, `iosX64`) unless explicitly disabled via `-Pparlor.iosReleaseSmallBinary=false` / `-Pparlor.iosReleaseSkipRedundantInitElim=false` (which `ios-release-tuning-lab.yml` still passes for its `baseline` leg).
+3. **Rejected approach:** Dual-simulator Swift XCTest sharding on 7 GiB `macos-15` VMs (`47008006911`) is not promoted because two booted simulators contend for RAM and stall test enumeration.
+4. **CoreSimulator cold-boot guard:** `scripts/ci/owned_ci_simulator.py` now performs at most one bounded `launchctl kickstart -k` of the runner user's own `CoreSimulatorService` when initial `simctl list devices --json` times out on disposable `github-hosted` runners, preserving full timeout/recovery evidence and failing closed if the single retry also times out.

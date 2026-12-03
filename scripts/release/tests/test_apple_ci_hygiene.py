@@ -763,15 +763,71 @@ class SimulatorOwnershipTest(unittest.TestCase):
 
     def test_initial_inventory_timeout_records_evidence_and_preserves_failure(self):
         self.backend.inventory = Mock(side_effect=subprocess.TimeoutExpired("simctl", 90))
-        with patch.object(sim, "inventory_timeout_observation", return_value={"core_simulator": {"exit_code": 0}}):
+        with (patch.dict(sim.os.environ, {}, clear=False),
+              patch.object(sim, "inventory_timeout_observation", return_value={"core_simulator": {"exit_code": 0}})):
+            sim.os.environ.pop("RUNNER_ENVIRONMENT", None)
             with self.assertRaises(subprocess.TimeoutExpired):
                 self.create()
         path = Path(str(self.prefix) + "-simulator-inventory-timeout.json")
         receipt = json.loads(path.read_text())
         self.assertEqual(receipt["task"], TASK)
         self.assertEqual(receipt["stage"], "initial-inventory-after-timeout")
+        self.assertEqual(receipt["recovery"], {"attempted": False, "reason": "non-hosted-environment"})
+        self.assertFalse(receipt["retry_succeeded"])
         self.assertEqual(self.backend.calls, [])
         self.assertEqual(self.cleanup()["result"], "NOT_CREATED")
+
+    def test_hosted_initial_inventory_timeout_recovers_once_and_records_evidence(self):
+        initial_inventory = self.backend.inventory()
+        self.backend.inventory = Mock(side_effect=[
+            subprocess.TimeoutExpired("simctl", 90),
+            initial_inventory,
+            {"devices": {RUNTIME: [
+                {"udid": EXISTING, "name": "iPhone 16 Pro", "isAvailable": True, "deviceTypeIdentifier": DEVICE_TYPE, "state": "Shutdown"},
+                {"udid": CREATED, "name": "Parlor-ci-" + "a" * 32, "isAvailable": True, "deviceTypeIdentifier": DEVICE_TYPE, "state": "Shutdown"},
+            ]}},
+        ])
+        with (patch.object(sim, "inventory_timeout_observation", return_value={"core_simulator": {"exit_code": 0}}),
+              patch.object(sim, "recover_hosted_core_simulator_service",
+                           return_value={"attempted": True, "domain": "gui", "result": "started", "exit_code": 0}) as recover):
+            self.assertEqual(self.create(), CREATED)
+        recover.assert_called_once_with()
+        receipt = json.loads(Path(str(self.prefix) + "-simulator-inventory-timeout.json").read_text())
+        self.assertTrue(receipt["retry_succeeded"])
+        self.assertEqual(receipt["recovery"]["result"], "started")
+
+    def test_hosted_initial_inventory_timeout_fails_closed_when_single_retry_times_out(self):
+        self.backend.inventory = Mock(side_effect=[
+            subprocess.TimeoutExpired("simctl", 90),
+            subprocess.TimeoutExpired("simctl", 90),
+        ])
+        with (patch.object(sim, "inventory_timeout_observation", return_value={"core_simulator": {"exit_code": 0}}),
+              patch.object(sim, "recover_hosted_core_simulator_service",
+                           return_value={"attempted": True, "domain": "gui", "result": "started", "exit_code": 0}) as recover):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                self.create()
+        recover.assert_called_once_with()
+        self.assertEqual(self.backend.inventory.call_count, 2)
+        receipt = json.loads(Path(str(self.prefix) + "-simulator-inventory-timeout.json").read_text())
+        self.assertFalse(receipt["retry_succeeded"])
+        self.assertEqual(self.backend.calls, [])
+
+    def test_hosted_core_simulator_recovery_is_gated_to_github_hosted_and_user_domain(self):
+        with patch.dict(sim.os.environ, {"RUNNER_ENVIRONMENT": "local"}, clear=False):
+            with patch.object(sim.subprocess, "run") as run:
+                self.assertEqual(sim.recover_hosted_core_simulator_service(),
+                                 {"attempted": False, "reason": "non-hosted-environment"})
+                run.assert_not_called()
+        with patch.dict(sim.os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False):
+            with patch.object(sim.subprocess, "run", side_effect=[
+                subprocess.CompletedProcess([], 0),
+                subprocess.CompletedProcess([], 0),
+            ]) as run:
+                result = sim.recover_hosted_core_simulator_service()
+            self.assertEqual(result, {"attempted": True, "domain": "gui", "result": "started", "exit_code": 0})
+            self.assertEqual(run.call_args_list[0].args[0][:2], ("/bin/launchctl", "print"))
+            self.assertEqual(run.call_args_list[1].args[0][:3], ("/bin/launchctl", "kickstart", "-k"))
+            self.assertIn(f"gui/{sim.os.getuid()}/com.apple.CoreSimulator.CoreSimulatorService", run.call_args_list[1].args[0][3])
 
     def test_timeout_observations_retain_only_allowlisted_fields_and_counts(self):
         with patch.object(sim.subprocess, "run", side_effect=[
