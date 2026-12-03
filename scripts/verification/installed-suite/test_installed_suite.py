@@ -781,3 +781,35 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertEqual(1, len(swipes))
         self.assertFalse(ui.assertFalse_flag)
         self.assertEqual(900, device._node_bounds(node)["y"])
+
+    def test_fixed_bottom_bar_button_returns_after_one_scroll_when_body_moves(self):
+        swipes = []
+        body_y = {"value": 300}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    body_y["value"] -= 250
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    if params.get("format") == "full":
+                        return {"ok": True, "result": {"nodes": [
+                            {"id": "body", "label": "Game library", "role": "heading",
+                             "bounds": {"x": 20, "y": body_y["value"], "width": 300, "height": 40}},
+                            {"id": "tab", "label": "Open settings.", "role": "button",
+                             "bounds": {"x": 260, "y": 768, "width": 120, "height": 52}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"id": "body", "label": "Game library", "role": "heading"},
+                        {"id": "tab", "pinned_ref": "@e2-s1", "label": "Open settings.", "role": "button"},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait(r"Open settings\.", enabled=True, scroll=4)
+        self.assertEqual("@e2-s1", node["pinned_ref"])
+        self.assertEqual(1, len(swipes))

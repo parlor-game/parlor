@@ -69,7 +69,12 @@ for domain in ("gui", "user"):
         break
 (Path(sys.argv[1]) / "coresimulator-inventory-recovery.json").write_text(json.dumps(record) + "\n")
 RECOVER
-  bounded_simctl 90 list devices available -j
+  if inventory=$(bounded_simctl 90 list devices available -j); then
+    printf '%s\n' "$inventory"
+    return 0
+  fi
+  sleep 5
+  bounded_simctl 120 list devices available -j
 }
 
 await_owned_springboard() {

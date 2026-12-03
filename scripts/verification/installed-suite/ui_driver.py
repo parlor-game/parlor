@@ -229,6 +229,7 @@ class Device:
                     time.sleep(0.2)
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 prev_sig = None
+                prev_y = None
                 stale = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
@@ -241,15 +242,26 @@ class Device:
                         if direction == "down" and clip == "top":
                             break
                         sig = self._scroll_signature()
+                        node_y = (self._node_bounds(node) or {}).get("y")
                         stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0
-                        # Only accept an edge-clipped target at max scroll when scrolling
+                        # If the viewport scrolled (sig changed) while the target stayed at the
+                        # exact same y, the target lives in a fixed bar (AppNavigationBar or
+                        # StickyActionBar) and is already directly clickable.
+                        fixed_bar = (
+                            node_y is not None and prev_y is not None
+                            and abs(node_y - prev_y) <= 2
+                            and prev_sig is not None and sig != prev_sig
+                        )
+                        # Also accept an edge-clipped target at max scroll when scrolling
                         # toward that edge (bottom during down, top during up).
                         aligned = (direction == "down" and clip == "bottom") or (direction == "up" and clip == "top")
-                        if stale >= 2 and aligned and not self._offscreen(node):
+                        if (fixed_bar or (stale >= 2 and aligned)) and not self._offscreen(node):
                             return node
                         prev_sig = sig
+                        prev_y = node_y
                     else:
                         prev_sig = None
+                        prev_y = None
                         stale = 0
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
