@@ -147,6 +147,12 @@ class Device:
             pass
         return seen
 
+    def _scroll_signature(self):
+        return tuple(
+            (tuple(labels(node)), (node.get("bounds") or {}).get("y"))
+            for node in (self.tree().get("nodes") or [])[:25]
+        )
+
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
         down_seen = []
@@ -162,20 +168,20 @@ class Device:
                 if attempt < 2 and time.monotonic() < deadline:
                     time.sleep(0.2)
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
-                prev_y = None
+                prev_sig = None
                 stale = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
-                    if node:
-                        y = (node.get("bounds") or {}).get("y")
-                        if not enabled or not self._clipped_edge(node, direction):
-                            return node
-                        stale = stale + 1 if prev_y is not None and y == prev_y else 0
+                    if node and (not enabled or not self._clipped_edge(node, direction)):
+                        return node
+                    sig = self._scroll_signature() if node and enabled else None
+                    if node and enabled:
+                        stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0
                         if stale >= 2 and not self._offscreen(node):
                             return node
-                        prev_y = y
+                        prev_sig = sig
                     else:
-                        prev_y = None
+                        prev_sig = None
                         stale = 0
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
