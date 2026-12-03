@@ -121,7 +121,7 @@ def finish_story(device, language="en"):
         if node is None:
             raise AssertionError("Wax seal has no accessible bounds")
         device.action("pointer.long_press", **center(node), duration_ms=2600)
-        press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=12)
+        press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=24)
         if index + 1 < len(PLAYERS):
             next_name = re.escape(PLAYERS[index + 1])
             press(rf"Hide the phone\. Pass to {next_name} when no one is watching\.",
@@ -190,9 +190,17 @@ def assert_share_card(nodes, private_values):
     return outcomes.pop()
 
 
-def android_chooser(device):
-    window = device.action("ui.active_window").get("window") or {}
-    return re.search(r"(?:^|[.$/])ChooserActivity\b", window.get("title", "")) is not None
+def _android_window(device):
+    return device.action("ui.active_window").get("window") or {}
+
+
+def android_chooser(device, *, window=None):
+    window = _android_window(device) if window is None else window
+    title = str(window.get("title") or "")
+    package = str(window.get("package") or "")
+    return (re.search(r"(?:^|[.$/])(?:Chooser|Resolver)Activity\b", title) is not None
+            or package == "com.android.intentresolver"
+            or "intentresolver" in title.lower())
 
 
 def visible_button(node):
@@ -202,9 +210,12 @@ def visible_button(node):
 
 def dismiss_native_share(device):
     deadline = time.monotonic() + 25
+    last_window = None
     while time.monotonic() < deadline:
         if device.platform == "android":
-            if android_chooser(device):
+            window = _android_window(device)
+            last_window = window.get("title") or window.get("package")
+            if android_chooser(device, window=window):
                 device.action("keyboard.press", keys=["back"])
                 while time.monotonic() < deadline:
                     if not android_chooser(device):
@@ -224,7 +235,8 @@ def dismiss_native_share(device):
                         time.sleep(0.25)
                     break
         time.sleep(0.25)
-    raise AssertionError("Native share sheet was not observed opening and dismissing")
+    suffix = f" (window={last_window!r})" if last_window is not None else ""
+    raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
 def verify_share(device, expected_outcome):

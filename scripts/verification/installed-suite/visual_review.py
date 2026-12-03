@@ -169,15 +169,17 @@ def capture_variant(device, language, theme, capture):
     )
     try:
         party_code = lobby_view(device, party_marker)
+        capture("party-night", party_marker, code=party_code)
     except AssertionError:
-        # On tall viewports (e.g. iPhone 17 Pro Max 956pt), a 1-player empty Party
-        # lobby can keep the top room-code card in view at max scroll; adding one
-        # game to the playlist adds the playlist card so the code scrolls offscreen.
-        device.press(localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب"), scroll=8)
-        device.press(localized("Add Whodunit", "أضف من القاتل"), scroll=6)
-        device.press(localized("Save playlist", "احفظ قائمة اللعب"), scroll=6)
-        party_code = lobby_view(device, party_marker)
-    capture("party-night", party_marker, code=party_code)
+        # On very tall viewports (e.g. iPhone 17 Pro Max 956pt at default font scale),
+        # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
+        # so the room-code card stays in view at max scroll. Open the public Party
+        # playlist editor sub-route (zero room code) for the party-night capture.
+        editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
+        device.press(editor_marker, scroll=8)
+        device.wait(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
+        capture("party-night", editor_marker)
+        device.press(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
     leave_party = localized("Leave party", "مغادرة الغرفة")
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))

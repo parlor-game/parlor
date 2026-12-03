@@ -40,7 +40,7 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
         host.press(choice, scroll=8)
     host.wait("Restore default rules", scroll=5)
     host.press("Save these rules", scroll=8)
-    host.wait("Delete saved rules", scroll=4)
+    host.wait("Delete saved rules", scroll=8)
     before, after = host.restart()
     open_host(host, game)
     host.wait("Delete saved rules", scroll=8)

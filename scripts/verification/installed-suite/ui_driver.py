@@ -99,21 +99,36 @@ class Device:
         if self.platform == "ios":
             time.sleep(0.15)
 
-    def _clipped_edge(self, node, direction):
+    def _offscreen(self, node):
         if not isinstance(node, dict):
             return False
         bounds = node.get("bounds")
-        if not bounds or not bounds.get("height"):
+        if not bounds:
             return False
+        if bounds.get("height", 0) < 20 or bounds.get("width", 0) < 20:
+            return True
+        try:
+            height = self._viewport()["height"]
+        except Exception:
+            return False
+        return bounds["y"] + bounds["height"] <= 0 or bounds["y"] >= height
+
+    def _clipped_edge(self, node, direction):
+        if self._offscreen(node):
+            return True
+        if not isinstance(node, dict) or not node.get("bounds"):
+            return False
+        bounds = node["bounds"]
         try:
             height = self._viewport()["height"]
         except Exception:
             return False
         cy = bounds["y"] + bounds["height"] / 2
-        bottom_margin = 48 if self.platform == "ios" else max(72, int(height * 0.06))
+        bottom_margin = 56 if self.platform == "ios" else max(72, int(height * 0.06))
+        top_margin = 64 if self.platform == "ios" else max(64, int(height * 0.05))
         if direction == "down":
             return cy > height - bottom_margin or bounds["y"] + bounds["height"] > height - 20
-        return cy < (64 if self.platform == "ios" else max(64, int(height * 0.05)))
+        return cy < top_margin or bounds["y"] < 20
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -135,13 +150,21 @@ class Device:
         down_seen = []
         if scroll > 0:
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
+                prev_y = None
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
-                    if node and (not enabled or not self._clipped_edge(node, direction)):
-                        return node
+                    if node:
+                        y = (node.get("bounds") or {}).get("y")
+                        if not enabled or not self._clipped_edge(node, direction):
+                            return node
+                        if prev_y is not None and y == prev_y and not self._offscreen(node):
+                            return node
+                        prev_y = y
+                    else:
+                        prev_y = None
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
-                if node:
+                if node and (not enabled or not self._offscreen(node)):
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
