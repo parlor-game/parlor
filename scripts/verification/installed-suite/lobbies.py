@@ -77,10 +77,10 @@ def permission_and_name(device, is_host):
 
 def opened(game):
     if game.id == "whodunit":
-        return rf"Start Game \(\d+ players\)|Need at least \d+ players|{START_DESCRIPTIONS[game.id]}"
+        return rf"Start Game \(\d+ players\)|Need at least \d+ players|{START_DESCRIPTIONS[game.id]}|Your room is open|ROOM CODE"
     if game.id in {"mafia", "last-light"}:
-        return rf"Start \(need at least \d+ players\)|Start with \d+ players|{START_DESCRIPTIONS[game.id]}"
-    return r"Start with 1 player"
+        return rf"Start \(need at least \d+ players\)|Start with \d+ players|{START_DESCRIPTIONS[game.id]}|Your room is open|ROOM CODE"
+    return r"Start with 1 player|Your room is open|ROOM CODE"
 
 
 def open_host(device, game):

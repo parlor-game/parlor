@@ -246,7 +246,7 @@ def whodunit(devices):
                 bounds = node["bounds"]
                 device.action("pointer.long_press", x=int(bounds["x"] + bounds["width"] / 2),
                               y=int(bounds["y"] + bounds["height"] / 2), duration_ms=2600)
-                device.press(r"I['’]m Done|Hide the dossier and pass the phone\.", scroll=6)
+                device.press(r"I['’]m Done|Hide the dossier and pass the phone\.", scroll=12)
                 return True
             if device.find(r".+, cast your vote\."):
                 device.press(players, scroll=5)

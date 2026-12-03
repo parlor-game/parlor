@@ -58,12 +58,14 @@ def lobby_view(device, marker):
         device.scroll("down")
     if code is None:
         raise AssertionError("Expected one visible invitation code in the hosted lobby")
-    for _ in range(10):
+    for _ in range(16):
         nodes = visible_nodes(device)
         if matching(nodes, marker) and not has_invitation(nodes, code):
             return code
         device.scroll("down")
-    raise AssertionError("A public lobby viewport could not be isolated from the invitation")
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    sample = f" (visible={seen})" if seen else ""
+    raise AssertionError(f"A public lobby viewport could not be isolated from the invitation{sample}")
 
 
 def capture_screen(device, destination, marker, pixels, *, points=None, **guard):
@@ -95,7 +97,7 @@ def capture_variant(device, language, theme, capture):
     settings = localized(r"Changes apply immediately and stay on this device\.",
                          r"تُطبّق التغييرات فورًا وتبقى على هذا الجهاز\.")
     # The appearance picker may be below the fold at large text sizes.
-    for _ in range(8):
+    for _ in range(12):
         if matching(visible_nodes(device), settings):
             break
         device.scroll("up")
@@ -137,13 +139,18 @@ def capture_variant(device, language, theme, capture):
     wait_network(device, advance, rationale=rationale)
     device.field(name, device.name)
     device.press(advance, scroll=5)
-    wait_network(device, localized("Start with 1 player", r"ابدأ بلاعب واحد \([1١]\)"), timeout=50)
+    wait_network(
+        device,
+        localized(r"Your room is open|YOUR ROOM IS OPEN|ROOM CODE|Start with 1 player",
+                  r"غرفتك مفتوحة|كود الأوضة|رمز الغرفة|ابدأ بلاعب واحد \([1١]\)"),
+        timeout=50,
+    )
     host_marker = localized(
         r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS",
         r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات",
     )
     capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
-    device.press(localized("Leave", "خروج"), scroll=4)
+    device.press(localized("Leave", "خروج"), scroll=10)
 
     device.press(party, scroll=6)
     device.field(localized("Your player name", "اسمك في اللعب"), device.name)

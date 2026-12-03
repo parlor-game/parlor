@@ -412,6 +412,41 @@ class ContentPackJourneyTest(unittest.TestCase):
             node = device.wait("Display name", enabled=True, scroll=2, timeout=1)
         self.assertEqual("ref-top", node["pinned_ref"])
 
+    def test_wait_recenter_scrolls_ios_bottom_edge_button_into_safe_viewport(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        clipped = {"label": "I'm Done", "pinned_ref": "r1", "bounds": {"x": 20, "y": 635, "width": 335, "height": 48}}
+        centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 420, "width": 335, "height": 48}}
+        with patch.object(device, "find", side_effect=[clipped, centered]), patch.object(device, "scroll") as scroll:
+            node = device.wait("I'm Done", enabled=True, scroll=4, timeout=1)
+        self.assertEqual("r2", node["pinned_ref"])
+        scroll.assert_called_once_with("down")
+
+    def test_idempotent_action_retries_once_on_driver_timeout_but_click_never_retries(self):
+        class ClientError(Exception):
+            def __init__(self, code, retryable=True):
+                super().__init__(code)
+                self.code = code
+                self.retryable = retryable
+
+        ui = MagicMock()
+        ui.action.side_effect = [
+            ClientError("driver_timeout", True),
+            {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}},
+        ]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch("ui_driver.time.sleep"):
+            info = device.action("device.info")
+        self.assertEqual(667, info["viewport"]["height"])
+        self.assertEqual(2, ui.action.call_count)
+
+        ui.action.reset_mock()
+        ui.action.side_effect = ClientError("driver_timeout", True)
+        with self.assertRaises(ClientError):
+            device.action("element.click", ref="r1")
+        self.assertEqual(1, ui.action.call_count)
+
     def test_sanitize_failure_captures_suite_location_and_redacts_sensitive_tokens(self):
         from run import sanitize_failure
 

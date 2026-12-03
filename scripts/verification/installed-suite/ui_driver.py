@@ -33,6 +33,9 @@ def actionable(node):
             and not {"disabled", "occluded", "hidden"}.intersection(node.get("states", [])))
 
 
+IDEMPOTENT_ACTIONS = frozenset({"device.info", "app.status", "tree.snapshot", "pointer.swipe", "element.scroll"})
+
+
 @dataclass
 class Device:
     ui: object
@@ -42,38 +45,42 @@ class Device:
     font: object
 
     def action(self, name, **params):
-        reply = self.ui.action(name, params)
-        if not reply["ok"]:
-            raise RuntimeError(f"{self.name}: {name} returned {reply['error']['code']}")
-        return reply["result"]
-
-    def tree(self, format="compact", *, limit=450, **options):
-        for attempt in range(2):
+        attempts = 2 if name in IDEMPOTENT_ACTIONS else 1
+        for attempt in range(attempts):
             try:
-                return self.action("tree.snapshot", format=format, force_refresh=True,
-                                   limit=limit, max_text_len=512, **options)
+                reply = self.ui.action(name, params)
+                break
             except Exception as error:
-                if (attempt == 0 and type(error).__name__ == "ClientError"
+                if (attempt + 1 < attempts and type(error).__name__ == "ClientError"
                         and getattr(error, "retryable", False)
                         and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready"}):
                     time.sleep(1.0)
                     continue
                 raise
+        if not reply["ok"]:
+            raise RuntimeError(f"{self.name}: {name} returned {reply['error']['code']}")
+        return reply["result"]
+
+    def tree(self, format="compact", *, limit=450, **options):
+        return self.action("tree.snapshot", format=format, force_refresh=True,
+                           limit=limit, max_text_len=512, **options)
+
+    def _viewport(self):
+        cached = getattr(self, "_cached_viewport", None)
+        if cached is not None:
+            return cached
+        view = self.action("device.info")["viewport"]
+        self._cached_viewport = view
+        return view
 
     def find(self, pattern, enabled=False):
         matches = matching(self.tree()["nodes"], pattern)
         return next((node for node in matches if not enabled or actionable(node)), None)
 
     def scroll(self, direction):
-        if self.platform != "ios":
-            try:
-                self.action("element.scroll", direction=direction, distance=0.58, settle="fast")
-                return
-            except Exception as error:
-                if type(error).__name__ not in {"ClientError", "RuntimeError"}:
-                    raise
-        # Mid-viewport swipe stays well clear of the iOS Dynamic Island and bottom home indicator.
-        view = self.action("device.info")["viewport"]
+        # Upper-middle swipe (22%..56% height) stays clear of both the top bar / Dynamic Island
+        # and sticky bottom action footers on small 640dp / 667pt viewports.
+        view = self._viewport()
         x = int(view["width"] * 0.5)
         if direction in {"left", "right"}:
             left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
@@ -81,9 +88,27 @@ class Device:
             y = int(view["height"] * 0.70)
             self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
             return
-        top, bottom = int(view["height"] * 0.24), int(view["height"] * 0.72)
+        top, bottom = int(view["height"] * 0.22), int(view["height"] * 0.56)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
-        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=420, settle="fast")
+        duration = 650 if self.platform == "ios" else 360
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=duration, settle="fast")
+        if self.platform == "ios":
+            time.sleep(0.15)
+
+    def _ios_clipped_edge(self, node, direction):
+        if self.platform != "ios" or not isinstance(node, dict):
+            return False
+        bounds = node.get("bounds")
+        if not bounds or not bounds.get("height"):
+            return False
+        try:
+            height = self._viewport()["height"]
+        except Exception:
+            return False
+        cy = bounds["y"] + bounds["height"] / 2
+        if direction == "down":
+            return cy > height - 48 or bounds["y"] + bounds["height"] > height - 20
+        return cy < 64
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -107,7 +132,7 @@ class Device:
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
-                    if node:
+                    if node and (not enabled or not self._ios_clipped_edge(node, direction)):
                         return node
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
