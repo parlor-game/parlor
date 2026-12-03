@@ -134,10 +134,10 @@ kotlin {
                 if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
                     freeCompilerArgs += "-Xprofile-phases"
                 }
-                if (providers.gradleProperty("parlor.iosReleaseSmallBinary").orNull == "true") {
+                if (providers.gradleProperty("parlor.iosReleaseSmallBinary").orNull != "false") {
                     binaryOption("smallBinary", "true")
                 }
-                if (providers.gradleProperty("parlor.iosReleaseSkipRedundantInitElim").orNull == "true") {
+                if (providers.gradleProperty("parlor.iosReleaseSkipRedundantInitElim").orNull != "false") {
                     freeCompilerArgs += "-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase"
                 }
             }

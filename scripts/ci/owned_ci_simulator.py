@@ -57,6 +57,40 @@ def inventory_timeout_observation() -> dict:
     return observations
 
 
+def recover_hosted_core_simulator_service() -> dict:
+    """Bounded single restart of the runner user's own CoreSimulatorService on hosted CI."""
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        return {"attempted": False, "reason": "non-hosted-environment"}
+    for domain in ("gui", "user"):
+        label = f"{domain}/{os.getuid()}/com.apple.CoreSimulator.CoreSimulatorService"
+        try:
+            probe = subprocess.run(
+                ("/bin/launchctl", "print", label),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=8,
+                check=False,
+            )
+            if probe.returncode != 0:
+                continue
+            kickstart = subprocess.run(
+                ("/bin/launchctl", "kickstart", "-k", label),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                check=False,
+            )
+            return {
+                "attempted": True,
+                "domain": domain,
+                "result": "started" if kickstart.returncode == 0 else "launchd-rejected",
+                "exit_code": kickstart.returncode,
+            }
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return {"attempted": True, "domain": domain, "result": type(error).__name__}
+    return {"attempted": False, "reason": "service-not-found"}
+
+
 def read_record(path: Path) -> dict:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_RECORD:
         raise RuntimeError("Missing, redirected, or oversized ownership record")
@@ -127,15 +161,35 @@ def create(prefix: Path, claim: dict, backend) -> str:
     try:
         inventory = devices(backend.inventory())
     except subprocess.TimeoutExpired:
+        observations = inventory_timeout_observation()
+        recovery = recover_hosted_core_simulator_service()
+        retry_succeeded = False
+        if recovery.get("attempted") is True and recovery.get("result") == "started":
+            try:
+                inventory = devices(backend.inventory())
+                retry_succeeded = True
+            except subprocess.TimeoutExpired:
+                try:
+                    write_new(Path(str(prefix) + "-simulator-inventory-timeout.json"), {
+                        "task": claim["task"], "cycle": claim["cycle"], "observed_at": timestamp(),
+                        "stage": "initial-inventory-after-timeout", "observations": observations,
+                        "recovery": recovery, "retry_succeeded": False,
+                    })
+                except OSError:
+                    # Optional evidence must not replace the original failure.
+                    pass
+                raise
         try:
             write_new(Path(str(prefix) + "-simulator-inventory-timeout.json"), {
                 "task": claim["task"], "cycle": claim["cycle"], "observed_at": timestamp(),
-                "stage": "initial-inventory-after-timeout", "observations": inventory_timeout_observation(),
+                "stage": "initial-inventory-after-timeout", "observations": observations,
+                "recovery": recovery, "retry_succeeded": retry_succeeded,
             })
         except OSError:
             # Optional evidence must not replace the original failure.
             pass
-        raise
+        if not retry_succeeded:
+            raise
     # Preserve the previous runtime/device-type selection, not its user profile.
     template = next((item for item in inventory if item.get("isAvailable") is True and
                      str(item.get("name", "")).startswith("iPhone") and
