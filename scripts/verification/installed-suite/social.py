@@ -215,6 +215,8 @@ PARLOR_POST_GAME = r"Back to the Library|Play Again.*"
 def dismiss_native_share(device):
     deadline = time.monotonic() + 25
     last_window = None
+    ios_sheet_seen = False
+    last_ios_labels = []
     while time.monotonic() < deadline:
         if device.platform == "android":
             window = _android_window(device)
@@ -236,19 +238,30 @@ def dismiss_native_share(device):
                 break
         else:
             nodes = observed_nodes(device, scope="all")
-            if matching(nodes, r"Copy|AirDrop|Save to Files"):
-                close = next((node for node in matching(nodes, r"Close|Cancel|Dismiss|Close share sheet")
-                              if visible_button(node)), None)
+            last_ios_labels = [lbl[:36] for n in nodes for lbl in labels(n)][:12]
+            sheet_pat = r"Copy|AirDrop|Save to Files|Edit Actions|Messages|Mail|Reminders|Notes"
+            if matching(nodes, sheet_pat):
+                ios_sheet_seen = True
+                close_matches = matching(nodes, r"Close|Cancel|Dismiss|Close share sheet|Done")
+                close = next((node for node in close_matches if visible_button(node)), None)
+                if close is None:
+                    close = next((node for node in close_matches
+                                  if node.get("bounds") and node.get("enabled") is not False
+                                  and node.get("visible") is not False and not node.get("occluded")), None)
                 if close:
                     device.action("pointer.click", **center(close), settle="fast")
                     while time.monotonic() < deadline:
-                        if not matching(observed_nodes(device, scope="all"), r"Copy|AirDrop|Save to Files"):
+                        if not matching(observed_nodes(device, scope="all"), sheet_pat):
                             return
                         time.sleep(0.25)
                     break
         time.sleep(0.25)
     seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
-    suffix = f" (window={last_window!r}, visible={seen})" if last_window is not None else ""
+    last_click = getattr(device, "_last_click", None)
+    if last_window is not None:
+        suffix = f" (window={last_window!r}, visible={seen})"
+    else:
+        suffix = f" (ios_sheet_seen={ios_sheet_seen}, last_click={last_click}, scope_all={last_ios_labels})"
     raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
