@@ -1,4 +1,52 @@
-# Project status — November 20, 2026
+# Project status — December 3, 2026
+
+## December 3, 2026 — Production CI optimization, Parlor v2 UI redesign, and hosted installed-app verification
+
+### 1. Production CI performance (`#342` P1.3) — verified on protected `main`
+
+- **PRs #375, #376, #377, #378** merged cleanly to `main` (`81a90bf0b360b18f8ec5293965ab08671212822e`) without weakening any mandatory check, architecture (`iosArm64`, `iosSimulatorArm64`, `iosX64`), Detekt (`maxIssues: 0`), strict dependency verification, Android lint/R8/AAB, or release contract.
+- Post-merge `main` [`Production verification` run `47042837923`](https://github.com/parlor-game/parlor/actions/runs/47042837923) passed **15/15 mandatory jobs and 3/3 required aggregates** on warm `main` caches:
+  - Total workflow wall time: **`77m26s` → `39m27s`** (`-49%`, vs pre-optimization baseline `47001614330`).
+  - `ios-release-simulator`: **`77m05s` → `19m37s`** (`-75%`).
+  - `ios-release-device`: **`63m02s` → `17m30s–25m26s`** (`-60% to -72%`).
+  - `ios-release-x64`: **`59m22s` → `19m21s`** (`-67%`).
+  - Supporting tuning lab run: [`47007980701`](https://github.com/parlor-game/parlor/actions/runs/47007980701).
+
+### 2. Parlor v2 UI/UX redesign — verified on real installed Android & iOS builds
+
+- Complete visual refresh merged to `main` across shared shell and all six game tables (Whodunit, Mafia, Last Light, Egyptian Dominoes, Ghamza, Word Impostor): pure `#000000` OLED Dark Mode (zero green tint) with neutral charcoal cards (`#141417`/`#1C1C21`), tactile Light Mode, full Arabic RTL mirroring, and 200% font-scale reflow.
+- Pixel-verified **`RGB = (0, 0, 0)`** OLED black canvas on real installed **Android** and **iOS** (`393×852` iPhone 16) builds (`47065230563`).
+- Real installed-app visual verification:
+  - `visual-review` Android large ([`47090422362`](https://github.com/parlor-game/parlor/actions/runs/47090422362), artifact `15713395750`, 22 MB): **PASSED 100% — all 104/104 PNGs** (`EN/AR × Light/Dark × Default/200% Large × 13 screens`).
+  - `ux-and-single-device` Android ([`47156955148`](https://github.com/parlor-game/parlor/actions/runs/47156955148), [`47178165141`](https://github.com/parlor-game/parlor/actions/runs/47178165141)): **PASSED 100%** (all 48 EN/AR × Light/Dark × Default/200% Large captures + Ghamza & Word Impostor single-host presets).
+  - `ux-and-single-device` iOS ([`47111372232`](https://github.com/parlor-game/parlor/actions/runs/47111372232), [`47134573576`](https://github.com/parlor-game/parlor/actions/runs/47134573576), [`47156955148`](https://github.com/parlor-game/parlor/actions/runs/47156955148)): all **48/48** iOS EN/AR × Light/Dark × Default/200% Large captures completed with zero crashes.
+
+### 3. Production app fixes caught by hosted installed-app verification (PR #379)
+
+1. **200% font-scale small-phone case picker compression (`51364fc44`):** `WhodunitCasePickerScreen.kt` reflows `ScreenHeader`, `FilterRow`, and the bottom `Continue` action into the scrolling `LazyColumn` at `fontScale >= 1.3f` (`COMPACT_FONT_SCALE_LIMIT`), preventing 0dp shelf compression on 360×640dp phones while keeping default font scale unchanged.
+2. **Android native share inside `ProvideAppLanguage` (`8e7b429af`, `066183089`):** `LocalAppLocale.android.kt` wraps `LocalContext` via `createConfigurationContext(...)` (a bare `ContextImpl`), causing `LocalActivityResultRegistryOwner.current` in `PlatformShareBridge.android.kt` to return `null` on real Android devices, and `hasWindowFocus()` lagged `onResume()` after dismissing the first chooser. Fixed via `LocalView.current.context.findActivity()` + `DisposableEffect` registration + `Lifecycle.State.RESUMED`.
+3. **Hosted installed-app harness alignment (`scripts/verification/installed-suite/`):** Updated selectors for Parlor v2, disabled mid-transition `settle="fast"` polling on iOS (eliminating the Compose Multiplatform 1.10.3 `AccessibilityElement` `SIGSEGV` race during iOS's 500ms `NavDisplay` slide transition), resolved real node bounds from cached `format="full"` snapshots, added fixed-bar detection, handled iOS 26 `dismiss popup` backdrop scrim and Keychain reset behavior (`76/76` installed-suite unit tests passing).
+
+### 4. Hosted installed-app functional receipts (exact PR #379 shipping app tree)
+
+- **`multiplayer-presets-351` (`#351`):**
+  - iOS host + 3 Android peers **PASSED 4/4 GREEN twice**: [`47156943851`](https://github.com/parlor-game/parlor/actions/runs/47156943851) (host artifact `15754458452`, `sha256:56ed0981c0855aef03d8ad468390c778136f95964dc3c6fa7e75956cfc24e071`) and [`47178153719`](https://github.com/parlor-game/parlor/actions/runs/47178153719) — covering Ghamza, Word Impostor, and Egyptian Dominoes (4-seat Teams gating), process restarts across 3 distinct PIDs, incompatible-roster guard, standalone QR scan, named admission, preset load/delete, and native P2pKit mDNS + bidirectional TCP.
+  - Android host + iOS peer + 2 Android peers ([`47188784040`](https://github.com/parlor-game/parlor/actions/runs/47188784040)): passed all 10/10 Ghamza checks + Word Impostor save/restart/incompatible-roster/QR/admission.
+- **`social-features` (`#352`, `#353`, `#354`):**
+  - Android **PASSED 100% across 7 consecutive runs**, latest [`47199498277`](https://github.com/parlor-game/parlor/actions/runs/47199498277) (artifact `15773109306`, `sha256:2b8d5e695167497d7fc696f8e3d541f55507d2e468c32fc6eec254a1b6fe335f`), proving `#354` (public-only highlights + native share open/dismiss twice), `#353` (display-name prefill, stats/history/achievement persistence & clear across restart), and `#352` (Whodunit repeat reset + all 12 EN and 12 AR Word Impostor offline packs with zero secret leaks).
+  - iOS ([`47168665212`](https://github.com/parlor-game/parlor/actions/runs/47168665212), [`47188727497`](https://github.com/parlor-game/parlor/actions/runs/47188727497), [`47199498277`](https://github.com/parlor-game/parlor/actions/runs/47199498277)): completed full 6-player Whodunit match, verified public-only highlight card, and observed real iOS 26.3 `UIActivityViewController` opening with the public-only summary (`ios_sheet_seen=True`); full single-pass iOS `social-features` green receipt remains tracked after PR #379 merges.
+- **`six-games-multiplayer` (`#350`, `#357`):** Android host + iOS peer + 4 Android peers proved real cross-platform P2pKit LAN discovery, QR verification, room-code join, named admission, and 6-player Whodunit start with public-only disconnect banner (`47096267790`, `47166984579`); full 6-game Party Night + reconnect run remains available via `installed-app-suite.yml` on `main`.
+
+### 5. Remaining external gates (explicitly preserved — never claimed from simulator/CI)
+
+- Physical Android & iPhone/iPad multiplayer rows (`P2P_MANUAL_TEST.md`), real Wi-Fi/hotspot topologies, and TalkBack/VoiceOver accessibility passes (`#182`, `#251`, `#252`, `#253`, `#259`, `#260`).
+- `#258` iOS `Complete` file protection on a passcode-locked physical iPhone / supported-volume keybag gate.
+- `#230` Store identity ownership (replacing `com.parlor.app`), signing credentials/provisioning, privacy/legal URLs, and Store review (Store workflows remain disabled).
+- Upstream GitHub runner/platform issues (`#267`, `#276`) and 6-iOS Whodunit hosted runner capacity (>5 free macOS slots).
+
+---
+
+## Historical status — November 20, 2026
 
 ## Active execution plan
 

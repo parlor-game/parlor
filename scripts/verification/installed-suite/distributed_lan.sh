@@ -44,13 +44,17 @@ case "${1:?}" in
       # Cloudflare carries opaque TLS records, including the private control channel.
       "$openssl" req -x509 -newkey ed25519 -nodes -days 1 -subj /CN=ui-mobile-lan \
         -addext subjectAltName=DNS:ui-mobile-lan -keyout "$root/relay-key.pem" -out "$root/public/relay-cert.pem"
-      "$root/venv/bin/python" "$upstream/open-tunnel.py" "$root/tunnel" "$root/public/origin" \
-        > "$root/tunnel.log" 2>&1 &
-      printf '%s\n' "$!" > "$root/tunnel.pid"
-      for _ in {1..110}; do
-        [[ ! -s "$root/public/origin" ]] || exit 0
-        kill -0 "$(cat "$root/tunnel.pid")"
-        sleep 1
+      for _attempt in 1 2 3 4; do
+        rm -rf "$root/tunnel" "$root/public/origin"
+        "$root/venv/bin/python" "$upstream/open-tunnel.py" "$root/tunnel" "$root/public/origin" \
+          > "$root/tunnel.log" 2>&1 &
+        printf '%s\n' "$!" > "$root/tunnel.pid"
+        for _ in {1..110}; do
+          [[ ! -s "$root/public/origin" ]] || exit 0
+          kill -0 "$(cat "$root/tunnel.pid")" 2>/dev/null || break
+          sleep 1
+        done
+        sleep $((_attempt * 5))
       done
       exit 1
     fi

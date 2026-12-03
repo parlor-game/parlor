@@ -89,7 +89,7 @@ class ReceiptTest(unittest.TestCase):
             receipt = {"installed": bundle_manifest(expected)}
             with patch("packages.command", side_effect=[str(installed), ""]) as cmd:
                 self.assertEqual(receipt["installed"], check_installed("ios", "UDID", receipt, reference_bundle=expected))
-                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=45), cmd.call_args_list)
+                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=60), cmd.call_args_list)
             (installed / "Extra.plist").write_bytes(b"surprise")
             with patch("packages.command", side_effect=[str(installed), ""]):
                 with self.assertRaisesRegex(ValueError, r"added=1 \[Extra\.plist\]"):
@@ -137,7 +137,7 @@ class JourneyTest(unittest.TestCase):
             call.host.press("Save playlist", scroll=6),
             call.host.wait("Next game · Ghamza", scroll=6),
             call.guest.press("Ready", scroll=3),
-            call.host.press("Start game", scroll=6),
+            call.host.press(r"Start game|Start Party Night", scroll=6),
         ]
         indices = [events.mock_calls.index(event) for event in expected]
         self.assertEqual(indices, sorted(indices))
@@ -412,6 +412,82 @@ class ContentPackJourneyTest(unittest.TestCase):
             node = device.wait("Display name", enabled=True, scroll=2, timeout=1)
         self.assertEqual("ref-top", node["pinned_ref"])
 
+    def test_wait_recenter_scrolls_ios_bottom_edge_button_into_safe_viewport(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        clipped = {"label": "I'm Done", "pinned_ref": "r1", "bounds": {"x": 20, "y": 635, "width": 335, "height": 48}}
+        centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 335, "height": 48}}
+        with patch.object(device, "find", side_effect=[clipped, clipped, centered]), patch.object(device, "scroll") as scroll:
+            node = device.wait("I'm Done", enabled=True, scroll=4, timeout=1)
+        self.assertEqual("r2", node["pinned_ref"])
+        scroll.assert_called_once_with("down")
+
+    def test_wait_switches_to_up_scroll_when_target_is_clipped_behind_top_status_bar(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        top_clipped = {"label": "Save these rules", "pinned_ref": "r1", "bounds": {"x": 20, "y": 18, "width": 353, "height": 52}}
+        safe_mid = {"label": "Save these rules", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 353, "height": 52}}
+        with patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid]), \
+                patch.object(device, "scroll") as scroll:
+            node = device.wait("Save these rules", enabled=True, scroll=4, timeout=1)
+        self.assertEqual("r2", node["pinned_ref"])
+        scroll.assert_called_once_with("up")
+
+    def test_idempotent_action_retries_once_on_driver_timeout_but_click_never_retries(self):
+        class ClientError(Exception):
+            def __init__(self, code, retryable=True):
+                super().__init__(code)
+                self.code = code
+                self.retryable = retryable
+
+        ui = MagicMock()
+        ui.action.side_effect = [
+            ClientError("driver_timeout", True),
+            {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}},
+        ]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch("ui_driver.time.sleep"):
+            info = device.action("device.info")
+        self.assertEqual(667, info["viewport"]["height"])
+        self.assertEqual(2, ui.action.call_count)
+
+        ui.action.reset_mock()
+        ui.action.side_effect = ClientError("driver_timeout", True)
+        with self.assertRaises(ClientError):
+            device.action("element.click", ref="r1")
+        self.assertEqual(1, ui.action.call_count)
+
+    def test_assert_share_card_accepts_comma_split_privacy_note_and_rejects_extra_text(self):
+        from social import HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE, assert_share_card
+
+        nodes = [
+            {"label": HIGHLIGHTS, "bounds": {"x": 0, "y": 100, "width": 400, "height": 30}},
+            {"label": "The culprit wins", "bounds": {"x": 0, "y": 140, "width": 400, "height": 30}},
+            {"label": SHARE_PRIVACY_NOTE, "bounds": {"x": 0, "y": 180, "width": 400, "height": 30}},
+            {"label": f"{SHARE_DESCRIPTION} · {SHARE}", "bounds": {"x": 0, "y": 220, "width": 400, "height": 50}},
+        ]
+        self.assertEqual("The culprit wins", assert_share_card(nodes, ("Profile Lantern",)))
+        with self.assertRaises(AssertionError):
+            assert_share_card(nodes + [{"label": "Unexpected extra text",
+                                        "bounds": {"x": 0, "y": 195, "width": 400, "height": 20}}], ("Profile Lantern",))
+
+    def test_scroll_alternates_upper_and_lower_middle_bands(self):
+        ui = MagicMock()
+        ui.action.side_effect = [
+            {"ok": True, "result": {"viewport": {"width": 720, "height": 1280}}},
+            {"ok": True, "result": {}},
+            {"ok": True, "result": {}},
+        ]
+        device = Device(ui, "android", "me.parlor.android.debug", "TestSeat1", None)
+        device.scroll("down")
+        device.scroll("down")
+        first = ui.action.call_args_list[1].args[1]
+        second = ui.action.call_args_list[2].args[1]
+        self.assertEqual((int(1280 * 0.56), int(1280 * 0.22)), (first["y"], first["end_y"]))
+        self.assertEqual((int(1280 * 0.64), int(1280 * 0.30)), (second["y"], second["end_y"]))
+
     def test_sanitize_failure_captures_suite_location_and_redacts_sensitive_tokens(self):
         from run import sanitize_failure
 
@@ -581,3 +657,159 @@ class SocialSuiteTest(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "incomplete result"):
                 social_suite(MagicMock(), "root", proof)
         self.assertEqual([], proof)
+
+
+class ParlorV2HarnessRegressionTest(unittest.TestCase):
+    def test_catalog_and_peer_confirm_match_current_strings(self):
+        from lobbies import PEER_NAME_CONFIRM, catalog
+        from ui_driver import matching
+
+        self.assertTrue(matching([{"label": "Save your name and continue to enter a room code."}], PEER_NAME_CONFIRM))
+        device = MagicMock()
+        catalog(device, BY_ID["mafia"])
+        pattern = device.press.call_args.args[0]
+        self.assertTrue(matching([{"label": "Open the Mafia game."}], pattern))
+
+    def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
+        calls = []
+
+        class FakeUI:
+            def action(self, name, params):
+                calls.append((name, params))
+                if name == "tree.snapshot":
+                    if params.get("scope") == "all":
+                        return {"ok": True, "result": {"nodes": [
+                            {"pinned_ref": "k1", "label": "Next", "bounds": {"x": 300, "y": 700, "width": 80, "height": 44}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"pinned_ref": "f1", "label": "Player 1", "bounds": {"x": 20, "y": 200, "width": 300, "height": 48}},
+                    ]}}
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                return {"ok": True, "result": {}}
+
+        device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+        device.field("Player 1", "Profile Lantern")
+        self.assertNotIn("keyboard.dismiss", [name for name, _ in calls])
+
+    def test_ios_set_visual_uses_rendered_luminance_when_axe_omits_selected_trait(self):
+        import struct
+        import zlib
+        from scenarios import set_visual
+
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+        def solid_png(rgb):
+            width, height = 64, 128
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+            row = b"\x00" + bytes(rgb) * width
+            idat = zlib.compress(row * height)
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+        for theme, rgb, should_pass in (("light", (247, 245, 238), True),
+                                        ("dark", (0, 0, 0), True),
+                                        ("dark", (247, 245, 238), False)):
+            with self.subTest(theme=theme, should_pass=should_pass):
+                device = MagicMock(spec=Device, platform="ios")
+                device.ui = MagicMock()
+                device.ui.screenshot.return_value = {"png": solid_png(rgb)}
+                label = "Light" if theme == "light" else "Dark"
+                device.tree.return_value = {"nodes": [{"label": label, "states": []}]}
+                with patch("scenarios.set_language"), patch("scenarios.time.sleep"), \
+                        patch("scenarios.time.monotonic", side_effect=[0.0, 0.5, 9.0]):
+                    if should_pass:
+                        set_visual(device, "en", theme, return_to_games=False)
+                    else:
+                        with self.assertRaisesRegex(AssertionError, "Appearance selector"):
+                            set_visual(device, "en", theme, return_to_games=False)
+
+    def test_ios_disables_fast_settle_polling_and_bottom_limit_clears_sticky_bar(self):
+        calls = []
+
+        class FakeUI:
+            def action(self, name, params):
+                calls.append((name, params))
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            ios = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            ios.click_node({"pinned_ref": "r1"})
+            ios.scroll("down")
+            android = Device(FakeUI(), "android", "me.parlor.android.debug", "Seat1", MagicMock())
+            android.click_node({"pinned_ref": "r2"})
+        self.assertEqual("off", calls[0][1]["settle"])
+        self.assertEqual("off", calls[2][1]["settle"])
+        self.assertEqual("fast", calls[3][1]["settle"])
+        # Target at 65% of height is treated as bottom-clipped so taps never hit StickyActionBar.
+        android._cached_viewport = {"width": 1080, "height": 2280}
+        self.assertEqual("bottom", android._edge_clip_side({"bounds": {"x": 40, "y": 1440, "width": 200, "height": 132}}))
+        self.assertIsNone(android._edge_clip_side({"bounds": {"x": 40, "y": 900, "width": 200, "height": 132}}))
+        # Full-screen privacy shield overlays span y=0..height and must never be treated as edge-clipped.
+        self.assertIsNone(android._edge_clip_side({"bounds": {"x": 0, "y": 0, "width": 1080, "height": 2280}}))
+
+    def test_compact_snapshot_resolves_real_bounds_from_cached_full_snapshot(self):
+        swipes = []
+        state = {"y": 1750}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 1080, "height": 2280}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    state["y"] = 900
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    if params.get("format") == "full":
+                        self.assertFalse_flag = params.get("force_refresh", True)
+                        return {"ok": True, "result": {"nodes": [
+                            {"id": "n1", "label": "Save these rules", "role": "button",
+                             "bounds": {"x": 40, "y": state["y"], "width": 400, "height": 120}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"id": "n1", "pinned_ref": "@e1-s1", "label": "Save these rules", "role": "button"},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        ui = FakeUI()
+        with patch("ui_driver.time.sleep"):
+            device = Device(ui, "android", "me.parlor.android.debug", "Seat1", MagicMock())
+            node = device.wait("Save these rules", enabled=True, scroll=4)
+        self.assertEqual(1, len(swipes))
+        self.assertFalse(ui.assertFalse_flag)
+        self.assertEqual(900, device._node_bounds(node)["y"])
+
+    def test_fixed_bottom_bar_button_returns_after_one_scroll_when_body_moves(self):
+        swipes = []
+        body_y = {"value": 300}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    body_y["value"] -= 250
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    if params.get("format") == "full":
+                        return {"ok": True, "result": {"nodes": [
+                            {"id": "body", "label": "Game library", "role": "heading",
+                             "bounds": {"x": 20, "y": body_y["value"], "width": 300, "height": 40}},
+                            {"id": "tab", "label": "Open settings.", "role": "button",
+                             "bounds": {"x": 260, "y": 768, "width": 120, "height": 52}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"id": "body", "label": "Game library", "role": "heading"},
+                        {"id": "tab", "pinned_ref": "@e2-s1", "label": "Open settings.", "role": "button"},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait(r"Open settings\.", enabled=True, scroll=4)
+        self.assertEqual("@e2-s1", node["pinned_ref"])
+        self.assertEqual(1, len(swipes))

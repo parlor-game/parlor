@@ -8,7 +8,10 @@ import time
 import matches
 from lobbies import (BY_ID, GAMES, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered, catalog, code_on,
                      disabled, invitation, join, join_party, open_host, public_result, start_button, wait_network)
-from ui_driver import labels, matching
+from ui_driver import folded_label, labels, matching
+
+PARTY_ROOM = folded_label("Party room")
+PARTY_START = r"Start game|Start Party Night"
 
 PRESETS = {
     "ghamza": ("2 lives", "1 round"),
@@ -37,7 +40,7 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
         host.press(choice, scroll=8)
     host.wait("Restore default rules", scroll=5)
     host.press("Save these rules", scroll=8)
-    host.wait("Delete saved rules", scroll=4)
+    host.wait("Delete saved rules", scroll=8)
     before, after = host.restart()
     open_host(host, game)
     host.wait("Delete saved rules", scroll=8)
@@ -88,7 +91,7 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
     assert_covered(devices)
     if preset:
         host.press("Load saved rules", scroll=8)
-        host.wait("Restore default rules", scroll=4)
+        host.wait("Restore default rules", scroll=8)
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
@@ -115,7 +118,7 @@ def recover(devices, game, *, party):
             return
         if peer.maybe(r"Resume saved party" if party else REJOIN):
             break
-        if party and peer.maybe("Party room"):
+        if party and peer.maybe(PARTY_ROOM):
             peer.press("Resume saved party", scroll=4)
             break
         time.sleep(0.3)
@@ -158,7 +161,7 @@ def play(devices, game, root):
 
 def party_match(devices, game, root, report):
     host = devices[0]
-    host.press("Party room", scroll=6)
+    host.press(PARTY_ROOM, scroll=6)
     host.field("Your player name", host.name, clear=True)
     host.press(re.escape(game.title), scroll=6)
     host.press("Create party", scroll=6)
@@ -175,7 +178,7 @@ def party_match(devices, game, root, report):
     for device in devices[1:]:
         device.press("Ready", scroll=3)
     assert_covered(devices)
-    host.press("Start game", scroll=6)
+    host.press(PARTY_START, scroll=6)
     for device in devices:
         device.wait(STARTED[game.id], scroll=3)
     play(devices, game, root)
@@ -201,7 +204,7 @@ def party_match(devices, game, root, report):
     peer.restart()
     if not peer.find("1 of 1 matches completed"):
         if not peer.find("Resume saved party", enabled=True):
-            peer.press("Party room", scroll=6)
+            peer.press(PARTY_ROOM, scroll=6)
         peer.press("Resume saved party", scroll=6)
     peer.wait("1 of 1 matches completed", scroll=9)
     if count == "1":
@@ -219,6 +222,89 @@ def set_language(device, language):
     device.press("English" if language == "en" else "العربية", scroll=5)
 
 
+def _decode_png_rgb_rows(png):
+    import struct
+    import zlib
+
+    if len(png) < 33 or png[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, width, height, color_type, idat = 8, 0, 0, None, bytearray()
+    while pos + 8 <= len(png):
+        length, chunk_type = struct.unpack_from(">I4s", png, pos)
+        pos += 8
+        data = png[pos:pos + length]
+        pos += length + 4
+        if chunk_type == b"IHDR":
+            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", data)
+            if bit_depth != 8 or color_type not in (2, 6) or comp != 0 or filt != 0 or interlace != 0:
+                return None
+        elif chunk_type == b"IDAT":
+            idat.extend(data)
+        elif chunk_type == b"IEND":
+            break
+    if width <= 0 or height <= 0 or color_type is None:
+        return None
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    raw = zlib.decompress(bytes(idat))
+    if len(raw) < height * (stride + 1):
+        return None
+    rows = []
+    prev = bytearray(stride)
+    offset = 0
+    for _ in range(height):
+        flt = raw[offset]
+        offset += 1
+        row = bytearray(raw[offset:offset + stride])
+        offset += stride
+        if flt == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif flt == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif flt == 3:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif flt == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        elif flt != 0:
+            return None
+        rows.append(row)
+        prev = row
+    return width, height, bpp, rows
+
+
+def _screenshot_matches_theme(device, theme):
+    # AXe v2.1.1 omits UIAccessibilityTraitSelected from describe-ui JSON; verify
+    # the real rendered canvas luminance on iOS when selection traits are absent.
+    capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=False, timeout_ms=8000)
+    png = capture.get("png") if isinstance(capture, dict) else None
+    decoded = _decode_png_rgb_rows(png) if isinstance(png, (bytes, bytearray)) else None
+    if decoded is None:
+        return False
+    width, height, bpp, rows = decoded
+    samples = []
+    for y_frac in (0.14, 0.25, 0.50, 0.78):
+        y = min(height - 1, max(0, int(height * y_frac)))
+        row = rows[y]
+        for x_frac in (0.02, 0.98):
+            x = min(width - 1, max(0, int(width * x_frac)))
+            base = x * bpp
+            r, g, b = row[base], row[base + 1], row[base + 2]
+            samples.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    mean_luma = sum(samples) / len(samples)
+    return mean_luma >= 160.0 if theme == "light" else mean_luma <= 65.0
+
+
 def set_visual(device, language, theme, *, return_to_games=True):
     set_language(device, language)
     theme_label = {("en", "light"): "Light", ("en", "dark"): "Dark",
@@ -228,6 +314,8 @@ def set_visual(device, language, theme, *, return_to_games=True):
     while time.monotonic() < deadline:
         selection = matching(device.tree()["nodes"], theme_label)
         if any({"selected", "checked"}.intersection(node.get("states", [])) for node in selection):
+            break
+        if device.platform == "ios" and selection and _screenshot_matches_theme(device, theme):
             break
         time.sleep(0.25)
     else:
@@ -264,7 +352,13 @@ def visual(device, output, report):
         for game in GAMES:
             catalog(device, game, language)
             public_nodes(device, game, language)
-            capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+            capture = None
+            for attempt in range(2):
+                capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+                if capture.get("stable") and capture.get("snapshot_id"):
+                    break
+                if attempt == 0:
+                    time.sleep(0.5)
             if not capture.get("stable") or not capture.get("snapshot_id"):
                 raise AssertionError("Public screenshot did not stabilize with native accessibility")
             tree = public_nodes(device, game, language)

@@ -67,6 +67,16 @@ def prepare(device, native_device, receipt):
     check_installed(device.platform, native_device, receipt)
     device.action("app.launch", id=device.app_id)
     device.ready()
+    if device.platform == "ios":
+        # iOS Keychain survives app reinstall; if startup multiplayer recovery
+        # auto-navigated into the Local Network rationale screen for a prior
+        # game's stale credential, back out cleanly to the catalog.
+        for _ in range(3):
+            if not device.find(r"LOCAL NETWORK|Continue and retry the real local-network operation\."):
+                break
+            if not device.maybe(r"Back|Return to the previous screen\.|Go back"):
+                break
+            time.sleep(0.5)
 
 
 def local_suite(device, reset, evidence, report):
@@ -195,8 +205,41 @@ def sanitize_failure(error):
             location = f"{frame_path.name}:{frame.lineno} in {frame.name}"
             break
     raw = " ".join(str(error).split())
-    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:240]
+    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:480]
     return {"failure_type": type(error).__name__, "failure_location": location, "failure_detail": detail}
+
+
+def _ios_process_diagnostic(device):
+    try:
+        pid = device.tag()
+    except Exception:
+        pid = None
+    if pid is not None:
+        return f"ios_pid={pid}"
+    reports = sorted(
+        (Path.home() / "Library/Logs/DiagnosticReports").glob("Parlor*.ips"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    if not reports:
+        return "ios_pid=None (no Parlor*.ips crash report)"
+    try:
+        raw = reports[0].read_text(encoding="utf-8", errors="replace").splitlines()
+        payload = json.loads("\n".join(raw[1:])) if len(raw) > 1 else {}
+        exc = (payload.get("exception") or {}).get("type") or "unknown"
+        sig = (payload.get("exception") or {}).get("signal") or ""
+        term = (payload.get("termination") or {}).get("indicator") or ""
+        fault = payload.get("faultingThread")
+        threads = payload.get("threads") or []
+        frames = []
+        if isinstance(fault, int) and 0 <= fault < len(threads):
+            for frame in (threads[fault].get("frames") or [])[:4]:
+                sym = frame.get("symbol")
+                if isinstance(sym, str) and sym:
+                    frames.append(sym[:48])
+        return f"ios_pid=None crash={exc}/{sig} term={term} frames={frames}"
+    except Exception:
+        return f"ios_pid=None report={reports[0].name}"
 
 
 def observe(work):
@@ -245,6 +288,11 @@ def observe(work):
         report["status"] = "passed"
     except Exception as error:
         failure = sanitize_failure(error)
+        if platform == "ios" and ui is not None:
+            with suppress(Exception):
+                diag = _ios_process_diagnostic(device)
+                if diag:
+                    failure["failure_detail"] = (failure.get("failure_detail") or "") + f" [{diag}]"
         report.update(failure)
         where = f" at {failure['failure_location']}" if failure["failure_location"] else ""
         detail = f": {failure['failure_detail']}" if failure["failure_detail"] else ""

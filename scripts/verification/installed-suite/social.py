@@ -76,13 +76,13 @@ def start_story(device, language="en"):
     else:
         story_library(device, 0)
         disabled(device, RESET_PACK)
-    device.press("الإنجليزية" if arabic else "English", scroll=5)
-    device.press(folded_label(STORY), scroll=5)
+    device.press(r"الإنجليزية|English" if arabic else "English", scroll=5)
+    device.press(folded_label(STORY), scroll=8)
     if not arabic:
         device.wait(BUNDLED, scroll=5)
-        device.wait(r"Continue with The Last Dinner\.")
+        device.wait(r"Continue with The Last Dinner\.", scroll=8)
     device.press(r"المتابعة بهذه القصة|المتابعة بقصة The Last Dinner\." if arabic
-                 else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=5)
+                 else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=8)
     device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
                  if arabic else CLASSIC_VOTE, scroll=5)
     device.press("[6٦]", scroll=4)
@@ -120,8 +120,12 @@ def finish_story(device, language="en"):
         node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
         if node is None:
             raise AssertionError("Wax seal has no accessible bounds")
-        device.action("pointer.long_press", **center(node), duration_ms=1700)
-        press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=6)
+        for _ in range(2):
+            device.action("pointer.long_press", **center(node), duration_ms=2600)
+            time.sleep(0.5)
+            if not device.find(seal):
+                break
+        press(r"I['’]m Done|Hide the dossier and pass the phone\.", r"انتهيت|إخفاء الملف وتمرير الهاتف\.", scroll=24)
         if index + 1 < len(PLAYERS):
             next_name = re.escape(PLAYERS[index + 1])
             press(rf"Hide the phone\. Pass to {next_name} when no one is watching\.",
@@ -181,16 +185,26 @@ def assert_share_card(nodes, private_values):
     # A button can expose a merged content description plus visible label.
     allowed = {
         HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE,
+        *labels({"label": SHARE_PRIVACY_NOTE}),
         f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}",
+        f"{SHARE_DESCRIPTION} · {SHARE}", f"{SHARE} · {SHARE_DESCRIPTION}",
     }
     if len(outcomes) != 1 or content - allowed - outcomes:
         raise AssertionError("Result card differs from its public summary template")
     return outcomes.pop()
 
 
-def android_chooser(device):
-    window = device.action("ui.active_window").get("window") or {}
-    return re.search(r"(?:^|[.$/])ChooserActivity\b", window.get("title", "")) is not None
+def _android_window(device):
+    return device.action("ui.active_window").get("window") or {}
+
+
+def android_chooser(device, *, window=None):
+    window = _android_window(device) if window is None else window
+    title = str(window.get("title") or "")
+    package = str(window.get("package") or "")
+    return (re.search(r"(?:^|[.$/])(?:Chooser|Resolver)Activity\b", title) is not None
+            or package == "com.android.intentresolver"
+            or "intentresolver" in title.lower())
 
 
 def visible_button(node):
@@ -198,31 +212,72 @@ def visible_button(node):
             and node.get("visible") is not False and not node.get("occluded"))
 
 
+ANDROID_SHEET = r"Copy|Quick Share|Nearby|Share with|Sharing text|No apps can perform this action"
+PARLOR_POST_GAME = r"Back to the Library|Play Again.*"
+
+
 def dismiss_native_share(device):
     deadline = time.monotonic() + 25
+    last_window = None
+    ios_sheet_seen = False
+    last_ios_labels = []
     while time.monotonic() < deadline:
         if device.platform == "android":
-            if android_chooser(device):
+            window = _android_window(device)
+            last_window = window.get("title") or window.get("package")
+            if android_chooser(device, window=window):
                 device.action("keyboard.press", keys=["back"])
                 while time.monotonic() < deadline:
                     if not android_chooser(device):
                         return
                     time.sleep(0.25)
                 break
+            nodes = observed_nodes(device, scope="all")
+            if matching(nodes, ANDROID_SHEET) and not matching(nodes, PARLOR_POST_GAME):
+                device.action("keyboard.press", keys=["back"])
+                while time.monotonic() < deadline:
+                    if matching(observed_nodes(device, scope="all"), PARLOR_POST_GAME):
+                        return
+                    time.sleep(0.25)
+                break
         else:
             nodes = observed_nodes(device, scope="all")
-            if matching(nodes, r"Copy|AirDrop|Save to Files"):
-                close = next((node for node in matching(nodes, r"Close|Cancel|Dismiss|Close share sheet")
-                              if visible_button(node)), None)
+            last_ios_labels = [lbl[:36] for n in nodes for lbl in labels(n)][:12]
+            sheet_pat = r"Copy|AirDrop|Save to Files|Edit Actions|Messages|Mail|Reminders|Notes"
+            if matching(nodes, sheet_pat):
+                ios_sheet_seen = True
+                close_matches = matching(nodes, r"Close|Cancel|Dismiss|Close share sheet|Done")
+                close = next((node for node in close_matches if visible_button(node)), None)
+                if close is None:
+                    close = next((node for node in close_matches
+                                  if node.get("bounds") and node.get("enabled") is not False
+                                  and node.get("visible") is not False and not node.get("occluded")), None)
+                if close is None:
+                    close = next((node for node in matching(nodes, r"dismiss popup")
+                                  if node.get("bounds") and node.get("enabled") is not False
+                                  and node.get("visible") is not False), None)
                 if close:
-                    device.action("pointer.click", **center(close), settle="fast")
+                    bounds = close["bounds"]
+                    # iOS 26 exposes the sheet dimming backdrop as "dismiss popup" spanning the
+                    # full screen; tap the exposed top scrim rather than center() on top of the sheet.
+                    if bounds.get("height", 0) > 400:
+                        point = {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + 80)}
+                    else:
+                        point = center(close)
+                    device.action("pointer.click", **point, settle="fast")
                     while time.monotonic() < deadline:
-                        if not matching(observed_nodes(device, scope="all"), r"Copy|AirDrop|Save to Files"):
+                        if not matching(observed_nodes(device, scope="all"), sheet_pat):
                             return
                         time.sleep(0.25)
                     break
         time.sleep(0.25)
-    raise AssertionError("Native share sheet was not observed opening and dismissing")
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    last_click = getattr(device, "_last_click", None)
+    if last_window is not None:
+        suffix = f" (window={last_window!r}, visible={seen})"
+    else:
+        suffix = f" (ios_sheet_seen={ios_sheet_seen}, last_click={last_click}, scope_all={last_ios_labels})"
+    raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
 def verify_share(device, expected_outcome):
@@ -263,19 +318,30 @@ def clear_profile_history(device):
     for choose in ("Cancel", "Clear local history"):
         device.press("Clear local history", scroll=6)
         deadline = time.monotonic() + 20
+        title = None
         while time.monotonic() < deadline:
             nodes = observed_nodes(device, scope="all")
             title = next(iter(matching(nodes, confirmation)), None)
             if title:
-                buttons = [node for node in matching(nodes, choose)
-                           if visible_button(node)
-                           and node.get("window_id") == title.get("window_id")]
+                in_dialog = [node for node in matching(nodes, choose)
+                             if node.get("bounds") and node.get("enabled") is not False
+                             and node.get("visible") is not False and not node.get("occluded")
+                             and node.get("window_id") == title.get("window_id")]
+                buttons = [node for node in in_dialog if visible_button(node)] or in_dialog
                 if buttons:
-                    device.action("pointer.click", **center(buttons[-1]), settle="fast")
+                    settle = "off" if getattr(device, "platform", None) == "ios" else "fast"
+                    device.action("pointer.click", **center(buttons[-1]), settle=settle)
+                    if settle == "off":
+                        time.sleep(0.70)
                     break
             time.sleep(0.25)
         else:
-            raise AssertionError("Clear local history confirmation was not actionable")
+            seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+            last_click = getattr(device, "_last_click", None)
+            raise AssertionError(
+                f"Clear local history confirmation was not actionable "
+                f"(choose={choose!r}, title={title is not None}, last_click={last_click}, visible={seen})"
+            )
         deadline = time.monotonic() + 10
         while matching(observed_nodes(device, scope="all"), confirmation):
             if time.monotonic() >= deadline:
@@ -329,9 +395,16 @@ def check_word_packs(device, root, language):
     device.wait(heading, scroll=8)
     for topic, title in topics.items():
         count = len(word_bank(root, topic, language=language))
-        device.press(re.escape(title), scroll=8)
-        assert_word_setup(observed_nodes(device), secrets)
-        device.wait(re.escape(f"{title} · {count} {items}"), scroll=8)
+        details = re.escape(f"{title} · {count} {items}")
+        for attempt in range(2):
+            device.press(re.escape(title), scroll=8)
+            assert_word_setup(observed_nodes(device), secrets)
+            try:
+                device.wait(details, scroll=8)
+                break
+            except AssertionError:
+                if attempt == 1:
+                    raise
         device.wait(re.escape(progress.format(used=0, count=count)), scroll=4)
         assert_word_setup(observed_nodes(device), secrets)
 

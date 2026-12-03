@@ -5,7 +5,7 @@ import re
 import subprocess
 import time
 
-from ui_driver import labels, matching
+from ui_driver import folded_label, labels, matching
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ROOM_CODE = f"[{ALPHABET}]{{6}}"
@@ -14,7 +14,7 @@ WAIT_START = r"Waiting for the host to start.*|The host is configuring the game|
 REJOIN = r"Rejoin multiplayer game|Rejoin the previous multiplayer game\."
 CLASSIC_VOTE = r"Choose Classic Vote(?: mode and proceed to player setup\.)?"
 HOST_NAME_CONFIRM = r"Continue to Table|Save your name and continue to set up your table\."
-PEER_NAME_CONFIRM = r"Continue to Code|Save your name and continue to enter the room code\."
+PEER_NAME_CONFIRM = r"Continue to Code|Save your name and continue to enter (?:a|the) room code\."
 NETWORK_CONTINUE = r"Continue|Continue and retry the real local-network operation\."
 NATIVE_ALLOW = r"Allow|Allow while using the app|While using the app|OK"
 START_DESCRIPTIONS = {
@@ -51,7 +51,7 @@ BY_ID = {game.id: game for game in GAMES}
 
 def catalog(device, game, language="en"):
     title = re.escape(game.title if language == "en" else game.arabic)
-    device.press(rf"{title}|(?:Open|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?", scroll=9)
+    device.press(rf"{title}|(?:Open(?: the)?|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?", scroll=9)
     device.wait("GAME SETUP" if language == "en" else "إعداد اللعبة")
 
 
@@ -77,15 +77,15 @@ def permission_and_name(device, is_host):
 
 def opened(game):
     if game.id == "whodunit":
-        return rf"Start Game \(\d+ players\)|Need at least \d+ players|{START_DESCRIPTIONS[game.id]}"
+        return rf"Start Game \(\d+ players\)|Need at least \d+ players|{START_DESCRIPTIONS[game.id]}|Your room is open|ROOM CODE"
     if game.id in {"mafia", "last-light"}:
-        return rf"Start \(need at least \d+ players\)|Start with \d+ players|{START_DESCRIPTIONS[game.id]}"
-    return r"Start with 1 player"
+        return rf"Start \(need at least \d+ players\)|Start with \d+ players|{START_DESCRIPTIONS[game.id]}|Your room is open|ROOM CODE"
+    return r"Start with 1 player|Your room is open|ROOM CODE"
 
 
 def open_host(device, game):
     catalog(device, game)
-    device.press(r"Host a room|Open a room and show a code your friends can join\.", scroll=4)
+    device.press(rf"{folded_label('Host a room')}|Open a room and show a code your friends can join\.", scroll=4)
     permission_and_name(device, True)
     if game.id == "whodunit":
         device.press(r"Continue with this story|Continue with .+\.", scroll=5)
@@ -162,7 +162,7 @@ def admitted(host, peer, *, party=False):
 
 def join(host, peer, game, code):
     catalog(peer, game)
-    peer.press(r"Join a room|Join with a code|Enter the host's room code to join their table\.", scroll=4)
+    peer.press(rf"{folded_label('Join a room')}|{folded_label('Join with a code')}|Enter the host's room code to join their table\.", scroll=4)
     permission_and_name(peer, False)
     peer.field("Room code", code)
     peer.press(r"Find the room|Connect to the host using the entered room code\.", scroll=3)
@@ -170,7 +170,7 @@ def join(host, peer, game, code):
 
 
 def join_party(host, peer, code):
-    peer.press("Party room", scroll=7)
+    peer.press(folded_label("Party room"), scroll=7)
     peer.field("Your player name", peer.name, clear=True)
     peer.field("Room code", code)
     peer.press("Request to join", scroll=4)

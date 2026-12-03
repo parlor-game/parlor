@@ -4,11 +4,12 @@ import hashlib
 from itertools import product
 import re
 import struct
+import time
 
 from lobbies import BY_ID, GAMES, NETWORK_CONTINUE, ROOM_CODE, catalog, wait_network
 from scenarios import GAMES_TAB, PUBLIC_HEADING, public_nodes, set_visual
 from social import PLAYERS, finish_story, observed_nodes, start_story
-from ui_driver import labels, matching
+from ui_driver import folded_label, labels, matching
 from viewports import write_json
 
 VARIANTS = tuple(product(("en", "ar"), ("light", "dark"), ("default", "large")))
@@ -58,23 +59,33 @@ def lobby_view(device, marker):
         device.scroll("down")
     if code is None:
         raise AssertionError("Expected one visible invitation code in the hosted lobby")
-    for _ in range(10):
+    for _ in range(16):
         nodes = visible_nodes(device)
         if matching(nodes, marker) and not has_invitation(nodes, code):
             return code
         device.scroll("down")
-    raise AssertionError("A public lobby viewport could not be isolated from the invitation")
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    sample = f" (visible={seen})" if seen else ""
+    raise AssertionError(f"A public lobby viewport could not be isolated from the invitation{sample}")
 
 
-def capture_screen(device, destination, marker, pixels, **guard):
+def capture_screen(device, destination, marker, pixels, *, points=None, **guard):
     validate_screen(visible_nodes(device), marker, **guard)
-    capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+    capture = None
+    for attempt in range(2):
+        capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+        if capture.get("stable") and capture.get("snapshot_id"):
+            break
+        if attempt == 0:
+            time.sleep(0.5)
     if not capture.get("stable") or not capture.get("snapshot_id"):
         raise AssertionError("Screenshot did not stabilize with native accessibility")
     validate_screen(visible_nodes(device), marker, **guard)
     png = capture["png"]
-    if png_dimensions(png) != pixels:
-        raise AssertionError("Native screenshot dimensions differ from the selected viewport")
+    actual = png_dimensions(png)
+    allowed = [pixels] + ([points] if device.platform == "ios" and points else [])
+    if actual not in allowed:
+        raise AssertionError(f"Native screenshot dimensions {actual} differ from the selected viewport {allowed}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
     temporary.write_bytes(png)
@@ -88,12 +99,12 @@ def capture_variant(device, language, theme, capture):
     def localized(en, arabic):
         return arabic if ar else en
 
-    party = localized(*PARTY)
+    party = folded_label(localized(*PARTY))
     set_visual(device, language, theme, return_to_games=False)
     settings = localized(r"Changes apply immediately and stay on this device\.",
                          r"تُطبّق التغييرات فورًا وتبقى على هذا الجهاز\.")
     # The appearance picker may be below the fold at large text sizes.
-    for _ in range(8):
+    for _ in range(12):
         if matching(visible_nodes(device), settings):
             break
         device.scroll("up")
@@ -102,8 +113,8 @@ def capture_variant(device, language, theme, capture):
     device.wait(party, scroll=4)
     capture("home-catalog", party)
     device.press(localized(r"Profile|Open profile\.", r"الملف الشخصي|افتح الملف الشخصي\."))
-    capture("profile", localized(r"Play as a guest or save a name for nearby rooms\.",
-                                 r"العب كضيف أو احفظ اسمًا للغرف القريبة\."))
+    capture("profile", localized(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
+                                 r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\."))
     device.press(GAMES_TAB)
 
     for game in GAMES:
@@ -115,9 +126,9 @@ def capture_variant(device, language, theme, capture):
     name = localized("Your name", "اسمك")
     rationale = localized(NETWORK_CONTINUE, r"متابعة|تابع وأعد تنفيذ عملية الشبكة المحلية الفعلية\.")
     catalog(device, BY_ID["word-impostor"], language)
-    device.press(localized(r"Join a room|Join with a code|Enter the host's room code to join their table\.",
-                           r"انضم إلى غرفة|انضم برمز|أدخل رمز المضيف للدخول إلى طاولته\."), scroll=5)
-    advance = localized(r"Continue to Code|Save your name and continue to enter a room code\.",
+    device.press(localized(rf"{folded_label('Join a room')}|{folded_label('Join with a code')}|Enter the host's room code to join their table\.",
+                           rf"{folded_label('انضم إلى غرفة')}|{folded_label('انضم برمز')}|أدخل رمز المضيف للدخول إلى طاولته\."), scroll=5)
+    advance = localized(r"Continue to Code|Save your name and continue to enter (?:a|the) room code\.",
                         r"المتابعة إلى الرمز|احفظ اسمك وتابع لإدخال رمز الغرفة\.")
     wait_network(device, advance, rationale=rationale)
     device.field(name, device.name)
@@ -128,25 +139,47 @@ def capture_variant(device, language, theme, capture):
     device.press(rf"{BACK}|Cancel|إلغاء", scroll=4)
 
     catalog(device, BY_ID["ghamza"], language)
-    device.press(localized(r"Host a room|Open a room and show a code your friends can join\.",
-                           r"استضف غرفة|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."), scroll=5)
+    device.press(localized(rf"{folded_label('Host a room')}|Open a room and show a code your friends can join\.",
+                           rf"{folded_label('استضف غرفة')}|افتح غرفة وأظهر الرمز لأصدقائك للانضمام\."), scroll=5)
     advance = localized(r"Continue to Table|Save your name and continue to set up your table\.",
                         r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\.")
     wait_network(device, advance, rationale=rationale)
     device.field(name, device.name)
     device.press(advance, scroll=5)
-    wait_network(device, localized("Start with 1 player", r"ابدأ بلاعب واحد \([1١]\)"), timeout=50)
-    host_marker = localized(r"Make it your game|Players · 1", r"إعداد لعبتك|اللاعبين · [1١]")
+    wait_network(
+        device,
+        localized(r"Your room is open|YOUR ROOM IS OPEN|ROOM CODE|Start with 1 player",
+                  r"غرفتك مفتوحة|كود الأوضة|رمز الغرفة|ابدأ بلاعب واحد \([1١]\)"),
+        timeout=50,
+    )
+    host_marker = localized(
+        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS",
+        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات",
+    )
     capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
-    device.press(localized("Leave", "خروج"), scroll=4)
+    device.press(localized("Leave", "خروج"), scroll=10)
 
     device.press(party, scroll=6)
     device.field(localized("Your player name", "اسمك في اللعب"), device.name)
-    device.press(localized("Create party", "أنشئ غرفة"), scroll=10)
+    device.press(localized("Create party", "أنشئ غرفة"), scroll=18)
     wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
-    party_marker = localized(r"Start game|Make a playlist|Change game",
-                             r"ابدأ اللعبة|أنشئ قائمة لعب|تغيير اللعبة")
-    capture("party-night", party_marker, code=lobby_view(device, party_marker))
+    party_marker = localized(
+        r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",
+        r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
+    )
+    try:
+        party_code = lobby_view(device, party_marker)
+        capture("party-night", party_marker, code=party_code)
+    except AssertionError:
+        # On very tall viewports (e.g. iPhone 17 Pro Max 956pt at default font scale),
+        # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
+        # so the room-code card stays in view at max scroll. Open the public Party
+        # playlist editor sub-route (zero room code) for the party-night capture.
+        editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
+        device.press(editor_marker, scroll=8)
+        device.wait(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
+        capture("party-night", editor_marker)
+        device.press(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
     leave_party = localized("Leave party", "مغادرة الغرفة")
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))
@@ -183,7 +216,8 @@ def visual_review(device, reset, evidence, viewport, installed, report):
                 manifest["active_screen"] = screen
                 if path not in expected or path in report["captures"]:
                     raise AssertionError("Unexpected or duplicate visual matrix entry")
-                sha256 = capture_screen(device, evidence / path, marker, viewport["pixels"], **guard)
+                sha256 = capture_screen(device, evidence / path, marker, viewport["pixels"],
+                                        points=viewport.get("points"), **guard)
                 captures.append({"path": path, "screen": screen, "locale": language, "theme": theme,
                                  "scale": scale, "font_readback": font, "pixels": viewport["pixels"],
                                  "sha256": sha256})

@@ -69,7 +69,12 @@ for domain in ("gui", "user"):
         break
 (Path(sys.argv[1]) / "coresimulator-inventory-recovery.json").write_text(json.dumps(record) + "\n")
 RECOVER
-  bounded_simctl 90 list devices available -j
+  if inventory=$(bounded_simctl 90 list devices available -j); then
+    printf '%s\n' "$inventory"
+    return 0
+  fi
+  sleep 5
+  bounded_simctl 120 list devices available -j
 }
 
 await_owned_springboard() {
@@ -207,7 +212,12 @@ install() {
     adb -s "$device" shell am start -W -n "$apk_id/com.parlor.app.MainActivity" | tr -d '\r' | grep -Fx 'Status: ok'
   else
     open -a Simulator --args -CurrentDeviceUDID "$device"
-    bounded_simctl 90 launch "$device" "$bundle"
+    sleep 3
+    bounded_simctl 150 launch "$device" "$bundle" || {
+      bounded_simctl 30 terminate "$device" "$bundle" || true
+      sleep 2
+      bounded_simctl 150 launch --terminate-running-process "$device" "$bundle"
+    }
   fi
 }
 

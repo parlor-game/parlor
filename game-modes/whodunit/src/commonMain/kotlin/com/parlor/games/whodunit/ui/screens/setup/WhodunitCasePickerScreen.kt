@@ -92,6 +92,17 @@ fun WhodunitCasePickerScreen(
     var filter by remember { mutableStateOf(CaseFilter.All) }
     var selectedCaseId by remember { mutableStateOf<String?>(null) }
 
+    val reflow = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val header: @Composable () -> Unit = {
+        ScreenHeader(
+            title = stringResource(Res.string.case_picker_title),
+            eyebrow = stringResource(Res.string.case_picker_eyebrow),
+            subtitle = stringResource(Res.string.case_picker_subtitle),
+            onBack = onBack,
+            backContentDescription = stringResource(Res.string.case_picker_back_description),
+        )
+    }
+
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -99,13 +110,9 @@ fun WhodunitCasePickerScreen(
                 .parlorSafeContentPadding(ParlorTheme.spacing.l),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
-            ScreenHeader(
-                title = stringResource(Res.string.case_picker_title),
-                eyebrow = stringResource(Res.string.case_picker_eyebrow),
-                subtitle = stringResource(Res.string.case_picker_subtitle),
-                onBack = onBack,
-                backContentDescription = stringResource(Res.string.case_picker_back_description),
-            )
+            if (!reflow || casesResult !is Result.Success) {
+                header()
+            }
 
             when (val state = casesResult) {
                 null -> Box(
@@ -123,6 +130,7 @@ fun WhodunitCasePickerScreen(
                 )
                 is Result.Success -> CaseLibrary(
                     cases = state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds },
+                    header = if (reflow) header else null,
                     packControls = packControls,
                     filter = filter,
                     selectedCaseId = selectedCaseId,
@@ -145,6 +153,7 @@ private fun CaseLibrary(
     onCaseSelected: (CaseSummary) -> Unit,
     onContinue: (CaseSummary) -> Unit,
     modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
     packControls: (@Composable () -> Unit)? = null,
 ) {
     if (cases.isEmpty()) {
@@ -157,6 +166,32 @@ private fun CaseLibrary(
     val visibleCases = cases.filter(filter::accepts)
     val selected = visibleCases.firstOrNull { it.caseId == selectedCaseId }
         ?: visibleCases.firstOrNull()
+
+    if (header != null) {
+        LazyColumn(
+            modifier = modifier.fillMaxWidth().selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+        ) {
+            item { header() }
+            item { FilterRow(filter = filter, onSelected = onFilterSelected) }
+            if (packControls != null) item { packControls() }
+            if (visibleCases.isEmpty()) {
+                item { EmptyState(title = stringResource(Res.string.case_picker_filter_empty)) }
+            } else {
+                items(visibleCases, key = { it.caseId }) { summary ->
+                    CaseRow(
+                        summary = summary,
+                        selected = summary.caseId == selected?.caseId,
+                        onClick = { onCaseSelected(summary) },
+                    )
+                }
+                selected?.let { current ->
+                    item { ContinueCaseButton(current, onContinue) }
+                }
+            }
+        }
+        return
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -186,19 +221,22 @@ private fun CaseLibrary(
                     )
                 }
             }
-            selected?.let { current ->
-                ParlorButton(
-                    label = stringResource(Res.string.case_picker_continue),
-                    contentDescription = stringResource(
-                        Res.string.case_picker_continue_description_format,
-                        current.title,
-                    ),
-                    onClick = { onContinue(current) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
     }
+}
+
+@Composable
+private fun ContinueCaseButton(current: CaseSummary, onContinue: (CaseSummary) -> Unit) {
+    ParlorButton(
+        label = stringResource(Res.string.case_picker_continue),
+        contentDescription = stringResource(
+            Res.string.case_picker_continue_description_format,
+            current.title,
+        ),
+        onClick = { onContinue(current) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
