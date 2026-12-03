@@ -139,7 +139,23 @@ class Device:
             return True
         return False
 
-    def field(self, pattern, text, *, clear=False, scroll=4):
+    def _dismiss_ios_keyboard(self):
+        # Never invoke keyboard.dismiss on iOS when Done/Return is absent (e.g.
+        # ImeAction.Next or Arabic keyboards): ui-test-actions falls back to HID
+        # Escape, which triggers Compose Multiplatform iOS Back navigation.
+        try:
+            view = self.action("device.info")["viewport"]
+            cutoff = int(view["height"] * 0.45)
+        except Exception:
+            cutoff = 0
+        dismiss_keys = r"Done|Hide keyboard|Dismiss|Return|Go|تم|إخفاء لوحة المفاتيح"
+        for node in matching(self.tree("full", scope="all")["nodes"], dismiss_keys):
+            bounds = node.get("bounds")
+            if actionable(node) and bounds and bounds.get("y", 0) >= cutoff:
+                self.click_node(node)
+                return
+
+    def field(self, pattern, text, *, clear=False, scroll=4, dismiss=True):
         node = self.wait(pattern, enabled=True, scroll=scroll)
         self.click_node(node)
         self.action("text.insert", text=text, replace=clear, settle="fast")
@@ -147,7 +163,11 @@ class Device:
             if not self.maybe("Allow Paste"):
                 time.sleep(0.35)
                 self.maybe("Allow Paste")
-        self.action("keyboard.dismiss")
+            if dismiss:
+                self._dismiss_ios_keyboard()
+            return
+        if dismiss:
+            self.action("keyboard.dismiss")
 
     def tag(self):
         return self.action("app.status", id=self.app_id).get("pid")

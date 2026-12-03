@@ -137,7 +137,7 @@ class JourneyTest(unittest.TestCase):
             call.host.press("Save playlist", scroll=6),
             call.host.wait("Next game · Ghamza", scroll=6),
             call.guest.press("Ready", scroll=3),
-            call.host.press("Start game", scroll=6),
+            call.host.press(r"Start game|Start Party Night", scroll=6),
         ]
         indices = [events.mock_calls.index(event) for event in expected]
         self.assertEqual(indices, sorted(indices))
@@ -581,3 +581,69 @@ class SocialSuiteTest(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "incomplete result"):
                 social_suite(MagicMock(), "root", proof)
         self.assertEqual([], proof)
+
+
+class ParlorV2HarnessRegressionTest(unittest.TestCase):
+    def test_catalog_and_peer_confirm_match_current_strings(self):
+        from lobbies import PEER_NAME_CONFIRM, catalog
+        from ui_driver import matching
+
+        self.assertTrue(matching([{"label": "Save your name and continue to enter a room code."}], PEER_NAME_CONFIRM))
+        device = MagicMock()
+        catalog(device, BY_ID["mafia"])
+        pattern = device.press.call_args.args[0]
+        self.assertTrue(matching([{"label": "Open the Mafia game."}], pattern))
+
+    def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
+        calls = []
+
+        class FakeUI:
+            def action(self, name, params):
+                calls.append((name, params))
+                if name == "tree.snapshot":
+                    if params.get("scope") == "all":
+                        return {"ok": True, "result": {"nodes": [
+                            {"pinned_ref": "k1", "label": "Next", "bounds": {"x": 300, "y": 700, "width": 80, "height": 44}},
+                        ]}}
+                    return {"ok": True, "result": {"nodes": [
+                        {"pinned_ref": "f1", "label": "Player 1", "bounds": {"x": 20, "y": 200, "width": 300, "height": 48}},
+                    ]}}
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                return {"ok": True, "result": {}}
+
+        device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+        device.field("Player 1", "Profile Lantern")
+        self.assertNotIn("keyboard.dismiss", [name for name, _ in calls])
+
+    def test_ios_set_visual_uses_rendered_luminance_when_axe_omits_selected_trait(self):
+        import struct
+        import zlib
+        from scenarios import set_visual
+
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+        def solid_png(rgb):
+            width, height = 64, 128
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+            row = b"\x00" + bytes(rgb) * width
+            idat = zlib.compress(row * height)
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+        for theme, rgb, should_pass in (("light", (247, 245, 238), True),
+                                        ("dark", (0, 0, 0), True),
+                                        ("dark", (247, 245, 238), False)):
+            with self.subTest(theme=theme, should_pass=should_pass):
+                device = MagicMock(spec=Device, platform="ios")
+                device.ui = MagicMock()
+                device.ui.screenshot.return_value = {"png": solid_png(rgb)}
+                label = "Light" if theme == "light" else "Dark"
+                device.tree.return_value = {"nodes": [{"label": label, "states": []}]}
+                with patch("scenarios.set_language"), patch("scenarios.time.sleep"), \
+                        patch("scenarios.time.monotonic", side_effect=[0.0, 0.5, 9.0]):
+                    if should_pass:
+                        set_visual(device, "en", theme, return_to_games=False)
+                    else:
+                        with self.assertRaisesRegex(AssertionError, "Appearance selector"):
+                            set_visual(device, "en", theme, return_to_games=False)
