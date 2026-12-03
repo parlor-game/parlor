@@ -447,6 +447,35 @@ class ContentPackJourneyTest(unittest.TestCase):
             device.action("element.click", ref="r1")
         self.assertEqual(1, ui.action.call_count)
 
+    def test_assert_share_card_accepts_comma_split_privacy_note_and_rejects_extra_text(self):
+        from social import HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE, assert_share_card
+
+        nodes = [
+            {"label": HIGHLIGHTS, "bounds": {"x": 0, "y": 100, "width": 400, "height": 30}},
+            {"label": "The culprit wins", "bounds": {"x": 0, "y": 140, "width": 400, "height": 30}},
+            {"label": SHARE_PRIVACY_NOTE, "bounds": {"x": 0, "y": 180, "width": 400, "height": 30}},
+            {"label": f"{SHARE_DESCRIPTION} · {SHARE}", "bounds": {"x": 0, "y": 220, "width": 400, "height": 50}},
+        ]
+        self.assertEqual("The culprit wins", assert_share_card(nodes, ("Profile Lantern",)))
+        with self.assertRaises(AssertionError):
+            assert_share_card(nodes + [{"label": "Unexpected extra text",
+                                        "bounds": {"x": 0, "y": 195, "width": 400, "height": 20}}], ("Profile Lantern",))
+
+    def test_scroll_alternates_upper_and_lower_middle_bands(self):
+        ui = MagicMock()
+        ui.action.side_effect = [
+            {"ok": True, "result": {"viewport": {"width": 720, "height": 1280}}},
+            {"ok": True, "result": {}},
+            {"ok": True, "result": {}},
+        ]
+        device = Device(ui, "android", "me.parlor.android.debug", "TestSeat1", None)
+        device.scroll("down")
+        device.scroll("down")
+        first = ui.action.call_args_list[1].args[1]
+        second = ui.action.call_args_list[2].args[1]
+        self.assertEqual((int(1280 * 0.56), int(1280 * 0.22)), (first["y"], first["end_y"]))
+        self.assertEqual((int(1280 * 0.78), int(1280 * 0.42)), (second["y"], second["end_y"]))
+
     def test_sanitize_failure_captures_suite_location_and_redacts_sensitive_tokens(self):
         from run import sanitize_failure
 

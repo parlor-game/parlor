@@ -207,7 +207,7 @@ install() {
     adb -s "$device" shell am start -W -n "$apk_id/com.parlor.app.MainActivity" | tr -d '\r' | grep -Fx 'Status: ok'
   else
     open -a Simulator --args -CurrentDeviceUDID "$device"
-    bounded_simctl 90 launch "$device" "$bundle"
+    bounded_simctl 90 launch "$device" "$bundle" || { sleep 3; bounded_simctl 90 launch "$device" "$bundle"; }
   fi
 }
 

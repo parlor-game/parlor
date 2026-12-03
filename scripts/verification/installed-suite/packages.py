@@ -95,8 +95,8 @@ def check_installed(platform, device, receipt, *, reference_bundle=None):
             raise ValueError("Expected one installed base APK")
         observed = command(*adb, "sha256sum", location.removeprefix("package:"), timeout=30).split()[0]
     else:
-        installed = command("xcrun", "simctl", "get_app_container", device, app_id, "app", timeout=45)
-        command("codesign", "--verify", "--strict", installed, timeout=45)
+        installed = command("xcrun", "simctl", "get_app_container", device, app_id, "app", timeout=120)
+        command("codesign", "--verify", "--strict", installed, timeout=60)
         observed_bundle = Path(installed)
         observed = bundle_manifest(observed_bundle)
         if observed != receipt["installed"]:
@@ -130,7 +130,7 @@ def install(platform, device, work):
         if bundle_manifest(app) != receipt["installed"]:
             raise ValueError("Extracted Simulator bundle digest mismatch")
         command("codesign", "--verify", "--strict", str(app))
-        command("xcrun", "simctl", "install", device, str(app), timeout=90)
+        command("xcrun", "simctl", "install", device, str(app), timeout=180)
         observed = check_installed(platform, device, receipt, reference_bundle=app)
     (work / "parlor-proof" / "installed.json").write_text(
         json.dumps({**receipt, "observed": observed, "app_id": app_id, "controller_sha": UITA_SHA}, indent=2) + "\n"

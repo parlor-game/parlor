@@ -181,6 +181,7 @@ def assert_share_card(nodes, private_values):
     # A button can expose a merged content description plus visible label.
     allowed = {
         HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE,
+        *labels({"label": SHARE_PRIVACY_NOTE}),
         f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}",
         f"{SHARE_DESCRIPTION} · {SHARE}", f"{SHARE} · {SHARE_DESCRIPTION}",
     }

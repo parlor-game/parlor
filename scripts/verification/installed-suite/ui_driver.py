@@ -78,8 +78,9 @@ class Device:
         return next((node for node in matches if not enabled or actionable(node)), None)
 
     def scroll(self, direction):
-        # Upper-middle swipe (22%..56% height) stays clear of both the top bar / Dynamic Island
-        # and sticky bottom action footers on small 640dp / 667pt viewports.
+        # Alternate upper-middle (22%..56%) and lower-middle (42%..78%) bands so both
+        # sticky-bottom-footer layouts (host lobby) and tall-fixed-header layouts
+        # (200%-scale case picker on small phones) scroll cleanly on every viewport.
         view = self._viewport()
         x = int(view["width"] * 0.5)
         if direction in {"left", "right"}:
@@ -88,15 +89,18 @@ class Device:
             y = int(view["height"] * 0.70)
             self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle="fast")
             return
-        top, bottom = int(view["height"] * 0.22), int(view["height"] * 0.56)
+        phase = getattr(self, "_scroll_phase", 0)
+        self._scroll_phase = phase + 1
+        top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.42, 0.78)
+        top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
         duration = 650 if self.platform == "ios" else 360
         self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=duration, settle="fast")
         if self.platform == "ios":
             time.sleep(0.15)
 
-    def _ios_clipped_edge(self, node, direction):
-        if self.platform != "ios" or not isinstance(node, dict):
+    def _clipped_edge(self, node, direction):
+        if not isinstance(node, dict):
             return False
         bounds = node.get("bounds")
         if not bounds or not bounds.get("height"):
@@ -106,9 +110,10 @@ class Device:
         except Exception:
             return False
         cy = bounds["y"] + bounds["height"] / 2
+        bottom_margin = 48 if self.platform == "ios" else max(72, int(height * 0.06))
         if direction == "down":
-            return cy > height - 48 or bounds["y"] + bounds["height"] > height - 20
-        return cy < 64
+            return cy > height - bottom_margin or bounds["y"] + bounds["height"] > height - 20
+        return cy < (64 if self.platform == "ios" else max(64, int(height * 0.05)))
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -132,7 +137,7 @@ class Device:
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
-                    if node and (not enabled or not self._ios_clipped_edge(node, direction)):
+                    if node and (not enabled or not self._clipped_edge(node, direction)):
                         return node
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
@@ -166,6 +171,8 @@ class Device:
             except Exception as error:
                 if (attempt == 0 and type(error).__name__ == "ClientError"
                         and getattr(error, "code", None) == "element_not_actionable"):
+                    if kwargs.get("scroll", 0) > 0:
+                        self.scroll("down")
                     time.sleep(0.35)
                     continue
                 raise
@@ -193,8 +200,19 @@ class Device:
                 return
 
     def field(self, pattern, text, *, clear=False, scroll=4, dismiss=True):
-        node = self.wait(pattern, enabled=True, scroll=scroll)
-        self.click_node(node)
+        for attempt in range(2):
+            node = self.wait(pattern, enabled=True, scroll=scroll)
+            try:
+                self.click_node(node)
+                break
+            except Exception as error:
+                if (attempt == 0 and type(error).__name__ == "ClientError"
+                        and getattr(error, "code", None) == "element_not_actionable"):
+                    if scroll > 0:
+                        self.scroll("down")
+                    time.sleep(0.35)
+                    continue
+                raise
         self.action("text.insert", text=text, replace=clear, settle="fast")
         if self.platform == "ios":
             if not self.maybe("Allow Paste"):
