@@ -89,7 +89,7 @@ class ReceiptTest(unittest.TestCase):
             receipt = {"installed": bundle_manifest(expected)}
             with patch("packages.command", side_effect=[str(installed), ""]) as cmd:
                 self.assertEqual(receipt["installed"], check_installed("ios", "UDID", receipt, reference_bundle=expected))
-                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=45), cmd.call_args_list)
+                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=60), cmd.call_args_list)
             (installed / "Extra.plist").write_bytes(b"surprise")
             with patch("packages.command", side_effect=[str(installed), ""]):
                 with self.assertRaisesRegex(ValueError, r"added=1 \[Extra\.plist\]"):
