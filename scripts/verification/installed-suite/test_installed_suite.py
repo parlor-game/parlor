@@ -423,6 +423,18 @@ class ContentPackJourneyTest(unittest.TestCase):
         self.assertEqual("r2", node["pinned_ref"])
         scroll.assert_called_once_with("down")
 
+    def test_wait_switches_to_up_scroll_when_target_is_clipped_behind_top_status_bar(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        top_clipped = {"label": "Save these rules", "pinned_ref": "r1", "bounds": {"x": 20, "y": 18, "width": 353, "height": 52}}
+        safe_mid = {"label": "Save these rules", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 353, "height": 52}}
+        with patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid]), \
+                patch.object(device, "scroll") as scroll:
+            node = device.wait("Save these rules", enabled=True, scroll=4, timeout=1)
+        self.assertEqual("r2", node["pinned_ref"])
+        scroll.assert_called_once_with("up")
+
     def test_idempotent_action_retries_once_on_driver_timeout_but_click_never_retries(self):
         class ClientError(Exception):
             def __init__(self, code, retryable=True):

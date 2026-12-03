@@ -94,10 +94,10 @@ class Device:
         top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.42, 0.78)
         top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
-        duration = 650 if self.platform == "ios" else 360
-        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=duration, settle="fast")
-        if self.platform == "ios":
-            time.sleep(0.15)
+        # Slow drag (650ms) + brief settle avoids high-velocity fling deceleration on both
+        # Android and iOS so the next click fires onClick instead of cancelling a fling.
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle="fast")
+        time.sleep(0.18)
 
     def _offscreen(self, node):
         if not isinstance(node, dict):
@@ -113,16 +113,16 @@ class Device:
             return False
         return bounds["y"] + bounds["height"] <= 0 or bounds["y"] >= height
 
-    def _clipped_edge(self, node, direction=None):
+    def _edge_clip_side(self, node):
         if self._offscreen(node):
-            return True
+            return "offscreen"
         if not isinstance(node, dict) or not node.get("bounds"):
-            return False
+            return None
         bounds = node["bounds"]
         try:
             height = self._viewport()["height"]
         except Exception:
-            return False
+            return None
         cy = bounds["y"] + bounds["height"] / 2
         # Keep scrolled targets inside the safe middle band [10%..68%] so taps never hit
         # StickyActionBar (~25..30% height on host lobbies), DossierCard's 106pt bottom
@@ -130,7 +130,14 @@ class Device:
         bottom_limit = int(height * 0.68)
         top_margin = max(88, int(height * 0.10)) if self.platform == "ios" else max(140, int(height * 0.10))
         top_edge = 44 if self.platform == "ios" else 96
-        return cy > bottom_limit or bounds["y"] + bounds["height"] > height - 20 or cy < top_margin or bounds["y"] < top_edge
+        if cy < top_margin or bounds["y"] < top_edge:
+            return "top"
+        if cy > bottom_limit or bounds["y"] + bounds["height"] > height - 20:
+            return "bottom"
+        return None
+
+    def _clipped_edge(self, node, direction=None):
+        return self._edge_clip_side(node) is not None
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -150,7 +157,7 @@ class Device:
     def _scroll_signature(self):
         return tuple(
             (tuple(labels(node)), (node.get("bounds") or {}).get("y"))
-            for node in (self.tree().get("nodes") or [])[:25]
+            for node in (self.tree().get("nodes") or [])
         )
 
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
@@ -172,12 +179,20 @@ class Device:
                 stale = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
-                    if node and (not enabled or not self._clipped_edge(node, direction)):
+                    clip = self._edge_clip_side(node) if node and enabled else None
+                    if node and clip is None:
                         return node
-                    sig = self._scroll_signature() if node and enabled else None
                     if node and enabled:
+                        # If a target is clipped at the TOP while scrolling DOWN, break
+                        # immediately into the UP pass instead of tapping behind the status bar.
+                        if direction == "down" and clip == "top":
+                            break
+                        sig = self._scroll_signature()
                         stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0
-                        if stale >= 2 and not self._offscreen(node):
+                        # Only accept an edge-clipped target at max scroll when scrolling
+                        # toward that edge (bottom during down, top during up).
+                        aligned = (direction == "down" and clip == "bottom") or (direction == "up" and clip == "top")
+                        if stale >= 2 and aligned and not self._offscreen(node):
                             return node
                         prev_sig = sig
                     else:
@@ -185,7 +200,8 @@ class Device:
                         stale = 0
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
-                if node and (not enabled or not self._offscreen(node)):
+                clip = self._edge_clip_side(node) if node and enabled else None
+                if node and (clip is None or (direction == "up" and not self._offscreen(node))):
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
