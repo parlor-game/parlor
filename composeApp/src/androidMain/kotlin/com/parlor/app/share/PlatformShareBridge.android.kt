@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -17,22 +20,38 @@ import com.parlor.app.shell.results.PlatformShareBridge
 import com.parlor.app.shell.results.PublicSharePayload
 import com.parlor.app.shell.results.ShareResult
 import kotlinx.coroutines.CompletableDeferred
+import java.util.UUID
 
 @Composable
 internal actual fun rememberPlatformShareBridge(): PlatformShareBridge {
-    // The locale provider wraps LocalContext in a resource-only configuration context.
+    // ProvideAppLanguage wraps LocalContext in a resource-only configuration context,
+    // which hides MainActivity from LocalActivityResultRegistryOwner's LocalContext lookup.
     val activity = LocalView.current.context.findActivity()
-    if (activity == null || LocalActivityResultRegistryOwner.current == null) {
+    val registryOwner = LocalActivityResultRegistryOwner.current ?: (activity as? ActivityResultRegistryOwner)
+    if (activity == null || registryOwner == null) {
         return remember { PlatformShareBridge { _, _ -> ShareResult.Unavailable } }
     }
     val pending = remember(activity) { AndroidShareResult() }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        pending.completion?.complete(Unit)
+    val key = rememberSaveable { "parlor_share_${UUID.randomUUID()}" }
+    val launcherHolder = remember(registryOwner) { arrayOfNulls<ActivityResultLauncher<Intent>>(1) }
+    DisposableEffect(registryOwner, key) {
+        val launcher = registryOwner.activityResultRegistry.register(
+            key,
+            ActivityResultContracts.StartActivityForResult(),
+        ) {
+            pending.completion?.complete(Unit)
+        }
+        launcherHolder[0] = launcher
+        onDispose {
+            launcherHolder[0] = null
+            launcher.unregister()
+        }
     }
-    return remember(activity, launcher) {
+    return remember(activity, registryOwner, pending) {
         PlatformShareBridge { payload, title ->
+            val launcher = launcherHolder[0]
             val resumed = activity !is LifecycleOwner || activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            if (activity.isFinishing || activity.isDestroyed || !resumed) {
+            if (launcher == null || activity.isFinishing || activity.isDestroyed || !resumed) {
                 ShareResult.Unavailable
             } else {
                 pending.launch { launcher.launch(createShareChooser(payload, title)) }
