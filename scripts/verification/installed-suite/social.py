@@ -76,13 +76,13 @@ def start_story(device, language="en"):
     else:
         story_library(device, 0)
         disabled(device, RESET_PACK)
-    device.press("الإنجليزية" if arabic else "English", scroll=5)
-    device.press(folded_label(STORY), scroll=5)
+    device.press(r"الإنجليزية|English" if arabic else "English", scroll=5)
+    device.press(folded_label(STORY), scroll=8)
     if not arabic:
         device.wait(BUNDLED, scroll=5)
-        device.wait(r"Continue with The Last Dinner\.")
+        device.wait(r"Continue with The Last Dinner\.", scroll=8)
     device.press(r"المتابعة بهذه القصة|المتابعة بقصة The Last Dinner\." if arabic
-                 else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=5)
+                 else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=8)
     device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
                  if arabic else CLASSIC_VOTE, scroll=5)
     device.press("[6٦]", scroll=4)

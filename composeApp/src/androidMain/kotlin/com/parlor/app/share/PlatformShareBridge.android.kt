@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.parlor.app.shell.results.PlatformShareBridge
 import com.parlor.app.shell.results.PublicSharePayload
 import com.parlor.app.shell.results.ShareResult
@@ -29,7 +31,8 @@ internal actual fun rememberPlatformShareBridge(): PlatformShareBridge {
     }
     return remember(activity, launcher) {
         PlatformShareBridge { payload, title ->
-            if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) {
+            val resumed = activity !is LifecycleOwner || activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (activity.isFinishing || activity.isDestroyed || !resumed) {
                 ShareResult.Unavailable
             } else {
                 pending.launch { launcher.launch(createShareChooser(payload, title)) }

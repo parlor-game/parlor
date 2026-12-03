@@ -124,7 +124,7 @@ class Device:
         except Exception:
             return False
         cy = bounds["y"] + bounds["height"] / 2
-        bottom_margin = 56 if self.platform == "ios" else max(72, int(height * 0.06))
+        bottom_margin = min(120, int(height * 0.16)) if self.platform == "ios" else max(72, int(height * 0.06))
         top_margin = 64 if self.platform == "ios" else max(64, int(height * 0.05))
         if direction == "down":
             return cy > height - bottom_margin or bounds["y"] + bounds["height"] > height - 20
@@ -184,6 +184,10 @@ class Device:
 
     def click_node(self, node):
         self.action("element.click", ref=node["pinned_ref"], settle="fast")
+        if self.platform == "ios":
+            # Give Compose Multiplatform iOS one frame to finish AccessibilityElement
+            # teardown on route transitions before AXe describe-ui inspects the tree.
+            time.sleep(0.25)
 
     def press(self, pattern, **kwargs):
         for attempt in range(2):
