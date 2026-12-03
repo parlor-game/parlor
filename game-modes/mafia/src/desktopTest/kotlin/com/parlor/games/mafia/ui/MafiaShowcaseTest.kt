@@ -35,6 +35,7 @@ import com.parlor.games.mafia.ui.components.MafiaCandlelitCover
 import com.parlor.games.mafia.ui.screens.announce.NightAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.discussion.DiscussionScreen
 import com.parlor.games.mafia.ui.screens.handoff.MafiaRoleRevealGateScreen
+import com.parlor.games.mafia.ui.screens.night.DoctorProtectScreen
 import com.parlor.games.mafia.ui.screens.night.PickableTarget
 import com.parlor.games.mafia.ui.screens.postgame.PostGameScreen
 import com.parlor.games.mafia.ui.screens.setup.MafiaSetupScreen
@@ -56,6 +57,7 @@ class MafiaShowcaseTest {
                 captureDawnAnnouncement(language, themeMode)
                 captureDiscussion(language, themeMode)
                 capturePublicVote(language, themeMode)
+                captureNightPickerSpecimen(language, themeMode)
                 captureVoteResult(language, themeMode)
                 capturePostGame(language, themeMode)
             }
@@ -152,6 +154,20 @@ class MafiaShowcaseTest {
         captureFrame("discussion-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 
+    // Component specimen: invented labels only, independent of any private projection or dealt role.
+    private fun captureNightPickerSpecimen(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
+        val ar = language == AppLanguage.Arabic
+        val names = if (ar) listOf("ليلى", "عمر", "كريم") else listOf("Layla", "Omar", "Karim")
+        val targets = names.mapIndexed { index, name -> PickableTarget(PlayerId("sample-$index"), name) }
+        setContent {
+            MafiaShowcaseFrame(language, themeMode) {
+                DoctorProtectScreen(if (ar) "سلمى" else "Salma", targets, onSubmit = {})
+            }
+        }
+        onNodeWithText(names.first()).performClick().assertIsSelected()
+        captureFrame("night-picker-specimen-${language.tag}-${themeMode.name.lowercase()}-1.0")
+    }
+
     private fun capturePublicVote(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
         val voter = if (language == AppLanguage.Arabic) "سارة" else "Sarah"
         val names = if (language == AppLanguage.Arabic) {
@@ -170,6 +186,7 @@ class MafiaShowcaseTest {
                     revoteRound = 0,
                     onCast = {},
                     onAbstain = {},
+                    eliminated = listOf(if (language == AppLanguage.Arabic) "عمر" else "Omar"),
                 )
             }
         }

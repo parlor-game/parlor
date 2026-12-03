@@ -57,6 +57,7 @@ fun VoteCastScreen(
     onCast: (PlayerId) -> Unit,
     onAbstain: () -> Unit,
     modifier: Modifier = Modifier,
+    eliminated: List<String> = emptyList(),
 ) {
     val eyebrow = if (revoteRound > 0) {
         stringResource(Res.string.vote_revote_eyebrow_voter_format, revoteRound, voterName)
@@ -75,6 +76,7 @@ fun VoteCastScreen(
         allowSkip = true,
         skipLabel = stringResource(Res.string.vote_abstain),
         privateSelection = false,
+        eliminated = eliminated,
         modifier = modifier,
     )
 }

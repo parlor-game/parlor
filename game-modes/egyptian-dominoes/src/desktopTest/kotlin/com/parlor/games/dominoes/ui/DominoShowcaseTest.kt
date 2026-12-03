@@ -65,7 +65,10 @@ class DominoShowcaseTest {
 
     private fun captureMatchJourney(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
         val reducer = DominoReducer()
-        val initial = reducer.initial(uiPlayers(4), DominoSettings(target = 51), 18)
+        val names = if (language == AppLanguage.Arabic) listOf("سلمى", "نور", "عمر", "ليلى")
+            else listOf("Salma", "Nour", "Omar", "Layla")
+        val seats = uiPlayers(4).mapIndexed { index, player -> player.copy(displayName = names[index]) }
+        val initial = reducer.initial(seats, DominoSettings(target = 51, competition = DominoCompetition.Teams), 18)
         val midGame = advanceMoves(reducer, initial, moves = 5)
         val completed = completeMatch(reducer, initial)
         val self = initial.players.first().id

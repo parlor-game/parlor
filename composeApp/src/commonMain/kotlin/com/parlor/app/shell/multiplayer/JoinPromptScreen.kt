@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -40,18 +40,18 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.join_cancel_description
 import com.parlor.app.resources.join_change_seat
-import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_code_field
 import com.parlor.app.resources.join_code_help
 import com.parlor.app.resources.join_confirm
 import com.parlor.app.resources.join_confirm_description
+import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_steps_approval
 import com.parlor.app.resources.join_steps_network
 import com.parlor.app.resources.join_title
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
@@ -119,7 +119,7 @@ internal fun JoinPromptScreen(
                             }
                         }
                     }
-                    ParlorCard(contentPadding = ParlorTheme.spacing.m) {
+                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
                         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                             Text(
                                 text = stringResource(Res.string.join_code_help),

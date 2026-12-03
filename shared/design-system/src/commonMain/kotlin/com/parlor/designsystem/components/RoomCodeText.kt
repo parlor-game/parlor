@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,11 +22,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.stringResource
 import parlor.shared.design_system.generated.resources.Res
-import parlor.shared.design_system.generated.resources.room_code_copy
 import parlor.shared.design_system.generated.resources.room_code_copied
+import parlor.shared.design_system.generated.resources.room_code_copy
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 
 /** A Latin room identifier, readable as one code in either UI direction at full text scaling. */
 @Composable
@@ -68,6 +73,8 @@ private fun CopyRoomCodeButton(code: String) {
         clipboard.setText(AnnotatedString(code))
         copied = true
     }) {
+        Icon(if (copied) ParlorIcons.Check else ParlorIcons.Copy, null, Modifier.size(ParlorTheme.iconSize.s))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(if (copied) Res.string.room_code_copied else Res.string.room_code_copy),
             style = ParlorTheme.typography.labelMedium,

@@ -69,6 +69,7 @@ fun L08UiObservation(): String = kotlinx.serialization.json.buildJsonObject {
         providers = '''            CompositionLocalProvider(
                 LocalParlorToastState provides toastState,
                 LocalResultShareAction provides shareAction,
+                LocalCatalogArt provides gameShellRegistry.all.associate { it.definition.id to it.catalogPresentation().artwork },
                 LocalPublicMatchSummary provides { MatchSummaryShareCard(it) },
                 LocalPreferredDisplayName provides preferredDisplayName,
             ) {'''

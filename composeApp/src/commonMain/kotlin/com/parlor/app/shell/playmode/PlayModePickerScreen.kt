@@ -9,16 +9,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.parlor.designsystem.components.LibraryText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,8 +39,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.playmode_passandplay_body
 import com.parlor.app.resources.playmode_passandplay_choose_description
@@ -59,8 +58,8 @@ import com.parlor.app.resources.setup_host_title
 import com.parlor.app.resources.setup_join_body
 import com.parlor.app.resources.setup_join_choose_description
 import com.parlor.app.resources.setup_join_title
-import com.parlor.app.resources.setup_lan_note
 import com.parlor.app.resources.setup_lan_join_steps
+import com.parlor.app.resources.setup_lan_note
 import com.parlor.app.resources.setup_one_device_label
 import com.parlor.app.resources.setup_solo_requires_exact
 import com.parlor.app.resources.setup_solo_requires_range
@@ -76,14 +75,13 @@ import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
+import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.AmberActionBrush
-import com.parlor.designsystem.tokens.AmberActionInk
 import com.parlor.session.PlayMode
 import org.jetbrains.compose.resources.stringResource
 
@@ -177,27 +175,28 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val largeText = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-        val caption: @Composable () -> Unit = {
+        val caption: @Composable (Boolean) -> Unit = { printed ->
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
                 LibraryText(
                     text = presentation.title,
                     modifier = Modifier.semantics { heading() },
                     style = ParlorTheme.typography.headingLarge.copy(fontSize = 22.sp, lineHeight = 27.sp),
-                    color = ParlorTheme.colors.textPrimary,
+                    color = if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textPrimary,
                 )
                 if (largeText) {
-                    LibraryText(playerRangeLabel(players), ParlorTheme.typography.bodyMedium, ParlorTheme.colors.textSecondary)
+                    LibraryText(playerRangeLabel(players), ParlorTheme.typography.bodyMedium,
+                        if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textSecondary)
                 }
             }
         }
         if (largeText && maxWidth < NarrowPickerWidth) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                 CatalogCover(presentation.artwork, Modifier.size(ParlorTheme.spacing.xxl).clip(coverShape))
-                caption()
+                caption(false)
             }
         } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp, contentPadding = 14.dp) {
-                Row(
+            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp, contentPadding = 0.dp) {
+                Row(Modifier.fillMaxWidth().background(presentation.artwork.pigment).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
                 ) {
@@ -209,12 +208,12 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        caption()
+                        caption(true)
                         if (!largeText) {
                             LibraryText(
                                 text = presentation.tagline,
                                 style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
+                                color = ParlorTheme.colors.coverScreenTextPrimary,
                                 preferredLines = 2,
                             )
                             FlowRow(
@@ -412,13 +411,13 @@ private fun SetupOptionCard(
 private fun ModeGlyph(icon: SetupIcon, modifier: Modifier) {
     val emphasized = icon == SetupIcon.PassAndPlay
     val colors = ParlorTheme.colors
-    val iconColor = if (emphasized) AmberActionInk else colors.accentEmber
+    val iconColor = if (emphasized) colors.textOnAccent else colors.accentEmber
     val shape = RoundedCornerShape(13.dp)
     Box(
         modifier = modifier
             .clip(shape)
             .then(
-                if (emphasized) Modifier.background(AmberActionBrush)
+                if (emphasized) Modifier.background(colors.accentEmber)
                 else Modifier.background(colors.surfaceHigher).border(1.dp, colors.borderSubtle, shape),
             )
             .clearAndSetSemantics { },

@@ -554,4 +554,5 @@
     <string name="wi_step_three">Vote once. Impostors then guess the word; each correct personal answer earns a point.</string>
     <string name="wi_full_rules">Full rules</string>
     <string name="wi_hide_details">Hide details</string>
+    <string name="wi_word_holder">Word holder</string>
 </resources>

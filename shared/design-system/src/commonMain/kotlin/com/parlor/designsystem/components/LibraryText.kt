@@ -29,6 +29,7 @@ fun LibraryText(
     modifier: Modifier = Modifier,
     textAlign: TextAlign = TextAlign.Unspecified,
     preferredLines: Int = 1,
+    minLines: Int = 1,
 ) {
     val width = LocalLibraryWidth.current
     val size = style.fontSize.value
@@ -53,6 +54,7 @@ fun LibraryText(
             lineHeight = (style.lineHeight.value / size).em,
         ),
         autoSize = fit,
+        minLines = minLines,
     )
 }
 

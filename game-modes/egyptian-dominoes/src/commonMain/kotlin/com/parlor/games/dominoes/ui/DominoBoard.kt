@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,13 +23,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
@@ -41,6 +45,7 @@ import com.parlor.games.dominoes.resources.dom_mark_a
 import com.parlor.games.dominoes.resources.dom_mark_b
 import com.parlor.games.dominoes.resources.dom_table
 import com.parlor.games.dominoes.resources.dom_tile
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 private class BoardOrigin(var value: Offset = Offset.Zero)
@@ -57,11 +62,16 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
     // A physical chain is spatial, not a sentence: all peers see the same orientation in both locales.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val scale = constraints.maxWidth / TABLE_WIDTH
+            val labelStyle = ParlorTheme.typography.labelSmall
+            val markerWidth = rememberTextMeasurer().measure(AnnotatedString("B · 6"), style = labelStyle).size.width +
+                with(density) { 18.dp.toPx() }
+            val scale = minOf(constraints.maxWidth / TABLE_WIDTH,
+                (constraints.maxWidth - 2 * markerWidth).coerceAtLeast(1f) / (TABLE_WIDTH - 128f))
+            val inset = (constraints.maxWidth - TABLE_WIDTH * scale) / 2
             val top = (with(density) { 200.dp.toPx() } - layout.height * scale).coerceAtLeast(0f) / 2
             val height = with(density) { (layout.height * scale + top * 2).toDp() }
             val poses = layout.poses.mapValues { (_, pose) ->
-                DominoFlightPose(Offset(pose.x * scale, pose.y * scale + top), TILE_LONG * scale, pose.angle)
+                DominoFlightPose(Offset(inset + pose.x * scale, pose.y * scale + top), TILE_LONG * scale, pose.angle)
             }
             val updateGeometry = {
                 motion.board = poses.mapValues { (_, pose) -> pose.copy(center = pose.center + origin.value) }
@@ -72,7 +82,7 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                     .fillMaxWidth()
                     .height(height)
                     .clip(wellShape)
-                    .background(colors.surfaceInset)
+                    .background(Brush.radialGradient(listOf(Color(0xFF245E4C), Color(0xFF123B32))))
                     .border(ParlorTheme.borders.hairline, colors.borderElevated, wellShape)
                     .semantics { contentDescription = title }
                     .onGloballyPositioned {
@@ -83,7 +93,7 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                 if (state.public.chain.isEmpty()) {
                     Text(
                         text = stringResource(Res.string.dom_empty),
-                        color = colors.textTertiary,
+                        color = Color(0xFFF4E8CB),
                         style = ParlorTheme.typography.headingMedium,
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = ParlorTheme.spacing.l),
                     )
@@ -111,11 +121,16 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                 }
                 state.public.chain.firstOrNull()?.let { first ->
                     val pose = poses.getValue(first.tile.id)
-                    EndMark(stringResource(Res.string.dom_mark_a), pose.center - Offset(0f, pose.length * .72f))
+                    val edge = layout.poses.getValue(first.tile.id).width * scale / 2
+                    EndMark("${stringResource(Res.string.dom_mark_a)} · ${first.left}", pose.center - Offset(edge, 0f), -1)
                 }
                 state.public.chain.lastOrNull()?.let { last ->
                     val pose = poses.getValue(last.tile.id)
-                    EndMark(stringResource(Res.string.dom_mark_b), pose.center + Offset(0f, pose.length * .6f))
+                    val tile = layout.poses.getValue(last.tile.id)
+                    val direction = layout.tailDirection
+                    val edge = if (direction == 0) Offset(0f, tile.height * scale / 2)
+                        else Offset(direction * tile.width * scale / 2, 0f)
+                    EndMark("${stringResource(Res.string.dom_mark_b)} · ${last.right}", pose.center + edge, direction)
                 }
             }
         }
@@ -123,13 +138,25 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
 }
 
 @Composable
-private fun EndMark(label: String, center: Offset) {
-    val density = LocalDensity.current
+private fun EndMark(label: String, edge: Offset, direction: Int) {
     val colors = ParlorTheme.colors
     val pill = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
         modifier = Modifier
-            .offset(with(density) { center.x.toDp() - 12.dp }, with(density) { center.y.toDp() - 10.dp })
+            .layout { measurable, constraints ->
+                val pillSize = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val gap = 2.dp.roundToPx()
+                val x = when (direction) {
+                    -1 -> edge.x.roundToInt() - pillSize.width - gap
+                    1 -> edge.x.roundToInt() + gap
+                    else -> edge.x.roundToInt() - pillSize.width / 2
+                }
+                val y = edge.y.roundToInt() + if (direction == 0) gap else -pillSize.height / 2
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    pillSize.place(x.coerceIn(0, constraints.maxWidth - pillSize.width),
+                        y.coerceIn(0, constraints.maxHeight - pillSize.height))
+                }
+            }
             .clip(pill)
             .background(colors.surfaceElevated)
             .border(ParlorTheme.borders.hairline, colors.accentEmber.copy(alpha = 0.65f), pill)

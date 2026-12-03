@@ -250,6 +250,7 @@ def whodunit(devices):
                 return True
             if device.find(r".+, cast your vote\."):
                 device.press(players, scroll=5)
+                device.press("Confirm accusation", scroll=5)
                 return True
         return False
 

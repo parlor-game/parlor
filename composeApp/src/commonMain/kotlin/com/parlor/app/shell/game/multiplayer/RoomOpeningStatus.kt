@@ -1,8 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +40,7 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.transport.ApprovalWait
@@ -107,7 +106,8 @@ internal fun RoomOpeningStatus(
                             horizontalArrangement = Arrangement.spacedBy(spacing.s),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(8.dp).background(ParlorTheme.colors.accentEmber, CircleShape))
+                            Icon(if (phase == RoomOpeningPhase.Admitted) ParlorIcons.Check else ParlorIcons.Wifi,
+                                contentDescription = null, tint = ParlorTheme.colors.accentEmber)
                             Text(
                                 stringResource(phase.progress), color = ParlorTheme.colors.textPrimary,
                                 style = ParlorTheme.typography.bodyMedium,

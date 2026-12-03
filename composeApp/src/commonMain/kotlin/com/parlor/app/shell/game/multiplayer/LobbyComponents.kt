@@ -2,6 +2,7 @@ package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,33 +10,40 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
-import com.parlor.app.resources.party_invite_players
 import com.parlor.app.resources.lobby_player_host
 import com.parlor.app.resources.lobby_player_ready
 import com.parlor.app.resources.lobby_welcome_title
+import com.parlor.app.resources.party_invite_players
 import com.parlor.app.resources.room_game_code
 import com.parlor.app.resources.room_game_host
 import com.parlor.app.resources.room_game_local
 import com.parlor.app.resources.room_game_players
 import com.parlor.app.resources.room_game_wait
-import androidx.compose.ui.unit.dp
 import com.parlor.app.shell.game.GameCatalogPresentation
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.EyebrowLabel
-import com.parlor.designsystem.components.RoomCodeWithCopy
+import com.parlor.designsystem.components.InvitationQr
 import com.parlor.designsystem.components.InviteToLobbyButton
+import com.parlor.designsystem.components.LobbyRoomTag
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
-import com.parlor.designsystem.components.LobbyRoomTag
+import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerSeat
+import com.parlor.designsystem.components.RoomCodeWithCopy
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.RoomMember
@@ -82,11 +90,11 @@ internal fun LobbyInvitation(
                     }
                 }
             }
-            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = spacing.s) {
-                Column {
-                    EyebrowLabel(stringResource(Res.string.room_game_code))
-                    RoomCodeWithCopy(code = code)
+            key(code, roomTag, createLink) {
+                val link by produceState<String?>(null) {
+                    value = if (roomTag == null) null else createLink?.invoke()
                 }
+                InvitationCode(code, link)
             }
             LobbyRoomTag(roomTag)
             if (roomTag != null && onInvite != null) {
@@ -105,34 +113,44 @@ internal fun LobbyInvitation(
 }
 
 @Composable
-internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
-    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
-            Text(
-                stringResource(Res.string.room_game_players, connected.size + 1),
-                color = ParlorTheme.colors.textPrimary,
-                style = ParlorTheme.typography.headingMedium,
-                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
-            )
-            LobbyPlayer(hostName, stringResource(Res.string.lobby_player_host))
-            connected.forEach { LobbyPlayer(it.displayName, stringResource(Res.string.lobby_player_ready)) }
-            if (connected.isEmpty()) {
-                Text(stringResource(Res.string.room_game_wait), color = ParlorTheme.colors.textSecondary,
-                    style = ParlorTheme.typography.bodyMedium)
+private fun InvitationCode(code: String, link: String?) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val roomCode: @Composable () -> Unit = {
+            Column {
+                EyebrowLabel(stringResource(Res.string.room_game_code))
+                RoomCodeWithCopy(code)
+            }
+        }
+        if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { roomCode() }
+                InvitationQr(link, Modifier.size(104.dp))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                roomCode()
+                link?.let { InvitationQr(it, Modifier.size(120.dp)) }
             }
         }
     }
 }
 
+private const val INVITE_STACK_SCALE = 1.5f
+
 @Composable
-private fun LobbyPlayer(name: String, status: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-    ) {
-        Text(name, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f))
-        Text(status, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f))
+internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
+    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+        Text(stringResource(Res.string.room_game_players, connected.size + 1),
+            color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.headingMedium,
+            modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
+        val host = stringResource(Res.string.lobby_player_host)
+        val ready = stringResource(Res.string.lobby_player_ready)
+        AdaptiveCardGrid(listOf(hostName to host) + connected.map { it.displayName to ready }) { (name, status) ->
+            PlayerSeat(name, status)
+        }
+        if (connected.isEmpty()) {
+            Text(stringResource(Res.string.room_game_wait), color = ParlorTheme.colors.textSecondary,
+                style = ParlorTheme.typography.bodyMedium)
+        }
     }
 }

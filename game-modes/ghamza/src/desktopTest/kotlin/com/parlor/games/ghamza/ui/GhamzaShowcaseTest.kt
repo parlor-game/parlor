@@ -72,7 +72,10 @@ class GhamzaShowcaseTest {
 
     private fun captureStandardJourney(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
         val reducer = GhamzaReducer()
-        val initial = reducer.initial(uiPlayers(5), GhamzaSettings(attempts = 2, rounds = 1), 7)
+        val names = if (language == AppLanguage.Arabic) listOf("سلمى", "نور", "عمر", "ليلى", "كريم")
+            else listOf("Salma", "Nour", "Omar", "Layla", "Karim")
+        val seats = uiPlayers(5).mapIndexed { index, player -> player.copy(displayName = names[index]) }
+        val initial = reducer.initial(seats, GhamzaSettings(attempts = 2, rounds = 1), 7)
         val self = initial.players.first { it.id != initial.hostOnly.winker }.id
         var state by mutableStateOf(initial)
         setContent {

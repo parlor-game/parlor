@@ -18,12 +18,13 @@ import com.parlor.app.resources.nearby_error
 import com.parlor.app.resources.nearby_room
 import com.parlor.app.resources.nearby_search
 import com.parlor.app.resources.nearby_searching
-import com.parlor.app.resources.nearby_update_required
 import com.parlor.app.resources.nearby_selected
 import com.parlor.app.resources.nearby_stop
+import com.parlor.app.resources.nearby_update_required
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.DiscoveredRoom
@@ -61,6 +62,7 @@ internal fun NearbyRoomsPanel(
     val toggle = stringResource(if (searching) Res.string.nearby_stop else Res.string.nearby_search)
     ParlorButton(
         label = toggle,
+        icon = ParlorIcons.Wifi,
         contentDescription = toggle,
         onClick = { searching = !searching },
         variant = ParlorButtonVariant.Secondary,

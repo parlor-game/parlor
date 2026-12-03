@@ -8,7 +8,7 @@ internal data class DominoBoardPose(val x: Float, val y: Float, val angle: Float
     val height: Float get() = if (angle == 90f || angle == 270f) TILE_LONG else TILE_SHORT
 }
 
-internal data class DominoChainLayout(val poses: Map<Int, DominoBoardPose>, val height: Float)
+internal data class DominoChainLayout(val poses: Map<Int, DominoBoardPose>, val height: Float, val tailDirection: Int)
 
 internal const val TABLE_WIDTH = 620f
 internal const val TILE_LONG = 72f
@@ -27,15 +27,18 @@ internal fun dominoChainLayout(chain: List<PlacedDomino>): DominoChainLayout {
     var direction = 1
     var cursor = MARGIN
     var row = MARGIN
+    var tailDirection = direction
     var last: DominoBoardPose? = null
     chain.forEachIndexed { index, placed ->
         val width = if (placed.tile.isDouble) TILE_SHORT else TILE_LONG
         val fits = if (direction > 0) cursor + width <= TABLE_WIDTH - MARGIN else cursor - width >= MARGIN
         val previous = last
         val pose = if (fits || previous == null) {
+            tailDirection = direction
             val angle = if (placed.tile.isDouble) 90f else if (direction > 0) 0f else 180f
             DominoBoardPose(cursor + direction * width / 2, row, angle).also { cursor += direction * (width + GAP) }
         } else {
+            tailDirection = 0 // The open end of a turning tile faces down the table.
             val height = if (placed.tile.isDouble) TILE_SHORT else TILE_LONG
             val corner = DominoBoardPose(
                 previous.x + direction * (previous.width / 2 - TILE_SHORT / 2),
@@ -57,5 +60,6 @@ internal fun dominoChainLayout(chain: List<PlacedDomino>): DominoChainLayout {
     return DominoChainLayout(
         poses.mapValues { (_, pose) -> pose.copy(x = pose.x + shift) },
         ((poses.values.maxOfOrNull { it.y + it.height / 2 } ?: MARGIN) + MARGIN).coerceAtLeast(220f),
+        tailDirection,
     )
 }

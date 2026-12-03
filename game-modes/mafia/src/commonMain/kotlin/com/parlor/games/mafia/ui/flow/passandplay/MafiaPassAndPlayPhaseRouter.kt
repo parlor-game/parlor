@@ -618,6 +618,7 @@ private fun VotingSegment(
             voterName = voterName,
             candidates = candidatesFor(state, vote.candidates, nextVoter),
             revoteRound = phase.revoteRound,
+            eliminated = state.public.roster.filter { !it.alive && it.playerId !in state.public.droppedPlayers }.map { it.displayName },
             onCast = { target ->
                 pendingBallot = PendingBallot(target = target, abstain = false)
                 stage = VoteStage.Hide

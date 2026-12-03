@@ -9,17 +9,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,25 +29,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.parlor.app.resources.settings_language_help
-import com.parlor.app.resources.settings_appearance_help
-import com.parlor.app.resources.settings_accessibility_help
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
-import com.parlor.app.shell.profile.OpenProfileButton
+import com.parlor.app.resources.settings_accessibility_help
 import com.parlor.app.resources.settings_appearance_dark
+import com.parlor.app.resources.settings_appearance_help
 import com.parlor.app.resources.settings_appearance_label
 import com.parlor.app.resources.settings_appearance_light
 import com.parlor.app.resources.settings_appearance_system
 import com.parlor.app.resources.settings_experience_label
-import com.parlor.app.resources.settings_eyebrow
 import com.parlor.app.resources.settings_language_arabic
 import com.parlor.app.resources.settings_language_english
+import com.parlor.app.resources.settings_language_help
 import com.parlor.app.resources.settings_language_label
 import com.parlor.app.resources.settings_language_system
 import com.parlor.app.resources.settings_reduced_motion_description
@@ -55,18 +53,17 @@ import com.parlor.app.resources.settings_reduced_motion_title
 import com.parlor.app.resources.settings_save_failed
 import com.parlor.app.resources.settings_subtitle
 import com.parlor.app.resources.settings_title
+import com.parlor.app.shell.profile.OpenProfileButton
+import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
-import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
-import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.designsystem.tokens.AmberActionBrush
-import com.parlor.designsystem.tokens.AmberActionInk
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
@@ -115,6 +112,26 @@ fun SettingsScreen(
             SettingsHeading(onOpenProfile)
 
             SettingsSection(
+                label = stringResource(Res.string.settings_appearance_label),
+                description = stringResource(Res.string.settings_appearance_help),
+                selectableGroup = true,
+            ) {
+                SettingsChoices(
+                    listOf(
+                        SettingsChoice(stringResource(Res.string.settings_appearance_system), currentThemeMode == ThemeMode.System) {
+                            mutations.submit { settings.setThemeMode(ThemeMode.System.tag) }
+                        },
+                        SettingsChoice(stringResource(Res.string.settings_appearance_light), currentThemeMode == ThemeMode.Light) {
+                            mutations.submit { settings.setThemeMode(ThemeMode.Light.tag) }
+                        },
+                        SettingsChoice(stringResource(Res.string.settings_appearance_dark), currentThemeMode == ThemeMode.Dark) {
+                            mutations.submit { settings.setThemeMode(ThemeMode.Dark.tag) }
+                        },
+                    ),
+                )
+            }
+
+            SettingsSection(
                 label = stringResource(Res.string.settings_language_label),
                 description = stringResource(Res.string.settings_language_help),
                 selectableGroup = true,
@@ -135,26 +152,7 @@ fun SettingsScreen(
                             mutations.submit { settings.setLanguageOverride(AppLanguage.Arabic.tag) }
                         },
                     ),
-                )
-            }
-
-            SettingsSection(
-                label = stringResource(Res.string.settings_appearance_label),
-                description = stringResource(Res.string.settings_appearance_help),
-                selectableGroup = true,
-            ) {
-                SettingsChoices(
-                    listOf(
-                        SettingsChoice(stringResource(Res.string.settings_appearance_system), currentThemeMode == ThemeMode.System) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.System.tag) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_appearance_light), currentThemeMode == ThemeMode.Light) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.Light.tag) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_appearance_dark), currentThemeMode == ThemeMode.Dark) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.Dark.tag) }
-                        },
-                    ),
+                    fullWidth = true,
                 )
             }
 
@@ -182,27 +180,23 @@ fun SettingsScreen(
 private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
     val title = stringResource(Res.string.settings_title)
     val summary = stringResource(Res.string.settings_subtitle)
-    if (LocalDensity.current.fontScale >= SETTINGS_STACKED_FONT_SCALE) {
-        ScreenHeader(title = title, eyebrow = stringResource(Res.string.settings_eyebrow), subtitle = summary)
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
-                Text(
-                    text = title, style = ParlorTheme.typography.headingMedium, color = ParlorTheme.colors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = summary,
-                    style = ParlorTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
-                    color = ParlorTheme.colors.textSecondary,
-                )
-            }
-            if (onOpenProfile != null) OpenProfileButton(onOpenProfile)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+            Text(
+                text = title, style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = summary,
+                style = ParlorTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                color = ParlorTheme.colors.textSecondary,
+            )
         }
+        if (onOpenProfile != null) OpenProfileButton(onOpenProfile)
     }
 }
 
@@ -251,12 +245,12 @@ private data class SettingsChoice(
 )
 
 @Composable
-private fun SettingsChoices(options: List<SettingsChoice>) {
+private fun SettingsChoices(options: List<SettingsChoice>, fullWidth: Boolean = false) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < SegmentsMinimumWidth || fontScale >= SETTINGS_STACKED_FONT_SCALE) {
+        if (fullWidth || maxWidth < SegmentsMinimumWidth || fontScale >= SETTINGS_STACKED_FONT_SCALE) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
                 options.forEach { OptionRow(it.label, it.selected, it.select) }
             }
@@ -276,14 +270,14 @@ private fun SettingsChoices(options: List<SettingsChoice>) {
                     ) {
                         Box(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(shape)
-                                .then(if (option.selected) Modifier.background(AmberActionBrush) else Modifier)
+                                .then(if (option.selected) Modifier.background(colors.accentEmber) else Modifier)
                                 .padding(horizontal = ParlorTheme.spacing.xs),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = option.compactLabel,
                                 style = ParlorTheme.typography.labelMedium,
-                                color = if (option.selected) AmberActionInk else colors.textSecondary,
+                                color = if (option.selected) colors.textOnAccent else colors.textSecondary,
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -341,16 +335,7 @@ private fun ToggleOption(
 
 @Composable
 private fun SettingsSwitchTrack(checked: Boolean, modifier: Modifier = Modifier) {
-    val colors = ParlorTheme.colors
-    Box(
-        modifier = modifier.size(width = 48.dp, height = 28.dp).clip(CircleShape)
-            .then(if (checked) Modifier.background(AmberActionBrush) else Modifier.background(colors.surfaceHigher))
-            .border(ParlorTheme.borders.hairline, colors.borderElevated, CircleShape)
-            .padding(horizontal = 3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.size(22.dp).background(colors.coverScreenTextPrimary, CircleShape))
-    }
+    Switch(checked = checked, onCheckedChange = null, modifier = modifier)
 }
 
 @Composable
@@ -401,7 +386,7 @@ private fun OptionRow(
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )
-        RadioButton(selected = selected, onClick = null)
+        if (selected) Icon(ParlorIcons.Check, contentDescription = null, tint = colors.accentEmber)
     }
 }
 

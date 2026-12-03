@@ -107,6 +107,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
+import com.parlor.games.whodunit.resources.summary_game_title
 
 private const val LOADING_FLAME_SIZE_DP: Float = 72f
 
@@ -359,6 +360,7 @@ fun WhodunitPeerSessionFlow(
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             SessionExitOverlay(
+                title = stringResource(Res.string.summary_game_title),
                 visible = gameIsActive && !hostLost,
                 onClick = { leaveConfirmationOpen = true },
                 modifier = Modifier

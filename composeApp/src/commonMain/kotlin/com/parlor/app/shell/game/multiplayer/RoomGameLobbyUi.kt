@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_players_exact_format
 import com.parlor.app.resources.home_players_range_format
@@ -41,12 +42,12 @@ import com.parlor.app.resources.room_game_start
 import com.parlor.app.resources.room_game_wait_for_admission
 import com.parlor.app.resources.room_game_wait_for_connection
 import com.parlor.app.resources.room_game_wait_for_players
-import androidx.compose.ui.unit.dp
+import com.parlor.app.resources.room_rules_title
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
-import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.AdmissionCountdown
+import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -55,6 +56,7 @@ import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.action.GameAction
@@ -157,6 +159,13 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             }
         }
         LobbyRoster(info.hostDisplayName, connected)
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
+            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
+                    style = ParlorTheme.typography.headingMedium)
+                GameRulePresetControls(spec, room, settings, state.caseId, count, enabled, setup::select)
+            }
+        }
         Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
             style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
         spec.Settings(state.caseId, count, enabled, setup::select)
@@ -168,7 +177,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 secondary = true,
             )
         }
-        GameRulePresetControls(spec, room, settings, state.caseId, count, enabled, setup::select)
+
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
@@ -177,11 +186,11 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
         if (keepActionsVisible) {
             StickyActionLayout(
                 modifier = Modifier.widthIn(max = 560.dp),
-                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(10.dp)) { body() } },
+                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) { body() } },
                 actions = actions,
             )
         } else {
-            Column(viewport, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) {
                 body()
                 actions()
             }
@@ -202,6 +211,7 @@ private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -
             contentDescription = stringResource(Res.string.room_game_approve, isolated),
             onClick = { action(true) },
             enabled = enabled,
+            icon = ParlorIcons.Check,
             modifier = Modifier.weight(1f).libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
             illuminated = true,
         )

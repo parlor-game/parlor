@@ -1,5 +1,9 @@
 package com.parlor.games.whodunit.ui
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsSelected
+import kotlin.test.assertEquals
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -184,6 +188,7 @@ class WhodunitShowcaseTest {
                         ),
                     ),
                     authorityLabel = if (arabic) "المضيف يتحكم بالتقدم" else "Host leads the discussion",
+                    suspects = if (arabic) listOf("ليلى", "عمر", "سلمى") else listOf("Layla", "Omar", "Salma"),
                     onAdvance = {},
                 )
             }
@@ -212,18 +217,24 @@ class WhodunitShowcaseTest {
             runComposeUiTest {
                 val arabic = language == AppLanguage.Arabic
                 val names = if (arabic) listOf("نديم", "عمر", "ليلى") else listOf("Nadim", "Omar", "Layla")
+                val votes = mutableListOf<PlayerId>()
                 setContent {
                     WhodunitShowcaseFrame(language, ThemeMode.Dark) {
                         VoteBallotScreen(
                             currentVoterName = if (arabic) "سلمى" else "Salma",
                             candidates = names.mapIndexed { index, name -> PlayerId("p$index") to name },
-                            onVote = {},
+                            onVote = { votes += it },
                             onRefuse = {},
                         )
                     }
                 }
                 waitForIdle()
                 captureFrame("secret-ballot-${language.tag}-dark-1.0")
+                onNodeWithText(names[0]).performClick().assertIsSelected()
+                onNodeWithText(names[1]).performClick().assertIsSelected()
+                runOnIdle { assertEquals(emptyList(), votes) }
+                onNodeWithText(if (arabic) "أكّد الاتهام" else "Confirm accusation").performClick()
+                runOnIdle { assertEquals(listOf(PlayerId("p1")), votes) }
             }
         }
     }

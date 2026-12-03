@@ -236,7 +236,14 @@ private fun ConcealedHand(
     }
     // Reserve phone space for everyone's public counts; private cards still require an explicit reveal.
     if (compact) {
-        revealControl(modifier)
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!largeText) Box(Modifier.size(42.dp, 46.dp), contentAlignment = Alignment.Center) {
+                CardBack(Modifier.size(26.dp, 39.dp).rotate(-16f))
+                CardBack(Modifier.size(26.dp, 39.dp).rotate(9f))
+            }
+            revealControl(Modifier.weight(1f))
+        }
         return
     }
     Surface(

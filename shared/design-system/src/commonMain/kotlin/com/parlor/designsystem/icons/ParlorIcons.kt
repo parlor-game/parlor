@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -221,6 +222,17 @@ object ParlorIcons {
         close()
     }
 
+    val MoveDown = outlineIcon("MoveDown", "M12 3v18m-7-7 7 7 7-7")
+    val Award = outlineIcon("Award", "M19 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M7 15l-2 7 6-3m5-4 3 7-6-3")
+    val Check = outlineIcon("Check", "M4 12l5 5L20 6")
+    val Eye = outlineIcon("Eye", "M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0")
+    val Lock = outlineIcon("Lock", "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3")
+    val Share = outlineIcon("Share", "M12 16V2m-5 5 5-5 5 5 M4 12v9h16v-9")
+    val Copy = outlineIcon("Copy", "M8 8h12v13H8z M4 16V3h11")
+    val Wifi = outlineIcon("Wifi", "M2 8q10-10 20 0 M5 12q7-7 14 0 M8 16q4-4 8 0 M12 20h.1")
+    val Phone = outlineIcon("Phone", "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2z M10 18h4")
+    val Home = outlineIcon("Home", "M3 20V8l9-5 9 5v12H3z M9 20v-7h6v7")
+
     val FolderOpen: ImageVector = parlorIcon("FolderOpen") {
         moveTo(20.0f, 6.0f)
         horizontalLineToRelative(-8.0f)
@@ -262,3 +274,11 @@ private fun parlorIcon(
 }.build()
 
 private const val ICON_VIEWPORT = 24f
+
+private fun outlineIcon(name: String, data: String): ImageVector =
+    ImageVector.Builder("Parlor.$name", 24.dp, 24.dp, ICON_VIEWPORT, ICON_VIEWPORT).apply {
+        addPath(
+            pathData = addPathNodes(data), stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()

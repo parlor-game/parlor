@@ -28,6 +28,7 @@ HOST_CONFIRM = {"en": HOST_NAME_CONFIRM,
                 "ar": r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\."}
 SHARE = "Share summary"
 SHARE_DESCRIPTION = "Share the public results summary"
+SHARE_PRIVACY_NOTE = "Public summary only — no player names, roles, or room codes."
 HIGHLIGHTS = "Whodunit match highlights"
 OUTCOME = r"The investigators win|The culprit wins"
 INVESTIGATORS_WIN = r"The room has chosen correctly\."
@@ -138,6 +139,7 @@ def finish_story(device, language="en"):
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
         device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
+        press("Confirm accusation", "أكّد الاتهام", scroll=5)
     ar_win = r"اختارت الغرفة بشكل صحيح\."
     verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=5)
     press(r"Continue|Acknowledge the reveal and continue to post-game\.",
@@ -177,7 +179,10 @@ def assert_share_card(nodes, private_values):
             content.update(labels(node))
     outcomes = {value for value in content if re.fullmatch(OUTCOME, value)}
     # A button can expose a merged content description plus visible label.
-    allowed = {HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}"}
+    allowed = {
+        HIGHLIGHTS, SHARE, SHARE_DESCRIPTION, SHARE_PRIVACY_NOTE,
+        f"{SHARE_DESCRIPTION}, {SHARE}", f"{SHARE}, {SHARE_DESCRIPTION}",
+    }
     if len(outcomes) != 1 or content - allowed - outcomes:
         raise AssertionError("Result card differs from its public summary template")
     return outcomes.pop()

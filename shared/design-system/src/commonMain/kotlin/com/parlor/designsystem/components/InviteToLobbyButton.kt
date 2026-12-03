@@ -3,9 +3,9 @@ package com.parlor.designsystem.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -24,7 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import kotlin.math.floor
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import parlor.shared.design_system.generated.resources.Res
@@ -35,7 +37,6 @@ import parlor.shared.design_system.generated.resources.lobby_invite_qr
 import parlor.shared.design_system.generated.resources.lobby_invite_share
 import parlor.shared.design_system.generated.resources.lobby_invite_unavailable
 import qrcode.raw.QRCodeProcessor
-import kotlin.math.floor
 
 @Composable
 fun InviteToLobbyButton(createLink: suspend () -> String?) {
@@ -64,6 +65,7 @@ fun InviteToLobbyButton(createLink: suspend () -> String?) {
             }
         },
         loading = opening,
+        icon = ParlorIcons.Share,
         variant = ParlorButtonVariant.Secondary,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -133,11 +135,11 @@ private fun InvitationDetails(invite: String?, unavailable: String) {
 }
 
 @Composable
-private fun InvitationQr(invite: String) {
+fun InvitationQr(invite: String, modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.lobby_invite_qr)
     val data = remember(invite) { QRCodeProcessor(invite).encode() }
     Canvas(
-        Modifier.sizeIn(maxWidth = 240.dp).fillMaxWidth().aspectRatio(1f)
+        modifier.sizeIn(maxWidth = 240.dp).fillMaxWidth().aspectRatio(1f)
             .semantics { contentDescription = label },
     ) {
         drawRect(Color.White)

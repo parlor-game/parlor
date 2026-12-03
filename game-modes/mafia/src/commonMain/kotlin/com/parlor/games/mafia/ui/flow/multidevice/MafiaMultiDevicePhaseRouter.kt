@@ -472,6 +472,7 @@ private fun VotingSegment(
         voterName = self.displayName,
         candidates = candidates,
         revoteRound = phase.revoteRound,
+        eliminated = state.public.roster.filter { !it.alive && it.playerId !in state.public.droppedPlayers }.map { it.displayName },
         onCast = { target ->
             scope.launch { session.submit(MafiaAction.CastVote(self.id, target)) }
         },

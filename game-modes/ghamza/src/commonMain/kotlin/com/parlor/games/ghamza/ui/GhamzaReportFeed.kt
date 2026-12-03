@@ -20,7 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,14 +90,16 @@ internal fun GhamzaReportFeed(state: GhamzaState) {
 @Composable
 internal fun GhamzaAttemptMarks(remaining: Int, total: Int) {
     val colors = ParlorTheme.colors
-    Canvas(Modifier.size((total * 18).dp, 28.dp).clearAndSetSemantics {}) {
+    Canvas(Modifier.size((total * 22).dp, 24.dp).clearAndSetSemantics {}) {
+        val unit = 1.dp.toPx()
         repeat(total) { index ->
-            val location = Offset((index * 18 + 8).dp.toPx(), center.y)
-            if (index < remaining) {
-                drawCircle(colors.accentEmber, 5.dp.toPx(), location)
-            } else {
-                drawCircle(colors.borderElevated, 5.dp.toPx(), location, style = Stroke(1.5.dp.toPx()))
-            }
+            val x = index * 22 * unit
+            val lit = index < remaining
+            val color = if (lit) Color(0xFFDC9C39) else colors.textSecondary
+            drawCircle(color, 4 * unit, Offset(x + 15 * unit, 11 * unit), style = Stroke(1.5f * unit))
+            drawRoundRect(color, Offset(x + unit, 6 * unit), Size(13 * unit, 12 * unit), CornerRadius(3 * unit),
+                style = if (lit) Fill else Stroke(1.5f * unit))
+            drawLine(color, Offset(x, 20 * unit), Offset(x + 16 * unit, 20 * unit), unit, StrokeCap.Round)
         }
     }
 }

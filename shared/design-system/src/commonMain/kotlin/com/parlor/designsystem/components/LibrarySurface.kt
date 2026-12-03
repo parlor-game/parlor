@@ -15,8 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
-import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.LocalParlorColors
+import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.isLight
 import com.parlor.designsystem.tokens.neonShell
 
 /** Shared catalog surface with a softly lit header and the normal shell palette. */
@@ -24,7 +25,7 @@ import com.parlor.designsystem.tokens.neonShell
 fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Composable BoxWithConstraintsScope.() -> Unit) {
     val colors = ParlorTheme.colors.neonShell
     val background = Brush.verticalGradient(
-        0f to if (litHeader) colors.surfaceHero else colors.surfaceCanvas,
+        0f to if (litHeader && colors.isLight) colors.surfaceHero else colors.surfaceCanvas,
         0.38f to colors.surfaceCanvas,
         1f to colors.surfaceCanvas,
     )

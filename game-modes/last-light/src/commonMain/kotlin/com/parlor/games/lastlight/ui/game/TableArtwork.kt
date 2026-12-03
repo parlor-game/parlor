@@ -1,6 +1,7 @@
 package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -88,28 +87,7 @@ internal fun TablePanel(
 }
 
 /** Static lighting, not an infinite animation or a clock-driven composition. */
-internal fun Modifier.tableAtmosphere(colors: ParlorColors): Modifier = drawWithCache {
-    val glow = Brush.radialGradient(
-        colors = listOf(colors.surfaceHero, colors.surfaceCanvas),
-        center = Offset(size.width * 0.5f, size.height * 0.24f),
-        radius = size.maxDimension * 0.72f,
-    )
-    onDrawBehind {
-        drawRect(glow)
-        drawOval(
-            color = colors.accentEmber.copy(alpha = 0.055f),
-            topLeft = Offset(size.width * 0.06f, size.height * 0.16f),
-            size = Size(size.width * 0.88f, size.height * 0.48f),
-            style = Stroke(1.dp.toPx()),
-        )
-        drawOval(
-            color = colors.borderSubtle.copy(alpha = 0.22f),
-            topLeft = Offset(size.width * 0.03f, size.height * 0.14f),
-            size = Size(size.width * 0.94f, size.height * 0.52f),
-            style = Stroke(1.dp.toPx()),
-        )
-    }
-}
+internal fun Modifier.tableAtmosphere(colors: ParlorColors): Modifier = background(colors.surfaceCanvas)
 
 @Composable
 internal fun TableRankSeal(rank: CardRank, modifier: Modifier = Modifier) {

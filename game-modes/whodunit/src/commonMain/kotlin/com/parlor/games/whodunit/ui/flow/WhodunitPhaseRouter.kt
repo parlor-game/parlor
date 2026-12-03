@@ -918,6 +918,7 @@ private fun RoundSegment(
         timer != null -> DiscussionScreen(
             timer = timer,
             revealedClues = state.public.revealedClues,
+            suspects = state.players.filter { it.id !in state.public.eliminatedPlayers }.map { it.displayName },
             authorityLabel = authorityLabel,
             onAdvance = { scope.launch { session.submit(WhodunitAction.AdvanceFromDiscussion) } },
             modifier = modifier,

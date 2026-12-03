@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoEnd
@@ -129,6 +130,7 @@ internal fun DominoHand(
             )
             DominoTopAction(
                 text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
+                icon = ParlorIcons.Eye,
                 accented = !visible,
                 enabled = enabled || visible,
                 onClick = { onVisibility(!visible) },
@@ -216,7 +218,7 @@ internal fun DominoHand(
                         end == DominoEnd.Left -> stringResource(Res.string.dom_end_a, state.public.chain.first().left)
                         else -> stringResource(Res.string.dom_end_b, state.public.chain.last().right)
                     }
-                    DominoButton(label, enabled) {
+                    DominoButton(label, enabled, tile = "${chosen.low}–${chosen.high}") {
                         onAction(DominoAction.Place(self, state.public.token, state.public.move, chosen.id, end))
                     }
                 }

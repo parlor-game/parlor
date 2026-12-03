@@ -143,6 +143,10 @@ class Device:
         node = self.wait(pattern, enabled=True, scroll=scroll)
         self.click_node(node)
         self.action("text.insert", text=text, replace=clear, settle="fast")
+        if self.platform == "ios":
+            if not self.maybe("Allow Paste"):
+                time.sleep(0.35)
+                self.maybe("Allow Paste")
         self.action("keyboard.dismiss")
 
     def tag(self):

@@ -13,9 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.components.InPlaceBackOwner
+import com.parlor.designsystem.localization.AppLanguage
+import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorPhase
 import com.parlor.games.wordimpostor.domain.WordImpostorProjection
@@ -26,11 +26,11 @@ import com.parlor.games.wordimpostor.domain.WordRole
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_phase_progress
 import com.parlor.games.wordimpostor.resources.wi_voting
-import org.jetbrains.compose.resources.stringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalTestApi::class)
 class WordImpostorTableTest {
@@ -226,7 +226,7 @@ class WordImpostorTableTest {
         runOnIdle { epoch++ }
         onNodeWithText(localized("Lock my vote", "ثبّت صوتي")).assertDoesNotExist()
         onNodeWithText(target.displayName).reachable().performClick()
-        onNodeWithText(localized("Lock my vote", "ثبّت صوتي")).reachable().performClick()
+        onNodeWithText(localized("Lock my vote", "ثبّت صوتي")).assertIsDisplayed().assertIsEnabled().performClick()
         assertEquals(setOf(self), state.public.voted)
         assertNull(state.public.voteCounts)
         onNodeWithText(localized("Vote locked. Waiting for the circle.", "صوتك اتثبت. مستنيين الباقيين.")).assertExists()

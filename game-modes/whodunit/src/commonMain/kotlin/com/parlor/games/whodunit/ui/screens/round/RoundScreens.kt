@@ -2,27 +2,38 @@ package com.parlor.games.whodunit.ui.screens.round
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.domain.state.PublicTimerState
 import com.parlor.games.whodunit.domain.state.RevealedClue
 import com.parlor.games.whodunit.resources.Res
+import com.parlor.games.whodunit.resources.case_dossier
+import com.parlor.games.whodunit.resources.case_sealed
+import com.parlor.games.whodunit.resources.case_suspects
 import com.parlor.games.whodunit.resources.round_begin_discussion
 import com.parlor.games.whodunit.resources.round_begin_discussion_description
 import com.parlor.games.whodunit.resources.round_clue_eyebrow_format
@@ -136,6 +147,7 @@ fun DiscussionScreen(
     authorityLabel: String,
     onAdvance: () -> Unit,
     modifier: Modifier = Modifier,
+    suspects: List<String> = emptyList(),
 ) {
     WhodunitTable(
         modifier = modifier,
@@ -148,17 +160,14 @@ fun DiscussionScreen(
             )
         },
     ) {
-        Text(
-            text = stringResource(Res.string.round_discussion_title),
-            style = ParlorTheme.typography.headingLarge,
-            color = ParlorTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        ContextRibbon(
-            label = stringResource(Res.string.round_context_public),
-            detail = authorityLabel,
-            tone = ParlorContextTone.Public,
-        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.round_discussion_title), style = ParlorTheme.typography.headingLarge,
+                color = ParlorTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
+            revealedClues.lastOrNull()?.let {
+                TablePill(stringResource(Res.string.round_eyebrow_format, it.roundIndex),
+                    ParlorTheme.colors.surfaceHigher, ParlorTheme.colors.accentEmber)
+            }
+        }
         if (timer != null) {
             TimerRibbon(
                 remainingSeconds = timer.remainingSeconds,
@@ -167,32 +176,43 @@ fun DiscussionScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Text(
-            text = stringResource(Res.string.round_known_so_far),
-            style = ParlorTheme.typography.headingMedium,
-            color = ParlorTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
+        val newestFirst = revealedClues.asReversed()
+        newestFirst.firstOrNull()?.let { clue ->
+            ClueCard(text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
+        }
+        if (suspects.isNotEmpty()) DiscussionFolders(suspects)
+        ContextRibbon(
+            label = stringResource(Res.string.round_context_public),
+            detail = authorityLabel,
+            tone = ParlorContextTone.Public,
         )
-        revealedClues.asReversed().forEachIndexed { index, clue ->
-            ParlorCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = ParlorTheme.spacing.m,
-                hero = index == 0,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    EyebrowLabel(
-                        text = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
-                        accent = false,
-                    )
-                    Text(
-                        text = clue.text,
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = ParlorTheme.colors.textPrimary,
-                    )
-                }
+        if (newestFirst.size > 1) {
+            EyebrowLabel(stringResource(Res.string.round_known_so_far))
+            newestFirst.drop(1).forEach { clue ->
+                ClueCard(text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
             }
         }
     }
 }
+
+@Composable
+private fun DiscussionFolders(suspects: List<String>) {
+    var folder by remember(suspects) { mutableStateOf<DiscussionFolder?>(null) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { folder = if (folder == DiscussionFolder.Suspects) null else DiscussionFolder.Suspects }) {
+            Text(stringResource(Res.string.case_suspects))
+        }
+        TextButton(onClick = { folder = if (folder == DiscussionFolder.Dossier) null else DiscussionFolder.Dossier }) {
+            Text(stringResource(Res.string.case_dossier))
+        }
+    }
+    when (folder) {
+        DiscussionFolder.Suspects -> Text(suspects.joinToString(" · "), color = ParlorTheme.colors.textPrimary)
+        DiscussionFolder.Dossier -> Text(stringResource(Res.string.case_sealed), color = ParlorTheme.colors.textSecondary)
+        null -> Unit
+    }
+}
+
+private enum class DiscussionFolder { Suspects, Dossier }
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

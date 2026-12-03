@@ -4,6 +4,7 @@ package com.parlor.games.lastlight.ui.game
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -33,14 +35,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.localization.asBidiArgument
-import com.parlor.games.lastlight.ui.theme.LastLightColors
-import com.parlor.games.lastlight.ui.theme.SectionLabel
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.PlayerId
 import com.parlor.games.lastlight.resources.Res
 import com.parlor.games.lastlight.resources.game_challenge_help
-import com.parlor.games.lastlight.resources.game_challenge_help_hide
 import com.parlor.games.lastlight.resources.game_challenge_help_body
+import com.parlor.games.lastlight.resources.game_challenge_help_hide
 import com.parlor.games.lastlight.resources.game_claim_facedown
 import com.parlor.games.lastlight.resources.game_claim_sentence
 import com.parlor.games.lastlight.resources.game_hide_previous_reveal
@@ -56,6 +56,8 @@ import com.parlor.games.lastlight.resources.game_rank_table
 import com.parlor.games.lastlight.resources.game_round_label
 import com.parlor.games.lastlight.resources.game_watching_table
 import com.parlor.games.lastlight.resources.game_your_turn
+import com.parlor.games.lastlight.ui.theme.LastLightColors
+import com.parlor.games.lastlight.ui.theme.SectionLabel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -171,7 +173,8 @@ private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: 
                     text = turn,
                     style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     color = if (ownTurn) LastLightColors.Citron else LastLightColors.Muted,
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.weight(1f).background(LastLightColors.Surface, RoundedCornerShape(9.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (compact) SectionLabel(
                     stringResource(Res.string.game_round_label, view.roundNumber),
@@ -187,7 +190,9 @@ private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: 
             )
             if (!compact) SectionLabel(stringResource(Res.string.game_round_label, view.roundNumber))
         }
-        TableRankSeal(view.tableRank, Modifier.size(if (compact) 52.dp else 72.dp))
+        view.players.firstOrNull { it.id == view.turnPlayerId }?.let { player ->
+            FlameFuse(player.penaltyAttempts, player.eliminated, Modifier.size(width = 76.dp, height = 24.dp))
+        }
     }
 }
 
@@ -203,7 +208,7 @@ private fun LatestClaim(
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(LastLightColors.SurfaceHero, LastLightColors.Surface)))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF4A2828), Color(0xFF2D1A22))))
             .border(
                 width = 1.dp,
                 color = if (claim != null) LastLightColors.Citron.copy(alpha = 0.35f) else LastLightColors.Divider,
@@ -213,10 +218,13 @@ private fun LatestClaim(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact || largeText) 12.dp else 18.dp),
     ) {
-        if (!largeText) ClaimPile(
+        if (!largeText) Box(contentAlignment = Alignment.Center) {
+            ClaimPile(
             claim?.cardCount ?: 0,
             Modifier.size(width = if (roomyArtwork) 102.dp else 56.dp, height = if (roomyArtwork) 96.dp else 48.dp),
         )
+            TableRankSeal(view.tableRank, Modifier.size(if (compact) 26.dp else 36.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (claim == null) {
                 // At large text, keep the full opening instruction and first action
@@ -224,29 +232,29 @@ private fun LatestClaim(
                 if (roomyArtwork && !largeText) Text(
                     text = stringResource(Res.string.game_open_round),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = LastLightColors.Paper,
+                    color = Color(0xFFFFF3E3),
                 )
                 Text(
                     stringResource(if (compact) Res.string.game_open_instruction_compact else Res.string.game_open_instruction),
                     style = MaterialTheme.typography.bodySmall,
-                    color = LastLightColors.Muted,
+                    color = Color(0xFFF2CEBB),
                 )
             } else {
-                if (roomyArtwork) SectionLabel(stringResource(Res.string.game_latest_claim))
+                Text(stringResource(Res.string.game_latest_claim), color = Color(0xFFFFBD87), style = MaterialTheme.typography.labelMedium)
                 Text(
                     text = stringResource(
                         Res.string.game_claim_sentence,
                         playerName(view, claim.playerId).asBidiArgument(),
                         rankClaim(view.tableRank, claim.cardCount),
                     ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = LastLightColors.Paper,
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall,
+                    color = Color(0xFFFFF3E3),
                 )
                 if (!compact) {
                     Text(
                         stringResource(Res.string.game_claim_facedown),
                         style = MaterialTheme.typography.bodySmall,
-                        color = LastLightColors.Muted,
+                        color = Color(0xFFF2CEBB),
                     )
                 }
             }

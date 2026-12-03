@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -31,6 +32,7 @@ import com.parlor.app.resources.party_ended
 import com.parlor.app.resources.party_game_selected
 import com.parlor.app.resources.party_host
 import com.parlor.app.resources.party_leave
+import com.parlor.app.resources.party_night_start
 import com.parlor.app.resources.party_not_ready
 import com.parlor.app.resources.party_offline
 import com.parlor.app.resources.party_open
@@ -50,10 +52,12 @@ import com.parlor.app.resources.party_waiting
 import com.parlor.app.shell.game.multiplayer.LobbyInvitation
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -106,11 +110,16 @@ internal fun PartyLobbyContent(
         if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
         if (lobby != null && !ended) {
             if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
-            PartySeats(lobby, info.hostPlayerId)
             if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
+                HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
+                LobbyInvitation(info.code, info.hostDisplayName, info.roomTag, session::createInvitation, onInvite = commands.invite)
+                PartySeats(lobby, info.hostPlayerId)
                 HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
-            } else if (session is ProcessPartySession.Peer && lobby.phase == PartyLobbyPhase.Lobby) {
-                PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
+            } else {
+                PartySeats(lobby, info.hostPlayerId)
+                if (session is ProcessPartySession.Peer && lobby.phase == PartyLobbyPhase.Lobby) {
+                    PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
+                }
             }
         } else if (!ended) {
             PartyDetail(stringResource(Res.string.party_waiting))
@@ -145,23 +154,21 @@ internal fun PartyRulesContent(title: String, onBack: () -> Unit, content: @Comp
 @Composable
 private fun PartySeats(lobby: PublicPartyLobby, host: PlayerId) {
     PartyHeading(stringResource(Res.string.party_roster))
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-            lobby.members.forEach { player ->
-                val status = when {
-                    !player.connected -> Res.string.party_offline
-                    player.playerId == host -> Res.string.party_host
-                    player.ready -> Res.string.party_ready
-                    else -> Res.string.party_not_ready
-                }
-                PartyDetail(stringResource(Res.string.party_player_line, player.displayName.asBidiArgument(), stringResource(status)))
-            }
+    AdaptiveCardGrid(lobby.members) { player ->
+        val status = when {
+            !player.connected -> Res.string.party_offline
+            player.playerId == host -> Res.string.party_host
+            player.ready -> Res.string.party_ready
+            else -> Res.string.party_not_ready
         }
+        val label = stringResource(status)
+        val description = stringResource(Res.string.party_player_line, player.displayName.asBidiArgument(), label)
+        PlayerSeat(player.displayName, label, Modifier.semantics { contentDescription = description })
     }
 }
 
 @Composable
-private fun HostPartyControls(
+private fun HostPartyStart(
     host: ProcessPartySession.Host,
     lobby: PublicPartyLobby,
     titles: Map<PartyGame, String>,
@@ -171,22 +178,7 @@ private fun HostPartyControls(
 ) {
     val info by host.roomInfo.collectAsState()
     val pending by host.approvals.collectAsState()
-    LobbyInvitation(info.code, info.hostDisplayName, info.roomTag, onInvite = commands.invite)
-    if (pending.isNotEmpty()) {
-        PartyHeading(stringResource(Res.string.party_pending))
-        pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    PartyDetail(request.displayName.asBidiArgument())
-                    AdmissionCountdown(request.approvalDeadline)
-                    PartyButton(Res.string.party_approve, enabled = enabled) { commands.approve(request.playerId) }
-                    PartyButton(Res.string.party_decline, enabled = enabled, variant = ParlorButtonVariant.Secondary) {
-                        commands.reject(request.playerId)
-                    }
-                }
-            }
-        }
-    }
+
     val playerCount = lobby.members.count { it.connected }
     val needsReady = lobby.members.any { it.playerId != info.hostPlayerId && it.connected && !it.ready }
     val supportsCount = selected?.playerCounts?.contains(playerCount) == true
@@ -194,8 +186,11 @@ private fun HostPartyControls(
     val playlist = lobby.playlist
     val next = playlist?.nextGame
     val canStartSelected = next == null || next == lobby.selectedGame
-    val start = if (next == null && lobby.selectedGame.gameId == completedGame) Res.string.party_play_again
-    else Res.string.party_start
+    val start = when {
+        next == null && lobby.selectedGame.gameId == completedGame -> Res.string.party_play_again
+        next != null && playlist.completedMatchIds.isEmpty() -> Res.string.party_night_start
+        else -> Res.string.party_start
+    }
     val canChange = enabled && pending.isEmpty()
     if (canStartSelected) {
         PartyButton(start, enabled = canChange && supportsCount && !needsReady, onClick = commands.start)
@@ -211,6 +206,37 @@ private fun HostPartyControls(
     } else if (canStartSelected && needsReady) {
         PartyDetail(stringResource(Res.string.party_cant_start_ready))
     }
+}
+
+@Composable
+private fun HostPartyControls(
+    host: ProcessPartySession.Host,
+    lobby: PublicPartyLobby,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    enabled: Boolean,
+    commands: PartyLobbyCommands,
+) {
+    val pending by host.approvals.collectAsState()
+
+    if (pending.isNotEmpty()) {
+        PartyHeading(stringResource(Res.string.party_pending))
+        pending.forEach { request ->
+            ParlorCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                    PartyDetail(request.displayName.asBidiArgument())
+                    AdmissionCountdown(request.approvalDeadline)
+                    PartyButton(Res.string.party_approve, enabled = enabled) { commands.approve(request.playerId) }
+                    PartyButton(Res.string.party_decline, enabled = enabled, variant = ParlorButtonVariant.Secondary) {
+                        commands.reject(request.playerId)
+                    }
+                }
+            }
+        }
+    }
+    val playlist = lobby.playlist
+    val next = playlist?.nextGame
+    val canChange = enabled && pending.isEmpty()
     if (next == null || playlist.completedMatchIds.isEmpty()) {
         val editorLabel = if (next == null) Res.string.party_playlist_editor else Res.string.party_playlist_edit
         PartyButton(editorLabel, enabled = canChange,

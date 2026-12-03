@@ -1,17 +1,15 @@
 package com.parlor.games.ghamza.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +18,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -155,6 +159,13 @@ fun GhamzaTable(
             )
         }
 
+        Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+            val width = size.width / 18
+            repeat(18) { index ->
+                drawRoundRect(if (index % 2 == 0) Color(0xFF942D39) else Color(0xFFF6D6A0),
+                    Offset(index * width, -4.dp.toPx()), Size(width + 1, size.height + 4.dp.toPx()), CornerRadius(3.dp.toPx()))
+            }
+        }
         if (!compact) {
             GhamzaStatusPill(
                 text = stringResource(Res.string.gh_round, state.public.round, state.public.settings.rounds),
@@ -278,7 +289,6 @@ private fun GhamzaSocial(
         return
     }
 
-    val colors = ParlorTheme.colors
     val isGuest = state.privatePerPlayer[self]?.role == GhamzaRole.Guest
     val canReport = isGuest && used < state.public.settings.attempts
 
@@ -287,11 +297,12 @@ private fun GhamzaSocial(
         GhamzaBody(stringResource(Res.string.gh_social_hint))
         if (isGuest) {
             if (used < state.public.settings.attempts) {
+                GhamzaAttemptMarks(state.public.settings.attempts - used, state.public.settings.attempts)
                 GhamzaStatusPill(
                     text = stringResource(Res.string.gh_attempts_left, state.public.settings.attempts - used),
                     accent = true,
                 )
-                GhamzaButton(stringResource(Res.string.gh_winked), enabled) { confirming = true }
+                GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
             } else {
                 GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
             }
@@ -300,42 +311,13 @@ private fun GhamzaSocial(
 
     GhamzaReportFeed(state)
 
-    GhamzaPanel {
-        EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
-        state.players.forEachIndexed { index, player ->
-            val remaining = GhamzaRules.livesRemaining(state, player.id)
-            val active = remaining > 0
-            if (index > 0) SectionDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = ParlorTheme.spacing.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
-                    GhamzaBody(
-                        text = stringResource(Res.string.gh_status, player.displayName.asBidiArgument(), remaining),
-                        emphasized = active,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(ParlorTheme.iconSize.xxs)
-                                .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-                                .background(if (active) colors.semanticSuccess else colors.semanticDanger),
-                        )
-                        Text(
-                            text = stringResource(if (active) Res.string.gh_active else Res.string.gh_eliminated),
-                            color = if (active) colors.semanticSuccess else colors.semanticDanger,
-                            style = ParlorTheme.typography.labelMedium,
-                        )
-                    }
-                }
-                GhamzaAttemptMarks(remaining, state.public.settings.attempts)
-            }
-        }
+    EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
+    AdaptiveCardGrid(state.players) { player ->
+        val remaining = GhamzaRules.livesRemaining(state, player.id)
+        PlayerSeat(
+            name = stringResource(Res.string.gh_status, player.displayName.asBidiArgument(), remaining),
+            status = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated),
+        )
     }
 
     GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)

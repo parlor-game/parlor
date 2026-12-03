@@ -1,9 +1,12 @@
 package com.parlor.designsystem.components
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -11,10 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +35,8 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -97,6 +103,7 @@ fun SessionExitOverlay(
     visible: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
     content: @Composable () -> Unit,
 ) {
     val edgeSpacing = ParlorTheme.spacing.m
@@ -125,10 +132,15 @@ fun SessionExitOverlay(
                     )
                     .padding(edgeSpacing),
             ) {
-                SessionExitAffordance(
-                    onClick = onClick,
-                    modifier = Modifier.onSizeChanged { measuredHeightPx = it.height },
-                )
+                val measure = Modifier.onSizeChanged { measuredHeightPx = it.height }
+                if (title == null) SessionExitAffordance(onClick = onClick, modifier = measure)
+                else Row(measure, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
+                    ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.session_exit_affordance_description),
+                        onClick, Modifier.semantics { text = leave })
+                    Text(title, Modifier.widthIn(max = 172.dp), color = ParlorTheme.colors.textPrimary,
+                        style = ParlorTheme.typography.headingMedium)
+                }
             }
         }
     }

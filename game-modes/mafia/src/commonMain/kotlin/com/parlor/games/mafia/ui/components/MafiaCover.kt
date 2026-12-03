@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -33,8 +34,9 @@ import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.CozyNoirPalette
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.handoff_confirm_description_format
 import com.parlor.games.mafia.resources.handoff_confirm_format
@@ -56,7 +58,7 @@ fun MafiaCandlelitCover(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MafiaTableTheme {
+    ParlorAccentScope(ParlorAccent.Indigo) {
         val colors = ParlorTheme.colors
         val shape = RoundedCornerShape(ParlorTheme.radii.card)
         Column(
@@ -120,7 +122,7 @@ fun MafiaCandlelitCover(
 @Composable
 private fun PrivacyGlyph() {
     val colors = ParlorTheme.colors
-    val glyphColor = CozyNoirPalette.semanticDanger
+    val glyphColor = Color(0xFFD6CBFF)
     val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
         modifier = Modifier
