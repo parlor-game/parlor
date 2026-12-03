@@ -91,7 +91,7 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
     assert_covered(devices)
     if preset:
         host.press("Load saved rules", scroll=8)
-        host.wait("Restore default rules", scroll=4)
+        host.wait("Restore default rules", scroll=8)
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)

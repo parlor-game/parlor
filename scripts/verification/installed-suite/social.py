@@ -246,14 +246,25 @@ def dismiss_native_share(device):
             sheet_pat = r"Copy|AirDrop|Save to Files|Edit Actions|Messages|Mail|Reminders|Notes"
             if matching(nodes, sheet_pat):
                 ios_sheet_seen = True
-                close_matches = matching(nodes, r"Close|Cancel|Dismiss|dismiss popup|Close share sheet|Done")
+                close_matches = matching(nodes, r"Close|Cancel|Dismiss|Close share sheet|Done")
                 close = next((node for node in close_matches if visible_button(node)), None)
                 if close is None:
                     close = next((node for node in close_matches
                                   if node.get("bounds") and node.get("enabled") is not False
                                   and node.get("visible") is not False and not node.get("occluded")), None)
+                if close is None:
+                    close = next((node for node in matching(nodes, r"dismiss popup")
+                                  if node.get("bounds") and node.get("enabled") is not False
+                                  and node.get("visible") is not False), None)
                 if close:
-                    device.action("pointer.click", **center(close), settle="fast")
+                    bounds = close["bounds"]
+                    # iOS 26 exposes the sheet dimming backdrop as "dismiss popup" spanning the
+                    # full screen; tap the exposed top scrim rather than center() on top of the sheet.
+                    if bounds.get("height", 0) > 400:
+                        point = {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + 80)}
+                    else:
+                        point = center(close)
+                    device.action("pointer.click", **point, settle="fast")
                     while time.monotonic() < deadline:
                         if not matching(observed_nodes(device, scope="all"), sheet_pat):
                             return
