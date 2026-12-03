@@ -242,7 +242,7 @@ def dismiss_native_share(device):
             sheet_pat = r"Copy|AirDrop|Save to Files|Edit Actions|Messages|Mail|Reminders|Notes"
             if matching(nodes, sheet_pat):
                 ios_sheet_seen = True
-                close_matches = matching(nodes, r"Close|Cancel|Dismiss|Close share sheet|Done")
+                close_matches = matching(nodes, r"Close|Cancel|Dismiss|dismiss popup|Close share sheet|Done")
                 close = next((node for node in close_matches if visible_button(node)), None)
                 if close is None:
                     close = next((node for node in close_matches

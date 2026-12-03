@@ -67,6 +67,16 @@ def prepare(device, native_device, receipt):
     check_installed(device.platform, native_device, receipt)
     device.action("app.launch", id=device.app_id)
     device.ready()
+    if device.platform == "ios":
+        # iOS Keychain survives app reinstall; if startup multiplayer recovery
+        # auto-navigated into the Local Network rationale screen for a prior
+        # game's stale credential, back out cleanly to the catalog.
+        for _ in range(3):
+            if not device.find(r"LOCAL NETWORK|Continue and retry the real local-network operation\."):
+                break
+            if not device.maybe(r"Back|Return to the previous screen\.|Go back"):
+                break
+            time.sleep(0.5)
 
 
 def local_suite(device, reset, evidence, report):

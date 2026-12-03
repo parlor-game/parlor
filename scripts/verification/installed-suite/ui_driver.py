@@ -108,10 +108,11 @@ class Device:
         top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.30, 0.64)
         top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
-        # Slow drag (650ms) + brief settle avoids high-velocity fling deceleration on both
+        # Slow drag + brief settle avoids high-velocity fling deceleration on both
         # Android and iOS so the next click fires onClick instead of cancelling a fling.
-        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
-        time.sleep(0.40 if self.platform == "ios" else 0.18)
+        drag_ms = 520 if self.platform == "ios" else 650
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=drag_ms, settle=self._settle())
+        time.sleep(0.22 if self.platform == "ios" else 0.18)
 
     def _node_bounds(self, node):
         if not isinstance(node, dict):
@@ -292,7 +293,7 @@ class Device:
         if self.platform == "ios":
             # Wait past Compose Multiplatform iOS's 500ms NavDisplay slide transition
             # and AccessibilityElement teardown before the next AXe describe-ui call.
-            time.sleep(0.70)
+            time.sleep(0.58)
 
     def press(self, pattern, **kwargs):
         for attempt in range(2):
