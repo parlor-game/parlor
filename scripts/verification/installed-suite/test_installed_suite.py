@@ -417,8 +417,8 @@ class ContentPackJourneyTest(unittest.TestCase):
         ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}}
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         clipped = {"label": "I'm Done", "pinned_ref": "r1", "bounds": {"x": 20, "y": 635, "width": 335, "height": 48}}
-        centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 420, "width": 335, "height": 48}}
-        with patch.object(device, "find", side_effect=[clipped, centered]), patch.object(device, "scroll") as scroll:
+        centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 335, "height": 48}}
+        with patch.object(device, "find", side_effect=[clipped, clipped, centered]), patch.object(device, "scroll") as scroll:
             node = device.wait("I'm Done", enabled=True, scroll=4, timeout=1)
         self.assertEqual("r2", node["pinned_ref"])
         scroll.assert_called_once_with("down")

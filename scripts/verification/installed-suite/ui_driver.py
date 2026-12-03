@@ -113,7 +113,7 @@ class Device:
             return False
         return bounds["y"] + bounds["height"] <= 0 or bounds["y"] >= height
 
-    def _clipped_edge(self, node, direction):
+    def _clipped_edge(self, node, direction=None):
         if self._offscreen(node):
             return True
         if not isinstance(node, dict) or not node.get("bounds"):
@@ -124,12 +124,13 @@ class Device:
         except Exception:
             return False
         cy = bounds["y"] + bounds["height"] / 2
-        bottom_margin = min(120, int(height * 0.16)) if self.platform == "ios" else max(72, int(height * 0.06))
-        top_margin = 88 if self.platform == "ios" else max(140, int(height * 0.08))
+        # Keep scrolled targets inside the safe middle band [10%..68%] so taps never hit
+        # StickyActionBar (~25..30% height on host lobbies), DossierCard's 106pt bottom
+        # inset on iOS, or the edge-to-edge top status bar.
+        bottom_limit = int(height * 0.68)
+        top_margin = max(88, int(height * 0.10)) if self.platform == "ios" else max(140, int(height * 0.10))
         top_edge = 44 if self.platform == "ios" else 96
-        if direction == "down":
-            return cy > height - bottom_margin or bounds["y"] + bounds["height"] > height - 20
-        return cy < top_margin or bounds["y"] < top_edge
+        return cy > bottom_limit or bounds["y"] + bounds["height"] > height - 20 or cy < top_margin or bounds["y"] < top_edge
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -150,19 +151,32 @@ class Device:
         deadline = time.monotonic() + timeout
         down_seen = []
         if scroll > 0:
+            # Brief in-place grace poll so async disk writes / route transitions settle
+            # before scrolling away from the current viewport.
+            for attempt in range(3):
+                node = self.find(pattern, enabled)
+                if node:
+                    if not enabled or not self._clipped_edge(node):
+                        return node
+                    break
+                if attempt < 2 and time.monotonic() < deadline:
+                    time.sleep(0.2)
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 prev_y = None
+                stale = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
                     if node:
                         y = (node.get("bounds") or {}).get("y")
                         if not enabled or not self._clipped_edge(node, direction):
                             return node
-                        if prev_y is not None and y == prev_y and not self._offscreen(node):
+                        stale = stale + 1 if prev_y is not None and y == prev_y else 0
+                        if stale >= 2 and not self._offscreen(node):
                             return node
                         prev_y = y
                     else:
                         prev_y = None
+                        stale = 0
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
                 if node and (not enabled or not self._offscreen(node)):
