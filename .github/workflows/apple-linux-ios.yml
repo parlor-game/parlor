@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/gradle-kmp-tests.log"
-          bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
+          bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
           find . -path '*/build/bin/iosSimulatorArm64/debugTest' -type d -not -path './.deps/*' -print0 |
             tar --null -cf "$RUNNER_TEMP/kmp-test-binaries.tar" -T -

@@ -6,10 +6,12 @@ set -euo pipefail
 umask 077
 target=$1
 shift
+here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=scripts/apple-linux/kotlin-apple-env.sh
-source "$(dirname "$0")/kotlin-apple-env.sh" "$target"
+source "$here/kotlin-apple-env.sh" "$target"
 # The overlay compiles Kotlin/Native inside the Gradle daemon; on a 4-vCPU/16 GB runner the
 # repository default (3.5 GB heap, one worker per core) runs out of heap while test binaries link.
 .option-a/gradle-bridge -Pkotlin.disableSwiftPMImport=true -I .option-a/compat.init.gradle \
+  -I "$here/swift-test-link.init.gradle" \
   "-Dorg.gradle.jvmargs=-Xmx10g -Dfile.encoding=UTF-8 -XX:+UseG1GC" --max-workers=2 \
   --dependency-verification=strict --stacktrace --console=plain "$@"
