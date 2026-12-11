@@ -228,13 +228,24 @@ jobs:
           timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
           timeout 960 x86sim --phone ci-dev wait home 900
           x86sim --phone ci-dev install "$app"
+          # Only reports written after this marker count: x86sim ships fixture .ips files in its data tree.
+          marker="$out/.launch-marker"
+          touch "$marker"
           x86sim --phone ci-dev launch "$BUNDLE_ID" 2>&1 | tee "$out/app-stdout.log"
           sleep 30
           x86sim --phone ci-dev screenshot "$out/launch.png"
           x86sim --phone ci-dev log show --last 3m > "$out/os_log.txt" 2>&1 || true
-          find "$X86SIM_DATA" \( -name '*.ips' -o -name '*.crash' \) -exec cp {} "$out/crash-reports/" \; || true
+          x86sim --phone ci-dev ps > "$out/processes.txt" 2>&1 || true
+          find "$X86SIM_DATA" -newer "$marker" \( -name '*.ips' -o -name '*.crash' \) -type f \
+            -exec cp {} "$out/crash-reports/" \; || true
           if ls "$out"/crash-reports/* >/dev/null 2>&1; then
-            echo '::error::Crash reports were produced during launch'
+            echo '::error::Crash reports were written after Parlor launched'
+            ls -la "$out/crash-reports"
+            exit 1
+          fi
+          if ! grep -Fqi parlor "$out/processes.txt"; then
+            echo '::error::Parlor is not running 30 s after launch'
+            cat "$out/processes.txt"
             exit 1
           fi
           x86sim --phone ci-dev terminate "$BUNDLE_ID" || true
