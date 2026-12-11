@@ -309,7 +309,7 @@ jobs:
           mkdir -p "$out/crash-reports"
           # Stream kernel messages and memory into the job log so evidence survives a lost runner.
           (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
-          (while sleep 15; do printf '[mem] %s\n' "$(free -m | awk '/^Mem:/ {print "used=" $3 "M avail=" $7 "M"}')"; done) &
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/memory-sampler.sh" 3 &
           cd "$RUNNER_TEMP/app"
           sha256sum -c app.sha256
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
@@ -423,7 +423,7 @@ jobs:
           out="$RUNNER_TEMP/ui-evidence"
           mkdir -p "$out"
           (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
-          (while sleep 10; do printf '[mem] %s load=%s\n' "$(free -m | awk '/^Mem:/ {m="used=" $3 "M avail=" $7 "M"} /^Swap:/ {s=" swap=" $3 "M"} END {print m s}')" "$(cut -d' ' -f1-3 /proc/loadavg)"; done) &
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/memory-sampler.sh" 3 &
           cd "$RUNNER_TEMP/app"
           sha256sum -c app.sha256
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
@@ -526,7 +526,7 @@ jobs:
         run: |
           set -euo pipefail
           (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
-          (while sleep 5; do printf '[mem] %s load=%s\n' "$(free -m | awk '/^Mem:/ {print "used=" $3 "M avail=" $7 "M"}')" "$(cut -d' ' -f1-3 /proc/loadavg)"; done) &
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/memory-sampler.sh" 3 &
           (while sleep 5; do printf '[proc] runner=%s\n' "$(pgrep -c -f Runner.Listener || true)"; done) &
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" repro
           x86sim --phone repro fidelity 1x

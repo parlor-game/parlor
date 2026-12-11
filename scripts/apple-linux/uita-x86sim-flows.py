@@ -30,6 +30,7 @@ BUNDLE_ID = "me.parlor.ios.debug"
 BACK = r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\."
 SENSITIVE = re.compile(rf"\b{ROOM_CODE}\b|\S+@\S+|https?://\S+|parlor://\S+|\b(?:\d{{1,3}}\.){{3}}\d{{1,3}}\b")
 SPRINGBOARD = "com.apple.springboard"
+MAX_SCROLL_RECORDS = 4000
 
 
 class X86simDevice(Device):
@@ -88,6 +89,18 @@ class X86simDevice(Device):
         # the installed-suite 22-56% band leaves Compose verticalScroll in place under Lavapipe.
         if direction in {"left", "right"}:
             return super().scroll(direction)
+        before = self._scroll_signature()
+        self._swipe(direction)
+        moved = self._scroll_signature() != before
+        retried = not moved
+        if retried:
+            # x86sim intermittently delivers a swipe that Compose does not scroll; one more drag
+            # on the other band separates that from a list that is already at its edge.
+            self._swipe(direction)
+            moved = self._scroll_signature() != before
+        self._record_scroll(direction, moved, retried)
+
+    def _swipe(self, direction):
         view = self._viewport()
         x = int(view["width"] * 0.5)
         phase = getattr(self, "_scroll_phase", 0)
@@ -97,6 +110,13 @@ class X86simDevice(Device):
         start, end = (bottom, top) if direction == "down" else (top, bottom)
         self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
         time.sleep(0.45)
+
+    def _record_scroll(self, direction, moved, retried):
+        # Bounded, label-free diagnostics: whether each vertical swipe moved the active screen.
+        log = getattr(self, "scroll_log", None)
+        if log is not None and len(log) < MAX_SCROLL_RECORDS:
+            log.append({"at": round(time.monotonic(), 2), "direction": direction,
+                        "moved": moved, "retried": retried})
 
 
 def await_profile(work, seconds=900):
@@ -161,12 +181,14 @@ def main(work, token, output):
     report = {"status": "failed", "platform": "ios", "backend": "x86sim", "text_size": "default",
               "captures": []}
     ui = None
+    scroll_log = []
     try:
         ui = LiveUI.open(await_profile(work), token, timeout=38)
         identity = ui.identify()
         if identity["target"] != "ios":
             raise ValueError("Unexpected controller target")
         device = X86simDevice(ui, "ios", BUNDLE_ID, "TestSeat1", None)
+        device.scroll_log = scroll_log
         report["capabilities"] = device.action("device.info").get("capabilities")
         device.ready()
         public_setups(device, output, report)
@@ -181,6 +203,11 @@ def main(work, token, output):
         where = f" at {report['failure_location']}" if report["failure_location"] else ""
         print(f"UI flows failed ({report['failure_type']}{where}): {report['failure_detail']}", file=sys.stderr)
     finally:
+        moved = sum(1 for item in scroll_log if item["moved"])
+        report["scrolls"] = {"vertical": len(scroll_log), "moved": moved,
+                             "retried": sum(1 for item in scroll_log if item["retried"]),
+                             "unmoved_after_retry": len(scroll_log) - moved}
+        (output / "scroll-log.json").write_text(json.dumps(scroll_log) + "\n")
         (output / "result.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         if ui is not None:
             try:
