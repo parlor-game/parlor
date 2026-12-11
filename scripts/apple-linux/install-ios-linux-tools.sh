@@ -59,3 +59,8 @@ done
 if [[ -n ${GITHUB_PATH:-} ]]; then
   printf '%s\n' "$dest/bin" >> "$GITHUB_PATH"
 fi
+if [[ -n ${GITHUB_ENV:-} ]]; then
+  # Receipt pins consumed by kotlin-apple-env.sh; this file stays their only source.
+  printf 'XTOOL_REF=%s#sha256=%s\nSIM_REF=%s#sha256=%s\n' \
+    "$xtool_url" "$xtool_sha" "$x86sim_url" "$x86sim_sha" >> "$GITHUB_ENV"
+fi
