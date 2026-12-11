@@ -16,6 +16,16 @@ inputs:
   token:
     description: GITHUB_TOKEN with packages read
     required: true
+  gradle-cache-scope:
+    description: Apple target scope for the Gradle dependency cache (e.g. ios_arm64); empty uses the main cache read-only
+    default: ''
+outputs:
+  gradle-cache-key:
+    description: Primary key of the Apple Gradle dependency cache for this scope
+    value: ${{ steps.gradle_deps.outputs.cache-primary-key }}
+  gradle-cache-hit:
+    description: Whether the primary key was restored exactly
+    value: ${{ steps.gradle_deps.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -46,15 +56,19 @@ runs:
         GITHUB_WORKSPACE="$PWD/.deps/qualification" bash .deps/qualification/scripts/setup/swift-linux.sh
         bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" xtool
         echo "Q=$PWD/.deps/qualification" >> "$GITHUB_ENV"
-    - name: Restore reviewed Gradle dependencies saved by trusted main
+    - name: Restore Gradle dependencies (Apple scope, then trusted main)
       if: inputs.compilers == 'true'
+      id: gradle_deps
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.gradle/caches/modules-2
           ~/.gradle/wrapper/dists
-        key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+        # Apple klibs are not in main's Linux cache; each target scope keeps its own. Dependency
+        # verification stays strict, so a restored cache is re-verified on every use.
+        key: parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
         restore-keys: |
+          parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
           parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
     - name: Restore pinned Kotlin/Native release archives
       if: inputs.compilers == 'true'
