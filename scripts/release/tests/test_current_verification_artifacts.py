@@ -15,7 +15,6 @@ import workflow_contract  # noqa: E402
 UPLOADS = {
     "desktop-android": "Upload verification reports, mappings, and unsigned AAB",
     "desktop-linux-arm64": "Upload Desktop verification descriptors",
-    "desktop-macos-x64": "Upload Desktop verification descriptors",
     "desktop-windows-x64": "Upload Desktop verification descriptors",
     "ios-kmp": "Upload Apple runtime verification evidence",
     "ios": "Upload Apple Swift verification evidence",

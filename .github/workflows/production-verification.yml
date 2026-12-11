@@ -17,7 +17,7 @@ on:
         description: Full qualification (default), native continuation, probes, or focused Windows/Android follow-up
         type: choice
         default: full
-        options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only, ios-protection-probe, darwin-host-capability]
+        options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only]
       apple_release_runner:
         description: Free standard Apple Release runner for repeatable benchmarks (never a larger runner)
         type: choice
@@ -31,7 +31,7 @@ on:
         description: Native lanes, Settings, OS recovery, or protection diagnostics (explicit approval)
         type: choice
         default: paired
-        options: [paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only]
+        options: [paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only]
       frozen_source_sha:
         description: Exact reviewed source/inventory SHA (required for every focused mode)
         type: string
@@ -58,8 +58,7 @@ on:
         type: string
 
 concurrency:
-  # Standalone protection has its own runners; all qualification scopes stay together.
-  group: production-verification-${{ github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'ios-protection-probe' && 'protection' || 'qualification' }}-${{ github.ref }}
+  group: production-verification-qualification-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -553,124 +552,6 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
-  desktop-macos-x64:
-    if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-    name: Desktop and Kotlin Native strict verification (macOS x64)
-    runs-on: macos-15-intel
-    timeout-minutes: 45
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-          check-latest: false
-          problem-matcher: true
-
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
-      - name: Claim fresh verification output ownership
-        id: verification_ownership
-        shell: python
-        run: |
-          import runpy, sys
-          sys.argv = ["verification_hygiene.py", "prepare"]
-          runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
-
-      - name: Require the macOS x64 host
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(uname -s)" = "Darwin"
-          test "$(uname -m)" = "x86_64"
-          git rev-parse HEAD
-          test -z "$(git status --porcelain)"
-
-      - name: Resolve and test the macOS x64 host-selected graphs
-        id: macos_x64_verification
-        shell: bash
-        run: ./gradlew productionDesktopCheck :composeApp:downloadKotlinNativeDistribution --dependency-verification=strict --no-daemon --stacktrace --console=plain
-
-      - name: Collect failure-only macOS network evidence
-        if: failure() && steps.macos_x64_verification.outcome == 'failure'
-        timeout-minutes: 1
-        env:
-          PARLOR_FAILED_STEP_OUTCOME: ${{ steps.macos_x64_verification.outcome }}
-        run: python3 -B scripts/ci/macos_network_evidence.py
-
-      - name: Stop Gradle after macos-x64
-        if: always()
-        shell: python
-        run: |
-          import runpy, sys
-          sys.argv = ["verification_hygiene.py", "stop", "macos-x64"]
-          runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
-
-      - name: Upload Desktop verification descriptors
-        id: verification_artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-verification-${{ github.job }}
-          if-no-files-found: warn
-          retention-days: 14
-          path: |
-            **/build/reports/tests/
-            **/build/test-results/**/*.xml
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-ownership.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-stop-*.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-network.json
-            !remediation-runs/**
-            !docs/archives/**
-
-      # A successful nonempty upload must precede deletion of the last local evidence copy.
-      - name: Clean only attested verification outputs
-        if: always()
-        env:
-          PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
-          PARLOR_VERIFICATION_UPLOAD_OUTCOME: ${{ steps.verification_artifact.outcome }}
-          PARLOR_VERIFICATION_ARTIFACT_ID: ${{ steps.verification_artifact.outputs.artifact-id }}
-          PARLOR_VERIFICATION_ARTIFACT_DIGEST: ${{ steps.verification_artifact.outputs.artifact-digest }}
-        shell: python
-        run: |
-          import runpy, sys
-          sys.argv = ["verification_hygiene.py", "cleanup"]
-          runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
-
-      - name: Upload verification cleanup receipt
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verification-cleanup-${{ github.job }}
-          if-no-files-found: warn
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
-
-
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
   desktop-windows-x64:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full' || inputs.verification_scope == 'windows-only'
     name: Desktop, Kotlin Native, and Android resources strict verification (Windows x64)
@@ -1008,7 +889,7 @@ jobs:
             ~/.gradle/wrapper/dists
           key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
   ios:
-    if: github.event_name != 'workflow_dispatch' || (inputs.verification_scope != 'windows-only' && inputs.verification_scope != 'linux-process-probe' && inputs.verification_scope != 'android-cleanup-only' && inputs.verification_scope != 'ios-protection-probe' && inputs.verification_scope != 'darwin-host-capability')
+    if: github.event_name != 'workflow_dispatch' || (inputs.verification_scope != 'windows-only' && inputs.verification_scope != 'linux-process-probe' && inputs.verification_scope != 'android-cleanup-only')
     name: iOS Swift host acceptance (arm64)
     runs-on: macos-15
     timeout-minutes: ${{ inputs.verification_scope == 'native-process-probe' && 10 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'settings-sheet-only' && 40 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'os-recovery-only' && 120 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'protection-application-only' && 90 || inputs.verification_scope == 'native-evidence' && 240 || 120 }}
@@ -1923,156 +1804,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: ${{ runner.temp }}/parlor-apple-release-${{ github.run_id }}-${{ github.run_attempt }}.json
-
-  ios-protection-probe:
-    if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'ios-protection-probe'
-    name: iOS strict protection diagnostic
-    runs-on: macos-15
-    timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-      PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-      PARLOR_PROTECTION_SELECTION: ${{ inputs.native_selection }}
-      PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-      PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}
-
-    # Paired keeps the standalone simulator diagnostic; the explicit host mode
-    # observes loaded-image attribution without an app/Kotlin build or simulator.
-    # Both admit exact reviewed source/controls before allocating resources.
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-          check-latest: false
-          problem-matcher: true
-
-      - name: Run independently approved strict protection diagnostic
-        id: protection_probe
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$PARLOR_PROTECTION_SELECTION" in
-            paired)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-diagnostic-01/run_probe.py run
-              ;;
-            protection-host-only)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-host-image-01/run_host_probe.py run
-              ;;
-            *)
-              printf '%s\n' 'Unsupported protection diagnostic selection' >&2
-              exit 64
-              ;;
-          esac
-
-      - name: Upload strict protection diagnostic evidence
-        id: protection_probe_artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-protection-probe-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-protection-probe-${{ github.run_id }}-${{ github.run_attempt }}/evidence
-
-      - name: Finalize strict protection diagnostic resources and custody
-        id: protection_probe_cleanup
-        if: always()
-        shell: bash
-        env:
-          PARLOR_PROTECTION_UPLOAD_OUTCOME: ${{ steps.protection_probe_artifact.outcome }}
-          PARLOR_PROTECTION_ARTIFACT_ID: ${{ steps.protection_probe_artifact.outputs.artifact-id }}
-          PARLOR_PROTECTION_ARTIFACT_DIGEST: ${{ steps.protection_probe_artifact.outputs.artifact-digest }}
-        run: |
-          set -euo pipefail
-          case "$PARLOR_PROTECTION_SELECTION" in
-            paired)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-diagnostic-01/run_probe.py cleanup
-              ;;
-            protection-host-only)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-host-image-01/run_host_probe.py cleanup
-              ;;
-            *)
-              printf '%s\n' 'Unsupported protection diagnostic selection' >&2
-              exit 64
-              ;;
-          esac
-
-      - name: Upload strict protection diagnostic cleanup
-        id: protection_probe_cleanup_artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-protection-probe-cleanup-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-protection-probe-${{ github.run_id }}-${{ github.run_attempt }}/cleanup
-
-      - name: Assert diagnostic collection and cleanup outcomes
-        if: always()
-        shell: bash
-        env:
-          PARLOR_PROTECTION_RUN_OUTCOME: ${{ steps.protection_probe.outcome }}
-          PARLOR_PROTECTION_CLEANUP_OUTCOME: ${{ steps.protection_probe_cleanup.outcome }}
-          PARLOR_PROTECTION_UPLOAD_OUTCOME: ${{ steps.protection_probe_artifact.outcome }}
-          PARLOR_PROTECTION_ARTIFACT_ID: ${{ steps.protection_probe_artifact.outputs.artifact-id }}
-          PARLOR_PROTECTION_ARTIFACT_DIGEST: ${{ steps.protection_probe_artifact.outputs.artifact-digest }}
-          PARLOR_PROTECTION_CLEANUP_UPLOAD_OUTCOME: ${{ steps.protection_probe_cleanup_artifact.outcome }}
-          PARLOR_PROTECTION_CLEANUP_ARTIFACT_ID: ${{ steps.protection_probe_cleanup_artifact.outputs.artifact-id }}
-          PARLOR_PROTECTION_CLEANUP_ARTIFACT_DIGEST: ${{ steps.protection_probe_cleanup_artifact.outputs.artifact-digest }}
-        run: |
-          set -euo pipefail
-          case "$PARLOR_PROTECTION_SELECTION" in
-            paired)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-diagnostic-01/run_probe.py assert-result
-              ;;
-            protection-host-only)
-              /usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-host-image-01/run_host_probe.py assert-result
-              ;;
-            *)
-              printf '%s\n' 'Unsupported protection diagnostic selection' >&2
-              exit 64
-              ;;
-          esac
-
-  darwin-host-capability:
-    if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'darwin-host-capability'
-    name: Darwin native host capability (${{ matrix.architecture }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            architecture: arm64
-          - runner: macos-15-intel
-            architecture: x86_64
-    env:
-      PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-      PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-      PARLOR_EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
-    steps:
-      - name: Check out exact capability source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify real Darwin identity tracking and audit-token signal
-        timeout-minutes: 2
-        run: /usr/bin/python3 -B -m scripts.ci.darwin_host_capability
-      - name: Preserve native capability receipt
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: darwin-host-capability-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.architecture }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-darwin-capability-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.architecture }}.json

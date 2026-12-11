@@ -481,13 +481,13 @@ class ProductionVerificationWorkflowContractTest {
         val workflow = read(".github/workflows/production-verification.yml")
         listOf(
             "  desktop-linux-arm64:",
-            "  desktop-macos-x64:",
             "  desktop-windows-x64:",
         ).forEach { job -> assertContains(workflow, job) }
+        assertFalse("  desktop-macos-x64:" in workflow, "macOS x64 Desktop verification was removed with the macOS runners")
 
         val linuxArm64Job = workflow
             .substringAfter("  desktop-linux-arm64:")
-            .substringBefore("  desktop-macos-x64:")
+            .substringBefore("  desktop-windows-x64:")
         listOf(
             "runs-on: ubuntu-24.04-arm",
             "test \"\$(uname -s)\" = \"Linux\"",
@@ -499,17 +499,6 @@ class ProductionVerificationWorkflowContractTest {
             "downloadKotlinNativeDistribution" in linuxArm64Job,
             "Linux arm64 support is Desktop-only because Kotlin Native has no Linux arm64 host distribution",
         )
-
-        val macosX64Job = workflow
-            .substringAfter("  desktop-macos-x64:")
-            .substringBefore("  desktop-windows-x64:")
-        listOf(
-            "runs-on: macos-15-intel",
-            "test \"\$(uname -s)\" = \"Darwin\"",
-            "test \"\$(uname -m)\" = \"x86_64\"",
-            "./gradlew productionDesktopCheck :composeApp:downloadKotlinNativeDistribution",
-            "--dependency-verification=strict",
-        ).forEach { contract -> assertContains(macosX64Job, contract) }
 
         val windowsX64Job = workflow
             .substringAfter("  desktop-windows-x64:")
@@ -937,12 +926,11 @@ class ProductionVerificationWorkflowContractTest {
     }
 
     @Test
-    fun supplemental_native_diagnostics_do_not_replace_any_full_gate() {
+    fun full_gate_job_graph_has_no_retired_macos_diagnostics() {
         val workflow = read(".github/workflows/production-verification.yml")
         assertEquals(
-            listOf("desktop-android", "android-release", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64",
-                "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release", "ios-protection-probe",
-                "darwin-host-capability"),
+            listOf("desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
+                "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release"),
             Regex("(?m)^  ([a-z][a-z0-9-]+):$").findAll(workflow.substringAfter("\njobs:\n"))
                 .map { it.groupValues[1] }.toList(),
         )
@@ -956,47 +944,15 @@ class ProductionVerificationWorkflowContractTest {
             "scripts.ci.android_release_gate aggregate",
             "if-no-files-found: error",
         ).forEach { assertContains(androidJoin, it) }
-        val probe = workflow.substringAfter("\n  ios-protection-probe:\n").substringBefore("\n  darwin-host-capability:\n")
-        assertContains(probe, "if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'ios-protection-probe'")
-        assertContains(probe, "timeout-minutes: 20")
-        assertContains(probe, "PARLOR_FROZEN_SOURCE_SHA: \${{ inputs.frozen_source_sha }}")
-        assertContains(probe, "PARLOR_APPROVED_PROBE_CONTROL_SHA256: \${{ inputs.approved_probe_control_sha256 }}")
-        assertContains(probe, "run_probe.py assert-result")
-        assertContains(probe, "PARLOR_PROTECTION_CLEANUP_ARTIFACT_DIGEST:")
-        assertFalse("./gradlew" in probe || "github.token" in probe || "secrets." in probe)
-    }
-
-    @Test
-    fun darwin_capability_keeps_both_free_hosts_and_bounded_native_custody() {
-        val workflow = read(".github/workflows/production-verification.yml")
-        val capability = workflow.substringAfter("\n  darwin-host-capability:\n")
-        listOf(
-            "if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'darwin-host-capability'",
-            "runs-on: \${{ matrix.runner }}",
-            "timeout-minutes: 5",
-            "fail-fast: false",
-            "- runner: macos-15\n            architecture: arm64",
-            "- runner: macos-15-intel\n            architecture: x86_64",
-            "PARLOR_FROZEN_SOURCE_SHA: \${{ inputs.frozen_source_sha }}",
-            "PARLOR_EXPECTED_ARCHITECTURE: \${{ matrix.architecture }}",
-            "timeout-minutes: 2\n        run: /usr/bin/python3 -B -m scripts.ci.darwin_host_capability",
-            "- name: Preserve native capability receipt\n        if: always()",
-            "if-no-files-found: error",
-            "path: \${{ runner.temp }}/parlor-darwin-capability-",
-            "persist-credentials: false",
-        ).forEach { assertContains(capability, it) }
-        assertEquals(3, Regex("(?m)^      - name:").findAll(capability).count())
-        listOf("./gradlew", "build/", "RUNNER_TRACKING_ID:", "self-hosted", "macos-latest", "|| true",
-            "continue-on-error", "github.token", "secrets.").forEach { assertFalse(it in capability) }
-        val runtime = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
-        assertContains(runtime.substringBefore("\n    steps:"), "inputs.verification_scope != 'darwin-host-capability'")
+        listOf("ios-protection-probe", "darwin-host-capability", "protection-host-only", "PARLOR_PROTECTION_SELECTION")
+            .forEach { retired -> assertFalse(retired in workflow, "Retired macOS diagnostic must not return: $retired") }
     }
 
     @Test
     fun workflow_job_boundaries_are_preserved_for_lf_and_windows_crlf_checkouts() {
         val jobs = listOf(
-            "desktop-android", "android-release", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64",
-            "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release", "ios-protection-probe",
+            "desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
+            "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release",
         )
         val lf = "on:\n  push:\njobs:\n" + jobs.joinToString("") { job -> "  $job:\n    name: $job\n" }
         fun assertJobBoundaries(checkoutText: String) {
@@ -1015,15 +971,15 @@ class ProductionVerificationWorkflowContractTest {
                 workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n"),
             )
             assertEquals(
-                "    name: ios-protection-probe\n",
-                workflow.substringAfter("\n  ios-protection-probe:\n"),
+                "    name: ios-release\n",
+                workflow.substringAfter("\n  ios-release:\n"),
             )
         }
         listOf("\n", "\r\n").forEach { lineEnding ->
             val checkoutText = lf.replace("\n", lineEnding)
             assertEquals(lf, normalizeContractText(checkoutText))
             assertJobBoundaries(checkoutText)
-            listOf("\njobs:\n", "\n  ios:\n", "\n  ios-release-simulator:\n", "\n  ios-protection-probe:\n")
+            listOf("\njobs:\n", "\n  ios:\n", "\n  ios-release-simulator:\n", "\n  ios-release:\n")
                 .forEach { marker ->
                     val missingBoundary = lf.replace(marker, "\n").replace("\n", lineEnding)
                     assertFailsWith<AssertionError> { assertJobBoundaries(missingBoundary) }

@@ -18,13 +18,11 @@ class ReleaseDocumentationTest(unittest.TestCase):
         full_job_ids = (
             "android-release",
             "desktop-linux-arm64",
-            "desktop-macos-x64",
             "desktop-windows-x64",
             "ios-runtime",
             "ios-release",
         )
-        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64",
-                                       "ios-protection-probe", "darwin-host-capability"))
+        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64"))
         names_by_id = dict(zip(job_ids, job_names))
 
         documentation = (root / "docs/RELEASE_AUTOMATION.md").read_text(encoding="utf-8")
@@ -32,7 +30,7 @@ class ReleaseDocumentationTest(unittest.TestCase):
         self.assertIsNotNone(section, "Protected branch instructions must remain documented")
         assert section is not None
         instructions = section.group(1)
-        self.assertIn("require all six mandatory **Production verification** check groups", instructions)
+        self.assertIn("require all five mandatory **Production verification** check groups", instructions)
         required_names = re.findall(r"(?m)^  - `([^`]+)`", instructions)
         self.assertCountEqual(required_names, [names_by_id[job_id] for job_id in full_job_ids])
         self.assertIn("four isolated Android lanes", instructions)
@@ -40,19 +38,14 @@ class ReleaseDocumentationTest(unittest.TestCase):
         self.assertIn("needs: [desktop-android]", android)
         self.assertIn("scripts.ci.android_release_gate aggregate", android)
         self.assertIn("three isolated Release lanes", instructions)
-        aggregate = jobs.split("  ios-release:\n", 1)[1].split("  ios-protection-probe:\n", 1)[0]
+        aggregate = jobs.split("  ios-release:\n", 1)[1]
         self.assertIn("needs: [ios-release-simulator, ios-release-device, ios-release-x64]", aggregate)
         self.assertIn("both ARM64 runtime lanes", instructions)
         runtime = jobs.split("  ios-runtime:\n", 1)[1].split("  ios-release-simulator:\n", 1)[0]
         self.assertIn("needs: [ios-kmp, ios]", runtime)
         self.assertIn("scripts.ci.apple_runtime_gate aggregate", runtime)
-        self.assertIn(
-            f"The opt-in `{names_by_id['ios-protection-probe']}` is not a mandatory full check.",
-            instructions,
-        )
-        self.assertIn("`darwin-host-capability` is supplemental, never a replacement for full qualification", instructions)
-        capability = jobs.split("  darwin-host-capability:\n", 1)[1]
-        self.assertIn("if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'darwin-host-capability'", capability)
+        self.assertIn("removed with the macOS runners on 2026-12-11", instructions)
+        self.assertNotIn("desktop-macos-x64", job_ids)
 
         gates = (root / "docs/RELEASE_GATES.md").read_text(encoding="utf-8")
         gate_policy = re.search(r"(?ms)^## CI policy\n(.*?)(?=^## |\Z)", gates)
@@ -60,9 +53,14 @@ class ReleaseDocumentationTest(unittest.TestCase):
         assert gate_policy is not None
         policy = " ".join(gate_policy.group(1).split())
         self.assertIn(f"configures {len(job_ids)} job definitions", policy)
-        for diagnostic in ("ios-protection-probe", "darwin-host-capability"):
-            self.assertIn(f"`{diagnostic}`", policy)
-        self.assertIn("Neither diagnostic replaces full verification", policy)
+        self.assertNotIn("ios-protection-probe", policy)
+        self.assertNotIn("darwin-host-capability", policy)
+        removed = re.search(r"(?ms)^## Coverage removed with the macOS runners \(2026-12-11\)\n(.*?)(?=^## |\Z)", gates)
+        self.assertIsNotNone(removed, "Release gates must document the coverage lost with the macOS runners")
+        assert removed is not None
+        for job in ("desktop-macos-x64", "ios-protection-probe", "darwin-host-capability", "apple-debug-and-swift-lab",
+                    "ios-input-investigation", "ios-release-tuning-lab", "native-link-lab"):
+            self.assertIn(f"`{job}`", removed.group(1))
 
 
 if __name__ == "__main__":

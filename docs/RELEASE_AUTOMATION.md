@@ -352,19 +352,17 @@ the old evidence expires.
 Configure `main`, `testing`, and `release` independently:
 
 - require pull requests and at least the organization's approved reviewer count;
-- require all six mandatory **Production verification** check groups and require branches to be up to date.
+- require all five mandatory **Production verification** check groups and require branches to be up to date.
   The check names in `.github/workflows/production-verification.yml` are:
   - `Common, desktop, and Android release`;
   - `Desktop strict verification (Linux arm64)`;
-  - `Desktop and Kotlin Native strict verification (macOS x64)`;
   - `Desktop, Kotlin Native, and Android resources strict verification (Windows x64)`;
   - `iOS simulator runtime and Swift host`; and
   - `iOS release frameworks and Swift wrapper`.
-  The opt-in `iOS strict protection diagnostic` is not a mandatory full check.
-  The explicit `darwin-host-capability` is supplemental, never a replacement for full qualification;
-  it verifies actual native process identity/tracking/token-bound cleanup on both
-  standard free macOS host architectures before a new benchmark. It runs no
-  application or build and cannot qualify the required Release join.
+  The former `Desktop and Kotlin Native strict verification (macOS x64)` check,
+  the opt-in `iOS strict protection diagnostic` and `darwin-host-capability` were
+  removed with the macOS runners on 2026-12-11; remove the macOS x64 check from
+  branch protection. See `RELEASE_GATES.md` for the coverage this loses.
   The original Android required check joins four isolated Android lanes.
   The common and package lane runs the strict Gradle gates and inspects the
   unsigned AAB, separate managed-device lanes run the API 35 Release and API 34

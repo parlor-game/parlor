@@ -34,7 +34,6 @@ MAX_ARCHIVE = 2 * MAX_FILE
 MAX_JSON = 1024 * 1024
 REQUIRED_CHECKS = {
     "Common, desktop, and Android release", "Desktop strict verification (Linux arm64)",
-    "Desktop and Kotlin Native strict verification (macOS x64)",
     "Desktop, Kotlin Native, and Android resources strict verification (Windows x64)",
     "iOS simulator runtime and Swift host", "iOS release frameworks and Swift wrapper",
 }

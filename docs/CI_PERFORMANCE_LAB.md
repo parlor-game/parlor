@@ -1,6 +1,7 @@
 # Production CI performance lab
 
 > Historical for the Apple lanes: the measurements below were taken on macOS runners, which Parlor CI no longer uses.
+> The `desktop-macos-x64` job in the scheduling table was removed with the macOS runners (see [`RELEASE_GATES.md`](RELEASE_GATES.md)).
 
 Target 20–30 minutes wall time, including runner queues. Production retains all three Apple Release architectures, both Apple gate joins, the Android package gate, 38 managed tests, 12 restart journeys, and source-bound evidence and cleanup. Native development can use targeted Debug tasks. Only real optimized Release links qualify Release performance.
 

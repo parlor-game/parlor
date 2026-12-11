@@ -465,7 +465,7 @@ def cleanup(root: Path, claim_path: Path, task: dict, upload: dict, preparation_
             raise RuntimeError("Invalid Android executable reader mode; retain outputs")
         job = task.get("GITHUB_JOB", "")
         if isinstance(job, str) and job.startswith("ios"):
-            apple_cycles(task)  # Includes explicit rejection of the separate ios-protection-probe lane.
+            apple_cycles(task)  # Rejects every ios* job outside the closed APPLE_JOB_CYCLES set.
         if preparation_outcome != "success":
             raise RuntimeError("Fresh ownership preparation did not succeed; preserve all pre-existing outputs")
         if claim_path.is_symlink() or not claim_path.is_file():

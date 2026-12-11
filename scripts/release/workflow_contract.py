@@ -73,18 +73,14 @@ LINUX_PREREQUISITE_SCOPE = ("github.event_name == 'workflow_dispatch' && "
                             "(inputs.verification_scope == 'linux-process-probe' || inputs.verification_scope == 'android-cleanup-only')")
 IOS_VERIFICATION_SCOPE = ("github.event_name != 'workflow_dispatch' || "
                           "(inputs.verification_scope != 'windows-only' && inputs.verification_scope != 'linux-process-probe'"
-                          " && inputs.verification_scope != 'android-cleanup-only'"
-                          " && inputs.verification_scope != 'ios-protection-probe'"
-                          " && inputs.verification_scope != 'darwin-host-capability')")
+                          " && inputs.verification_scope != 'android-cleanup-only')")
 NATIVE_VERIFICATION_SCOPE = ("github.event_name == 'workflow_dispatch' && "
                              "(inputs.verification_scope == 'native-preflight' || inputs.verification_scope == 'native-evidence')")
 PROCESS_PROBE_SCOPE = "github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-process-probe'"
-PROTECTION_PROBE_SCOPE = "github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'ios-protection-probe'"
 VERIFICATION_JOBS = {
     "desktop-android": "Android verification (${{ matrix.lane }})",
     "android-release": "Common, desktop, and Android release",
     "desktop-linux-arm64": "Desktop strict verification (Linux arm64)",
-    "desktop-macos-x64": "Desktop and Kotlin Native strict verification (macOS x64)",
     "desktop-windows-x64": "Desktop, Kotlin Native, and Android resources strict verification (Windows x64)",
     "ios-kmp": "KMP iOS simulator runtime (arm64)",
     "ios": "iOS Swift host acceptance (arm64)",
@@ -93,8 +89,6 @@ VERIFICATION_JOBS = {
     "ios-release-device": "iOS Release device arm64",
     "ios-release-x64": "iOS Release simulator x64",
     "ios-release": "iOS release frameworks and Swift wrapper",
-    "ios-protection-probe": "iOS strict protection diagnostic",
-    "darwin-host-capability": "Darwin native host capability (${{ matrix.architecture }})",
 }
 
 
@@ -370,8 +364,6 @@ def current_verification_artifact_paths(job: str) -> list[str]:
     if job == "desktop-android":
         custody.append(prefix + "-hosted-disk.json")
     custody.append(prefix + "-stop-*.json")
-    if job == "desktop-macos-x64":
-        custody.append(prefix + "-network.json")
     if job == "desktop-android":
         paths = ["build/ci-evidence/", "**/build/reports/detekt/"] + reports + custody + [
             "**/build/reports/androidTests/managedDevice/",
@@ -381,7 +373,7 @@ def current_verification_artifact_paths(job: str) -> list[str]:
             "composeApp/build/outputs/mapping/release/",
             "composeApp/build/outputs/bundle/release/*.aab",
         ]
-    elif job in {"desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64"}:
+    elif job in {"desktop-linux-arm64", "desktop-windows-x64"}:
         paths = reports + custody
     elif job in {"ios-kmp", "ios"}:
         paths = ["build/ci-evidence/"] + reports + custody + [
@@ -402,7 +394,6 @@ def verify_current_verification_artifacts(text: str) -> None:
     uploads = {
         "desktop-android": ("Upload verification reports, mappings, and unsigned AAB", ANDROID_EVIDENCE_NAME),
         "desktop-linux-arm64": ("Upload Desktop verification descriptors", "desktop-verification-${{ github.job }}"),
-        "desktop-macos-x64": ("Upload Desktop verification descriptors", "desktop-verification-${{ github.job }}"),
         "desktop-windows-x64": ("Upload Desktop verification descriptors", "desktop-verification-${{ github.job }}"),
         "ios-kmp": ("Upload Apple runtime verification evidence", "ios-runtime-verification"),
         "ios": ("Upload Apple Swift verification evidence", "ios-swift-verification"),
@@ -542,34 +533,6 @@ def verify_hosted_linux_capacity(job: str) -> None:
     receipt = "${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-hosted-disk.json"
     if upload.count(receipt) != 1:
         fail("Real capacity measurements must be retained in the existing verification upload")
-
-
-def verify_macos_network_evidence(job: str) -> None:
-    name = "Collect failure-only macOS network evidence"
-    expected = """        if: failure() && steps.macos_x64_verification.outcome == 'failure'
-        timeout-minutes: 1
-        env:
-          PARLOR_FAILED_STEP_OUTCOME: ${{ steps.macos_x64_verification.outcome }}
-        run: python3 -B scripts/ci/macos_network_evidence.py"""
-    if validation_step(job, name).strip("\n") != expected:
-        fail("macOS DNS evidence must be bounded and strictly after the failed original step, without retries")
-    original = "Resolve and test the macOS x64 host-selected graphs"
-    expected_original = """        id: macos_x64_verification
-        shell: bash
-        run: ./gradlew productionDesktopCheck :composeApp:downloadKotlinNativeDistribution --dependency-verification=strict --no-daemon --stacktrace --console=plain"""
-    if validation_step(job, original).strip("\n") != expected_original:
-        fail("macOS DNS observation must retain the original strict single Gradle execution")
-    order = (original, name, "Stop Gradle after macos-x64", "Upload Desktop verification descriptors",
-             "Clean only attested verification outputs")
-    expected_steps = ["Check out source", "Set up JDK 21", "Restore reviewed Gradle dependencies",
-                      "Claim fresh verification output ownership", "Require the macOS x64 host", *order,
-                      "Upload verification cleanup receipt", "Save dependencies from trusted main only"]
-    if re.findall(r"(?m)^      - name: (.*)$", job) != expected_steps:
-        fail("macOS DNS evidence must retain exact original gates/order, with no extra steps or retries")
-    upload = validation_step(job, order[-2])
-    receipt = "${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-network.json"
-    if upload.count(receipt) != 1:
-        fail("macOS DNS evidence must remain in the existing source/run/job-bound artifact")
 
 
 def verify_android_resume_process(job: str) -> None:
@@ -854,91 +817,6 @@ def verify_split_apple_scopes(text: str) -> None:
             fail("verification scope Apple cleanup receipts must be distinct and source/run/job bound")
 
 
-def verify_protection_probe(job: str) -> None:
-    """The seventh job is an opt-in, token-free standalone diagnostic, never full."""
-    header = job.split("\n    steps:\n", 1)[0]
-    if (re.findall(r"(?m)^    ([a-z-]+):(?: (.*))?$", header) != [
-            ("if", PROTECTION_PROBE_SCOPE), ("name", VERIFICATION_JOBS["ios-protection-probe"]),
-            ("runs-on", "macos-15"), ("timeout-minutes", "20"), ("env", "")] or
-            re.findall(r"(?m)^      ([A-Z][A-Z0-9_]+): (.*)$", header) != [
-                ("DEVELOPER_DIR", "/Applications/Xcode_26.3.app/Contents/Developer"),
-                ("PARLOR_DISPATCH_SCOPE", "${{ inputs.verification_scope }}"),
-                ("PARLOR_PROTECTION_SELECTION", "${{ inputs.native_selection }}"),
-                ("PARLOR_FROZEN_SOURCE_SHA", "${{ inputs.frozen_source_sha }}"),
-                ("PARLOR_APPROVED_PROBE_CONTROL_SHA256", "${{ inputs.approved_probe_control_sha256 }}")]):
-        fail("verification scope protection probe requires exact opt-in, toolchain, source/control and bounded job inputs")
-    names = ["Check out source", "Run independently approved strict protection diagnostic",
-             "Upload strict protection diagnostic evidence", "Finalize strict protection diagnostic resources and custody",
-             "Upload strict protection diagnostic cleanup", "Assert diagnostic collection and cleanup outcomes"]
-    if re.findall(r"(?m)^      - name: (.*)$", job) != names[:1] + ["Set up JDK 21"] + names[1:]:
-        fail("verification scope protection probe requires exact collection/upload/cleanup/assertion order")
-    checkout = validation_step(job, names[0])
-    if (re.findall(r"(?m)^        ([a-z-]+):(?: (.*))?$", checkout) != [
-            ("uses", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"), ("with", "")] or
-            re.findall(r"(?m)^          ([a-z-]+): (.*)$", checkout) != [
-                ("fetch-depth", "0"), ("persist-credentials", "false")]):
-        fail("verification scope protection probe requires complete history and a credential-free checkout")
-    verify_verification_jdk(job)
-    runner = "/usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-diagnostic-01/run_probe.py "
-    host_runner = "/usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-host-image-01/run_host_probe.py "
-    for name, command, step_id, environment in (
-        (names[1], "run", "protection_probe", []),
-        (names[3], "cleanup", "protection_probe_cleanup", [
-            ("PARLOR_PROTECTION_UPLOAD_OUTCOME", "${{ steps.protection_probe_artifact.outcome }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_ID", "${{ steps.protection_probe_artifact.outputs.artifact-id }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_DIGEST", "${{ steps.protection_probe_artifact.outputs.artifact-digest }}")]),
-        (names[5], "assert-result", None, [
-            ("PARLOR_PROTECTION_RUN_OUTCOME", "${{ steps.protection_probe.outcome }}"),
-            ("PARLOR_PROTECTION_CLEANUP_OUTCOME", "${{ steps.protection_probe_cleanup.outcome }}"),
-            ("PARLOR_PROTECTION_UPLOAD_OUTCOME", "${{ steps.protection_probe_artifact.outcome }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_ID", "${{ steps.protection_probe_artifact.outputs.artifact-id }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_DIGEST", "${{ steps.protection_probe_artifact.outputs.artifact-digest }}"),
-            ("PARLOR_PROTECTION_CLEANUP_UPLOAD_OUTCOME", "${{ steps.protection_probe_cleanup_artifact.outcome }}"),
-            ("PARLOR_PROTECTION_CLEANUP_ARTIFACT_ID", "${{ steps.protection_probe_cleanup_artifact.outputs.artifact-id }}"),
-            ("PARLOR_PROTECTION_CLEANUP_ARTIFACT_DIGEST", "${{ steps.protection_probe_cleanup_artifact.outputs.artifact-digest }}")]),
-    ):
-        block = validation_step(job, name)
-        expected_fields = [("id", step_id)] if step_id is not None else []
-        if command != "run":
-            expected_fields += [("if", "always()")]
-        expected_fields += [("shell", "bash")]
-        if environment:
-            expected_fields += [("env", "")]
-        expected_fields += [("run", "|")]
-        script = ('          set -euo pipefail\n'
-                  '          case "$PARLOR_PROTECTION_SELECTION" in\n'
-                  '            paired)\n'
-                  '              ' + runner + command + '\n'
-                  '              ;;\n'
-                  '            protection-host-only)\n'
-                  '              ' + host_runner + command + '\n'
-                  '              ;;\n'
-                  '            *)\n'
-                  "              printf '%s\\n' 'Unsupported protection diagnostic selection' >&2\n"
-                  '              exit 64\n'
-                  '              ;;\n'
-                  '          esac')
-        if (re.findall(r"(?m)^        ([a-z-]+):(?: (.*))?$", block) != expected_fields or
-                re.findall(r"(?m)^          ([A-Z][A-Z0-9_]+): (.*)$", block) != environment or
-                block.split("        run: |\n", 1)[-1].rstrip() != script):
-            fail("verification scope protection probe requires identical closed routes, token-free commands, bindings and actual outcomes")
-    prefix = "${{ runner.temp }}/parlor-protection-probe-${{ github.run_id }}-${{ github.run_attempt }}/"
-    for name, step_id, artifact, path in (
-        (names[2], "protection_probe_artifact", "ios-protection-probe", "evidence"),
-        (names[4], "protection_probe_cleanup_artifact", "ios-protection-probe-cleanup", "cleanup"),
-    ):
-        block = validation_step(job, name)
-        if (re.findall(r"(?m)^        ([a-z-]+):(?: (.*))?$", block) != [
-                ("id", step_id), ("if", "always()"),
-                ("uses", "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"), ("with", "")] or
-                re.findall(r"(?m)^          ([a-z-]+): (.*)$", block) != [
-                    ("name", artifact + "-${{ github.run_id }}-${{ github.run_attempt }}"),
-                    ("if-no-files-found", "error"), ("retention-days", "14"), ("path", prefix + path)]):
-            fail("verification scope protection probe requires exact evidence/cleanup artifact custody")
-    if any(token in job for token in ("github.token", "secrets.", "verification_hygiene.py", "./gradlew")):
-        fail("verification scope protection probe forbids tokens, app builds and unrelated cleanup helpers")
-
-
 def verify_apple_release_fanout(text: str) -> None:
     """Preserve the required check; all architectures/custody must join successfully."""
     simulator = validation_job(text, "ios-release-simulator")
@@ -1078,7 +956,7 @@ def verify_apple_runtime_isolation(text: str) -> None:
 
 def verify_free_ci_dependency_cache(text: str) -> None:
     """GitHub-owned dependency cache; only protected main pushes can write."""
-    lanes = ("desktop-android", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64",
+    lanes = ("desktop-android", "desktop-linux-arm64", "desktop-windows-x64",
              "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64")
     prefix = ("parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-"
               "${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-")
@@ -1116,47 +994,6 @@ def verify_free_ci_dependency_cache(text: str) -> None:
             re.findall(r"(?m)^        (type|default|options): (.*)$", selections[0]) != [
                 ("type", "choice"), ("default", "arm64"), ("options", "[arm64, intel]")]):
         fail("verification scope Apple benchmarking permits only two standard free runner families")
-
-
-DARWIN_CAPABILITY_JOB = """    if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'darwin-host-capability'
-    name: Darwin native host capability (${{ matrix.architecture }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            architecture: arm64
-          - runner: macos-15-intel
-            architecture: x86_64
-    env:
-      PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-      PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-      PARLOR_EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
-    steps:
-      - name: Check out exact capability source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify real Darwin identity tracking and audit-token signal
-        timeout-minutes: 2
-        run: /usr/bin/python3 -B -m scripts.ci.darwin_host_capability
-      - name: Preserve native capability receipt
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: darwin-host-capability-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.architecture }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-darwin-capability-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.architecture }}.json
-"""
-
-
-def verify_darwin_host_capability(text: str) -> None:
-    if validation_job(text, "darwin-host-capability").strip() != DARWIN_CAPABILITY_JOB.strip():
-        fail("verification scope Darwin capability requires its exact free hosted matrix, explicit source/run context and bounded native receipt control")
 
 
 def verify_android_split(text: str) -> None:
@@ -1245,12 +1082,12 @@ def verify_android_split(text: str) -> None:
 
 
 def verify_verification_scopes(text: str) -> None:
-    """Only closed reviewed diagnostic/follow-up scopes bypass six mandatory full jobs."""
+    """Only closed reviewed diagnostic/follow-up scopes bypass five mandatory full jobs."""
     jobs_text = text.split("\njobs:\n", 1)[-1]
     jobs = re.findall(r"(?m)^  ([A-Za-z_][A-Za-z0-9_-]*):$", jobs_text)
     expected = list(VERIFICATION_JOBS)
     if jobs != expected:
-        fail("verification scope contract requires all full lanes, the required Release join, and one focused protection probe")
+        fail("verification scope contract requires all full lanes and the required Release join")
     verify_apple_runtime_isolation(text)
     verify_android_split(text)
     for name, display in VERIFICATION_JOBS.items():
@@ -1258,7 +1095,7 @@ def verify_verification_scopes(text: str) -> None:
             fail("verification scope requires the exact reviewed job/check identities")
     if text.count("--android-reader") != 1 or text.count("sudo-proc-exe-v2") != 1:
         fail("verification scope permits the explicit Android reader only in Linux runtime cleanup")
-    for name in ("desktop-android", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64"):
+    for name in ("desktop-android", "desktop-linux-arm64", "desktop-windows-x64"):
         block = validation_job(text, name)
         required = (WINDOWS_VERIFICATION_SCOPE if name == "desktop-windows-x64" else
                     LINUX_VERIFICATION_SCOPE if name == "desktop-android" else FULL_VERIFICATION_SCOPE)
@@ -1269,11 +1106,9 @@ def verify_verification_scopes(text: str) -> None:
             verify_windows_distribution_ownership(block)
         elif name == "desktop-android":
             verify_linux_process_probe(block)
-        elif name == "desktop-macos-x64":
-            verify_macos_network_evidence(block)
     ios = validation_job(text, "ios")
     if re.findall(r"(?m)^    if: (.*)$", ios) != [IOS_VERIFICATION_SCOPE]:
-        fail("verification scope may skip iOS only for separately guarded Windows, Linux or protection follow-ups")
+        fail("verification scope may skip iOS only for separately guarded Windows or Linux follow-ups")
     if re.findall(r"(?m)^    timeout-minutes: (.*)$", ios) != [
             "${{ inputs.verification_scope == 'native-process-probe' && 10 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'settings-sheet-only' && 40 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'os-recovery-only' && 120 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'protection-application-only' && 90 || inputs.verification_scope == 'native-evidence' && 240 || 120 }}"]:
         fail("verification scope must keep full/preflight120, probe10, settings-sheet evidence40, OS-recovery evidence120, protection-application evidence90 and other native-evidence240 minute bounds")
@@ -1299,14 +1134,14 @@ def verify_verification_scopes(text: str) -> None:
             re.findall(r"(?m)^      - name: (.*)$", ios)[0] != clock_name or
             ios.count("PARLOR_NATIVE_JOB_CLOCK=") != 1):
         fail("focused native job clock must be fresh, source/run-bound, RAW kernel time before checkout and evidence-only")
-    for token in ("        default: full\n", "        options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only, ios-protection-probe, darwin-host-capability]\n"):
+    for token in ("        default: full\n", "        options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only]\n"):
         if token not in text.split("\nconcurrency:", 1)[0]:
             fail("verification scope must default to full with only the reviewed native, Windows and Linux modes")
     selections = re.findall(r"(?m)^      native_selection:\n((?:        .*\n)+)", text.split("\nconcurrency:", 1)[0])
     if (len(selections) != 1 or
             re.findall(r"(?m)^        (type|default|options): (.*)$", selections[0]) !=
-            [("type", "choice"), ("default", "paired"), ("options", "[paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only]")]):
-        fail("verification scope must retain closed paired-default, l08-only, settings-sheet-only, os-recovery-only, protection-application-only or protection-host-only selection")
+            [("type", "choice"), ("default", "paired"), ("options", "[paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only]")]):
+        fail("verification scope must retain closed paired-default, l08-only, settings-sheet-only, os-recovery-only or protection-application-only selection")
     for name in ("Validate verification scope", "Run focused native continuation",
                  "Verify focused native cleanup and uploaded custody"):
         if re.findall(r"(?m)^          PARLOR_NATIVE_SELECTION: (.*)$", validation_step(ios, name)) != [
@@ -1314,13 +1149,13 @@ def verify_verification_scopes(text: str) -> None:
             fail("verification scope must bind identical explicit native selection into validation/run/cleanup")
     if text.count("PARLOR_NATIVE_SELECTION:") != 3:
         fail("verification scope must not override native selection outside its three reviewed boundaries")
-    if text.count("PARLOR_PROTECTION_SELECTION:") != 1:
-        fail("verification scope must bind protection selection only once at the separate diagnostic job boundary")
+    if "PARLOR_PROTECTION_SELECTION" in text or "protection-host-only" in text:
+        fail("verification scope must not reintroduce the retired macOS protection diagnostic")
     diagnostic = validation_step(ios, "Run focused native continuation")
     if (re.findall(r"(?m)^          PARLOR_APPROVED_PROBE_CONTROL_SHA256: (.*)$", diagnostic) != [
             "${{ inputs.approved_probe_control_sha256 }}"] or ios.count("PARLOR_APPROVED_PROBE_CONTROL_SHA256:") != 3 or
-            text.count("PARLOR_APPROVED_PROBE_CONTROL_SHA256:") != 4):
-        fail("verification scope requires the explicit diagnostic control hash only at its four reviewed boundaries")
+            text.count("PARLOR_APPROVED_PROBE_CONTROL_SHA256:") != 3):
+        fail("verification scope requires the explicit diagnostic control hash only at its three reviewed boundaries")
     validator = validation_step(ios, "Validate verification scope")
     if (re.findall(r"(?m)^        if: (.*)$", validator) or
             "run: /usr/bin/python3 -B scripts/ci/native_continuation.py validate-scope\n" not in validator or
@@ -1331,8 +1166,6 @@ def verify_verification_scopes(text: str) -> None:
     verify_apple_release_fanout(text)
     verify_free_ci_dependency_cache(text)
     verify_current_verification_artifacts(text)
-    verify_protection_probe(validation_job(text, "ios-protection-probe"))
-    verify_darwin_host_capability(text)
     focused_steps = ("Run focused native continuation", "Upload focused native evidence",
                      "Verify focused native cleanup and uploaded custody", "Upload native continuation cleanup receipt")
     for name in focused_steps:

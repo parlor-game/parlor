@@ -27,7 +27,7 @@ remain separate evidence.
 | Unsigned Swift Release wrapper | The Release `xcodebuild` command in `IOS_SETUP.md`/`RELEASE_RUNBOOK.md` with `ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`, and signing disabled | The arm64 simulator `.app` builds, its executable and plist/privacy inputs are inspected, and its checksum is recorded. Other Kotlin/Native architectures remain independently covered by `productionAppleCheck`; neither result is physical-device runtime evidence. |
 | Host-independent aggregate | `./gradlew productionCheck` | Desktop/common, Android unit, repository-wide Detekt/static-analysis, shell-dispatch validation, and unsigned Android release gates (including lint warning verification) pass. Apple remains separate macOS jobs. |
 | Release automation security | `./gradlew productionReleaseAutomationCheck` | Candidate/provenance tampering tests, exact-tree/history tests, no-publication tests, workflow contracts, immutable Action pins, pinned ShellCheck/actionlint, and shell/YAML checks pass. |
-| Desktop host compatibility | `./gradlew productionDesktopCheck` on Linux x64, Linux arm64, macOS arm64, macOS x64, and Windows x64; the x64 macOS/Windows jobs also run `:composeApp:downloadKotlinNativeDistribution`, and Windows runs `:composeApp:processDebugResources` | Each supported host resolves and executes its real host-selected dependency graph under strict verification. Linux arm64 support is Desktop-only because Kotlin Native does not publish a Linux arm64 host distribution. |
+| Desktop host compatibility | `./gradlew productionDesktopCheck` on Linux x64, Linux arm64, and Windows x64; the Windows job also runs `:composeApp:downloadKotlinNativeDistribution`, and Windows runs `:composeApp:processDebugResources` | Each supported host resolves and executes its real host-selected dependency graph under strict verification. Linux arm64 support is Desktop-only because Kotlin Native does not publish a Linux arm64 host distribution. |
 | Exact-candidate aggregate | Full verification: Linux runs `./gradlew productionCheck allTests`; independent macOS jobs run `./gradlew productionIosSimulatorRuntimeTests` and the complete Apple analysis/three-architecture Release fan-out, all with strict dependency verification | All six mandatory check groups and their twelve build/test producers, including the Debug XCTest launch and unsigned Release wrapper/package inspection, pass in one full dispatch at the same recorded clean Git SHA. The focused protection diagnostic is skipped. No cross-run/SHA evidence stitching or duplicate common/desktop/Android aggregate on Apple. |
 | GitHub distribution packaging | `.github/workflows/github-distribution.yml`, rehearsal | Android Release APK, macOS arm64/x64 DMGs, Windows x64 MSI and Linux x64 DEB; installed-image/native-graphics/crypto probes, notices, checksums and source-bound attestations. Unsigned rehearsal output is not publishable. |
 | Public GitHub testing | `.github/workflows/github-test-release.yml` | Explicit build/publish dispatches; five native packages, isolated non-debuggable Android `.test` APK with disposable key and normal-install emulator smoke, exact-source six-job verification, closed test manifest and attestations. Public prereleases only, never Latest or signed-production acceptance. |
@@ -77,14 +77,11 @@ unit test.
 
 ## CI policy
 
-`.github/workflows/production-verification.yml` configures 14 job definitions.
+`.github/workflows/production-verification.yml` configures 11 job definitions.
 The Android matrix runs four independent producers for full verification.
 Its join, the Apple Release join, and the Apple runtime join retain the original
-required check names. All twelve producers and the three joins must qualify.
-The workflow also defines two opt-in diagnostics (`ios-protection-probe` and
-`darwin-host-capability`). Neither diagnostic replaces full verification. The Darwin capability matrix expands to
-both standard macOS hosts only for its explicit focused dispatch.
-The six required check groups cover these full producers and joins:
+required check names. All eleven producers and the three joins must qualify.
+The five required check groups cover these full producers and joins:
 
 - Linux x64: strict dependency verification, the root `productionCheck` and
   `allTests` aggregates, Android debug/release unit tests, repository-wide
@@ -94,8 +91,6 @@ The six required check groups cover these full producers and joins:
   must also pass, with separate reports and cleanup receipts.
 - Linux arm64: the real host-selected Desktop graph and tests. This job does
   not claim Kotlin Native support.
-- macOS x64: the real host-selected Desktop graph, tests, and Kotlin Native
-  distribution download.
 - Windows x64: the real host-selected Desktop graph, tests, Kotlin Native
   distribution download, and Android resource processing through Windows
   `aapt2`.
@@ -125,10 +120,9 @@ The six required check groups cover these full producers and joins:
   cancelled, missing-custody or differing-source lane. The local
   `productionAppleCheck` stays unchanged.
 
-Both runtime jobs are independent of all Release workers. Six standard macOS
-producers (three Release, two runtime and Desktop x64) share GitHub Free's
-five concurrent macOS slots; one may queue. Other account workflows can cause
-additional queueing. This does not require paid capacity or guarantee a speedup.
+Both runtime jobs are independent of all Release workers. Five standard macOS
+producers (three Release and two runtime) fit GitHub Free's five concurrent
+macOS slots. Other account workflows can cause queueing. This does not require paid capacity or guarantee a speedup.
 No parallel LTO links share one JVM. KMP evidence is `ios-runtime-verification`,
 Swift evidence is `ios-swift-verification`, and their join retains
 `ios-runtime-gate-verification`. Simulator Release package evidence remains
@@ -142,21 +136,10 @@ stops Gradle and retires owned resources. Successful upload custody precedes
 output deletion and publication of Release lane identity. Dependency-only caches
 never restore workspace outputs or verification reports.
 
-`verification_scope=ios-protection-probe` selects only the standalone diagnostic job. It runs
-an independently reviewed, source/control-bound standalone diagnostic with
-collection and cleanup receipts. Default `native_selection=paired` retains the
-same-inode protection diagnostic on its own simulator. Only the explicit
-`protection-host-only` selection instead observes macOS loaded-image attribution
-without an app build or simulator; it is not an app/native-continuation selection.
-Other selections fail before diagnostic resource allocation. Neither diagnostic
-is Parlor runtime, a replacement full gate, or proof of physical-device protection;
-both are excluded from full runs. Successful diagnostic collection must not be
-relabeled as a passed strict protection observation or application readiness.
-
 The workflow deliberately labels framework linkage separately from executable
 simulator runtime tests. A successful link is not reported as a runtime test.
 Every full job prints the checked-out SHA and fails if the checkout is dirty.
-All six mandatory checks, all nine build/test producers and both fail-closed joins must succeed against one frozen source in the
+All five mandatory checks, all eight build/test producers and the fail-closed joins must succeed against one frozen source in the
 same full dispatch; focused or historical passes cannot fill a missing full job.
 
 The workflow has read-only repository permission and receives no signing or
@@ -180,3 +163,26 @@ before updating:
 
 Dependabot proposes action updates. Updating an action still requires its
 release/security notes and CI result to be reviewed.
+
+## Coverage removed with the macOS runners (2026-12-11)
+
+CI moved off macOS runners. These Mac-host-only checks were removed rather than
+ported, and no Linux job replaces their evidence:
+
+- `desktop-macos-x64` (former required check **Desktop and Kotlin Native strict
+  verification (macOS x64)**): the real macOS x64 host-selected Desktop graph,
+  its tests, the Kotlin Native distribution download, and the failure-only
+  macOS network evidence. macOS Desktop host compatibility is no longer
+  qualified by CI.
+- `ios-protection-probe` (**iOS strict protection diagnostic**) and its
+  `protection-host-only` selection: the standalone same-inode protection and
+  loaded-image attribution diagnostics.
+- `darwin-host-capability`: native process identity, tracking, and
+  audit-token-bound cleanup on both free macOS host architectures.
+- The macOS labs `apple-debug-and-swift-lab`, `ios-input-investigation`,
+  `ios-release-tuning-lab`, and `native-link-lab`, which were never required
+  checks. Their recorded results remain in
+  [`CI_PERFORMANCE_LAB.md`](CI_PERFORMANCE_LAB.md).
+
+Any release claim that depends on this coverage needs separate physical-Mac
+evidence.
