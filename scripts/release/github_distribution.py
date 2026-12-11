@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "build/github-distribution"
 REPOSITORY = "parlor-game/parlor"
 WORKFLOW = ".github/workflows/github-distribution.yml"
-PLATFORMS = {"android": "apk", "macos-arm64": "dmg", "macos-x64": "dmg", "windows-x64": "msi", "linux-x64": "deb"}
+# macOS ships a zipped Parlor.app: it is assembled, signed and notarized on Linux, where hdiutil does not exist.
+PLATFORMS = {"android": "apk", "macos-arm64": "zip", "macos-x64": "zip", "windows-x64": "msi", "linux-x64": "deb"}
 MAX_FILE = 1024 * 1024 * 1024
 MAX_ARCHIVE = 2 * MAX_FILE
 MAX_JSON = 1024 * 1024
@@ -345,7 +346,8 @@ def validate_descriptor(value: dict, directory: Path, expected_source: dict, exp
         if value["platform"] != "linux-x64":
             validation_keys.add("certificate_sha256")
         if value["platform"].startswith("macos-"):
-            validation_keys |= {"team_id", "notarization", "stapled", "gatekeeper", "nested_signatures"}
+            # No macOS host runs spctl; notarization acceptance plus the stapled ticket replace Gatekeeper.
+            validation_keys |= {"team_id", "notarization", "stapled", "nested_signatures"}
         elif value["platform"] == "windows-x64":
             validation_keys |= {"timestamped", "nested_signatures"}
     require(set(validation) == validation_keys, "Unreviewed or missing validation fields; never expose private signing diagnostics")
@@ -367,7 +369,7 @@ def validate_descriptor(value: dict, directory: Path, expected_source: dict, exp
                 "Missing exact-source physical/distribution acceptance")
         if value["platform"].startswith("macos-"):
             require(validation.get("notarization") == "Accepted" and validation.get("stapled") is True
-                    and validation.get("gatekeeper") is True and validation.get("nested_signatures") is True,
+                    and validation.get("nested_signatures") is True,
                     "Incomplete Developer ID/notarization validation")
             require(re.fullmatch(r"[A-Z0-9]{10}", validation.get("team_id", "")) is not None, "Missing Developer ID team")
         if value["platform"] == "windows-x64":
@@ -597,7 +599,7 @@ def publish_files(api: GitHub, directory: Path, current: dict, run_id: int) -> d
     require_tag(api, current["commit"])
     tag = tag_name(version())
     title = f"Parlor {version()['name']} (build {version()['build']})"
-    body = (f"Android APK, macOS DMGs, Windows MSI and Linux DEB. Same-LAN play only.\n\n"
+    body = (f"Android APK, zipped macOS apps, Windows MSI and Linux DEB. Same-LAN play only.\n\n"
             f"Source: `{current['commit']}`\nTree: `{current['tree']}`\n"
             f"Frozen candidate: https://github.com/{REPOSITORY}/actions/runs/{run_id}\n\n"
             "Verify downloads using SHA256SUMS and release-manifest.json. This is GitHub distribution, not Store publication.")

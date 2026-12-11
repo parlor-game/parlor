@@ -1809,8 +1809,9 @@ def verify_github_distribution(text: str) -> None:
         if token not in build:
             fail(f"GitHub distribution build/sign/freeze policy lacks {token!r}")
     variants = re.findall(r"(?m)^          - platform: (.+)\n            runner: (.+)\n            environment: (.+)$", build)
-    if variants != [("android", "ubuntu-24.04", "github-sign-android"), ("macos-arm64", "macos-15", "github-sign-macos"),
-                    ("macos-x64", "macos-15-intel", "github-sign-macos"), ("windows-x64", "windows-2025", "github-sign-windows"),
+    # macOS apps are assembled, signed and notarized on ubuntu-24.04 (scripts/release/macos_desktop_linux.py).
+    if variants != [("android", "ubuntu-24.04", "github-sign-android"), ("macos-arm64", "ubuntu-24.04", "github-sign-macos"),
+                    ("macos-x64", "ubuntu-24.04", "github-sign-macos"), ("windows-x64", "windows-2025", "github-sign-windows"),
                     ("linux-x64", "ubuntu-24.04", "github-sign-linux")]:
         fail("GitHub distribution native matrix or signing scope differs")
     signing = (
@@ -1851,7 +1852,7 @@ def verify_github_distribution(text: str) -> None:
                   'python3 -m scripts.release.github_distribution publish --candidate "$GH_DIST_CANDIDATE_RUN"'):
         if token not in publication:
             fail("GitHub distribution publication must consume an approved frozen signed candidate")
-    if any(word in publication for word in ("gradlew", "setup-java", "notarytool", "signtool", "desktop_package", "sign_distribution")):
+    if any(word in publication for word in ("gradlew", "setup-java", "notarytool", "rcodesign", "signtool", "desktop_package", "sign_distribution")):
         fail("GitHub distribution publication cannot rebuild or re-sign")
 
 
@@ -1909,7 +1910,7 @@ def verify_public_testing(text: str) -> None:
             fail("Public testing must validate its source/operation and adversarial contracts before builds")
     build = validation_job(text, "build")
     matrix = re.findall(r"- platform: ([a-z0-9-]+)\n            runner: ([a-z0-9.-]+)", build)
-    if matrix != [("android", "ubuntu-24.04"), ("macos-arm64", "macos-15"), ("macos-x64", "macos-15-intel"),
+    if matrix != [("android", "ubuntu-24.04"), ("macos-arm64", "ubuntu-24.04"), ("macos-x64", "ubuntu-24.04"),
                   ("windows-x64", "windows-2025"), ("linux-x64", "ubuntu-24.04")]:
         fail("Public testing needs every native platform on its reviewed host")
     for token in ("needs: preflight", "if: needs.preflight.outputs.mode == 'build'", "fail-fast: false",
@@ -1937,7 +1938,7 @@ def verify_public_testing(text: str) -> None:
                   'python3 -m scripts.release.github_test_release publish --run "$GH_TEST_INPUT_RUN"'):
         if token not in publication:
             fail("Public testing publication must consume the explicitly selected frozen bundle")
-    if any(word in publication for word in ("gradlew", "setup-java", "notarytool", "signtool", "desktop_package", "sign_distribution")):
+    if any(word in publication for word in ("gradlew", "setup-java", "notarytool", "rcodesign", "signtool", "desktop_package", "sign_distribution")):
         fail("Public testing publication cannot rebuild, re-sign or call a production signer")
 
 

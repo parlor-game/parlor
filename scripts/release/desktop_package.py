@@ -9,7 +9,6 @@ import os
 import platform as host
 import plistlib
 import shutil
-import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +19,7 @@ from scripts.release.github_distribution import OUT, ROOT, PLATFORMS, canonical,
 from scripts.release.distribution_image import (
     inventory_digest, materialize_linux_runtime_notices, prepare_skiko, require_same_image, verify_no_embedded_native,
 )
+from scripts.release import macos_desktop_linux as macos
 # Reuse the existing standalone artifact inspector without duplicating its privacy/manifest allowlists.
 sys.path.insert(0, str(ROOT / "scripts/verification"))
 from scripts.verification.android_release_artifacts import inspect_manifest
@@ -34,7 +34,9 @@ BUILD_TIMEOUT_SECONDS = 5400
 
 def check_host(platform: str) -> None:
     expected = {"android": ("Linux", "x86_64"), "linux-x64": ("Linux", "x86_64"),
-                "windows-x64": ("Windows", "amd64"), "macos-arm64": ("Darwin", "arm64"), "macos-x64": ("Darwin", "x86_64")}
+                "windows-x64": ("Windows", "amd64"),
+                # No macOS host: the macOS app is assembled, signed and verified on ubuntu-24.04.
+                "macos-arm64": ("Linux", "x86_64"), "macos-x64": ("Linux", "x86_64")}
     system, arch = expected[platform]
     require(host.system() == system and host.machine().lower() == arch.lower(), "Wrong packaging host/architecture")
 
@@ -82,12 +84,13 @@ def gradle(tasks: list[str]) -> None:
 
 
 def image_path(platform: str) -> Path:
-    return ROOT / "composeApp/build/compose/binaries/main/app" / ("Parlor.app" if platform.startswith("macos-") else "Parlor")
+    if platform.startswith("macos-"):
+        return macos.image_path(platform)
+    return ROOT / "composeApp/build/compose/binaries/main/app/Parlor"
 
 
 def launcher(image: Path, platform: str) -> Path:
-    if platform.startswith("macos-"):
-        return image / "Contents/MacOS/Parlor"
+    require(not platform.startswith("macos-"), "The macOS launcher cannot run on the Linux packaging host")
     return image / ("Parlor.exe" if platform.startswith("windows-") else "bin/Parlor")
 
 
@@ -103,14 +106,13 @@ def probe(image: Path, platform: str) -> None:
 
 def prepare_image(image: Path, platform: str) -> None:
     if platform.startswith("macos-"):
-        require_mac_rehearsal_image(image, platform)
         localize_mac(image)
     native = prepare_skiko(image, platform)
     notices = materialize_linux_runtime_notices(image, platform)
     metadata = prepare_installer_metadata(image, platform)
     if platform.startswith("macos-"):
-        run(["codesign", "--force", "--sign", "-", str(image)])
-        run(["codesign", "--verify", "--strict", str(image)])
+        macos.sign_adhoc(image, platform)
+        macos.verify_app(image, platform)
     verify_no_embedded_native(image)
     (OUT / "prepared-image.json").write_bytes(canonical({
         "platform": platform, "native": native, "runtime_notices": notices, "installer_metadata": metadata,
@@ -149,25 +151,6 @@ def prepare_installer_metadata(image: Path, platform: str) -> list[dict]:
         with path.open("xb") as output:
             output.write(content)
     return [{"path": relative, "sha256": digest(path)}]
-
-
-def require_mac_rehearsal_image(image: Path, platform: str) -> None:
-    # Compose's NoCertificateSigner removes signatures on Intel; only arm64
-    # gets an ad-hoc signature. Accept that documented fresh unsigned x64 input,
-    # never an invalid existing seal or a foreign production signature. Both
-    # outputs are ad-hoc sealed and strictly verified after preparation.
-    metadata = run(["codesign", "--display", "--verbose=4", str(image)], success_codes=(0, 1))
-    if metadata.strip().endswith(": code object is not signed at all"):
-        seal = image / "Contents/_CodeSignature"
-        # codesign --remove-signature may leave an empty directory. That is not
-        # a seal; any contents, non-directory or redirected path are rejected.
-        empty_seal = not seal.is_symlink() and (not seal.exists() or (seal.is_dir() and not any(seal.iterdir())))
-        require(platform == "macos-x64" and empty_seal,
-                "Only a fresh unsigned Intel app can bootstrap a rehearsal seal")
-        return
-    run(["codesign", "--verify", "--strict", str(image)])
-    flags = re.search(r"flags=0x([0-9a-fA-F]+)", metadata)
-    require(flags is not None and int(flags[1], 16) & 2 != 0, "Expected a fresh ad-hoc rehearsal app, not a signed release")
 
 
 def inspect_notices(archives: list[Path], apk: bool = False) -> None:
@@ -230,15 +213,17 @@ def package(platform: str) -> Path:
     require(image.is_dir() and not image.is_symlink(), "Missing app image")
     require(not (OUT / "frozen").exists(), "Cannot repackage frozen bytes")
     if platform.startswith("macos-"):
-        # Never leave an Applications alias in the checkout: later source walks
-        # must not follow it into unrelated installed apps. Cleanup also covers
-        # copy/hdiutil failure and removes only this invocation's owned stage.
-        with tempfile.TemporaryDirectory(prefix="dmg-stage-", dir=WORK) as temporary:
-            stage = Path(temporary)
-            shutil.copytree(image, stage / image.name, symlinks=True)
-            (stage / "Applications").symlink_to("/Applications")
-            run(["hdiutil", "create", "-quiet", "-ov", "-volname", "Parlor", "-srcfolder", str(stage), "-format", "UDZO", str(final)], timeout=600)
-            run(["hdiutil", "verify", str(final)], timeout=180)
+        # A deterministic zip of Parlor.app (a DMG needs hdiutil, which only exists on macOS).
+        # Stage beside the final name so a re-package after signing replaces it atomically.
+        staged = final.with_name(final.name + ".partial")
+        staged.unlink(missing_ok=True)
+        try:
+            macos.write_zip(image, staged)
+            with zipfile.ZipFile(staged) as archive:
+                require(archive.testzip() is None, "macOS archive failed its CRC verification")
+            os.replace(staged, final)
+        finally:
+            staged.unlink(missing_ok=True)
     else:
         output = WORK / "installer"
         output.mkdir(exist_ok=True)
@@ -317,23 +302,16 @@ def inspect_windows_metadata(path: Path) -> None:
 
 def inspect_installer(platform: str, path: Path, verify_image=None) -> None:
     if platform.startswith("macos-"):
-        with tempfile.TemporaryDirectory(prefix="parlor-dmg-inspect-") as temporary:
-            mount = Path(temporary) / "mount"
-            mount.mkdir()
-            attached = False
-            try:
-                run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount), str(path)], timeout=120)
-                attached = True
-                app = mount / "Parlor.app"
-                require_same_image(image_path(platform), app)
-                inspect_mac_metadata(app)
-                if verify_image is not None:
-                    verify_image(app)
-                inspect_notices(list(app.rglob("*.jar")))
-                probe(app, platform)
-            finally:
-                if attached:
-                    run(["hdiutil", "detach", str(mount)], timeout=60)
+        with tempfile.TemporaryDirectory(prefix="parlor-macos-inspect-") as temporary:
+            app = macos.extract_zip(path, Path(temporary) / "extracted")
+            require_same_image(image_path(platform), app)
+            inspect_mac_metadata(app)
+            if verify_image is not None:
+                verify_image(app)
+            else:
+                macos.verify_app(app, platform)
+            inspect_notices(list(app.rglob("*.jar")))
+            # No macOS host can launch it; the identical bytecode was probed through the Linux image.
     elif platform == "linux-x64":
         require(run(["dpkg-deb", "-f", str(path), "Package"]).strip() == "parlor", "Debian package identity differs")
         require(run(["dpkg-deb", "-f", str(path), "Architecture"]).strip() == "amd64", "Debian architecture differs")
@@ -372,6 +350,17 @@ def build(platform: str) -> None:
         final = WORK / filename(platform, version())
         shutil.copyfile(apks[0], final)
         inspect_apk(final)
+    elif platform.startswith("macos-"):
+        gradle(["productionDesktopCheck", ":composeApp:createDistributable", ":composeApp:resolveMacosDesktopSkikoRuntime"])
+        # The macOS launcher cannot run here. Probe the Linux image that supplies the identical
+        # application JARs, then assemble the macOS app from it and pinned macOS inputs.
+        probe(macos.LINUX_IMAGE, "linux-x64")
+        macos.assemble(platform)
+        image = image_path(platform)
+        prepare_image(image, platform)
+        inspect_notices(list(image.rglob("*.jar")))
+        final = package(platform)
+        inspect_installer(platform, final)
     else:
         gradle(["productionDesktopCheck", ":composeApp:createDistributable"])
         image = image_path(platform)

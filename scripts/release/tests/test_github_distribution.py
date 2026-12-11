@@ -39,7 +39,7 @@ def descriptor(directory, platform="android", mode="candidate"):
                 validation.update(signing="authenticode-timestamped", timestamped=True, nested_signatures=True)
             else:
                 validation.update(signing="developer-id-notarized", notarization="Accepted", team_id="TEAM1234AA",
-                                  stapled=True, gatekeeper=True, nested_signatures=True)
+                                  stapled=True, nested_signatures=True)
     return {"schema": 1, "repository": dist.REPOSITORY, "source": copy.deepcopy(SOURCE), "version": dist.version(),
             "platform": platform, "mode": mode, "run_id": 42, "run_attempt": 1, "created_at": "2026-09-17T12:00:00Z",
             "artifact": {"filename": binary.name, "sha256": dist.digest(binary), "bytes": binary.stat().st_size},

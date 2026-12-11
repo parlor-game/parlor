@@ -5,14 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import stat
-import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from scripts.release.github_distribution import MAX_FILE, ROOT, canonical, digest, require, run
+from scripts.release.github_distribution import MAX_FILE, ROOT, canonical, digest, require
 
 NATIVE_NAMES = {
     "macos-arm64": "libskiko-macos-arm64.dylib", "macos-x64": "libskiko-macos-x64.dylib",
@@ -40,53 +38,25 @@ def verified_skiko_jar(platform: str) -> Path:
 
 
 def verify_compose_native(native: Path, original: bytes, platform: str) -> dict:
-    """Retain only pinned bytes or an independently proven packaging signature.
+    """Retain only the exact bytes of the strictly verified Maven JAR.
 
-    jpackage re-signs its generated macOS image. Rehashing that copy alone would
-    hide code changes; replacing it with vendor bytes would undo the generated
-    image's signing policy. Compare complete canonical signatures on DISPOSABLE
-    copies instead. Never strip or replace a valid vendor signature in an input
-    image or Maven cache, and never repair an invalid generated signature.
+    Every desktop image, including macOS (assembled on Linux by macos_desktop_linux.py), now
+    extracts the JNI library itself, so no packager-generated signature can differ. A changed
+    copy is rejected, never rehashed, re-signed or repaired.
     """
+    require(platform in NATIVE_NAMES, "Unknown native platform")
     require(native.is_file() and not native.is_symlink() and native.stat().st_size <= 128 * 1024 * 1024,
             "Missing, redirected or oversized extracted native code")
-    expected, before = hashlib.sha256(original).hexdigest(), digest(native)
-    if before == expected:
-        return {"method": "exact-pinned-bytes", "original_sha256": expected}
-    require(platform.startswith("macos-"), "Extracted native code differs from the pinned JAR")
-    metadata = run(["codesign", "--display", "--verbose=4", str(native)], success_codes=(0, 1))
-    if metadata.strip().endswith(": code object is not signed at all"):
-        require(platform == "macos-x64", "Only Intel packaging may produce unsigned native code")
-    else:
-        flags = re.search(r"\bflags=0x([0-9a-fA-F]+)\b", metadata)
-        require(flags is not None and int(flags[1], 16) & 2 != 0,
-                "Refusing to replace or normalize a non-ad-hoc native signature")
-        run(["codesign", "--verify", "--strict", str(native)])
-    with tempfile.TemporaryDirectory(prefix="parlor-native-equivalence-") as temporary:
-        reference, generated = (Path(temporary) / name for name in ("reference.dylib", "generated.dylib"))
-        reference.write_bytes(original)
-        generated.write_bytes(native.read_bytes())
-        for scratch in (reference, generated):
-            text = run(["codesign", "--display", "--verbose=4", str(scratch)], success_codes=(0, 1))
-            if not text.strip().endswith(": code object is not signed at all"):
-                run(["codesign", "--verify", "--strict", str(scratch)])
-                run(["codesign", "--remove-signature", str(scratch)])
-            # Removing signatures alone leaves differing __LINKEDIT allocation
-            # sizes. A common ad-hoc identity canonicalizes only signing data;
-            # the COMPLETE resulting files must match, not just code sections.
-            run(["codesign", "--force", "--sign", "-", "--identifier", "me.parlor.native-equivalence", str(scratch)])
-            run(["codesign", "--verify", "--strict", str(scratch)])
-        payload = digest(reference)
-        require(payload == digest(generated), "Generated native executable payload differs from the pinned JAR")
-    require(digest(native) == before, "Native input changed during equivalence verification")
-    return {"method": "disposable-signature-roundtrip", "original_sha256": expected, "canonical_sha256": payload}
+    expected = hashlib.sha256(original).hexdigest()
+    require(digest(native) == expected, "Extracted native code differs from the pinned JAR")
+    return {"method": "exact-pinned-bytes", "original_sha256": expected}
 
 
 def prepare_skiko(image: Path, platform: str) -> dict:
     """Extract the selected, verified JNI payload; omit unused native architectures.
 
-    Compose already extracts macOS JNI libraries. On other hosts we perform the
-    same transformation explicitly so signing never misses code inside a JAR.
+    The macOS assembler extracts its JNI library from the same verified JAR. On other
+    hosts we perform the transformation here so signing never misses code inside a JAR.
     We never edit Gradle's cache or a signed vendor JAR. Other JARs are unchanged.
     """
     directory = app_directory(image, platform)

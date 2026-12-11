@@ -263,12 +263,12 @@ def cdhash(directory: bytes) -> bytes:
 
 
 def verify_code_directory(slice_data: bytes, signature_offset: int, directory: bytes,
-                          special: dict[int, bytes | None]) -> str:
+                          special: dict[int, bytes | None], *, allow_adhoc: bool = False) -> str:
     (_magic, length, version, flags, hash_offset, ident_offset, n_special, n_code, code_limit, hash_size,
      hash_type, _platform, page_size_log2) = struct.unpack_from(">IIIIIIIIIBBBB", directory, 0)
     if length != len(directory):
         fail("CodeDirectory length is inconsistent")
-    if flags & 0x2:
+    if flags & 0x2 and not allow_adhoc:
         fail("signed code carries an ad-hoc CodeDirectory")
     name, expected_size = HASH_TYPES.get(hash_type, (None, 0))
     if name is None or hash_size != expected_size:
