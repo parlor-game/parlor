@@ -57,15 +57,21 @@ dev_bin="$HOME/.local/share/x86sim-dev/bin"
 ls -1 "$dev_bin" > "$evidence/dev-bin.txt" 2>&1 || true
 # iosApp's "Copy Localized App Metadata" phase calls /usr/bin/plutil and /usr/libexec/PlistBuddy by
 # absolute path; on this disposable runner point the missing ones at x86sim's plist tools
-# (`x86sim tool NAME`), which only its CocoaPods shim dir and dev bin dir carry.
+# (`x86sim tool NAME`), which only its CocoaPods shim dir and dev bin dir carry. plutil goes through
+# plutil-shim.py, which converts .strings files x86sim's plutil cannot read (ios-linux/ios-on-linux#15).
 : "${X86SIM_BIN:?}"
-for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
-  if [[ ! -e "$tool" ]]; then
-    printf '#!/bin/sh\nexec %q tool %s "$@"\n' "$X86SIM_BIN" "$(basename "$tool")" | sudo tee "$tool" > /dev/null
-    sudo chmod 755 "$tool"
-    printf '%s -> x86sim tool %s\n' "$tool" "$(basename "$tool")" >> "$evidence/absolute-tool-shims.txt"
-  fi
-done
+shim=$(realpath -e "$(dirname "$0")/plutil-shim.py")
+if [[ ! -e /usr/bin/plutil ]]; then
+  printf '#!/bin/sh\nX86SIM_BIN=%q exec /usr/bin/python3 -I %q "$@"\n' "$X86SIM_BIN" "$shim" |
+    sudo tee /usr/bin/plutil > /dev/null
+  sudo chmod 755 /usr/bin/plutil
+  echo '/usr/bin/plutil -> plutil-shim.py (x86sim tool plutil)' >> "$evidence/absolute-tool-shims.txt"
+fi
+if [[ ! -e /usr/libexec/PlistBuddy ]]; then
+  printf '#!/bin/sh\nexec %q tool PlistBuddy "$@"\n' "$X86SIM_BIN" | sudo tee /usr/libexec/PlistBuddy > /dev/null
+  sudo chmod 755 /usr/libexec/PlistBuddy
+  echo '/usr/libexec/PlistBuddy -> x86sim tool PlistBuddy' >> "$evidence/absolute-tool-shims.txt"
+fi
 
 # The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME),
 # where SDK_NAME carries the SDK version (iphonesimulator27.2), as embedAndSignAppleFrameworkForXcode writes it.
