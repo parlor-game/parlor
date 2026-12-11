@@ -91,14 +91,35 @@ class X86simDevice(Device):
             return super().scroll(direction)
         before = self._scroll_signature()
         self._swipe(direction)
-        moved = self._scroll_signature() != before
-        retried = not moved
+        shift = self._shift(before, self._scroll_signature())
+        retried = shift is not None and shift <= 2
         if retried:
             # x86sim intermittently delivers a swipe that Compose does not scroll; one more drag
             # on the other band separates that from a list that is already at its edge.
             self._swipe(direction)
-            moved = self._scroll_signature() != before
-        self._record_scroll(direction, moved, retried)
+            shift = self._shift(before, self._scroll_signature())
+        self._record_scroll(direction, shift is None or shift > 2, retried, shift)
+
+    @staticmethod
+    def _shift(before, after):
+        """Largest vertical move of a control present, once, both before and after a swipe.
+
+        Comparing whole signatures counts the rotating home hero carousel as scrolling. None means
+        no control survived the swipe (the screen was replaced), which also counts as moved.
+        """
+        def positions(signature):
+            counts, ys = {}, {}
+            for label, y in signature:
+                if label and y is not None:
+                    counts[label] = counts.get(label, 0) + 1
+                    ys[label] = y
+            return {label: y for label, y in ys.items() if counts[label] == 1}
+
+        first, second = positions(before), positions(after)
+        shared = first.keys() & second.keys()
+        if not shared:
+            return None
+        return max(abs(second[label] - first[label]) for label in shared)
 
     def _swipe(self, direction):
         view = self._viewport()
@@ -111,12 +132,13 @@ class X86simDevice(Device):
         self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
         time.sleep(0.45)
 
-    def _record_scroll(self, direction, moved, retried):
-        # Bounded, label-free diagnostics: whether each vertical swipe moved the active screen.
+    def _record_scroll(self, direction, moved, retried, shift):
+        # Bounded, label-free diagnostics: whether each vertical swipe moved the active screen, and by
+        # how many points (null when the screen was replaced).
         log = getattr(self, "scroll_log", None)
         if log is not None and len(log) < MAX_SCROLL_RECORDS:
             log.append({"at": round(time.monotonic(), 2), "direction": direction,
-                        "moved": moved, "retried": retried})
+                        "moved": moved, "retried": retried, "shift": shift})
 
 
 def await_profile(work, seconds=900):

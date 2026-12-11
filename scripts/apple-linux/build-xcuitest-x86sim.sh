@@ -65,8 +65,15 @@ for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
   fi
 done
 
-# The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME).
-frameworks=composeApp/build/xcode-frameworks/Debug/iphonesimulator
+# The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME),
+# where SDK_NAME carries the SDK version (iphonesimulator27.2), as embedAndSignAppleFrameworkForXcode writes it.
+OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -showBuildSettings \
+  > "$evidence/build-settings.txt" 2>&1
+sdk_name=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "SDK_NAME") {print $2; exit}}' \
+  "$evidence/build-settings.txt")
+[[ $sdk_name =~ ^iphonesimulator[0-9]+(\.[0-9]+)*$ ]]
+frameworks="composeApp/build/xcode-frameworks/Debug/$sdk_name"
 rm -rf "$frameworks"
 mkdir -p "$frameworks"
 tar -xf "$framework_tar" -C "$frameworks"
