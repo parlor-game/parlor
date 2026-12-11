@@ -28,6 +28,7 @@ APPLE_JOB_CYCLES = {
     "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
     "ios-release-x64": ("apple-aggregate",),
 }
+APPLE_LINUX_HOST = sys.platform.startswith("linux")
 APPLE_CYCLES = tuple(dict.fromkeys(cycle for cycles in APPLE_JOB_CYCLES.values() for cycle in cycles))
 
 
@@ -435,12 +436,19 @@ def verify_apple_cleanup(root: Path, claim_path: Path, task: dict, outcomes: dic
                     owned_claim.exists() or owned_claim.is_symlink()):
                 raise RuntimeError("Apple NOT_RUN receipt has a conflicting resource claim")
         elif value.get("result") == "PASS":
+            # Ubuntu/x86sim deletes the owned device before stopping workers (its guest
+            # tasks carry no runner marker); macOS quiesces Xcode before touching simctl.
+            linux_order = APPLE_LINUX_HOST and value.get("order") == ["simulator", "workers"]
+            owns_device = (task.get("GITHUB_JOB"), cycle) in (
+                {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")} if linux_order else {("ios", "apple-ui")})
             if (outcome.get("prepare") != "success" or
-                    value.get("workers_before_simulator", {}).get("result") != "PASS" or
+                    "order" in value and not linux_order or
+                    (("workers_before_simulator" in value) if linux_order else
+                     value.get("workers_before_simulator", {}).get("result") != "PASS") or
                     value.get("workers", {}).get("result") != "PASS" or
                     value.get("simulator", {}).get("result") not in {"PASS", "NOT_CREATED", "NOT_APPLICABLE"} or
-                    cycle != "apple-ui" and value.get("simulator", {}).get("result") != "NOT_APPLICABLE" or
-                    cycle == "apple-ui" and outcome.get("run") == "success" and
+                    not owns_device and value.get("simulator", {}).get("result") != "NOT_APPLICABLE" or
+                    owns_device and outcome.get("run") == "success" and
                     value.get("simulator", {}).get("result") != "PASS" or
                     owned_claim.is_symlink() or not owned_claim.is_file() or
                     owned_claim.stat().st_size > 1024 * 1024 or

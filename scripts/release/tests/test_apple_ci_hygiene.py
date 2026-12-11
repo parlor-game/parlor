@@ -41,6 +41,19 @@ def identity(pid=100, started=(2, 0), command=WORKER, generation=1):
                                   (0, UID, 0, UID, 0, pid, 0, generation))
 
 
+_DARWIN_HOST = patch.object(apple, "LINUX", False)
+
+
+def setUpModule():
+    # These suites pin the macOS (Xcode/simctl) ownership path regardless of the test host;
+    # LinuxX86simCycleTest covers the Ubuntu x86sim path.
+    _DARWIN_HOST.start()
+
+
+def tearDownModule():
+    _DARWIN_HOST.stop()
+
+
 class Clock:
     def __init__(self):
         self.now = 0.0
@@ -1128,6 +1141,118 @@ class AppleReleaseSimulatorCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
 
 class KmpAppleCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
     JOB = "ios-kmp"
+
+
+class LinuxX86simCycleTest(AppleCycleAndOutputGateTest):
+    """ios-kmp on ubuntu-24.04: x86sim device deleted before task-owned workers are stopped."""
+    JOB = "ios-kmp"
+
+    def setUp(self):
+        for target in (patch.object(apple, "LINUX", True), patch.object(hygiene, "APPLE_LINUX_HOST", True)):
+            target.start()
+            self.addCleanup(target.stop)
+        super().setUp()
+
+    def test_cancelled_build_finalizes_gradle_workers_device_workers_in_order(self):
+        prefix = self.prepare_cycle(self.primary)
+        order = []
+        hygiene.stop_gradle.side_effect = lambda root: order.append("gradle") or {"exit_code": 0}
+        with patch.object(apple, "stop_workers", side_effect=lambda *args: order.append("workers") or {"result": "PASS"}), \
+                patch.object(apple.x86sim_device, "cleanup", side_effect=lambda *args: order.append("device") or {"result": "PASS"}), \
+                patch.object(sim, "cleanup", side_effect=AssertionError("simctl is never used on Ubuntu")):
+            receipt = apple.finish(self.root, prefix, self.task, self.primary, "success", "cancelled",
+                                   backend_factory=Workers, simulator_factory=Mock)
+        self.assertEqual(receipt["result"], "PASS", receipt)
+        self.assertEqual(order, ["gradle", "device", "workers"])
+        self.assertEqual(receipt["order"], ["simulator", "workers"])
+        self.assertNotIn("workers_before_simulator", receipt)
+
+    def test_unquiesced_workers_prevent_device_deletion(self):
+        # Linux order: a failed device deletion leaves markerless guests, so workers fail closed.
+        prefix = self.prepare_cycle(self.primary)
+        with patch.object(apple.x86sim_device, "cleanup", side_effect=RuntimeError("delete failed")), \
+                patch.object(apple, "stop_workers", return_value={"result": "FAIL"}):
+            receipt = apple.finish(self.root, prefix, self.task, self.primary, "success", "failure",
+                                   backend_factory=Workers, simulator_factory=Mock)
+        self.assertEqual(receipt["result"], "FAIL")
+        self.assertEqual({error.get("component") for error in receipt["errors"]}, {"simulator", "workers"})
+
+    def test_wrong_jobs_cycles_and_simulator_commands_never_admit_native_resources(self):
+        for job, cycle in (("ios-kmp", "apple-ui"), ("ios", "apple-aggregate"), ("ios-release-simulator", "apple-wrapper"),
+                           ("ios-release-device", "apple-aggregate"), ("ios-release-x64", "apple-aggregate")):
+            with self.subTest(create_job=job, cycle=cycle), \
+                    patch.object(hygiene, "context", return_value=(self.root, self.prefix, {**TASK, "GITHUB_JOB": job})), \
+                    patch.object(sys, "argv", ["apple_verification_hygiene.py", "create-simulator", cycle]), \
+                    patch.object(apple, "validate_claim") as validate, \
+                    patch.object(apple.x86sim_device, "create") as create, self.assertRaises(RuntimeError):
+                apple.main()
+            validate.assert_not_called()
+            create.assert_not_called()
+        with patch.object(hygiene, "context", return_value=(self.root, self.prefix, self.task)), \
+                patch.object(sys, "argv", ["apple_verification_hygiene.py", "create-simulator", "apple-aggregate"]), \
+                patch.object(apple, "validate_claim", return_value={"task": self.task, "ios_runtime_build": "24B8117"}) as validate, \
+                patch.object(apple.x86sim_device, "create", return_value="parlor-ci-x") as create, \
+                patch.object(apple.x86sim_device, "X86simBackend"), \
+                patch.object(sim, "create", side_effect=AssertionError("simctl is never used on Ubuntu")), \
+                patch("builtins.print"):
+            self.assertEqual(apple.main(), 0)
+        validate.assert_called_once()
+        self.assertEqual(create.call_args.args[3], "24B8117")
+
+    def receipts(self):
+        outcomes = super().receipts()
+        for cycle in self.cycles:
+            path = Path(str(self.prefix) + "-stop-" + cycle + ".json")
+            receipt = json.loads(path.read_text())
+            receipt.pop("workers_before_simulator")
+            receipt.update(order=["simulator", "workers"], simulator={"result": "PASS"})
+            path.write_text(json.dumps(receipt))
+        return outcomes
+
+    def test_linux_receipt_shape_is_only_admitted_on_a_linux_host_for_the_owning_lane(self):
+        outcomes = self.receipts()
+        self.assertEqual(self.cleanup_outputs(outcomes)["result"], "PASS")
+        path = Path(str(self.prefix) + "-stop-" + self.primary + ".json")
+        original = json.loads(path.read_text())
+        for change in ({"workers_before_simulator": {"result": "PASS"}}, {"order": ["workers", "simulator"]},
+                       {"simulator": {"result": "NOT_APPLICABLE"}}):
+            path.write_text(json.dumps({**original, **change}))
+            self.assertEqual(self.cleanup_outputs(outcomes)["result"], "FAIL", change)
+        path.write_text(json.dumps(original))
+        with patch.object(hygiene, "APPLE_LINUX_HOST", False):
+            self.assertEqual(self.cleanup_outputs(outcomes)["result"], "FAIL")
+
+
+class LinuxX86simConfigurationTest(unittest.TestCase):
+    def test_exact_pinned_x86sim_layout_runtime_and_tracking(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            policy = json.loads((Path(__file__).resolve().parents[3] / "config/release-policy.json").read_text())
+            linux = policy["toolchains"]["apple_linux"]
+            (base / "repo/config").mkdir(parents=True)
+            (base / "repo/config/release-policy.json").write_text(json.dumps(policy))
+            app = base / "app" / linux["x86sim_version"]
+            for relative in apple.LINUX_WORKER_PATHS:
+                (app / relative).parent.mkdir(parents=True, exist_ok=True)
+                (app / relative).write_text("#!/bin/sh\n")
+                (app / relative).chmod(0o755)
+            with patch.object(apple, "LINUX_X86SIM_ROOT", base / "app"), \
+                    patch.dict(os.environ, {"RUNNER_TRACKING_ID": TRACKING}):
+                config = apple.linux_configuration(base / "repo")
+                self.assertEqual(config["application"], str(app))
+                self.assertEqual(config["ios_runtime_build"], linux["ios_runtime_build"])
+                self.assertEqual(config["executor"], "x86sim-translated-linux-x86_64")
+                self.assertEqual(len(config["workers"]), len(apple.LINUX_WORKER_PATHS))
+                (app / apple.LINUX_WORKER_PATHS[-1]).unlink()
+                (app / apple.LINUX_WORKER_PATHS[-1]).symlink_to("/bin/sh")
+                with self.assertRaisesRegex(RuntimeError, "redirected"):
+                    apple.linux_configuration(base / "repo")
+                (app / apple.LINUX_WORKER_PATHS[-1]).unlink()
+                with self.assertRaises(FileNotFoundError):
+                    apple.linux_configuration(base / "repo")
+            with patch.object(apple, "LINUX_X86SIM_ROOT", base / "app"), patch.dict(os.environ, {"RUNNER_TRACKING_ID": "x"}):
+                with self.assertRaises((RuntimeError, FileNotFoundError)):
+                    apple.linux_configuration(base / "repo")
 
 
 class AppleWorkflowOwnershipTest(unittest.TestCase):

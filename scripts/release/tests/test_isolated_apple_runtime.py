@@ -1,4 +1,4 @@
-"""Both ARM64 runtime suites must qualify; no stale, skipped or partial join."""
+"""Both x86sim-executed iOS runtime suites must qualify; no stale, skipped or partial join."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -14,16 +14,18 @@ from unittest.mock import patch
 from scripts.ci import apple_runtime_gate as gate
 from scripts.release import workflow_contract as contract
 
+EXECUTOR = "x86sim-translated-linux-x86_64"
+
 
 class AppleRuntimeGateTest(unittest.TestCase):
     def setUp(self):
         self.head, self.tree = "a" * 40, "b" * 40
         self.needs = {lane: dict(result="success", outputs=dict(
             source_sha=self.head, source_tree=self.tree, evidence_id=str(123 + index),
-            evidence_sha256="c" * 64, cleanup_sha256="d" * 64, architecture="arm64")) for index, lane in enumerate(gate.LANES)}
+            evidence_sha256="c" * 64, cleanup_sha256="d" * 64, architecture=EXECUTOR)) for index, lane in enumerate(gate.LANES)}
 
-    def test_both_successful_current_arm64_lanes_qualify(self):
-        value = gate.aggregate(self.needs, self.head, self.tree)
+    def test_both_successful_current_x86sim_lanes_qualify(self):
+        value = gate.aggregate(self.needs, self.head, self.tree, EXECUTOR)
         self.assertEqual((value["result"], value["lanes"], value["source_sha"]), ("PASS", self.needs, self.head))
 
     def test_failed_cancelled_skipped_or_missing_lane_never_qualifies(self):
@@ -32,11 +34,11 @@ class AppleRuntimeGateTest(unittest.TestCase):
                 needs = deepcopy(self.needs)
                 needs[lane]["result"] = result
                 with self.subTest(lane=lane, result=result), self.assertRaises(RuntimeError):
-                    gate.aggregate(needs, self.head, self.tree)
+                    gate.aggregate(needs, self.head, self.tree, EXECUTOR)
             needs = deepcopy(self.needs)
             del needs[lane]
             with self.subTest(lane=lane), self.assertRaises(RuntimeError):
-                gate.aggregate(needs, self.head, self.tree)
+                gate.aggregate(needs, self.head, self.tree, EXECUTOR)
 
     def test_stale_source_missing_or_malformed_custody_never_qualifies(self):
         for lane in gate.LANES:
@@ -47,11 +49,11 @@ class AppleRuntimeGateTest(unittest.TestCase):
                     if field.endswith("sha256") and replacement == "e" * 64:
                         continue  # A different syntactically valid digest is allowed.
                     with self.subTest(lane=lane, field=field, replacement=replacement), self.assertRaises(RuntimeError):
-                        gate.aggregate(needs, self.head, self.tree)
+                        gate.aggregate(needs, self.head, self.tree, EXECUTOR)
                 needs = deepcopy(self.needs)
                 del needs[lane]["outputs"][field]
                 with self.assertRaises(RuntimeError):
-                    gate.aggregate(needs, self.head, self.tree)
+                    gate.aggregate(needs, self.head, self.tree, EXECUTOR)
 
     def test_unknown_lanes_outputs_and_duplicate_artifacts_are_rejected(self):
         for mutation in (lambda n: n.update(unreviewed=n[gate.LANES[0]]),
@@ -60,7 +62,7 @@ class AppleRuntimeGateTest(unittest.TestCase):
             needs = deepcopy(self.needs)
             mutation(needs)
             with self.assertRaises(RuntimeError):
-                gate.aggregate(needs, self.head, self.tree)
+                gate.aggregate(needs, self.head, self.tree, EXECUTOR)
 
     def test_lane_identity_requires_current_source_and_successful_native_cycles(self):
         with TemporaryDirectory() as temporary:
@@ -85,8 +87,13 @@ class AppleRuntimeGateTest(unittest.TestCase):
             cleanup_path = Path(str(prefix) + "-cleanup.json")
             claim_path.write_text(json.dumps(claim))
             cleanup_path.write_text(json.dumps(cleanup))
-            with patch.object(gate.hygiene, "source_identity", return_value=source), patch.object(gate.hygiene, "git", return_value=""), patch.object(gate.platform, "machine", return_value="arm64"):
-                self.assertEqual(gate.lane_identity(root, prefix, task)["source_sha"], self.head)
+            (root / "config").mkdir()
+            (root / "config/release-policy.json").write_text(json.dumps(
+                {"toolchains": {"apple_linux": {"executor": EXECUTOR}}}))
+            with patch.object(gate.hygiene, "source_identity", return_value=source), patch.object(gate.hygiene, "git", return_value=""), \
+                    patch.object(gate.platform, "system", return_value="Linux"), patch.object(gate.platform, "machine", return_value="x86_64"):
+                identity = gate.lane_identity(root, prefix, task)
+                self.assertEqual((identity["source_sha"], identity["architecture"]), (self.head, EXECUTOR))
                 for cycle, (receipt, path) in receipts.items():
                     for result in ("failure", "cancelled", "skipped"):
                         path.write_text(json.dumps({**receipt, "run_outcome": result}))
@@ -124,14 +131,26 @@ class AppleRuntimeGateTest(unittest.TestCase):
                 gate.read_json(link)
 
 
-    def test_non_arm64_execution_cannot_publish_runtime_lane_identity(self):
-        for architecture in ("x86_64", "AMD64", "", "aarch64"):
-            with patch.object(gate.platform, "machine", return_value=architecture), self.subTest(architecture=architecture), self.assertRaisesRegex(RuntimeError, "ARM64"):
+    def test_only_the_pinned_ubuntu_x86sim_executor_publishes_runtime_lane_identity(self):
+        for system, architecture in (("Darwin", "arm64"), ("Linux", "aarch64"), ("Linux", "arm64"), ("Linux", ""), ("Windows", "AMD64")):
+            with patch.object(gate.platform, "system", return_value=system), \
+                    patch.object(gate.platform, "machine", return_value=architecture), \
+                    self.subTest(system=system, architecture=architecture), self.assertRaisesRegex(RuntimeError, "x86sim Ubuntu"):
                 gate.lane_identity(Path("/unused"), Path("/unused"), dict(GITHUB_JOB="ios"))
+
+    def test_an_unlabelled_or_native_arm64_claim_cannot_join_the_x86sim_gate(self):
+        for label in ("arm64", "x86_64", "x86sim", ""):
+            needs = deepcopy(self.needs)
+            needs[gate.LANES[0]]["outputs"]["architecture"] = label
+            with self.subTest(label=label), self.assertRaisesRegex(RuntimeError, "executor"):
+                gate.aggregate(needs, self.head, self.tree, EXECUTOR)
 
     def test_actual_aggregate_entrypoint_binds_its_own_job_run_and_receipt(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
+            (root / "config").mkdir()
+            (root / "config/release-policy.json").write_text(json.dumps(
+                {"toolchains": {"apple_linux": {"executor": EXECUTOR}}}))
             environment = dict(GITHUB_JOB="ios-runtime", GITHUB_WORKSPACE=str(root), RUNNER_TEMP=str(root),
                                GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
                                PARLOR_APPLE_RUNTIME_NEEDS=json.dumps(self.needs))
@@ -141,7 +160,7 @@ class AppleRuntimeGateTest(unittest.TestCase):
                 self.assertEqual(gate.main(), 0)
                 path = root / "parlor-apple-runtime-123-1.json"
                 self.assertEqual(json.loads(path.read_text()), {
-                    **gate.aggregate(self.needs, self.head, self.tree), "run_id": "123", "run_attempt": "1"})
+                    **gate.aggregate(self.needs, self.head, self.tree, EXECUTOR), "run_id": "123", "run_attempt": "1"})
                 for job in ("ios", "ios-kmp", "ios-release", "", "unreviewed"):
                     with patch.dict(os.environ, GITHUB_JOB=job), self.subTest(job=job), self.assertRaisesRegex(RuntimeError, "original required gate"):
                         gate.main()

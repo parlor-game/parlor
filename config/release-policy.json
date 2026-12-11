@@ -66,6 +66,17 @@
       "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
       "minimum_ios_sdk_major": 26,
       "deployment_target": "16.0"
+    },
+    "apple_linux": {
+      "runner": "ubuntu-24.04",
+      "executor": "x86sim-translated-linux-x86_64",
+      "inputs_image": "ghcr.io/parlor-game/parlor-apple-inputs:xcode-27.2-27b52-arm64",
+      "xcode_inputs_version": "27.2",
+      "xcode_inputs_build": "27B52",
+      "ios_runtime_build": "24B8117",
+      "x86sim_release": "v0.11.0-wave-l",
+      "x86sim_version": "0.11.0-276-g93913fca",
+      "deployment_target": "16.0"
     }
   },
   "limits": {
