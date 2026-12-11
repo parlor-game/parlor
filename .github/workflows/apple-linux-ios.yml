@@ -57,11 +57,12 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android
           sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/apple-linux
           df -h / /mnt
-      - uses: ios-linux/ios-on-linux/actions/setup-toolchain@5bd7ed7decc7ccd4fa8dd592c44df76a78f32d41
-        with:
-          install_xtool: 'true'
-          install_x86sim: 'false'
-          install_rcodesign: 'false'
+      - name: Install pinned public xtool and LLVM 18 cross tools
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 lld llvm-18 squashfs-tools zstd zip unzip python3-yaml
+          bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" xtool
       - name: Install Darwin-capable LLVM 20, Swift 6.4.3 and build helpers
         run: |
           set -euo pipefail
@@ -127,14 +128,11 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android
           sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/x86sim /mnt/apple-linux
           sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers p7zip-full
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers p7zip-full squashfs-tools zstd unzip
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h / /mnt
-      - uses: ios-linux/ios-on-linux/actions/setup-toolchain@5bd7ed7decc7ccd4fa8dd592c44df76a78f32d41
-        with:
-          install_xtool: 'false'
-          install_x86sim: 'true'
-          install_rcodesign: 'false'
+      - name: Install pinned public x86sim
+        run: bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" x86sim
       - name: Install pinned age and ORAS
         run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
       - name: Receive encrypted Apple inputs and stage simulator support
