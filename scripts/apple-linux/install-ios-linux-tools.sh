@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the pinned public ios-linux xtool and/or x86sim AppImages (SHA-256 verified) into DEST.
-# Mirrors ios-linux/ios-on-linux actions/setup-toolchain@5bd7ed7d without a third-party Action.
+# Mirrors ios-linux/ios-on-linux actions/setup-toolchain@9747763 without a third-party Action.
 # Usage: install-ios-linux-tools.sh DEST [xtool] [x86sim]
 set -euo pipefail
 dest=$1
@@ -52,6 +52,10 @@ WRAP
       unpack "$x86sim_url" "$x86sim_sha" "$dest/x86sim"
       host_wrapper x86sim "\"$dest/x86sim/AppRun\" x86sim"
       "$dest/x86sim/AppRun" version
+      if [[ -n ${GITHUB_ENV:-} ]]; then
+        # collect-x86sim-crashes.sh skips reports byte-identical to fixtures shipped in this tree.
+        printf 'X86SIM_BIN=%s\nX86SIM_APPIMAGE_DIR=%s\n' "$dest/bin/x86sim" "$dest/x86sim" >> "$GITHUB_ENV"
+      fi
       ;;
     *) echo "unknown tool $tool" >&2; exit 2 ;;
   esac

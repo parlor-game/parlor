@@ -43,7 +43,7 @@ runs:
       if: inputs.compilers == 'true'
       with:
         repository: ios-linux/ios-linux-qualification
-        ref: 0a67ed45ea536fd80c0bf8cb2f3969916c195fb9
+        ref: 031a9dcba188cc091ea4c009563d288eedd0343f
         path: .deps/qualification
         persist-credentials: false
     - name: Install LLVM 20, Swift 6.4.3 and xtool

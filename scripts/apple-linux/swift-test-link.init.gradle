@@ -1,14 +1,16 @@
 // Linux counterpart of the Swift runtime linkage that Xcode's ld64 gets implicitly on macOS.
 // P2pKit's Swift CryptoKit interop archive (libDwcCryptoKitInterop.a) reaches every Kotlin/Native
-// test executable that depends on :shared:transport-p2p. ld64.lld on Linux cannot resolve Swift
-// autolink directives against /Applications/Xcode.app, so name the SDK's Swift runtime and the
-// genuine Xcode compatibility archives explicitly. The overlay's compat.init.gradle does the same
-// for frameworks only.
+// binary that depends on :shared:transport-p2p. ld64.lld on Linux cannot resolve Swift autolink
+// directives against /Applications/Xcode.app, so name the SDK's Swift runtime and the genuine
+// Xcode compatibility archives explicitly.
+// The overlay's compat.init.gradle covers :composeApp frameworks for iosArm64/iosSimulatorArm64;
+// this script covers debug test executables for those targets, and every iosX64 binary.
 gradle.beforeProject { p ->
     p.pluginManager.withPlugin('org.jetbrains.kotlin.multiplatform') {
-        p.kotlin.targets.matching { it.name in ['iosSimulatorArm64', 'iosArm64'] }.configureEach { target ->
+        p.kotlin.targets.matching { it.name in ['iosSimulatorArm64', 'iosArm64', 'iosX64'] }.configureEach { target ->
             def swiftLibDir = target.name == 'iosArm64' ? 'lib/swift/iphoneos' : 'lib/swift/iphonesimulator'
-            target.binaries.matching { it.name == 'debugTest' }.configureEach { binary ->
+            def names = target.name == 'iosX64' ? ['debugTest', 'debugFramework', 'releaseFramework'] : ['debugTest']
+            target.binaries.matching { it.name in names }.configureEach { binary ->
                 def libraries = new File(System.getenv('APPLE_TOOLCHAIN'), swiftLibDir)
                 def archives = ['56', 'Concurrency', 'Packs'].collect {
                     def archive = new File(libraries, "libswiftCompatibility${it}.a")

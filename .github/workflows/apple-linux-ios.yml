@@ -11,6 +11,11 @@ on:
       - .github/actions/linux-apple-setup/**
       - scripts/apple-linux/**
   workflow_dispatch:
+    inputs:
+      boot_repro:
+        description: Only reproduce the documented `x86sim start` (no --wait, default Lavapipe threads) boot
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ env:
 jobs:
   build-simulator-app:
     name: Build iOS Simulator app (Ubuntu, xtool + kotlin-linux-apple)
-    if: github.repository == 'parlor-game/parlor'
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -83,7 +88,7 @@ jobs:
 
   kmp-test-binaries:
     name: Link KMP iosSimulatorArm64 test executables (Ubuntu)
-    if: github.repository == 'parlor-game/parlor'
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -111,6 +116,7 @@ jobs:
           log="$RUNNER_TEMP/gradle-kmp-tests.log"
           bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
+          bash scripts/apple-linux/check-kmp-test-coverage.sh "$GITHUB_WORKSPACE"
           find . -path '*/build/bin/iosSimulatorArm64/debugTest' -type d -not -path './.deps/*' -print0 |
             tar --null -cf "$RUNNER_TEMP/kmp-test-binaries.tar" -T -
           tar -tf "$RUNNER_TEMP/kmp-test-binaries.tar" | grep -c '/test.kexe$'
@@ -135,7 +141,7 @@ jobs:
 
   apple-release-targets:
     name: Release framework + Apple Detekt (${{ matrix.target }}, Ubuntu)
-    if: github.repository == 'parlor-game/parlor'
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -144,12 +150,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ios_x64 has no Linux route yet: https://github.com/ios-linux/ios-on-linux/issues/9
+        # ios_x64 is link-only (ios-linux/ios-on-linux#9); x86sim executes arm64 simulator binaries only.
         include:
           - target: ios_arm64
             gradle: IosArm64
           - target: ios_simulator_arm64
             gradle: IosSimulatorArm64
+          - target: ios_x64
+            gradle: IosX64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -230,6 +238,14 @@ jobs:
         with:
           name: parlor-kmp-ios-simulator-tests-linux
           path: ${{ runner.temp }}/kmp
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: 97477636211c905cee4b9d255f433ecdf4a585b8
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
+          persist-credentials: false
       - name: Check x86sim host readiness
         run: |
           set -euo pipefail
@@ -252,26 +268,24 @@ jobs:
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
           app=$(find unpacked -maxdepth 1 -name '*.app' -type d | head -n1)
           test -n "$app"
-          # x86sim v0.11.0-wave-l CLI, as in x86sim ci/x86sim-ci.sh and the qualification Parlor runner.
+          # x86sim v0.11.0-wave-l CLI (ios-on-linux README / run-x86sim-ci.sh as of 9747763).
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
           x86sim fidelity ci-dev 1x
           timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
           timeout 960 x86sim --phone ci-dev wait home 900
           x86sim --phone ci-dev install "$app"
-          # Only reports written after this marker count: x86sim ships fixture .ips files in its data tree.
+          # Crash reports older than this marker are not from this run (ios-linux/ios-on-linux#12).
           marker="$out/.launch-marker"
           touch "$marker"
           x86sim --phone ci-dev launch "$BUNDLE_ID" 2>&1 | tee "$out/app-stdout.log"
           sleep 30
           x86sim --phone ci-dev screenshot "$out/launch.png"
-          x86sim --phone ci-dev log show --last 3m > "$out/os_log.txt" 2>&1 || true
+          x86sim --phone ci-dev logs "$BUNDLE_ID" --lines 2000 > "$out/os_log.txt" 2>&1 || true
           x86sim --phone ci-dev ps > "$out/processes.txt" 2>&1 || true
-          find "$X86SIM_DATA" -newer "$marker" \( -name '*.ips' -o -name '*.crash' \) -type f \
-            -exec cp {} "$out/crash-reports/" \; || true
-          if ls "$out"/crash-reports/* >/dev/null 2>&1; then
-            echo '::error::Crash reports were written after Parlor launched'
-            ls -la "$out/crash-reports"
-            exit 1
+          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+            --since "$marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
+          if awk -F'\t' 'NR > 1 && $1 == "other" {found = 1} END {exit !found}' "$out/crash-reports/summary.tsv"; then
+            echo '::warning::Non-Parlor processes wrote crash reports during the run (see crash-reports/summary.tsv)'
           fi
           if ! grep -Fqi parlor "$out/processes.txt"; then
             echo '::error::Parlor is not running 30 s after launch'
@@ -298,3 +312,38 @@ jobs:
           path: ${{ runner.temp }}/x86sim-evidence
           retention-days: 7
           if-no-files-found: warn
+
+  x86sim-boot-repro:
+    name: Reproduce documented x86sim boot (manual, Ubuntu)
+    if: github.repository == 'parlor-game/parlor' && inputs.boot_repro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/linux-apple-setup
+        with:
+          simulator: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+      - name: Remove decrypted Apple inputs after staging
+        run: sudo rm -rf /mnt/apple-linux
+      - name: Boot exactly as ios-on-linux run-x86sim-ci.sh documents
+        run: |
+          set -euo pipefail
+          (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
+          (while sleep 5; do printf '[mem] %s load=%s\n' "$(free -m | awk '/^Mem:/ {print "used=" $3 "M avail=" $7 "M"}')" "$(cut -d' ' -f1-3 /proc/loadavg)"; done) &
+          (while sleep 5; do printf '[proc] runner=%s\n' "$(pgrep -c -f Runner.Listener || true)"; done) &
+          x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" repro
+          x86sim --phone repro fidelity 1x
+          x86sim start repro 2>&1 | sed -u 's/^/[start] /'
+          echo "start returned $?"
+          timeout 960 x86sim --phone repro wait home 900
+          echo 'reached home'
+      - name: Stop simulator
+        if: always()
+        run: x86sim stop repro > /dev/null 2>&1 || true
