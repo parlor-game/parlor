@@ -59,7 +59,7 @@ jobs:
           sudo journalctl -k -b --no-pager --grep='Out of memory|oom-kill|Killed process' || true
       - name: Remove decrypted Apple inputs
         if: always()
-        run: rm -rf /mnt/apple-linux
+        run: sudo rm -rf /mnt/apple-linux
       - name: Upload simulator app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -98,13 +98,13 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/gradle-kmp-tests.log"
           bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
-          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" linkDebugTestIosSimulatorArm64
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
           find . -path '*/build/bin/iosSimulatorArm64/debugTest' -type d -not -path './.deps/*' -print0 |
             tar --null -cf "$RUNNER_TEMP/kmp-test-binaries.tar" -T -
           tar -tf "$RUNNER_TEMP/kmp-test-binaries.tar" | grep -c '/test.kexe$'
       - name: Remove decrypted Apple inputs
         if: always()
-        run: rm -rf /mnt/apple-linux
+        run: sudo rm -rf /mnt/apple-linux
       - name: Upload test executables
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -114,7 +114,7 @@ jobs:
           if-no-files-found: error
 
   apple-release-targets:
-    name: Release framework + type-aware Detekt (${{ matrix.target }}, Ubuntu)
+    name: Release framework + Apple Detekt (${{ matrix.target }}, Ubuntu)
     if: github.repository == 'parlor-game/parlor'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -124,13 +124,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # ios_x64 has no Linux route yet: https://github.com/ios-linux/ios-on-linux/issues/9
         include:
           - target: ios_arm64
             gradle: IosArm64
           - target: ios_simulator_arm64
             gradle: IosSimulatorArm64
-          - target: ios_x64
-            gradle: IosX64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -152,11 +151,15 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/gradle-$KONAN.log"
-          tasks=("linkReleaseFramework$GRADLE_TARGET" "detekt${GRADLE_TARGET}Main" "detekt${GRADLE_TARGET}Test")
+          # Explicit per-target members of productionAppleStaticAnalysis: the overlay enables one Apple
+          # target per invocation, so an aggregate would leave the other targets' tasks disabled.
+          tasks=("!linkReleaseFramework$GRADLE_TARGET" "detekt${GRADLE_TARGET}Main" "detekt${GRADLE_TARGET}Test")
           if [[ $KONAN == ios_arm64 ]]; then
-            tasks+=(detektMetadataNativeMain detektMetadataAppleMain detektMetadataIosMain)
+            tasks+=('!detektMetadataIosMain' detektMetadataAppleMain detektMetadataNativeMain)
           fi
-          bash scripts/apple-linux/gradle-apple.sh "$KONAN" ":composeApp:${tasks[0]}" "${tasks[@]:1}" 2>&1 | tee "$log"
+          gradle_tasks=(":composeApp:${tasks[0]#!}")
+          for t in "${tasks[@]:1}"; do gradle_tasks+=("${t#!}"); done
+          bash scripts/apple-linux/gradle-apple.sh "$KONAN" "${gradle_tasks[@]}" 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" "${tasks[@]}"
       - name: Upload Gradle log
         if: always()
@@ -168,7 +171,7 @@ jobs:
           if-no-files-found: warn
       - name: Remove decrypted Apple inputs
         if: always()
-        run: rm -rf /mnt/apple-linux
+        run: sudo rm -rf /mnt/apple-linux
 
   x86sim-runtime:
     name: Launch app and run KMP tests in x86sim (Ubuntu)
@@ -188,7 +191,7 @@ jobs:
           age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
           token: ${{ github.token }}
       - name: Remove decrypted Apple inputs after staging
-        run: rm -rf /mnt/apple-linux
+        run: sudo rm -rf /mnt/apple-linux
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: parlor-ios-simulator-app-linux
@@ -231,7 +234,7 @@ jobs:
         if: always()
         run: |
           x86sim stop ci-dev > /dev/null 2>&1 || true
-          rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux
+          sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux
       - name: Upload simulator evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# Fail when a requested Gradle task was skipped or never executed in a --console=plain log.
-# A Kotlin/Native target that the host cannot build is silently SKIPPED by KGP; that must
-# never count as a green Linux Apple lane.
-# Usage: assert-gradle-tasks-ran.sh LOG TASK_NAME...
+# Check task outcomes in a Gradle --console=plain log.
+# A Kotlin/Native target the host cannot build is silently SKIPPED by KGP; that must never count
+# as a green Linux Apple lane.
+# Usage: assert-gradle-tasks-ran.sh LOG NAME...
+#   NAME   must appear in at least one project and must never be SKIPPED (NO-SOURCE is allowed,
+#          because Parlor keeps Apple sources in shared iosMain/iosTest sets).
+#   !NAME  additionally must really execute (not NO-SOURCE) in at least one project.
 set -euo pipefail
 log=$1
 shift
 status=0
-for name in "$@"; do
-  if grep -Eq "^> Task :([A-Za-z0-9_-]+:)*${name} SKIPPED\$" "$log"; then
+for spec in "$@"; do
+  name=${spec#!}
+  line="^> Task :([A-Za-z0-9_-]+:)*${name}"
+  if grep -Eq "${line} SKIPPED\$" "$log"; then
     echo "::error::Gradle task ${name} was SKIPPED on Linux"
-    grep -E "^> Task :([A-Za-z0-9_-]+:)*${name} SKIPPED\$" "$log" || true
+    grep -E "${line} SKIPPED\$" "$log" || true
     status=1
   fi
-  if ! grep -Eq "^> Task :([A-Za-z0-9_-]+:)*${name}( UP-TO-DATE| FROM-CACHE)?\$" "$log"; then
+  if ! grep -Eq "${line}( .*)?\$" "$log"; then
+    echo "::error::Gradle task ${name} is not in the task graph"
+    status=1
+  elif [[ $spec == '!'* ]] && ! grep -Eq "${line}( UP-TO-DATE| FROM-CACHE)?\$" "$log"; then
     echo "::error::Gradle task ${name} did not execute in any project"
     status=1
   fi
