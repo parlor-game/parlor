@@ -154,6 +154,8 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/gradle-kmp-tests.log"
+          (sudo dmesg -w --time-format iso 2>&1 | grep --line-buffered -iE 'oom|killed process' | sed -u 's/^/[kmsg] /') &
+          (while sleep 30; do printf '[mem] %s\n' "$(free -m | awk '/^Mem:/ {m="used=" $3 "M avail=" $7 "M"} /^Swap:/ {s=" swap=" $3 "M"} END {print m s}')"; done) &
           bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
           bash scripts/apple-linux/check-kmp-test-coverage.sh "$GITHUB_WORKSPACE"
@@ -341,11 +343,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kmp/bin"
           tar -xf "$RUNNER_TEMP/kmp/kmp-test-binaries.tar" -C "$RUNNER_TEMP/kmp/bin"
           bash scripts/apple-linux/run-kmp-tests-x86sim.sh ci-dev "$RUNNER_TEMP/kmp/bin" "$RUNNER_TEMP/x86sim-evidence/kmp-tests"
+      - name: Inventory runner-owned processes while the simulator runs
+        if: always()
+        run: python3 -B scripts/apple-linux/process-inventory.py running "$RUNNER_TEMP/x86sim-evidence/processes-running.json"
       - name: Stop simulator and remove Apple support files
         if: always()
         run: |
           x86sim stop ci-dev > /dev/null 2>&1 || true
           sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux
+      - name: Inventory runner-owned processes after the simulator stops
+        if: always()
+        run: python3 -B scripts/apple-linux/process-inventory.py stopped "$RUNNER_TEMP/x86sim-evidence/processes-stopped.json"
       - name: Upload simulator evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

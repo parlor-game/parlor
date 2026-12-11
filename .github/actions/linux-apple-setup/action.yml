@@ -50,6 +50,8 @@ runs:
         sudo chmod 600 /mnt/parlor-link.swap
         sudo mkswap -q /mnt/parlor-link.swap
         sudo swapon /mnt/parlor-link.swap
+        # Swap only absorbs link peaks; keep the compiler working set and page cache in RAM.
+        sudo sysctl -q -w vm.swappiness=1
         free -m
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       if: inputs.compilers == 'true'
