@@ -69,6 +69,24 @@ jobs:
           bash .deps/qualification/scripts/setup/darwin-llvm.sh
           sudo apt-get install -y --no-install-recommends squashfs-tools python3-yaml python3-pil nasm libssl-dev libxml2-dev zstd jq
           GITHUB_WORKSPACE="$PWD/.deps/qualification" bash .deps/qualification/scripts/setup/swift-linux.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ios-linux/x86sim
+          ref: e11e03e41dfecf069e951119f25bdf472d0e645f
+          sparse-checkout: tools/dev/actool
+          path: .deps/x86sim
+          persist-credentials: false
+      - name: Build Linux actool for asset catalogs
+        run: |
+          set -euo pipefail
+          pkg="$PWD/.deps/x86sim/tools/dev/actool"
+          swift build --package-path "$pkg" --only-use-versions-from-resolved-file -c release --product actool
+          bin=$(swift build --package-path "$pkg" -c release --show-bin-path)
+          tools="$RUNNER_TEMP/ios-linux-tools"
+          install -m 755 "$bin/actool" "$tools/actool-bin"
+          printf '#!/usr/bin/env bash\nif [[ -v IOS_ON_LINUX_HOST_LD_LIBRARY_PATH ]]; then export LD_LIBRARY_PATH="$IOS_ON_LINUX_HOST_LD_LIBRARY_PATH"; fi\nexec %q "$@"\n' \
+            "$tools/actool-bin" > "$tools/bin/actool"
+          chmod 755 "$tools/bin/actool"
       - name: Install pinned age and ORAS
         run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
       - name: Receive encrypted Apple inputs
