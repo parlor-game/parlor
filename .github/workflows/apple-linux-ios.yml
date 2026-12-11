@@ -313,6 +313,138 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  x86sim-ui-flows:
+    name: Drive Parlor UI flows in x86sim with ui-test-actions (Ubuntu)
+    needs: build-simulator-app
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PYTHONPATH: ${{ github.workspace }}/ui-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check out ui-test-actions v5.4.0 (x86sim backend)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0
+          path: ui-client
+          persist-credentials: false
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: 97477636211c905cee4b9d255f433ecdf4a585b8
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/linux-apple-setup
+        with:
+          simulator: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+      - name: Remove decrypted Apple inputs after staging
+        run: sudo rm -rf /mnt/apple-linux
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: parlor-ios-simulator-app-linux
+          path: ${{ runner.temp }}/app
+      - name: Boot simulator and install Parlor
+        id: device
+        env:
+          LP_NUM_THREADS: '1'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ui-evidence"
+          mkdir -p "$out"
+          (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
+          cd "$RUNNER_TEMP/app"
+          sha256sum -c app.sha256
+          mkdir unpacked && tar -xf simulator-app.tar -C unpacked
+          app=$(find "$PWD/unpacked" -maxdepth 1 -name '*.app' -type d | head -n1)
+          test -n "$app"
+          x86sim help > "$out/x86sim-help.txt" 2>&1 || true
+          x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
+          x86sim fidelity ci-dev 1x
+          timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
+          timeout 960 x86sim --phone ci-dev wait home 900
+          x86sim --phone ci-dev install "$app"
+          printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
+          printf 'installs=%s\n' "$(jq -cn --arg id "$BUNDLE_ID" --arg app "$app" '{($id): $app}')" >> "$GITHUB_OUTPUT"
+      - name: Make a runner-local session token
+        id: token
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/agent"
+          python3 - <<'PY'
+          import hashlib, os, secrets
+          token = secrets.token_hex(32)
+          print(f"::add-mask::{token}", flush=True)
+          path = os.path.join(os.environ["RUNNER_TEMP"], "agent", "token")
+          with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+              handle.write(token)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"digest={hashlib.sha256(token.encode()).hexdigest()}", file=output)
+          PY
+      # The session step holds open until the agent closes it, so start the agent first.
+      - name: Start the Parlor UI flow agent
+        run: |
+          touch "$RUNNER_TEMP/ui-evidence/.launch-marker"
+          (
+            set +e
+            python3 -B -u scripts/apple-linux/uita-x86sim-flows.py "$RUNNER_TEMP" "$RUNNER_TEMP/agent/token" \
+              "$RUNNER_TEMP/ui-evidence"
+            echo "$?" > "$RUNNER_TEMP/agent/exit"
+          ) > "$RUNNER_TEMP/ui-evidence/agent.log" 2>&1 &
+      - name: Serve the x86sim phone on loopback
+        uses: ./ui-client
+        env:
+          LP_NUM_THREADS: '1'
+        with:
+          target: ios
+          ios-backend: x86sim
+          transport: local
+          device: ci-dev
+          token-sha256: ${{ steps.token.outputs.digest }}
+          duration-minutes: '60'
+          startup-timeout-seconds: '600'
+          app-ids: ${{ env.BUNDLE_ID }}
+          app-installs: ${{ steps.device.outputs.installs }}
+          launch: |
+            x86sim --phone ci-dev launch "$BUNDLE_ID"
+          ready: |
+            x86sim --phone ci-dev app-state "$BUNDLE_ID" --json | grep -Eq '"running" *: *true'
+      - name: Require the UI flow result and no Parlor crash
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ui-evidence"
+          cat "$out/agent.log" || true
+          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+            --since "$out/.launch-marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
+          test "$(cat "$RUNNER_TEMP/agent/exit" 2>/dev/null)" = 0
+          jq -e '.status == "passed"' "$out/result.json"
+      - name: Stop simulator and remove Apple support files and the token
+        if: always()
+        run: |
+          x86sim stop ci-dev > /dev/null 2>&1 || true
+          sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux "$RUNNER_TEMP/agent/token"
+      - name: Upload UI flow evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parlor-ios-x86sim-ui-flows
+          path: ${{ runner.temp }}/ui-evidence
+          retention-days: 7
+          if-no-files-found: warn
+
   x86sim-boot-repro:
     name: Reproduce documented x86sim boot (manual, Ubuntu)
     if: github.repository == 'parlor-game/parlor' && inputs.boot_repro
