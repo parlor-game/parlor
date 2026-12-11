@@ -314,7 +314,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ios-linux/ios-on-linux
-          ref: e0e9acd56c22514f327adc6f5be9cea254227852
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
           path: .deps/ios-on-linux
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -337,7 +337,7 @@ jobs:
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
           app=$(find unpacked -maxdepth 1 -name '*.app' -type d | head -n1)
           test -n "$app"
-          # x86sim v0.11.0-wave-l.1 CLI (ios-on-linux README / run-x86sim-ci.sh as of e0e9acd).
+          # x86sim v0.11.0-wave-l.3 CLI (ios-on-linux README / run-x86sim-ci.sh as of bf589e0).
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
           x86sim fidelity ci-dev 1x
           timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
@@ -419,7 +419,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ios-linux/ios-on-linux
-          ref: e0e9acd56c22514f327adc6f5be9cea254227852
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
           path: .deps/ios-on-linux
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -542,7 +542,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ios-linux/ios-on-linux
-          ref: e0e9acd56c22514f327adc6f5be9cea254227852
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
           path: .deps/ios-on-linux
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false

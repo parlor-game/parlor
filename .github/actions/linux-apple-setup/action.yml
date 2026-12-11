@@ -46,7 +46,7 @@ runs:
         df -h / /mnt
     # Kotlin/Native release links run LLVM inside the 10 GB Gradle daemon; on the 16 GB runner a
     # release framework link exhausted memory and the runner agent was lost (lab run 48725854972).
-    # x86sim jobs need no swap since ios-linux/ios-on-linux#13 (v0.11.0-wave-l.1 extracts in-process).
+    # x86sim jobs need no swap since ios-linux/ios-on-linux#13 (fixed in v0.11.0-wave-l.1; extracts in-process).
     - name: Add swap on the work volume for Kotlin/Native links
       if: inputs.link-swap == 'true'
       shell: bash

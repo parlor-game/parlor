@@ -36,7 +36,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("      packages: read", "      id-token: write", "may only read"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}", "may only receive"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}", "secrets context"),
-            ("ref: e0e9acd56c22514f327adc6f5be9cea254227852", "ref: main", "full commit SHA"),
+            ("ref: bf589e022a304c62ffaff4effac2a841eefa084c", "ref: main", "full commit SHA"),
             ("repository: ios-linux/ios-on-linux", "repository: someone-else/ios-on-linux", "outside ios-linux"),
             ("ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0", "ref: v5.4.0", "pinned ui-test-actions"),
             ("uses: ./ui-client", "uses: ./other-client", "not reviewed"),

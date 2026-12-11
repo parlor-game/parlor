@@ -56,36 +56,23 @@ x86sim dev setup swiftbuild 2>&1 | tail -n 40 | tee "$evidence/swiftbuild-setup.
 dev_bin="$HOME/.local/share/x86sim-dev/bin"
 ls -1 "$dev_bin" > "$evidence/dev-bin.txt" 2>&1 || true
 # iosApp's "Copy Localized App Metadata" phase calls /usr/bin/plutil and /usr/libexec/PlistBuddy by
-# absolute path; on this disposable runner point the missing ones at x86sim's plist tools
-# (`x86sim tool NAME`), which only its CocoaPods shim dir and dev bin dir carry. plutil goes through
-# plutil-shim.py, which converts .strings files x86sim's plutil cannot read (ios-linux/ios-on-linux#15).
-: "${X86SIM_BIN:?}"
-shim=$(realpath -e "$(dirname "$0")/plutil-shim.py")
-if [[ ! -e /usr/bin/plutil ]]; then
-  printf '#!/bin/sh\nX86SIM_BIN=%q exec /usr/bin/python3 -I %q "$@"\n' "$X86SIM_BIN" "$shim" |
-    sudo tee /usr/bin/plutil > /dev/null
-  sudo chmod 755 /usr/bin/plutil
-  echo '/usr/bin/plutil -> plutil-shim.py (x86sim tool plutil)' >> "$evidence/absolute-tool-shims.txt"
-fi
-if [[ ! -e /usr/libexec/PlistBuddy ]]; then
-  printf '#!/bin/sh\nexec %q tool PlistBuddy "$@"\n' "$X86SIM_BIN" | sudo tee /usr/libexec/PlistBuddy > /dev/null
-  sudo chmod 755 /usr/libexec/PlistBuddy
-  echo '/usr/libexec/PlistBuddy -> x86sim tool PlistBuddy' >> "$evidence/absolute-tool-shims.txt"
-fi
+# absolute path; on this disposable runner link them to x86sim's own plist tools in its dev bin dir.
+for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
+  native="$dev_bin/$(basename "$tool")"
+  test -x "$native"
+  if [[ ! -e "$tool" ]]; then
+    sudo ln -s "$native" "$tool"
+    printf '%s -> %s\n' "$tool" "$native" >> "$evidence/absolute-tool-shims.txt"
+  fi
+done
 
 # The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME),
 # where SDK_NAME carries the SDK version (iphonesimulator27.2), as embedAndSignAppleFrameworkForXcode writes it.
 OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -showBuildSettings \
   > "$evidence/build-settings.txt" 2>&1
-# x86sim's -showBuildSettings omits SDK_NAME (ios-linux/ios-on-linux#14): derive it from SDKROOT.
 sdk_name=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "SDK_NAME") {print $2; exit}}' \
   "$evidence/build-settings.txt")
-if [[ -z $sdk_name ]]; then
-  sdkroot=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "SDKROOT") {print $2; exit}}' \
-    "$evidence/build-settings.txt")
-  sdk_name=$(basename "$sdkroot" .sdk | tr '[:upper:]' '[:lower:]')
-fi
 [[ $sdk_name =~ ^iphonesimulator[0-9]+(\.[0-9]+)*$ ]]
 echo "sdk_name=$sdk_name" | tee "$evidence/sdk-name.txt"
 frameworks="composeApp/build/xcode-frameworks/Debug/$sdk_name"

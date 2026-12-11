@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the pinned public ios-linux xtool and/or x86sim AppImages (SHA-256 verified) into DEST.
-# Mirrors ios-linux/ios-on-linux actions/setup-toolchain@e0e9acd without a third-party Action.
+# Mirrors ios-linux/ios-on-linux actions/setup-toolchain@bf589e0 without a third-party Action.
 # Usage: install-ios-linux-tools.sh DEST [xtool] [x86sim]
 set -euo pipefail
 dest=$1
@@ -9,8 +9,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 release=https://github.com/ios-linux/ios-on-linux/releases/download
 xtool_url=$release/xtool-280c93a8c/xtool-x86_64.AppImage
 xtool_sha=1284b002e34b00788b5929f49d836d69dc8c92c39ff02deb9bc387f78a15c7c2
-x86sim_url=$release/v0.11.0-wave-l.1/x86sim-0.11.0-277-gecfaf518-x86_64.AppImage
-x86sim_sha=5491af2c2f0e503c78e219359e0b8ca0c3f6b244ab9ec06b5beb395d79d834ff
+x86sim_url=$release/v0.11.0-wave-l.3/x86sim-0.11.0-279-g1938d6aa-x86_64.AppImage
+x86sim_sha=f367ba354f276716f21f2559b3674176104b773133eda95317026f0c9803e46b
 
 command -v unsquashfs >/dev/null || sudo apt-get install -y --no-install-recommends squashfs-tools
 mkdir -p "$dest/bin"

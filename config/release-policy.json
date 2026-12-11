@@ -74,8 +74,8 @@
       "xcode_inputs_version": "27.2",
       "xcode_inputs_build": "27B52",
       "ios_runtime_build": "24B8117",
-      "x86sim_release": "v0.11.0-wave-l.1",
-      "x86sim_version": "0.11.0-277-gecfaf518",
+      "x86sim_release": "v0.11.0-wave-l.3",
+      "x86sim_version": "0.11.0-279-g1938d6aa",
       "deployment_target": "16.0"
     }
   },
