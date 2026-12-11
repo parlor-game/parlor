@@ -11,6 +11,11 @@ on:
       - .github/actions/linux-apple-setup/**
       - scripts/apple-linux/**
       - scripts/verification/installed-suite/**
+      - .github/workflows/production-verification.yml
+      - scripts/release/**
+      - scripts/ci/**
+      - shared/transport-p2p/src/desktopTest/kotlin/com/parlor/transport/p2p/ProductionVerificationWorkflowContractTest.kt
+      - docs/RELEASE_*.md
   workflow_dispatch:
     inputs:
       boot_repro:
@@ -30,6 +35,40 @@ env:
   BUNDLE_ID: me.parlor.ios.debug
 
 jobs:
+  # The migration rewrites production verification; its static contracts run here on Linux so no
+  # macOS-bearing production run is needed to check them.
+  release-contracts:
+    name: Release workflow contracts (Ubuntu)
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          check-latest: false
+      - name: Restore trusted main Gradle dependencies (read-only)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      - name: Validate the release system (Python contracts, tools, inventory)
+        run: bash scripts/release/validate_release_system.sh
+      - name: Run the Kotlin production-verification workflow contract test
+        run: >-
+          ./gradlew :shared:transport-p2p:desktopTest
+          --tests 'com.parlor.transport.p2p.ProductionVerificationWorkflowContractTest'
+          --dependency-verification=strict --no-daemon --console=plain
   build-simulator-app:
     name: Build iOS Simulator app (Ubuntu, xtool + kotlin-linux-apple)
     if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro

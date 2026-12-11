@@ -69,6 +69,35 @@ class X86simDevice(Device):
             time.sleep(0.5)
         raise TimeoutError(f"{self.name}: app accessibility tree did not become ready ({json.dumps(last)})")
 
+    def tree(self, format="compact", *, limit=450, **options):
+        # The active scope excludes the stale tree of a covered app; x86sim reads can be briefly busy.
+        options.setdefault("scope", "active")
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                return super().tree(format, limit=limit, **options)
+            except Exception as error:  # noqa: BLE001 - only transient read failures are retried
+                if (getattr(error, "status", None) not in (500, 502, 503, 504)
+                        and getattr(error, "code", None) not in ("timeout", "transport_error", "device_busy")
+                        or time.monotonic() >= deadline):
+                    raise
+                time.sleep(0.5)
+
+    def scroll(self, direction):
+        # Longer, slower drags and a 450 ms settle, as the ios-linux Parlor qualification uses on x86sim:
+        # the installed-suite 22-56% band leaves Compose verticalScroll in place under Lavapipe.
+        if direction in {"left", "right"}:
+            return super().scroll(direction)
+        view = self._viewport()
+        x = int(view["width"] * 0.5)
+        phase = getattr(self, "_scroll_phase", 0)
+        self._scroll_phase = phase + 1
+        top_frac, bottom_frac = (0.20, 0.68) if phase % 2 == 0 else (0.26, 0.74)
+        top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
+        start, end = (bottom, top) if direction == "down" else (top, bottom)
+        self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=650, settle=self._settle())
+        time.sleep(0.45)
+
 
 def await_profile(work, seconds=900):
     deadline = time.monotonic() + seconds
@@ -144,6 +173,11 @@ def main(work, token, output):
         report["status"] = "passed"
     except Exception as error:  # noqa: BLE001 - every failure is reported, sanitized, in result.json
         report.update(sanitize(error))
+        if ui is not None:
+            try:  # Only public catalog and setup screens are visited, so the frame holds no secrets.
+                (output / "failure.png").write_bytes(ui.screenshot(wait_stable_ms=200)["png"])
+            except Exception:  # noqa: BLE001 - the failure report must not depend on a last frame
+                pass
         where = f" at {report['failure_location']}" if report["failure_location"] else ""
         print(f"UI flows failed ({report['failure_type']}{where}): {report['failure_detail']}", file=sys.stderr)
     finally:
