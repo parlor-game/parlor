@@ -7,6 +7,9 @@ inputs:
   actool:
     description: Build the Linux asset catalog compiler (requires compilers)
     default: 'false'
+  link-swap:
+    description: Add 12 GB of low-priority swap for jobs that run Kotlin/Native links
+    default: 'false'
   simulator:
     description: Install x86sim, stage XcodeSystemResources and fetch the iOS runtime
     default: 'false'
@@ -35,15 +38,17 @@ runs:
         set -euo pipefail
         sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android &
         sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/apple-linux /mnt/x86sim
+        # No step installs from packages.microsoft.com; its outage (403) failed run 48779824315 at apt update.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
         sudo apt-get -o Acquire::Retries=3 update -qq
         sudo apt-get install -y --no-install-recommends squashfs-tools zstd zip unzip jq python3-yaml
         wait
         df -h / /mnt
     # Kotlin/Native release links run LLVM inside the 10 GB Gradle daemon; on the 16 GB runner a
     # release framework link exhausted memory and the runner agent was lost (lab run 48725854972).
-    # x86sim boots also run close to the 16 GB limit; run 48735930504 lost a UI-flow runner mid-boot.
-    - name: Add swap on the work volume for native links and x86sim
-      if: inputs.compilers == 'true' || inputs.simulator == 'true'
+    # x86sim jobs need no swap since ios-linux/ios-on-linux#13 (v0.11.0-wave-l.1 extracts in-process).
+    - name: Add swap on the work volume for Kotlin/Native links
+      if: inputs.link-swap == 'true'
       shell: bash
       run: |
         set -euo pipefail
