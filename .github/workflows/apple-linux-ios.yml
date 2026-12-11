@@ -210,7 +210,9 @@ jobs:
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
           app=$(find unpacked -maxdepth 1 -name '*.app' -type d | head -n1)
           test -n "$app"
-          x86sim device create ci-dev --model "iPhone 17 Pro" --runtime "$IOS_RUNTIME_BUILD" --fidelity 1x
+          # x86sim v0.11.0-wave-l CLI: --ios selects the runtime; fidelity is a device setting applied at boot.
+          x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
+          x86sim --phone ci-dev fidelity 1x
           x86sim start ci-dev > "$out/sim-boot.log" 2>&1
           x86sim --phone ci-dev wait home 900
           x86sim --phone ci-dev install "$app"
