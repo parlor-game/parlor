@@ -1,0 +1,170 @@
+name: Apple Linux inputs store
+
+# One-time (and on Xcode rotation) harvest of the Xcode 27.2 SDK, toolchain resources and
+# XcodeSystemResources.pkg from the GitHub-hosted xcode-27 image into a private, age-encrypted
+# GHCR package. Every other Apple lane consumes it on ubuntu-24.04. A store hit never starts macOS.
+on:
+  push:
+    branches:
+      - 'ci/linux-apple-**'
+    paths:
+      - .github/workflows/apple-linux-inputs.yml
+      - scripts/apple-linux/install-tools.sh
+      - scripts/apple-linux/stage-xcode-inputs.sh
+      - scripts/apple-linux/receive-inputs.sh
+  workflow_dispatch:
+    inputs:
+      force_restage:
+        description: Re-harvest on xcode-27 even when the verified store already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-linux-inputs
+  cancel-in-progress: false
+
+env:
+  STORE: ghcr.io/parlor-game/parlor-apple-inputs
+  STORE_PACKAGE_API: orgs/parlor-game/packages/container/parlor-apple-inputs
+  STORE_TAG: xcode-27.2-27b52-arm64
+
+jobs:
+  check:
+    name: Check encrypted Apple input store (Ubuntu)
+    if: github.repository == 'parlor-game/parlor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned age and ORAS
+        run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+      - name: Resolve existing private store without starting macOS
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          registry=$(mktemp "$RUNNER_TEMP/registry.XXXXXX.json")
+          trap 'rm -f "$registry"' EXIT
+          printf '%s' "$GH_TOKEN" | oras login --registry-config "$registry" \
+            --username "$GITHUB_ACTOR" --password-stdin ghcr.io >/dev/null
+          exists=false
+          if visibility=$(gh api "$STORE_PACKAGE_API" --jq .visibility 2>/dev/null); then
+            echo "store_visibility=$visibility"
+            [[ "$visibility" == private ]] || { echo '::error::Apple input store is not private'; exit 1; }
+            if digest=$(oras resolve --registry-config "$registry" "$STORE:$STORE_TAG" 2>/dev/null); then
+              echo "store_hit=$STORE@$digest"
+              exists=true
+            fi
+          fi
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
+  stage:
+    name: Harvest Xcode 27.2 inputs (xcode-27, one time)
+    needs: check
+    if: needs.check.outputs.exists != 'true' || inputs.force_restage
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned age and ORAS
+        run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+      - name: Package, encrypt and publish private ciphertext
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/apple-inputs.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          recipient=$(tr -d '[:space:]' < scripts/apple-linux/age-recipient.txt)
+          [[ "$recipient" =~ ^age1[a-z0-9]+$ ]]
+          bash scripts/apple-linux/stage-xcode-inputs.sh "$work/input"
+          (cd "$work/input" && zip -q -0 - XcodeSystemResources.pkg xcode-sdk-input.tar.zst \
+            manifest.json sdk.sha256 package.sha256) |
+            age --encrypt --recipient "$recipient" --output "$work/inputs.zip.age"
+          cp "$work/input/manifest.json" "$work/manifest.json"
+          rm -rf "$work/input"
+          registry="$work/registry.json"
+          printf '%s' "$GH_TOKEN" | oras login --registry-config "$registry" \
+            --username "$GITHUB_ACTOR" --password-stdin ghcr.io >/dev/null
+          cd "$work"
+          # Prove the package is private before any ciphertext is uploaded.
+          printf 'visibility probe %s\n' "$GITHUB_RUN_ID" > probe.txt
+          oras push --registry-config "$registry" \
+            --artifact-type application/vnd.parlor.apple-inputs.probe.v1 "$STORE:probe" probe.txt:text/plain >/dev/null
+          visibility=$(gh api "$STORE_PACKAGE_API" --jq .visibility)
+          echo "store_visibility=$visibility"
+          if [[ "$visibility" != private ]]; then
+            echo '::error::GHCR package is not private; set parlor-apple-inputs to private before staging'
+            exit 1
+          fi
+          printf '{}\n' > anonymous.json
+          if oras manifest fetch --registry-config anonymous.json "$STORE:probe" > anonymous.log 2>&1; then
+            echo '::error::Store unexpectedly allowed anonymous access'
+            exit 1
+          fi
+          oras push --registry-config "$registry" \
+            --artifact-type application/vnd.parlor.apple-inputs.encrypted.v1 \
+            --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            "$STORE:$STORE_TAG" inputs.zip.age:application/octet-stream manifest.json:application/json >/dev/null
+          digest=$(oras resolve --registry-config "$registry" "$STORE:$STORE_TAG")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "ciphertext_sha256=$(shasum -a 256 inputs.zip.age | cut -d' ' -f1) bytes=$(stat -f %z inputs.zip.age)"
+          echo "encrypted_private_input=$STORE@$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: Receive and verify Apple inputs (Ubuntu)
+    needs: [check, stage]
+    if: always() && needs.check.result == 'success' && (needs.stage.result == 'success' || needs.stage.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned age and ORAS
+        run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+      - name: Pull, decrypt and verify on Linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_LINUX_AGE_IDENTITY: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/apple-inputs
+          dest=$(mktemp -d /mnt/apple-inputs/receive.XXXXXX)
+          trap 'rm -rf -- "$dest"' EXIT
+          registry=$(mktemp "$RUNNER_TEMP/registry.XXXXXX.json")
+          printf '%s' "$GH_TOKEN" | oras login --registry-config "$registry" \
+            --username "$GITHUB_ACTOR" --password-stdin ghcr.io >/dev/null
+          digest=$(oras resolve --registry-config "$registry" "$STORE:$STORE_TAG")
+          rm -f "$registry"
+          bash scripts/apple-linux/receive-inputs.sh "$STORE@$digest" "$dest"
+          mkdir "$dest/Xcode.app"
+          tar --warning=no-unknown-keyword --zstd -xf "$dest/xcode-sdk-input.tar.zst" -C "$dest/Xcode.app"
+          for sdk in iPhoneOS iPhoneSimulator MacOSX; do
+            ls -d "$dest/Xcode.app/Contents/Developer/Platforms/$sdk.platform/Developer/SDKs/$sdk"*.sdk
+          done
+          test -d "$dest/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator"
+          test -d "$dest/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app"
+          du -sh "$dest/Xcode.app" "$dest/XcodeSystemResources.pkg"
+          echo "verified_private_input=$STORE@$digest" | tee -a "$GITHUB_STEP_SUMMARY"
