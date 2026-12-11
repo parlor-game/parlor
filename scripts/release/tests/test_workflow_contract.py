@@ -19,6 +19,61 @@ import workflow_contract  # noqa: E402
 
 
 class WorkflowContractTest(unittest.TestCase):
+    def test_apple_linux_lanes_reject_runner_privilege_secret_dependency_and_upload_drift(self) -> None:
+        workflows = workflow_contract.ROOT / ".github/workflows"
+        ios = (workflows / "apple-linux-ios.yml").read_text()
+        inputs = (workflows / "apple-linux-inputs.yml").read_text()
+        workflow_contract.verify_apple_linux_workflow("apple-linux-ios.yml", ios)
+        workflow_contract.verify_apple_linux_workflow("apple-linux-inputs.yml", inputs)
+        for original, replacement, message in (
+            ("runs-on: ubuntu-24.04", "runs-on: macos-15", "must run on ubuntu-24.04"),
+            ("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", "must run on ubuntu-24.04"),
+            ("  workflow_dispatch:\n", "  pull_request:\n", "reviewed pushes"),
+            ("  workflow_dispatch:\n", "  workflow_dispatch:\n  schedule:\n    - cron: '0 0 * * *'\n",
+             "reviewed pushes"),
+            ("permissions:\n  contents: read\n\n", "permissions:\n  contents: write\n\n", "exactly contents: read"),
+            ("      packages: read", "      packages: write", "may only read"),
+            ("      packages: read", "      id-token: write", "may only read"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}", "may only receive"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}", "secrets context"),
+            ("ref: 97477636211c905cee4b9d255f433ecdf4a585b8", "ref: main", "full commit SHA"),
+            ("repository: ios-linux/ios-on-linux", "repository: someone-else/ios-on-linux", "outside ios-linux"),
+            ("ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0", "ref: v5.4.0", "pinned ui-test-actions"),
+            ("uses: ./ui-client", "uses: ./other-client", "not reviewed"),
+            ("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+             "actions/setup-node@a26af69be951a213d495a4c3e4e4022e16d87065", "outside the reviewed allowlist"),
+            ("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", "actions/setup-python@v5",
+             "full commit SHA"),
+            ("persist-credentials: false", "persist-credentials: true", "persist-credentials: true"),
+            ("          sudo rm -rf \"$X86SIM_APPLESIM\" /mnt/apple-linux \"$RUNNER_TEMP/agent/token\"",
+             "          true", "always remove the decrypted Apple inputs"),
+        ):
+            mutated = ios.replace(original, replacement, 1)
+            self.assertNotEqual(mutated, ios, original)
+            with self.subTest(original=original, replacement=replacement), \
+                    self.assertRaisesRegex(RuntimeError, message):
+                workflow_contract.verify_common("apple-linux-ios.yml", mutated)
+                workflow_contract.verify_apple_linux_workflow("apple-linux-ios.yml", mutated)
+        leaking_upload = ios.replace("path: ${{ runner.temp }}/ui-evidence", "path: /mnt/apple-linux", 1)
+        self.assertNotEqual(leaking_upload, ios)
+        with self.assertRaisesRegex(RuntimeError, "never be uploaded"):
+            workflow_contract.verify_apple_linux_workflow("apple-linux-ios.yml", leaking_upload)
+
+    def test_apple_linux_setup_action_keeps_pinned_sources_and_ciphertext_only_caches(self) -> None:
+        action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text()
+        workflow_contract.verify_apple_linux_setup_action(action)
+        for original, replacement, message in (
+            ("ref: 031a9dcba188cc091ea4c009563d288eedd0343f", "ref: main", "full commit SHA"),
+            ("repository: ios-linux/x86sim", "repository: elsewhere/x86sim", "outside ios-linux"),
+            ("persist-credentials: false", "persist-credentials: true", "persist"),
+            ("${{ inputs.age-identity }}", "${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "secret as an input"),
+            ("using: composite", "using: node20", "composite"),
+        ):
+            mutated = action.replace(original, replacement, 1)
+            self.assertNotEqual(mutated, action, original)
+            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, message):
+                workflow_contract.verify_apple_linux_setup_action(mutated)
+
     def test_darwin_capability_requires_both_exact_free_hosts_and_native_receipt_control(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         job = workflow_contract.validation_job(workflow, "darwin-host-capability")
@@ -981,37 +1036,6 @@ class WorkflowContractTest(unittest.TestCase):
 
     def test_repository_workflows_satisfy_release_contract(self) -> None:
         self.assertEqual(workflow_contract.main(), 0)
-
-    def test_input_investigation_registration_rejects_privilege_runner_trigger_retry_and_upload_drift(self) -> None:
-        workflow = (workflow_contract.WORKFLOWS / "ios-input-investigation.yml").read_text()
-        workflow_contract.verify_input_investigation(workflow)
-        for before, after in (
-            ("contents: read", "contents: write"),
-            ("runs-on: macos-15", "runs-on: macos-15-large"),
-            ("branches: [diagnostic/ios-input-probe-2026-10-29, diagnostic/xcode-worker-inventory-2026-10-29, diagnostic/ios-xcresult-review-2026-10-29, diagnostic/ios-original-host-runtime-2026-10-29, fix/input-diagnostic-integration-2026-10-29]", "branches: [main]"),
-            ("fix/input-diagnostic-integration-2026-10-29", "main"),
-            ("cancel-in-progress: false", "cancel-in-progress: true"),
-            ("actions/cache/restore@", "actions/cache/save@"),
-            ("--source \"$PARLOR_INPUT_SOURCE\"", "--source \"$PARLOR_INPUT_SOURCE\" --retry"),
-            ("/original/tests.xcresult", "/original/source/**"),
-            ("permissions:\n  contents: read", "permissions:\n  contents: read\n  id-token: write"),
-            ("if: github.ref != 'refs/heads/diagnostic/xcode-worker-inventory-2026-10-29'", "if: false"),
-            ("xcode_worker_inventory.py", "run_pin03.py"),
-            ("review_frozen_result.py", "run_pin03.py"),
-            ("actions: read", "actions: write"),
-            ("/settlement-lines.json", "/console/**"),
-            ("/public-settlement-*.png", "/decoded-attachments/**"),
-            ("/usr/bin/python3 -B -m unittest scripts.release.tests.test_apple_ci_hygiene -v", "true"),
-            ("9d4f369d2b1581f5c157b67cce3ff0fada49effa", "841a0b0623b508eae103f79ba7b4e5773e6a8b4d"),
-            ("SimRuntime.iOS-26-2", "SimRuntime.iOS-18-5"),
-            ("SimDeviceType.iPhone-17-Pro", "SimDeviceType.iPhone-16-Pro"),
-            ('--profile "$PARLOR_INPUT_PROFILE"', '--profile catalog'),
-        ):
-            changed = workflow.replace(before, after)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(before=before), self.assertRaises(RuntimeError):
-                workflow_contract.verify_input_investigation(changed)
-
 
     def test_xcode_identity_guard_matches_the_exact_build_setting(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(

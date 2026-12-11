@@ -479,6 +479,8 @@ jobs:
           echo "start returned $?"
           timeout 960 x86sim --phone repro wait home 900
           echo 'reached home'
-      - name: Stop simulator
+      - name: Stop simulator and remove Apple support files
         if: always()
-        run: x86sim stop repro > /dev/null 2>&1 || true
+        run: |
+          x86sim stop repro > /dev/null 2>&1 || true
+          sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux

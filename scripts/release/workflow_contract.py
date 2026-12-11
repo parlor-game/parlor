@@ -19,23 +19,30 @@ EXPECTED = {
     "testing-candidate.yml",
     "testing-external-promotion.yml",
     "production-promotion.yml",
-    "ios-input-investigation.yml",
-    "native-link-lab.yml",
-    "apple-debug-and-swift-lab.yml",
-    "ios-release-tuning-lab.yml",
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
+    "apple-linux-ios.yml",
+    "apple-linux-inputs.yml",
 }
-# Exact reviewed evidence-only workflow. Adding it never widens the generic
-# security contract: changed privileges, runners, triggers or uploads fail closed.
-INPUT_INVESTIGATION_SHA256 = "c28af012df60dc989d9b5ae0e22c1b2b85b977d33c6d7a4877068eadec8cd3de"
-APPLE_DEBUG_AND_SWIFT_LAB_SHA256 = "99a1fc654fd7266704280517ca2523f0de94b96296522dc36af8a9166d300e3e"
-NATIVE_LINK_LAB_SHA256 = "dede8560f66b1cdf8d1e278229a32460804d40a234c4ad145532d9a73d9d6295"
-IOS_RELEASE_TUNING_LAB_SHA256 = "a095e9afb01730b3004472acf596a64bee674708bb483a04f84bb5d407fc1e48"
+# Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
 INSTALLED_APP_SUITE_SHA256 = "9c45ea35dbdff5506a54f0cc24d34b72c1c2071785a4c443e95c905eff794c57"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
+# Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). Structural rather than byte-exact
+# while the lanes replace the macOS jobs: runner, trigger, privilege, secret, dependency and upload drift
+# all fail closed.
+APPLE_LINUX_WORKFLOWS = {"apple-linux-ios.yml", "apple-linux-inputs.yml"}
+APPLE_LINUX_SETUP_ACTION = ROOT / ".github" / "actions" / "linux-apple-setup" / "action.yml"
+APPLE_LINUX_RUNNER = "ubuntu-24.04"
+APPLE_LINUX_SECRET = "APPLE_LINUX_AGE_IDENTITY"
+APPLE_LINUX_EXTRA_ACTIONS = {
+    "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+}
+APPLE_LINUX_LOCAL_ACTIONS = {"./.github/actions/linux-apple-setup", "./ui-client"}
+# Sources checked out at exact commits; only the owner's ios-linux and ui-test-actions organizations.
+APPLE_LINUX_CHECKOUT_OWNERS = ("ios-linux/", "ui-test-actions/")
 FREE_APPLE_RELEASE_RUNNER = "${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 ALLOWED_ACTIONS = {
@@ -125,7 +132,9 @@ def verify_action_pins(name: str, text: str) -> None:
             "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
             "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
         })
-        if action not in ALLOWED_ACTIONS and not android_receipt_download and not installed_lab_action:
+        apple_linux_action = name in APPLE_LINUX_WORKFLOWS and reference in APPLE_LINUX_EXTRA_ACTIONS
+        if (action not in ALLOWED_ACTIONS and not android_receipt_download and not installed_lab_action
+                and not apple_linux_action):
             fail(f"{name}:{line_number}: Action {action!r} is outside the reviewed allowlist")
 
 
@@ -149,10 +158,81 @@ def verify_installed_app_suite(text: str) -> None:
         fail("Installed app suite must retain its reviewed manual, read-only hosted workflow")
 
 
-def verify_input_investigation(text: str) -> None:
-    verify_common("ios-input-investigation.yml", text)
-    if hashlib.sha256(text.encode("utf-8")).hexdigest() != INPUT_INVESTIGATION_SHA256:
-        fail("Input investigation must retain its exact reviewed read-only, free-runner, non-production workflow")
+def _yaml_blocks(text: str, indent: int) -> list[str]:
+    """Split text into the list items that start at exactly `indent` spaces (e.g. steps)."""
+    marker = re.compile(rf"^ {{{indent}}}- ", re.MULTILINE)
+    starts = [match.start() for match in marker.finditer(text)]
+    return [text[start:end] for start, end in zip(starts, starts[1:] + [len(text)])]
+
+
+def verify_apple_linux_checkouts(name: str, text: str, indent: int) -> None:
+    for step in _yaml_blocks(text, indent):
+        if "actions/checkout@" not in step:
+            continue
+        if not re.search(r"^\s+persist-credentials: false$", step, re.MULTILINE):
+            fail(f"{name}: every checkout must disable persisted credentials")
+        repository = re.search(r"^\s+repository:\s*(\S+)\s*$", step, re.MULTILINE)
+        if repository is None:
+            continue
+        if not repository.group(1).startswith(APPLE_LINUX_CHECKOUT_OWNERS):
+            fail(f"{name}: checkout of {repository.group(1)!r} is outside ios-linux/* and ui-test-actions/*")
+        ref = re.search(r"^\s+ref:\s*([0-9a-f]{40})(?:\s+#.*)?$", step, re.MULTILINE)
+        if ref is None:
+            fail(f"{name}: checkout of {repository.group(1)} is not pinned to a full commit SHA")
+
+
+def verify_apple_linux_workflow(name: str, text: str) -> None:
+    triggers = re.search(r"^on:\n((?:  .*\n|\n)+)", text, re.MULTILINE)
+    if triggers is None or set(re.findall(r"^  ([a-z_]+):", triggers.group(1), re.MULTILINE)) != {
+            "push", "workflow_dispatch"}:
+        fail(f"{name}: Apple on Linux lanes run only on reviewed pushes and manual dispatch")
+    if not re.search(r"^permissions:\n  contents: read\n\n", text, re.MULTILINE):
+        fail(f"{name}: workflow permissions must be exactly contents: read")
+    permission_values = re.findall(r"^\s+(?:contents|packages|actions|id-token|attestations|checks|deployments|"
+                                   r"issues|pull-requests|statuses|security-events|pages):\s*(\S+)", text,
+                                   re.MULTILINE)
+    if any(value != "read" for value in permission_values):
+        fail(f"{name}: Apple on Linux jobs may only read")
+    runners = re.findall(r"^\s+runs-on:\s*(.+?)\s*$", text, re.MULTILINE)
+    if not runners or any(runner != APPLE_LINUX_RUNNER for runner in runners):
+        fail(f"{name}: Apple on Linux jobs must run on {APPLE_LINUX_RUNNER}")
+    if re.search(r"macos-|xcode-\d", text.split("\njobs:\n", 1)[-1].replace("xcode-27.2-27b52", "")):
+        fail(f"{name}: Apple on Linux jobs must not reference macOS or Xcode runner images")
+    secrets = set(re.findall(r"\$\{\{[^}]*\bsecrets\.([A-Za-z0-9_]+)", text))
+    if re.search(r"\$\{\{[^}]*\bsecrets\s*[\[)]|toJSON\(\s*secrets", text):
+        fail(f"{name}: Apple on Linux lanes may not expand the secrets context")
+    if secrets - {APPLE_LINUX_SECRET}:
+        fail(f"{name}: Apple on Linux lanes may only receive {APPLE_LINUX_SECRET}")
+    for reference in re.findall(r"\buses:\s*(\./[^\s#]+)", text):
+        if reference not in APPLE_LINUX_LOCAL_ACTIONS:
+            fail(f"{name}: local action {reference!r} is not reviewed")
+    if "uses: ./ui-client" in text and not re.search(
+            r"repository: ui-test-actions/ui-test-actions\n\s+ref: [0-9a-f]{40}(?: #.*)?\n\s+path: ui-client\n", text):
+        fail(f"{name}: ./ui-client must be a pinned ui-test-actions checkout")
+    verify_apple_linux_checkouts(name, text, 6)
+    for step in _yaml_blocks(text, 6):
+        if "actions/upload-artifact@" in step and re.search(r"/mnt/apple-linux|/mnt/apple-inputs|agent/token|\bage\b",
+                                                             step.split("with:", 1)[-1]):
+            fail(f"{name}: decrypted Apple inputs, identities and session tokens must never be uploaded")
+    for job in re.split(r"^  (?=[a-z0-9-]+:\n)", text.split("\njobs:\n", 1)[-1], flags=re.MULTILINE):
+        if "uses: ./.github/actions/linux-apple-setup" in job and not any(
+                re.search(r"^\s+if: always\(\)$", step, re.MULTILINE)
+                and re.search(r"^\s+(?:run: )?sudo rm -rf [^\n]*/mnt/apple-linux(?:\s|$)", step, re.MULTILINE)
+                for step in _yaml_blocks(job, 6)):
+            fail(f"{name}: every Apple on Linux job must always remove the decrypted Apple inputs")
+
+
+def verify_apple_linux_setup_action(text: str) -> None:
+    name = "linux-apple-setup/action.yml"
+    verify_action_pins(name, text)
+    if "runs:\n  using: composite\n" not in text:
+        fail(f"{name}: the setup must stay a composite action")
+    if re.search(r"\$\{\{[^}]*\bsecrets\b", text) or "persist-credentials: true" in text:
+        fail(f"{name}: the setup receives its secret as an input and never persists credentials")
+    verify_apple_linux_checkouts(name, text, 4)
+    for step in _yaml_blocks(text, 4):
+        if "actions/cache/save@" in step and "/mnt/apple-linux" in step:
+            fail(f"{name}: decrypted Apple inputs must never be cached")
 
 
 def verify_android_runtime_smoke(name: str, text: str) -> None:
@@ -2168,14 +2248,7 @@ def main() -> int:
     for name, text in files.items():
         verify_common(name, text)
     verify_validation(files["production-verification.yml"])
-    verify_input_investigation(files["ios-input-investigation.yml"])
     verify_installed_app_suite(files["installed-app-suite.yml"])
-    if hashlib.sha256(files["apple-debug-and-swift-lab.yml"].encode("utf-8")).hexdigest() != APPLE_DEBUG_AND_SWIFT_LAB_SHA256:
-        fail("Apple Debug and Swift shard lab must retain the reviewed read-only benchmark workflow")
-    if hashlib.sha256(files["native-link-lab.yml"].encode("utf-8")).hexdigest() != NATIVE_LINK_LAB_SHA256:
-        fail("Native link lab must retain the reviewed read-only benchmark workflow")
-    if hashlib.sha256(files["ios-release-tuning-lab.yml"].encode("utf-8")).hexdigest() != IOS_RELEASE_TUNING_LAB_SHA256:
-        fail("iOS Release tuning lab must retain the reviewed manual, read-only benchmark workflow")
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:
         fail("Android runtime benchmark must retain the reviewed read-only benchmark workflow")
     for name in STORE_WORKFLOWS:
@@ -2188,6 +2261,9 @@ def main() -> int:
     verify_production(files["production-promotion.yml"])
     verify_github_distribution(files["github-distribution.yml"])
     verify_public_testing(files["github-test-release.yml"])
+    for name in APPLE_LINUX_WORKFLOWS:
+        verify_apple_linux_workflow(name, files[name])
+    verify_apple_linux_setup_action(APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8"))
     print("release workflow contract: PASS")
     return 0
 

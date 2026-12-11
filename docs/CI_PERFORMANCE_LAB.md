@@ -1,5 +1,7 @@
 # Production CI performance lab
 
+> Historical for the Apple lanes: the measurements below were taken on macOS runners, which Parlor CI no longer uses.
+
 Target 20–30 minutes wall time, including runner queues. Production retains all three Apple Release architectures, both Apple gate joins, the Android package gate, 38 managed tests, 12 restart journeys, and source-bound evidence and cleanup. Native development can use targeted Debug tasks. Only real optimized Release links qualify Release performance.
 
 ## Evidence
@@ -37,9 +39,12 @@ References: [Kotlin/Native performance](https://kotlinlang.org/docs/native-impro
 
 ## Running a comparison
 
-Dispatch **Native link lab** on a reviewed `perf/*` branch with a distinct full baseline SHA from its ancestry. Select `plan` first. The candidate is the branch's exact triggering commit. Both roles run the same simulator ARM64 Release target, sequentially on one ARM64 runner and verified Xcode build. This prevents a hosted-image rollout from invalidating two expensive links. Each role starts with an isolated checkout and its own Gradle and Kotlin/Native state. The same copy of the exact dependency-cache restore seeds both Gradle homes. Both modes report provenance, the restore window and hit status, Gradle wall time and task outcomes. Link mode additionally requires real optimized compilation and records Native phases, output architecture, checksum and size. The lab disables Gradle task output and configuration caches for paired measurements. Runtime acceptance is a separate job. [Gradle cache isolation](https://docs.gradle.org/current/userguide/dependency_caching.html) · [Kotlin/Native data directory](https://kotlinlang.org/docs/native-improving-compilation-time.html)
-
-Checksum-verify the report artifact. It contains paired reports and `comparison.json`, reproducible with `python3 scripts/ci/native_link_lab.py compare BASELINE.json CANDIDATE.json`. Use Actions timestamps for queue, Xcode/toolchain setup and upload/cleanup. Treat a failed plan or skipped link as incomplete compiler evidence. Before qualifying a compiler change, run the Release wrapper and a cold-launch XCTest on the exact candidate, then validate the other two Release architectures. Promote only with measured savings and passing functional gates. Require a full protected PR and a separate full Production run after merge. Keep device and Store gates in place.
+The macOS benchmark workflows this section described (**Native link lab**, **Apple Debug and Swift
+shard lab**, **iOS Release tuning lab** and the iOS input investigation) were removed when all Apple
+CI moved to `ubuntu-24.04` runners with xtool, kotlin-linux-apple and x86sim. Their findings below are
+retained as historical measurements of the former macOS lanes; they are not current timings. Linux
+Apple timings come from the `Apple on Linux iOS lab` workflow and the Linux Apple lanes in
+`production-verification.yml`.
 
 ## Phase 1.3 findings, December 2, 2026
 
