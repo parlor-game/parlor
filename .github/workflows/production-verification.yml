@@ -14,47 +14,15 @@ on:
   workflow_dispatch:
     inputs:
       verification_scope:
-        description: Full qualification (default), native continuation, probes, or focused Windows/Android follow-up
+        description: Full qualification (default), Linux process probe, or focused Windows/Android follow-up
         type: choice
         default: full
-        options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only]
-      apple_release_runner:
-        description: Free standard Apple Release runner for repeatable benchmarks (never a larger runner)
-        type: choice
-        default: arm64
-        options: [arm64, intel]
-      profile_release_native:
-        description: Capture detailed Kotlin/Native phases for the simulator Release wrapper
-        type: boolean
-        default: false
-      native_selection:
-        description: Native lanes, Settings, OS recovery, or protection diagnostics (explicit approval)
-        type: choice
-        default: paired
-        options: [paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only]
+        options: [full, windows-only, linux-process-probe, android-cleanup-only]
       frozen_source_sha:
         description: Exact reviewed source/inventory SHA (required for every focused mode)
         type: string
-      preflight_run_id:
-        description: Successful native-preflight run ID (native-evidence only)
-        type: string
-      preflight_run_attempt:
-        description: Exact successful preflight attempt (native-evidence only)
-        type: string
-      preflight_artifact_id:
-        description: Exact preflight artifact ID (native-evidence only)
-        type: string
-      preflight_artifact_sha256:
-        description: Independently verified preflight ZIP SHA256 (native-evidence only)
-        type: string
-      approved_l08_control_sha256:
-        description: Independently approved composed L08 control hash (native-evidence only)
-        type: string
-      approved_normal_control_sha256:
-        description: Independently approved normal libproc control hash (native-evidence only)
-        type: string
       approved_probe_control_sha256:
-        description: Independently approved native/Linux/protection probe, Android cleanup, Settings, or OS-recovery hash
+        description: Independently approved Linux probe or Android cleanup control hash
         type: string
 
 concurrency:
@@ -571,7 +539,6 @@ jobs:
           PARLOR_WINDOWS_SCOPE: ${{ inputs.verification_scope }}
           PARLOR_WINDOWS_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'windows-only' }}
           PARLOR_WINDOWS_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-          PARLOR_WINDOWS_NATIVE_SELECTION: ${{ inputs.native_selection }}
         run: |
           $longPaths = git config --bool --get core.longpaths
           if ($LASTEXITCODE -ne 0 -or $longPaths -cne "true") { throw "Expected job-local Git long paths" }
@@ -582,7 +549,6 @@ jobs:
             if ($source -cnotmatch '^[0-9a-f]{40}$' -or $source -cne $env:GITHUB_SHA -or $source -cne $env:GITHUB_WORKFLOW_SHA) {
               throw "Windows-only dispatch requires the reviewed frozen source"
             }
-            if ($env:PARLOR_WINDOWS_NATIVE_SELECTION -cnotin @("", "paired")) { throw "Windows-only dispatch cannot select native evidence" }
           }
 
       - name: Check out source
@@ -710,9 +676,12 @@ jobs:
           key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
   ios-kmp:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-    name: KMP iOS simulator runtime (arm64)
-    runs-on: macos-15
-    timeout-minutes: 120
+    name: KMP iOS simulator runtime (x86sim)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
     outputs:
       source_sha: ${{ steps.runtime_lane.outputs.source_sha }}
       source_tree: ${{ steps.runtime_lane.outputs.source_tree }}
@@ -721,7 +690,8 @@ jobs:
       cleanup_sha256: ${{ steps.runtime_lane.outputs.cleanup_sha256 }}
       architecture: ${{ steps.runtime_lane.outputs.architecture }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      PYTHONDONTWRITEBYTECODE: '1'
+      LP_NUM_THREADS: '1'
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -737,20 +707,20 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        uses: ./.github/actions/linux-apple-setup
         with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          compilers: 'true'
+          link-swap: 'true'
+          simulator: 'true'
+          gradle-cache-scope: tests-ios_simulator_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
 
       - name: Claim fresh verification output ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: verification_ownership
         shell: python
         run: |
@@ -758,39 +728,41 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Claim apple-aggregate native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
-
-      - name: Record Xcode toolchain and exact source
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Record Linux Apple toolchain and exact source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/ci-evidence
-          uname -m | tee build/ci-evidence/architecture.txt
-          test "$(cat build/ci-evidence/architecture.txt)" = arm64
-          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
-          xcodebuild -version | tee build/ci-evidence/xcode-version.txt
-          test "$(sed -n '1p' build/ci-evidence/xcode-version.txt)" = "Xcode 26.3"
-          test "$(sed -n '2p' build/ci-evidence/xcode-version.txt)" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          xcrun --sdk iphoneos --show-sdk-version | tee build/ci-evidence/iphoneos-sdk.txt
-          xcrun --sdk iphonesimulator --show-sdk-version | tee build/ci-evidence/iphonesimulator-sdk.txt
+          uname -sm | tee build/ci-evidence/host.txt
+          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
+          test "$ImageOS" = ubuntu24
+          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
+          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
+          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
+          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
+          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
-      - name: Run all KMP iOS simulator runtime tests
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Validate iOS plist and privacy manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
+
+      - name: Claim apple-aggregate native resource ownership
+        id: apple_aggregate_prepare
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
+
+      - name: Run all KMP iOS simulator runtime tests in x86sim
         id: apple_aggregate_run
         shell: bash
         run: |
           set -euo pipefail
-          echo "productionIosSimulatorRuntimeTests runs all executable KMP iosSimulatorArm64 runtime tests; release analysis/linkage runs separately in ios-release."
+          echo "Links every KMP iosSimulatorArm64 test executable on Linux and runs each one in a cycle-owned x86sim device."
           (
           test -d "$RUNNER_TEMP" && test ! -L "$RUNNER_TEMP"
           test "$(cd -- "$RUNNER_TEMP" && pwd -P)" = "$RUNNER_TEMP"
@@ -810,28 +782,35 @@ jobs:
           /usr/bin/python3 -B -m unittest discover -s remediation-runs/2026-09-08-continuation/protection-application-01 -p 'test_*.py' -v 2>&1 | tee build/ci-evidence/ios-protection-application-control-tests.log
           retire_native_control_tmp
           )
-          ./gradlew productionIosSimulatorRuntimeTests --dependency-verification=strict --no-daemon --stacktrace --console=plain
+          log=build/ci-evidence/gradle-kmp-test-link.log
+          bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
+          bash scripts/apple-linux/check-kmp-test-coverage.sh "$GITHUB_WORKSPACE" | tee build/ci-evidence/kmp-test-coverage.txt
+          # Return the link JVM heap to Linux before the simulator boots.
+          ./gradlew --stop
+          # Never run tests in an existing simulator profile.
+          device="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-aggregate)"
+          bash scripts/apple-linux/boot-x86sim.sh "$device" build/ci-evidence
+          bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests
 
       - name: Stop Gradle after apple-aggregate and retire owned Apple resources
         id: apple_aggregate_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
           PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
 
-      - name: Validate iOS plist and privacy manifest
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
+      - name: Remove decrypted Apple inputs
+        if: always()
         shell: bash
-        run: |
-          set -euo pipefail
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}"
 
-      - name: Upload Apple runtime verification evidence
+      - name: Upload Apple verification evidence
         id: verification_artifact
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-runtime-verification
@@ -844,13 +823,13 @@ jobs:
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-ownership.json
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-stop-*.json
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-*-ownership.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-ui-simulator-*.json
+            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-*-simulator-*.json
             !remediation-runs/**
             !docs/archives/**
 
       # A successful nonempty upload must precede deletion of the last local evidence copy.
       - name: Clean only attested verification outputs
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
@@ -865,7 +844,7 @@ jobs:
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
       - name: Upload verification cleanup receipt
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-cleanup-${{ github.job }}
@@ -873,29 +852,29 @@ jobs:
           retention-days: 14
           path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
 
-
       - name: Publish qualified Apple runtime lane identity
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success()
         id: runtime_lane
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_runtime_gate lane
 
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
+      - name: Save Apple dependencies from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
+
   ios:
-    if: github.event_name != 'workflow_dispatch' || (inputs.verification_scope != 'windows-only' && inputs.verification_scope != 'linux-process-probe' && inputs.verification_scope != 'android-cleanup-only')
-    name: iOS Swift host acceptance (arm64)
-    runs-on: macos-15
-    timeout-minutes: ${{ inputs.verification_scope == 'native-process-probe' && 10 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'settings-sheet-only' && 40 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'os-recovery-only' && 120 || inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'protection-application-only' && 90 || inputs.verification_scope == 'native-evidence' && 240 || 120 }}
+    if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+    name: iOS Swift host acceptance (x86sim)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
     permissions:
       contents: read
-      actions: read
+      packages: read
     outputs:
       source_sha: ${{ steps.runtime_lane.outputs.source_sha }}
       source_tree: ${{ steps.runtime_lane.outputs.source_tree }}
@@ -904,42 +883,23 @@ jobs:
       cleanup_sha256: ${{ steps.runtime_lane.outputs.cleanup_sha256 }}
       architecture: ${{ steps.runtime_lane.outputs.architecture }}
     env:
-      # macos-15 installs this reviewed GA toolchain alongside newer Xcodes.
-      # Apple has required the iOS 26 SDK for uploads since 2026-04-28.
-      # Fail explicitly if the runner image removes or replaces it instead of
-      # silently qualifying a candidate with a different compiler/SDK.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-
+      PYTHONDONTWRITEBYTECODE: '1'
+      LP_NUM_THREADS: '1'
     steps:
-      - name: Start focused native job clock
-        if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-evidence'
-        shell: bash
-        run: |
-          /usr/bin/python3 -B - <<'PY' >> "$GITHUB_ENV"
-          import json
-          import os
-          import time
-          value = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
-          if type(value) is not int or value <= 0:
-              raise RuntimeError("invalid-native-job-kernel-clock")
-          clock = dict(clock="CLOCK_MONOTONIC_RAW", start_ns=value,
-                       run_id=int(os.environ["GITHUB_RUN_ID"]), run_attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
-                       job=os.environ["GITHUB_JOB"], head_sha=os.environ["GITHUB_SHA"])
-          print("PARLOR_NATIVE_JOB_CLOCK=" + json.dumps(clock, separators=(",", ":")))
-          PY
-
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_scope != 'full' && '0' || '1' }}
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Validate verification scope
-        shell: bash
-        env:
-          PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-          PARLOR_NATIVE_SELECTION: ${{ inputs.native_selection }}
-        run: /usr/bin/python3 -B scripts/ci/native_continuation.py validate-scope
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
+          persist-credentials: false
 
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -949,114 +909,21 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # These opt-in modes are evidence-only. They never replace the six-job full gate.
-      # Preflight and execution are separate dispatches so a different reviewer can
-      # approve the exact source-bound A/B control hashes before any application build.
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        uses: ./.github/actions/linux-apple-setup
         with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
-
-      - name: Run focused native continuation
-        id: native_continuation
-        if: github.event_name == 'workflow_dispatch' && (inputs.verification_scope == 'native-preflight' || inputs.verification_scope == 'native-evidence')
-        shell: bash
-        env:
-          PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-          PARLOR_NATIVE_SELECTION: ${{ inputs.native_selection }}
-          PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-          PARLOR_PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
-          PARLOR_PREFLIGHT_RUN_ATTEMPT: ${{ inputs.preflight_run_attempt }}
-          PARLOR_PREFLIGHT_ARTIFACT_ID: ${{ inputs.preflight_artifact_id }}
-          PARLOR_PREFLIGHT_ARTIFACT_SHA256: ${{ inputs.preflight_artifact_sha256 }}
-          PARLOR_APPROVED_L08_CONTROL_SHA256: ${{ inputs.approved_l08_control_sha256 }}
-          PARLOR_APPROVED_NORMAL_CONTROL_SHA256: ${{ inputs.approved_normal_control_sha256 }}
-          PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}
-          PARLOR_ACTIONS_READ_TOKEN: ${{ github.token }}
-        run: /usr/bin/python3 -B scripts/ci/native_continuation.py run
-
-      - name: Upload focused native evidence
-        id: native_artifact
-        if: always() && (github.event_name == 'workflow_dispatch' && (inputs.verification_scope == 'native-preflight' || inputs.verification_scope == 'native-evidence'))
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ inputs.verification_scope }}-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-native-${{ github.run_id }}-${{ github.run_attempt }}/bundle/
-
-      - name: Verify focused native cleanup and uploaded custody
-        if: always() && (github.event_name == 'workflow_dispatch' && (inputs.verification_scope == 'native-preflight' || inputs.verification_scope == 'native-evidence'))
-        shell: bash
-        env:
-          PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-          PARLOR_NATIVE_SELECTION: ${{ inputs.native_selection }}
-          PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-          PARLOR_NATIVE_UPLOAD_OUTCOME: ${{ steps.native_artifact.outcome }}
-          PARLOR_NATIVE_ARTIFACT_ID: ${{ steps.native_artifact.outputs.artifact-id }}
-          PARLOR_NATIVE_ARTIFACT_DIGEST: ${{ steps.native_artifact.outputs.artifact-digest }}
-        run: /usr/bin/python3 -B scripts/ci/native_continuation.py cleanup
-
-      - name: Upload native continuation cleanup receipt
-        if: always() && (github.event_name == 'workflow_dispatch' && (inputs.verification_scope == 'native-preflight' || inputs.verification_scope == 'native-evidence'))
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-cleanup-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-native-${{ github.run_id }}-${{ github.run_attempt }}-cleanup.json
-
-      # One bounded diagnostic, not an application retry or ownership fallback.
-      - name: Observe hosted native processes without an app build
-        id: process_probe
-        if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-process-probe'
-        shell: bash
-        env:
-          PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-          PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-          PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}
-        run: /usr/bin/python3 -B scripts/ci/native_process_probe.py run
-
-      - name: Upload bounded process-probe evidence
-        id: process_probe_artifact
-        if: always() && (github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-process-probe')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-process-probe-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-process-probe-${{ github.run_id }}-${{ github.run_attempt }}/bundle/
-
-      - name: Verify process-probe cleanup and uploaded custody
-        if: always() && (github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-process-probe')
-        shell: bash
-        env:
-          PARLOR_DISPATCH_SCOPE: ${{ inputs.verification_scope }}
-          PARLOR_FROZEN_SOURCE_SHA: ${{ inputs.frozen_source_sha }}
-          PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}
-          PARLOR_PROBE_UPLOAD_OUTCOME: ${{ steps.process_probe_artifact.outcome }}
-          PARLOR_PROBE_ARTIFACT_ID: ${{ steps.process_probe_artifact.outputs.artifact-id }}
-          PARLOR_PROBE_ARTIFACT_DIGEST: ${{ steps.process_probe_artifact.outputs.artifact-digest }}
-        run: /usr/bin/python3 -B scripts/ci/native_process_probe.py cleanup
-
-      - name: Upload process-probe cleanup receipt
-        if: always() && (github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'native-process-probe')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-process-probe-cleanup-${{ github.run_id }}-${{ github.run_attempt }}
-          if-no-files-found: error
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-process-probe-${{ github.run_id }}-${{ github.run_attempt }}-cleanup.json
+          compilers: 'true'
+          link-swap: 'true'
+          simulator: 'true'
+          actool: 'true'
+          gradle-cache-scope: app-ios_simulator_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
 
       - name: Claim fresh verification output ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: verification_ownership
         shell: python
         run: |
@@ -1064,92 +931,75 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Record Xcode toolchain and exact source
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Record Linux Apple toolchain and exact source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/ci-evidence
-          uname -m | tee build/ci-evidence/architecture.txt
-          test "$(cat build/ci-evidence/architecture.txt)" = arm64
-          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
-          xcodebuild -version | tee build/ci-evidence/xcode-version.txt
-          test "$(sed -n '1p' build/ci-evidence/xcode-version.txt)" = "Xcode 26.3"
-          test "$(sed -n '2p' build/ci-evidence/xcode-version.txt)" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          xcrun --sdk iphoneos --show-sdk-version | tee build/ci-evidence/iphoneos-sdk.txt
-          xcrun --sdk iphonesimulator --show-sdk-version | tee build/ci-evidence/iphonesimulator-sdk.txt
+          uname -sm | tee build/ci-evidence/host.txt
+          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
+          test "$ImageOS" = ubuntu24
+          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
+          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
+          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
+          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
+          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
       - name: Validate iOS plist and privacy manifest
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         shell: bash
         run: |
           set -euo pipefail
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
 
       - name: Claim apple-ui native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: apple_ui_prepare
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-ui
 
-      - name: Verify effective Debug and Release application identities
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        shell: bash
-        run: |
-          set -euo pipefail
-          debug_settings=build/ci-evidence/xcode-debug-settings.txt
-          release_settings=build/ci-evidence/xcode-release-settings.txt
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -showBuildSettings >"$debug_settings"
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -showBuildSettings >"$release_settings"
-          debug_bundle=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "PRODUCT_BUNDLE_IDENTIFIER") {print $2; exit}}' "$debug_settings")
-          release_bundle=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "PRODUCT_BUNDLE_IDENTIFIER") {print $2; exit}}' "$release_settings")
-          [[ "$debug_bundle" == me.parlor.ios.debug ]]
-          [[ "$release_bundle" == me.parlor.ios ]]
-
-      - name: Launch Swift host and Compose root on iOS Simulator
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Build and run the Swift host XCUITest suite in x86sim
         id: apple_ui_run
         shell: bash
         run: |
           set -euo pipefail
           # Never run settings/destructive fixtures in an existing simulator profile.
-          simulator_udid="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-ui)"
-          test ! -e build/ci-evidence/ios-ui-tests.xcresult
-          xcodebuild \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination "platform=iOS Simulator,id=$simulator_udid" \
-            -parallel-testing-enabled NO \
-            -maximum-concurrent-test-simulator-destinations 1 \
-            -destination-timeout 120 \
-            -derivedDataPath build/xcode-derived-data \
-            -resultBundlePath build/ci-evidence/ios-ui-tests.xcresult \
-            test | tee build/ci-evidence/xcode-ui-test.log
+          device="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-ui)"
+          bash scripts/apple-linux/run-swift-host-x86sim.sh "$device" build/ci-evidence/swift-host
 
       - name: Stop Gradle after apple-ui and retire owned Apple resources
         id: apple_ui_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_ui_prepare.outcome }}
           PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_ui_run.outcome }}
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-ui
 
-      - name: Upload Apple Swift verification evidence
+      # The xtool Debug app only (no XCTRunner/XCTest material) for the non-gating UI-flow job.
+      - name: Upload the inspected simulator app for UI flows
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parlor-ios-simulator-app-linux
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/apple-linux-export/simulator-app.tar
+            ${{ runner.temp }}/apple-linux-export/app.sha256
+            ${{ runner.temp }}/apple-linux-export/build-receipt.json
+
+      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
+      - name: Remove decrypted Apple inputs
+        if: always()
+        shell: bash
+        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}" "$RUNNER_TEMP/xcuitest-input"
+
+      - name: Upload Apple verification evidence
         id: verification_artifact
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-swift-verification
@@ -1162,13 +1012,13 @@ jobs:
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-ownership.json
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-stop-*.json
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-*-ownership.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-ui-simulator-*.json
+            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-*-simulator-*.json
             !remediation-runs/**
             !docs/archives/**
 
       # A successful nonempty upload must precede deletion of the last local evidence copy.
       - name: Clean only attested verification outputs
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
@@ -1183,7 +1033,7 @@ jobs:
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
       - name: Upload verification cleanup receipt
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-cleanup-${{ github.job }}
@@ -1191,21 +1041,20 @@ jobs:
           retention-days: 14
           path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
 
-
       - name: Publish qualified Apple runtime lane identity
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success()
         id: runtime_lane
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_runtime_gate lane
 
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
+      - name: Save Apple dependencies from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
   ios-runtime:
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
     name: iOS simulator runtime and Swift host
@@ -1219,7 +1068,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Require ARM64 KMP runtime and the complete Swift suite
+      - name: Require the x86sim KMP runtime and the complete Swift suite
         shell: bash
         env:
           PARLOR_APPLE_RUNTIME_NEEDS: ${{ toJSON(needs) }}
@@ -1233,12 +1082,168 @@ jobs:
           retention-days: 14
           path: ${{ runner.temp }}/parlor-apple-runtime-${{ github.run_id }}-${{ github.run_attempt }}.json
 
+  ios-ui-flows:
+    if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+    name: iOS UI flows in x86sim (ui-test-actions)
+    needs: ios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: ${{ github.workspace }}/ui-client
+      BUNDLE_ID: me.parlor.ios.debug
+      IOS_RUNTIME_BUILD: 24B8117
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out ui-test-actions v5.4.0 (x86sim backend)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0
+          path: ui-client
+          persist-credentials: false
+
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+
+      - name: Prepare x86sim
+        uses: ./.github/actions/linux-apple-setup
+        with:
+          simulator: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+
+      - name: Remove decrypted Apple inputs after staging
+        shell: bash
+        run: sudo rm -rf /mnt/apple-linux
+
+      - name: Download the inspected simulator app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parlor-ios-simulator-app-linux
+          path: ${{ runner.temp }}/app
+
+      - name: Boot simulator and install Parlor
+        id: device
+        env:
+          LP_NUM_THREADS: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ui-evidence"
+          mkdir -p "$out"
+          cd "$RUNNER_TEMP/app"
+          sha256sum -c app.sha256
+          mkdir unpacked && tar -xf simulator-app.tar -C unpacked
+          app=$(find "$PWD/unpacked" -maxdepth 1 -name '*.app' -type d | head -n1)
+          test -n "$app"
+          x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" ci-dev "$out"
+          x86sim --phone ci-dev install "$app"
+          printf 'installs=%s\n' "$(jq -cn --arg id "$BUNDLE_ID" --arg app "$app" '{($id): $app}')" >> "$GITHUB_OUTPUT"
+
+      - name: Make a runner-local session token
+        id: token
+        shell: bash
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/agent"
+          python3 - <<'PY'
+          import hashlib, os, secrets
+          token = secrets.token_hex(32)
+          print(f"::add-mask::{token}", flush=True)
+          path = os.path.join(os.environ["RUNNER_TEMP"], "agent", "token")
+          with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+              handle.write(token)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"digest={hashlib.sha256(token.encode()).hexdigest()}", file=output)
+          PY
+
+      # The session step holds open until the agent closes it, so start the agent first.
+      - name: Start the Parlor UI flow agent
+        shell: bash
+        run: |
+          touch "$RUNNER_TEMP/ui-evidence/.launch-marker"
+          (
+            set +e
+            python3 -B -u scripts/apple-linux/uita-x86sim-flows.py "$RUNNER_TEMP" "$RUNNER_TEMP/agent/token" \
+              "$RUNNER_TEMP/ui-evidence"
+            echo "$?" > "$RUNNER_TEMP/agent/exit"
+          ) > "$RUNNER_TEMP/ui-evidence/agent.log" 2>&1 &
+
+      - name: Serve the x86sim phone on loopback
+        uses: ./ui-client
+        env:
+          LP_NUM_THREADS: '1'
+        with:
+          target: ios
+          ios-backend: x86sim
+          transport: local
+          device: ci-dev
+          token-sha256: ${{ steps.token.outputs.digest }}
+          duration-minutes: '60'
+          startup-timeout-seconds: '600'
+          app-ids: ${{ env.BUNDLE_ID }}
+          app-installs: ${{ steps.device.outputs.installs }}
+          launch: |
+            x86sim --phone ci-dev launch "$BUNDLE_ID"
+          ready: |
+            x86sim --phone ci-dev app-state "$BUNDLE_ID" --json | grep -Eq '"running" *: *true'
+
+      - name: Require the UI flow result and no Parlor crash
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ui-evidence"
+          cat "$out/agent.log" || true
+          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+            --since "$out/.launch-marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
+          test "$(cat "$RUNNER_TEMP/agent/exit" 2>/dev/null)" = 0
+          jq -e '.status == "passed"' "$out/result.json"
+
+      - name: Stop simulator and remove Apple support files and the token
+        if: always()
+        shell: bash
+        run: |
+          x86sim stop ci-dev > /dev/null 2>&1 || true
+          sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux "$RUNNER_TEMP/agent/token"
+
+      - name: Upload UI flow evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-ui-flows-verification
+          if-no-files-found: warn
+          retention-days: 14
+          path: ${{ runner.temp }}/ui-evidence
+
   ios-release-simulator:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
     name: iOS Release simulator and Swift wrapper
-    runs-on: ${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}
-    # The normal Xcode build links simulator ARM64 Release once.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
     outputs:
       source_sha: ${{ steps.apple_lane.outputs.source_sha }}
       source_tree: ${{ steps.apple_lane.outputs.source_tree }}
@@ -1246,9 +1251,7 @@ jobs:
       evidence_sha256: ${{ steps.apple_lane.outputs.evidence_sha256 }}
       cleanup_sha256: ${{ steps.apple_lane.outputs.cleanup_sha256 }}
     env:
-      # Only one optimized link per JVM; cross-job isolation prevents heap contention.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1264,19 +1267,20 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        uses: ./.github/actions/linux-apple-setup
         with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          compilers: 'true'
+          link-swap: 'true'
+          actool: 'true'
+          gradle-cache-scope: release-ios_simulator_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+
       - name: Claim fresh verification output ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: verification_ownership
         shell: python
         run: |
@@ -1284,76 +1288,48 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Claim apple-wrapper native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_wrapper_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-wrapper
-
-      - name: Record Xcode toolchain and exact source
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Record Linux Apple toolchain and exact source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/ci-evidence
-          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
-          xcodebuild -version | tee build/ci-evidence/xcode-version.txt
-          test "$(sed -n '1p' build/ci-evidence/xcode-version.txt)" = "Xcode 26.3"
-          test "$(sed -n '2p' build/ci-evidence/xcode-version.txt)" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          xcrun --sdk iphoneos --show-sdk-version | tee build/ci-evidence/iphoneos-sdk.txt
-          xcrun --sdk iphonesimulator --show-sdk-version | tee build/ci-evidence/iphonesimulator-sdk.txt
+          uname -sm | tee build/ci-evidence/host.txt
+          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
+          test "$ImageOS" = ubuntu24
+          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
+          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
+          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
+          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
+          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
       - name: Validate iOS plist and privacy manifest
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         shell: bash
         run: |
           set -euo pipefail
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
+
+      - name: Claim apple-wrapper native resource ownership
+        id: apple_wrapper_prepare
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-wrapper
 
       - name: Build unsigned Swift Release wrapper
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: apple_wrapper_run
         shell: bash
-        env:
-          PARLOR_PROFILE_RELEASE_NATIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'full' && inputs.profile_release_native == true }}
         run: |
           set -euo pipefail
-          if [[ "$PARLOR_PROFILE_RELEASE_NATIVE" == true ]]; then
-            export GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.project.kotlin.internal.compiler.arguments.log.level=warning -Dorg.gradle.project.parlor.profileIosReleaseLink=true"
-            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Xlog:gc:file=$PWD/build/ci-evidence/ios-release-gc-%p.log:uptime,level,tags:filecount=1,filesize=1m"
-          fi
-          xcodebuild \
-            -showBuildTimingSummary \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/xcode-derived-data \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            build | tee build/ci-evidence/xcode-release-build.log
-          app="build/xcode-derived-data/Build/Products/Release-iphonesimulator/Parlor.app"
-          test -x "$app/Parlor"
-          plutil -lint "$app/Info.plist"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "me.parlor.ios"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$(sed -n 's/^PARLOR_VERSION_NAME = //p' config/parlor-version.xcconfig)"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$(sed -n 's/^PARLOR_BUILD_NUMBER = //p' config/parlor-version.xcconfig)"
-          file "$app/Parlor" | tee build/ci-evidence/xcode-binary.txt
-          shasum -a 256 "$app/Parlor" | tee build/ci-evidence/xcode-binary.sha256
-          /usr/bin/python3 -B scripts/verification/third_party_notices.py --package "$app" --json >build/ci-evidence/ios-release-notices.json
+          # xtool + kotlin-linux-apple replace xcodebuild -configuration Release ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+          # CODE_SIGNING_ALLOWED=NO: compile and IosSimulatorArm64 Detekt first, ./gradlew --stop, then the
+          # optimized framework link in its own --no-daemon JVM; the app is never signed for distribution.
+          bash scripts/apple-linux/build-ios-release-simulator.sh build/ci-evidence
 
       - name: Stop Gradle after apple-wrapper and retire owned Apple resources
         id: apple_wrapper_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_wrapper_prepare.outcome }}
           PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_wrapper_run.outcome }}
@@ -1361,17 +1337,23 @@ jobs:
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-wrapper
 
       - name: Inspect complete unsigned iOS Release package
-        if: success() && steps.apple_wrapper_run.outcome == 'success' && steps.apple_wrapper_finish.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success() && steps.apple_wrapper_run.outcome == 'success' && steps.apple_wrapper_finish.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           /usr/bin/python3 -B scripts/verification/ios_release_artifacts.py \
-            --app build/xcode-derived-data/Build/Products/Release-iphonesimulator/Parlor.app \
+            --app xtool/Parlor.app \
             --source "$GITHUB_WORKSPACE" --json >build/ci-evidence/ios-release-artifact-inventory.json
 
-      - name: Upload Apple release verification evidence
+      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
+      - name: Remove decrypted Apple inputs
+        if: always()
+        shell: bash
+        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}"
+
+      - name: Upload Apple verification evidence
         id: verification_artifact
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-release-verification
@@ -1379,7 +1361,7 @@ jobs:
           retention-days: 14
           path: |
             build/ci-evidence/
-            build/xcode-derived-data/Build/Products/Release-iphonesimulator/Parlor.app.dSYM/
+            xtool/Parlor.app.dSYM/
             **/build/reports/detekt/
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-ownership.json
             ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-stop-*.json
@@ -1389,7 +1371,7 @@ jobs:
 
       # A successful nonempty upload must precede deletion of the last local evidence copy.
       - name: Clean only attested verification outputs
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
@@ -1404,7 +1386,7 @@ jobs:
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
       - name: Upload verification cleanup receipt
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-cleanup-${{ github.job }}
@@ -1413,26 +1395,28 @@ jobs:
           path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
 
       - name: Publish qualified Apple lane identity
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success()
         id: apple_lane
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_release_gate lane
 
-
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
+      - name: Save Apple dependencies from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
+
   ios-release-device:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
     name: iOS Release device arm64
-    runs-on: ${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}
-    # Run complete Apple analysis here after retiring the device link.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
     outputs:
       source_sha: ${{ steps.apple_lane.outputs.source_sha }}
       source_tree: ${{ steps.apple_lane.outputs.source_tree }}
@@ -1440,11 +1424,8 @@ jobs:
       evidence_sha256: ${{ steps.apple_lane.outputs.evidence_sha256 }}
       cleanup_sha256: ${{ steps.apple_lane.outputs.cleanup_sha256 }}
     env:
-      # Only one optimized link per JVM; cross-job isolation prevents heap contention.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1459,19 +1440,19 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        uses: ./.github/actions/linux-apple-setup
         with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          compilers: 'true'
+          link-swap: 'true'
+          gradle-cache-scope: release-ios_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+
       - name: Claim fresh verification output ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: verification_ownership
         shell: python
         run: |
@@ -1479,86 +1460,98 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Claim apple-aggregate native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
-
-      - name: Record Xcode toolchain and exact source
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Record Linux Apple toolchain and exact source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/ci-evidence
-          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
-          xcodebuild -version | tee build/ci-evidence/xcode-version.txt
-          test "$(sed -n '1p' build/ci-evidence/xcode-version.txt)" = "Xcode 26.3"
-          test "$(sed -n '2p' build/ci-evidence/xcode-version.txt)" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          xcrun --sdk iphoneos --show-sdk-version | tee build/ci-evidence/iphoneos-sdk.txt
-          xcrun --sdk iphonesimulator --show-sdk-version | tee build/ci-evidence/iphonesimulator-sdk.txt
+          uname -sm | tee build/ci-evidence/host.txt
+          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
+          test "$ImageOS" = ubuntu24
+          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
+          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
+          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
+          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
+          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
-      - name: Link optimized IosArm64 Release framework
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_run
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --dependency-verification=strict --no-daemon --stacktrace --console=plain
-          binary="composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework/ComposeApp"
-          test -s "$binary"
-          xcrun lipo "$binary" -verify_arch arm64
-          file "$binary" | tee build/ci-evidence/release-framework-binary.txt
-          shasum -a 256 "$binary" | tee build/ci-evidence/release-framework-binary.sha256
-
-      - name: Stop Gradle after apple-aggregate and retire owned Apple resources
-        id: apple_aggregate_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
-        env:
-          PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
-          PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
-
       - name: Validate iOS plist and privacy manifest
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         shell: bash
         run: |
           set -euo pipefail
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
 
       - name: Claim apple-static-analysis native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: apple_static_analysis_prepare
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-static-analysis
 
-      - name: Run complete Apple static analysis
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Run Apple static analysis for IosArm64 and shared Apple source sets
         id: apple_static_analysis_run
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew productionAppleStaticAnalysis --dependency-verification=strict --no-daemon --stacktrace --console=plain
+          # The overlay enables one Apple target per Gradle invocation, so the Apple Detekt aggregate is
+          # split across the three Release lanes: IosArm64 + metadata here, IosSimulatorArm64 in the wrapper
+          # lane and IosX64 in the x64 lane. Each named task must run and none may be SKIPPED.
+          log=build/ci-evidence/gradle-static-analysis.log
+          bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:compileKotlinIosArm64 detektIosArm64Main \
+            detektIosArm64Test detektMetadataIosMain detektMetadataAppleMain detektMetadataNativeMain 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!compileKotlinIosArm64' detektIosArm64Main \
+            detektIosArm64Test '!detektMetadataIosMain' detektMetadataAppleMain detektMetadataNativeMain
 
       - name: Stop Gradle after apple-static-analysis and retire owned Apple resources
         id: apple_static_analysis_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_static_analysis_prepare.outcome }}
           PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_static_analysis_run.outcome }}
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-static-analysis
 
-      - name: Upload IosArm64 release verification evidence
+      - name: Claim apple-aggregate native resource ownership
+        id: apple_aggregate_prepare
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
+
+      - name: Link optimized IosArm64 Release framework
+        id: apple_aggregate_run
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Compile/Detekt ran (and its finisher stopped Gradle) in the previous cycle; link in a single-use
+          # 2 GB Gradle JVM with one worker and a separate 5 GB Kotlin/Native compiler JVM.
+          ./gradlew --stop
+          log=build/ci-evidence/gradle-release-link.log
+          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:linkReleaseFrameworkIosArm64 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkReleaseFrameworkIosArm64'
+          binary="composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework/ComposeApp"
+          test -s "$binary"
+          /usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch arm64
+          file "$binary" | tee build/ci-evidence/release-framework-binary.txt
+          sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256
+
+      - name: Stop Gradle after apple-aggregate and retire owned Apple resources
+        id: apple_aggregate_finish
+        if: always()
+        env:
+          PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
+          PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
+
+      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
+      - name: Remove decrypted Apple inputs
+        if: always()
+        shell: bash
+        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}"
+
+      - name: Upload Apple verification evidence
         id: verification_artifact
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-release-device-verification
@@ -1575,7 +1568,7 @@ jobs:
 
       # A successful nonempty upload must precede deletion of the last local evidence copy.
       - name: Clean only attested verification outputs
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
@@ -1591,7 +1584,7 @@ jobs:
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
       - name: Upload verification cleanup receipt
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-cleanup-${{ github.job }}
@@ -1600,27 +1593,28 @@ jobs:
           path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
 
       - name: Publish qualified Apple lane identity
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success()
         id: apple_lane
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_release_gate lane
 
-
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
+      - name: Save Apple dependencies from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
+
   ios-release-x64:
     if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
     name: iOS Release simulator x64
-    runs-on: ${{ inputs.apple_release_runner == 'intel' && 'macos-15-intel' || 'macos-15' }}
-    # Only this architecture links here; complete Apple analysis and the
-    # normal Swift wrapper build remain in the simulator Release lane.
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
     outputs:
       source_sha: ${{ steps.apple_lane.outputs.source_sha }}
       source_tree: ${{ steps.apple_lane.outputs.source_tree }}
@@ -1628,11 +1622,8 @@ jobs:
       evidence_sha256: ${{ steps.apple_lane.outputs.evidence_sha256 }}
       cleanup_sha256: ${{ steps.apple_lane.outputs.cleanup_sha256 }}
     env:
-      # Only one optimized link per JVM; cross-job isolation prevents heap contention.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
-
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1647,19 +1638,19 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      - name: Restore reviewed Gradle dependencies
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: dependency_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        uses: ./.github/actions/linux-apple-setup
         with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
-          restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          compilers: 'true'
+          link-swap: 'true'
+          gradle-cache-scope: release-ios_x64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+
       - name: Claim fresh verification output ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: verification_ownership
         shell: python
         run: |
@@ -1667,63 +1658,73 @@ jobs:
           sys.argv = ["verification_hygiene.py", "prepare"]
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
-      - name: Claim apple-aggregate native resource ownership
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-        id: apple_aggregate_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
-
-      - name: Record Xcode toolchain and exact source
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      - name: Record Linux Apple toolchain and exact source
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/ci-evidence
-          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
-          xcodebuild -version | tee build/ci-evidence/xcode-version.txt
-          test "$(sed -n '1p' build/ci-evidence/xcode-version.txt)" = "Xcode 26.3"
-          test "$(sed -n '2p' build/ci-evidence/xcode-version.txt)" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          xcrun --sdk iphoneos --show-sdk-version | tee build/ci-evidence/iphoneos-sdk.txt
-          xcrun --sdk iphonesimulator --show-sdk-version | tee build/ci-evidence/iphonesimulator-sdk.txt
+          uname -sm | tee build/ci-evidence/host.txt
+          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
+          test "$ImageOS" = ubuntu24
+          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
+          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
+          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
+          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
+          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
           test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
           git rev-parse HEAD | tee build/ci-evidence/commit.txt
           test -z "$(git status --porcelain)"
 
+      - name: Validate iOS plist and privacy manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
+
+      - name: Claim apple-aggregate native resource ownership
+        id: apple_aggregate_prepare
+        shell: bash
+        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
+
       - name: Link optimized IosX64 Release framework
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         id: apple_aggregate_run
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew :composeApp:linkReleaseFrameworkIosX64 --dependency-verification=strict --no-daemon --stacktrace --console=plain
+          # Link-only on Linux: x86sim executes arm64 simulator binaries only (ios-linux/ios-on-linux#9).
+          log=build/ci-evidence/gradle-compile.log
+          bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!compileKotlinIosX64' detektIosX64Main detektIosX64Test
+          # Return the compile JVM heap to Linux before the optimized link JVM starts.
+          ./gradlew --stop
+          log=build/ci-evidence/gradle-release-link.log
+          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:linkReleaseFrameworkIosX64 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkReleaseFrameworkIosX64'
           binary="composeApp/build/bin/iosX64/releaseFramework/ComposeApp.framework/ComposeApp"
           test -s "$binary"
-          xcrun lipo "$binary" -verify_arch x86_64
+          /usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch x86_64
           file "$binary" | tee build/ci-evidence/release-framework-binary.txt
-          shasum -a 256 "$binary" | tee build/ci-evidence/release-framework-binary.sha256
+          sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256
 
       - name: Stop Gradle after apple-aggregate and retire owned Apple resources
         id: apple_aggregate_finish
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
           PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
 
-      - name: Validate iOS plist and privacy manifest
-        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
+      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
+      - name: Remove decrypted Apple inputs
+        if: always()
         shell: bash
-        run: |
-          set -euo pipefail
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}"
 
-      - name: Upload IosX64 release verification evidence
+      - name: Upload Apple verification evidence
         id: verification_artifact
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-release-x64-verification
@@ -1740,7 +1741,7 @@ jobs:
 
       # A successful nonempty upload must precede deletion of the last local evidence copy.
       - name: Clean only attested verification outputs
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         env:
           PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
           PARLOR_APPLE_CYCLE_OUTCOMES: >-
@@ -1755,7 +1756,7 @@ jobs:
           runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
 
       - name: Upload verification cleanup receipt
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-cleanup-${{ github.job }}
@@ -1764,20 +1765,20 @@ jobs:
           path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
 
       - name: Publish qualified Apple lane identity
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
+        if: success()
         id: apple_lane
         shell: bash
         run: /usr/bin/python3 -B -m scripts.ci.apple_release_gate lane
 
-
-      - name: Save dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dependency_cache.outputs.cache-hit != 'true'
+      - name: Save Apple dependencies from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
+
   ios-release:
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
     name: iOS release frameworks and Swift wrapper

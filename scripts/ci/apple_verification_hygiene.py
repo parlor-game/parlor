@@ -49,6 +49,11 @@ LINUX_WORKER_PATHS = (
     "darling/libexec/darling/usr/libexec/darling/mldr",
     "linux/mtlvk/target/release/mtlvk",
 )
+# Release/static-analysis cycles on Ubuntu own no simulator: their task-owned native work
+# is the pinned apt.llvm.org LLVM 20 that Kotlin/Native and xtool invoke for compilation
+# and ld64.lld links. Exact resolved executables only; Swift drivers end with their step.
+LINUX_TOOLCHAIN_ROOT = Path("/usr/lib/llvm-20")
+LINUX_TOOLCHAIN_PATHS = ("bin/clang", "bin/lld")
 LINUX = sys.platform.startswith("linux")
 MAX_WORKERS = 64
 
@@ -94,8 +99,25 @@ def linux_configuration(root: Path) -> dict:
             "uid": os.getuid()}
 
 
-def configuration(root: Path) -> dict:
+def linux_toolchain_configuration(root: Path) -> dict:
+    policy = simulator.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
+    application = LINUX_TOOLCHAIN_ROOT.resolve(strict=True)
+    if application != LINUX_TOOLCHAIN_ROOT or not application.is_dir():
+        raise RuntimeError("Unexpected or redirected LLVM toolchain layout")
+    workers = []
+    for relative in LINUX_TOOLCHAIN_PATHS:
+        path = (application / relative).resolve(strict=True)
+        if application not in path.parents or not path.is_file() or not os.access(path, os.X_OK):
+            raise RuntimeError("Missing or redirected pinned LLVM worker executable")
+        workers.append(str(path))
+    return {"application": str(application), "executor": policy["executor"], "workers": sorted(set(workers)),
+            "tracking_sha256": tracking_digest(), "uid": os.getuid()}
+
+
+def configuration(root: Path, task: dict | None = None, cycle: str | None = None) -> dict:
     if LINUX:
+        if task is not None and cycle is not None and not owns_simulator(task, cycle):
+            return linux_toolchain_configuration(root)
         return linux_configuration(root)
     policy = simulator.read_record(root / "config/release-policy.json")
     expected = policy["toolchains"]["apple"]["developer_dir"]
@@ -303,7 +325,7 @@ def finish(root: Path, prefix: Path, task: dict, cycle: str, preparation: str, r
             return receipt
         if preparation != "success" or run not in {"success", "failure", "cancelled", "skipped"}:
             raise RuntimeError("Fresh Apple cycle preparation did not succeed")
-        claim = validate_claim(root, prefix, task, cycle, configuration(root))
+        claim = validate_claim(root, prefix, task, cycle, configuration(root, task, cycle))
         receipt["claim_sha256"] = hashlib.sha256(claim_path(prefix).read_bytes()).hexdigest()
         backend = backend_factory()
         owned = owns_simulator(task, cycle)
@@ -357,13 +379,13 @@ def main() -> int:
     if mode != "finish" and cycle not in common.apple_cycles(task):
         raise RuntimeError("Apple verification cycle is not assigned to this job")
     if mode == "prepare":
-        config = configuration(root)
+        config = configuration(root, task, cycle)
         prepare(root, owned, task, cycle, worker_backend(), config)
         return 0
     if mode == "create-simulator":
         if not owns_simulator(task, cycle):
             raise RuntimeError("Only a simulator-owning Apple cycle may create a simulator")
-        claim = validate_claim(root, owned, task, cycle, configuration(root))
+        claim = validate_claim(root, owned, task, cycle, configuration(root, task, cycle))
         if LINUX:
             print(x86sim_device.create(owned, claim, x86sim_device.X86simBackend(), claim["ios_runtime_build"]))
         else:

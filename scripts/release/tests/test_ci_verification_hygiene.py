@@ -761,7 +761,12 @@ class VerificationWorkflowHygieneTest(unittest.TestCase):
         import re
         workflow = (ROOT / ".github/workflows/production-verification.yml").read_text()
         jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", workflow.split("jobs:\n", 1)[1])[1:]
-        self.assertEqual(len(jobs), 11)
+        self.assertEqual(len(jobs), 12)
+        flows = next(job for job in jobs if job.startswith("ios-ui-flows:\n"))
+        self.assertIn("needs: ios\n", flows)
+        self.assertNotIn("./gradlew", flows)
+        self.assertNotIn("verification_hygiene", flows)
+        jobs = [job for job in jobs if not job.startswith("ios-ui-flows:\n")]
         android = next(job for job in jobs if job.startswith("android-release:\n"))
         self.assertIn("needs: [desktop-android]", android)
         self.assertIn("scripts.ci.android_release_gate aggregate", android)

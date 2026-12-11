@@ -1255,6 +1255,41 @@ class LinuxX86simConfigurationTest(unittest.TestCase):
                     apple.linux_configuration(base / "repo")
 
 
+class LinuxToolchainConfigurationTest(unittest.TestCase):
+    """Ubuntu release/static-analysis cycles claim exact LLVM 20 executables, never x86sim."""
+
+    def test_non_simulator_cycles_claim_the_exact_llvm_toolchain(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            policy = json.loads((Path(__file__).resolve().parents[3] / "config/release-policy.json").read_text())
+            (base / "repo/config").mkdir(parents=True)
+            (base / "repo/config/release-policy.json").write_text(json.dumps(policy))
+            llvm = base / "llvm-20"
+            (llvm / "bin").mkdir(parents=True)
+            for name in ("clang-20", "lld"):
+                (llvm / "bin" / name).write_text("#!/bin/sh\n")
+                (llvm / "bin" / name).chmod(0o755)
+            (llvm / "bin/clang").symlink_to("clang-20")
+            with patch.object(apple, "LINUX", True), patch.object(apple, "LINUX_TOOLCHAIN_ROOT", llvm), \
+                    patch.object(apple, "linux_configuration", side_effect=AssertionError("no x86sim claim")), \
+                    patch.dict(os.environ, {"RUNNER_TRACKING_ID": TRACKING}):
+                for job, cycle in (("ios-release-simulator", "apple-wrapper"), ("ios-release-device", "apple-aggregate"),
+                                   ("ios-release-device", "apple-static-analysis"), ("ios-release-x64", "apple-aggregate")):
+                    config = apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": job}, cycle)
+                    self.assertEqual(config["application"], str(llvm))
+                    self.assertEqual(config["workers"], sorted([str(llvm / "bin/clang-20"), str(llvm / "bin/lld")]))
+                    self.assertEqual(config["executor"], "x86sim-translated-linux-x86_64")
+                (llvm / "bin/lld").unlink()
+                (llvm / "bin/lld").symlink_to("/bin/sh")
+                with self.assertRaisesRegex(RuntimeError, "redirected"):
+                    apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": "ios-release-x64"}, "apple-aggregate")
+            with patch.object(apple, "LINUX", True), \
+                    patch.object(apple, "linux_configuration", return_value={"x86sim": True}) as owned:
+                for job, cycle in (("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")):
+                    self.assertEqual(apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": job}, cycle), {"x86sim": True})
+                self.assertEqual(owned.call_count, 2)
+
+
 class AppleWorkflowOwnershipTest(unittest.TestCase):
     def test_each_apple_cycle_has_preparation_always_finalizer_and_output_gate(self):
         workflow = (ROOT / ".github/workflows/production-verification.yml").read_text()
@@ -1277,11 +1312,13 @@ class AppleWorkflowOwnershipTest(unittest.TestCase):
             self.assertIn("PARLOR_APPLE_CYCLE_OUTCOMES:", body)
             for dangerous in ("RUNNER_TRACKING_ID:", "shutdown all", "delete unavailable", "killall", "pkill"):
                 self.assertNotIn(dangerous, body)
-        self.assertIn("-apple-ui-simulator-*.json", jobs["ios"])
+        self.assertIn("-apple-*-simulator-*.json", jobs["ios"])
         self.assertIn("create-simulator apple-ui", jobs["ios"])
-        self.assertIn("-parallel-testing-enabled NO", jobs["ios"])
-        self.assertNotIn("rm -rf build/ci-evidence/ios-ui-tests.xcresult", jobs["ios"])
-        self.assertNotIn("xcrun simctl list devices available", jobs["ios"])
+        self.assertIn("bash scripts/apple-linux/run-swift-host-x86sim.sh \"$device\"", jobs["ios"])
+        self.assertIn("create-simulator apple-aggregate", jobs["ios-kmp"])
+        for body in jobs.values():
+            self.assertNotIn("xcrun ", body)
+            self.assertNotIn("runs-on: macos", body)
         self.assertNotIn("create-simulator", jobs["ios-release-simulator"])
 
 

@@ -373,12 +373,16 @@ Configure `main`, `testing`, and `release` independently:
   The unchanged Release check is a fail-closed join of three isolated Release lanes
   (`ios-release-simulator`, `ios-release-device`, `ios-release-x64`); each must
   succeed at the same source with retained evidence and successful cleanup.
-  These standard free macOS workers preserve every Release architecture without
-  changing the required check name or requiring new protection settings.
-  The unchanged runtime check similarly joins both ARM64 runtime lanes
-  (`ios-kmp` and `ios`). Neither KMP tests nor the complete native Swift suite
-  may be skipped or replaced by Intel evidence; source, retained artifacts and
-  successful cleanup must match the triggering checkout.
+  These standard `ubuntu-24.04` workers (xtool + kotlin-linux-apple) preserve
+  every Release architecture without changing the required check name or
+  requiring new protection settings.
+  The unchanged runtime check similarly joins both x86sim runtime lanes
+  (`ios-kmp` and `ios`), which execute arm64 Simulator binaries under translation
+  on Linux x86_64 and are labelled `x86sim-translated-linux-x86_64`, never native
+  ARM64. Neither KMP tests nor the complete Swift XCUITest suite may be skipped,
+  filtered or relabelled; source, retained artifacts and successful cleanup must
+  match the triggering checkout. The non-gating `ios-ui-flows` lane is not a
+  required check.
   An authorized owner must update external branch-protection settings for these
   two Apple check names; this source contract does not prove those settings were
   changed. Include newly added mandatory full jobs when updating protection;

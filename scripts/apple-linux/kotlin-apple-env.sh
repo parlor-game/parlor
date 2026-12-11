@@ -31,16 +31,25 @@ export KONAN_DATA_DIR="$BUILD_ROOT/konan" XTOOL_WORK="$BUILD_ROOT/work"
 export LLVM_HOME=/usr/lib/llvm-20 APPLE_TOOLCHAIN="$BUILD_ROOT/toolchain"
 mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$BUILD_ROOT/Xcode.app"
 
-tar --warning=no-unknown-keyword --zstd -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$BUILD_ROOT/Xcode.app"
+# A lane may source this file once per Gradle invocation (compile, then a separate link JVM);
+# the SDK extraction and toolchain preparation run once per job and target.
+sdk_stamp="$BUILD_ROOT/.kotlin-apple-sdk-ready"
+target_stamp="$BUILD_ROOT/.kotlin-apple-$XTOOL_KONAN_TARGET-ready"
+if [[ ! -e $sdk_stamp ]]; then
+  tar --warning=no-unknown-keyword --zstd -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$BUILD_ROOT/Xcode.app"
+  xtool sdk install --slim "$BUILD_ROOT/Xcode.app"
+  touch "$sdk_stamp"
+fi
 SDK_XCODE_BUILD=$(jq -er '.xcode_build' "$APPLE_INPUTS_DIR/manifest.json")
 export SDK_XCODE_BUILD
 
-xtool sdk install --slim "$BUILD_ROOT/Xcode.app"
 apple_bundle="$XDG_CONFIG_HOME/swiftpm/swift-sdks/darwin.artifactbundle"
 export LD64_LLD="$apple_bundle/toolset/bin/orig/ld64.lld"
 test -x "$LD64_LLD"
-bash "$KOTLIN_LINUX_APPLE/scripts/toolchain.sh" "$APPLE_TOOLCHAIN" "$LLVM_HOME" \
-  "$BUILD_ROOT/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr"
+if [[ ! -e $target_stamp ]]; then
+  bash "$KOTLIN_LINUX_APPLE/scripts/toolchain.sh" "$APPLE_TOOLCHAIN" "$LLVM_HOME" \
+    "$BUILD_ROOT/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr"
+fi
 apple_sdk=$(jq -er --arg triple "$apple_sdk_triple" '.targetTriples[$triple].sdkRootPath' "$apple_bundle/swift-sdk.json")
 SDKROOT=$(realpath -e "$apple_bundle/$apple_sdk")
 [[ $SDKROOT == "$BUILD_ROOT/"* ]]
@@ -52,11 +61,14 @@ export XTOOL_INPUT_DIGEST
 export XTOOL_NATIVE_TOOL="$KOTLIN_LINUX_APPLE/scripts/native-tool"
 export PATH="$PATH:$LLVM_HOME/bin"
 mkdir -p "$XTOOL_WORK"
-"$KOTLIN_LINUX_APPLE/scripts/build-fast.sh"
-"$KOTLIN_LINUX_APPLE/scripts/prepare.sh"
+if [[ ! -e $target_stamp ]]; then
+  "$KOTLIN_LINUX_APPLE/scripts/build-fast.sh"
+  "$KOTLIN_LINUX_APPLE/scripts/prepare.sh"
+  touch "$target_stamp"
+fi
 mkdir -p .option-a
 install -m 755 "$OPTION_A/gradle-bridge" .option-a/gradle-bridge
 cp "$OPTION_A/parlor/compat.init.gradle" .option-a/compat.init.gradle
 cp "$OPTION_A/parlor/xtool.yml" xtool.yml
 python3 "$OPTION_A/overlay-verification.py"
-unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple
+unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple sdk_stamp target_stamp

@@ -192,26 +192,49 @@ class RuntimeIsolationWorkflowTest(unittest.TestCase):
             ("run: /usr/bin/python3 -B -m scripts.ci.apple_runtime_gate lane", "run: true"),
             ("${{ steps.runtime_lane.outputs.source_sha }}", "cached-source"),
             ("${{ steps.runtime_lane.outputs.architecture }}", "x86_64"),
-            ("            test | tee build/ci-evidence/xcode-ui-test.log", "            test -only-testing:iosAppUITests/IOSAppLaunchUITests | tee build/ci-evidence/xcode-ui-test.log"),
-            ("            test | tee build/ci-evidence/xcode-ui-test.log", "            test | tee build/ci-evidence/xcode-ui-test.log || true"),
-            ("            -destination-timeout 120", "            -destination-timeout 240"),
+            ('bash scripts/apple-linux/run-swift-host-x86sim.sh "$device" build/ci-evidence/swift-host', "true"),
+            ('bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests',
+             'bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests || true'),
         ):
             changed = workflow.replace(old, new, 1)
             self.assertNotEqual(changed, workflow)
             with self.subTest(mutation=new), self.assertRaises(RuntimeError):
                 contract.verify_validation(changed)
 
-    def test_both_native_runtime_lanes_reject_paid_or_non_arm64_hosts(self):
+    def test_the_complete_swift_suite_script_cannot_be_filtered_or_weakened(self):
+        path = "scripts/apple-linux/run-swift-host-x86sim.sh"
+        script = (contract.ROOT / path).read_text()
+        contract.verify_linux_apple_script(path, script)
+        run = '--junit "$evidence/xcuitest.xml" 2>&1 | tee "$evidence/xcuitest.log" || rc=$?'
+        for old, new in (
+            (run, run.replace('--junit', '--only-testing iosAppUITests/IOSAppLaunchUITests --junit')),
+            (run, run.replace('--junit', '--skip-testing iosAppUITests/SettingsUITests --junit')),
+            ('test "$rc" -eq 0', "true"),
+            ("--fail-on-app-crash", ""),
+            ('python3 -B "$Q/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"', ""),
+            ('== me.parlor.ios ]]', '== me.parlor.ios.debug ]]'),
+            ("set -euo pipefail", "set -uo pipefail"),
+            ('bash "$here/boot-x86sim.sh" "$device" "$evidence"', 'bash "$here/boot-x86sim.sh" "$device" "$evidence" || true'),
+        ):
+            changed = script.replace(old, new, 1)
+            self.assertNotEqual(changed, script)
+            with self.subTest(mutation=new), self.assertRaisesRegex(RuntimeError, "complete reviewed Linux commands"):
+                contract.verify_linux_apple_script(path, changed)
+
+    def test_both_runtime_lanes_reject_other_hosts_and_require_the_x86sim_executor(self):
         workflow = (contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         for name in ("ios-kmp", "ios"):
             job = contract.validation_job(workflow, name)
-            for label in ("macos-15-intel", "macos-15-large", "macos-15-xlarge", "self-hosted"):
-                changed = workflow.replace(job, job.replace("runs-on: macos-15", "runs-on: " + label, 1), 1)
+            for label in ("macos-15", "macos-15-xlarge", "ubuntu-24.04-arm", "ubuntu-latest", "self-hosted"):
+                changed = workflow.replace(job, job.replace("runs-on: ubuntu-24.04", "runs-on: " + label, 1), 1)
+                self.assertNotEqual(changed, workflow)
                 with self.subTest(job=name, label=label), self.assertRaises(RuntimeError):
                     contract.verify_validation(changed)
-            for old, new in (('test "$(cat build/ci-evidence/architecture.txt)" = arm64', "true"),
-                             ('test "$(cat build/ci-evidence/architecture.txt)" = arm64', 'test "$(cat build/ci-evidence/architecture.txt)" = x86_64')):
+            for old, new in (('test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64', "true"),
+                             ('test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"', 'test "$(cat build/ci-evidence/host.txt)" = "Linux aarch64"'),
+                             ("LP_NUM_THREADS: '1'", "LP_NUM_THREADS: '4'")):
                 changed = workflow.replace(job, job.replace(old, new, 1), 1)
+                self.assertNotEqual(changed, workflow)
                 with self.subTest(job=name, mutation=new), self.assertRaises(RuntimeError):
                     contract.verify_validation(changed)
 

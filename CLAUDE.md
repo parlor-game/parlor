@@ -75,6 +75,17 @@ repository-wide static analysis. `productionAppleCheck` links the supported
 iOS release frameworks; linkage is not runtime validation. See
 `docs/RELEASE_GATES.md` for the exact current matrix and external gates.
 
+CI has no macOS runners. Every Apple job runs on `ubuntu-24.04` with the pinned
+`xtool`, `kotlin-linux-apple` and `x86sim` from `ios-linux/*`, using an
+age-encrypted Xcode SDK input store that only `./.github/actions/linux-apple-setup`
+may decrypt (secret `APPLE_LINUX_AGE_IDENTITY`). Its runtime evidence is labelled
+`x86sim-translated-linux-x86_64`; never relabel it as native ARM64, and never
+upload or cache decrypted Apple inputs or XCTest products. The Mac-host-only
+coverage this gave up is listed in `docs/RELEASE_GATES.md`. File toolchain,
+SDK, xtool, kotlin-linux-apple or x86sim defects on
+`ios-linux/ios-on-linux`, and UI-automation defects on
+`ui-test-actions/ui-test-actions`, rather than working around them silently.
+
 ## Architecture invariants
 
 The dependency graph points inward toward pure shared contracts:

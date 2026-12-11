@@ -146,7 +146,9 @@ class FreeHostedCIContractTest(unittest.TestCase):
 
     def test_current_workflow_is_complete_and_free_only(self):
         contract.verify_validation(self.workflow)
-        self.assertEqual(self.workflow.count(contract.FREE_APPLE_RELEASE_RUNNER), 3)
+        for job_id in (*contract.LINUX_APPLE_LANES, "ios-ui-flows"):
+            self.assertIn("\n    runs-on: " + contract.APPLE_LINUX_RUNNER + "\n", contract.validation_job(self.workflow, job_id))
+        self.assertNotIn("runs-on: macos", self.workflow)
         self.assertNotIn("OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES", self.workflow)
         self.assertNotIn("smallBinary", self.workflow)
 
@@ -164,44 +166,43 @@ class FreeHostedCIContractTest(unittest.TestCase):
                                              ("ios-release-x64", "iosX64", "x86_64")):
             job = contract.validation_job(self.workflow, job_id)
             run = contract.validation_step(job, "Link optimized " + target[0].upper() + target[1:] + " Release framework")
-            lipo = 'xcrun lipo "$binary" -verify_arch ' + architecture
+            lipo = '/usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch ' + architecture
             self.assertIn(lipo, run)
             for old, new in (
-                (lipo, 'xcrun lipo -verify_arch ' + architecture + ' "$binary"'),
-                (lipo, 'xcrun lipo "$binary" -verify_arch ' + ("x86_64" if architecture == "arm64" else "arm64")),
+                (lipo, '/usr/lib/llvm-20/bin/llvm-lipo -verify_arch ' + architecture + ' "$binary"'),
+                (lipo, '/usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch ' + ("x86_64" if architecture == "arm64" else "arm64")),
                 (lipo, lipo + " || true"),
                 (lipo, "true"),
                 ('test -s "$binary"', 'test -e "$binary"'),
                 ('build/bin/' + target, 'build/bin/' + ("iosX64" if target == "iosArm64" else "iosArm64")),
                 ('file "$binary" | tee build/ci-evidence/release-framework-binary.txt', "true"),
-                ('shasum -a 256 "$binary" | tee build/ci-evidence/release-framework-binary.sha256', "true"),
+                ('sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256', "true"),
+                ('GRADLE_APPLE_PROFILE="link" ', ""),
+                ("./gradlew --stop", "true"),
             ):
                 changed = self.workflow.replace(run, run.replace(old, new, 1), 1)
                 self.assertNotEqual(changed, self.workflow)
-                with self.subTest(job=job_id, mutation=new), self.assertRaisesRegex(RuntimeError, "exact binary inspection"):
+                with self.subTest(job=job_id, mutation=new), self.assertRaisesRegex(RuntimeError, "complete reviewed Linux commands"):
                     contract.verify_validation(changed)
 
-    def test_release_wrapper_requires_build_timing_summary(self):
-        changed = self.workflow.replace("-showBuildTimingSummary", "-quiet", 1)
+    def test_release_wrapper_runs_the_reviewed_split_build(self):
+        changed = self.workflow.replace("bash scripts/apple-linux/build-ios-release-simulator.sh build/ci-evidence", "true", 1)
         self.assertNotEqual(changed, self.workflow)
-        with self.assertRaisesRegex(RuntimeError, "Swift Release build timing summary"):
+        with self.assertRaisesRegex(RuntimeError, "complete reviewed Linux commands"):
             contract.verify_validation(changed)
-
-    def test_release_wrapper_limits_native_compiler_timing_to_manual_dispatch(self):
-        for option in ("arguments.log.level=warning", "profileIosReleaseLink=true",
-                       "ios-release-gc-%p.log", "filecount=1,filesize=1m",
-                       "inputs.profile_release_native == true", "type: boolean\n        default: false",
-                       'if [[ "$PARLOR_PROFILE_RELEASE_NATIVE" == true ]]; then'):
-            changed = self.workflow.replace(option, option + "-disabled", 1)
-            self.assertNotEqual(changed, self.workflow)
-            with self.subTest(option=option), self.assertRaisesRegex(RuntimeError, "native Release compiler timing"):
-                contract.verify_validation(changed)
+        script = (contract.ROOT / "scripts/apple-linux/build-ios-release-simulator.sh").read_text()
+        compile_at = script.index("detektIosSimulatorArm64Main")
+        self.assertLess(compile_at, script.index("./gradlew --stop"))
+        self.assertLess(script.index("./gradlew --stop"), script.index("--configuration release"))
 
     def test_release_runners_cannot_use_paid_or_arbitrary_labels(self):
-        for label in ("macos-15-large", "macos-15-xlarge", "self-hosted", "${{ inputs.apple_release_runner }}"):
-            changed = self.workflow.replace(contract.FREE_APPLE_RELEASE_RUNNER, label, 1)
-            with self.subTest(label=label), self.assertRaises(RuntimeError):
-                contract.verify_validation(changed)
+        for job_id in contract.LINUX_APPLE_LANES:
+            job = contract.validation_job(self.workflow, job_id)
+            for label in ("macos-15", "macos-15-xlarge", "self-hosted", "ubuntu-24.04-arm", "${{ inputs.apple_release_runner }}"):
+                changed = self.workflow.replace(job, job.replace("runs-on: " + contract.APPLE_LINUX_RUNNER, "runs-on: " + label, 1), 1)
+                self.assertNotEqual(changed, self.workflow)
+                with self.subTest(job=job_id, label=label), self.assertRaises(RuntimeError):
+                    contract.verify_validation(changed)
 
     def test_cache_fallback_requires_the_same_platform_toolchain_and_dependency_pins(self):
         prefix, = set(re.findall(r"(?m)^            (parlor-deps-v2-.*)$", self.workflow))

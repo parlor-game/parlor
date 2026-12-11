@@ -25,10 +25,10 @@ remain separate evidence.
 | Android saved-session process boundary | `python3 -B -m scripts.android.run_resume_process_acceptance --output build/ci-evidence/android-process-acceptance`, inside the existing isolated hosted supervisor after APK build | Twelve actual Last Light/Mafia/Whodunit × EN/AR × local/multiplayer Home cancel/remove cases, each with separate native prepare/verify invocations, real app launch, forced process termination, independent PID absence and a new process nonce. Exact decoded sibling state, unrelated credential, preferences and selected-entry absence must survive. Synthetic membership storage does not prove authenticated admission/rejoin; this is not physical memory-pressure, iOS lock/keybag or TalkBack acceptance. All24 original JUnit outcomes, source/APK/log hashes and owned cleanup are required. |
 | iOS KMP release | `./gradlew productionAppleCheck` on macOS | Apple type-aware static analysis passes and Release frameworks link serially for `iosArm64`, `iosSimulatorArm64`, and `iosX64` without concurrent-LTO heap pressure. |
 | Unsigned Swift Release wrapper | The Release `xcodebuild` command in `IOS_SETUP.md`/`RELEASE_RUNBOOK.md` with `ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`, and signing disabled | The arm64 simulator `.app` builds, its executable and plist/privacy inputs are inspected, and its checksum is recorded. Other Kotlin/Native architectures remain independently covered by `productionAppleCheck`; neither result is physical-device runtime evidence. |
-| Host-independent aggregate | `./gradlew productionCheck` | Desktop/common, Android unit, repository-wide Detekt/static-analysis, shell-dispatch validation, and unsigned Android release gates (including lint warning verification) pass. Apple remains separate macOS jobs. |
+| Host-independent aggregate | `./gradlew productionCheck` | Desktop/common, Android unit, repository-wide Detekt/static-analysis, shell-dispatch validation, and unsigned Android release gates (including lint warning verification) pass. Apple remains separate `ubuntu-24.04` x86sim/xtool jobs. |
 | Release automation security | `./gradlew productionReleaseAutomationCheck` | Candidate/provenance tampering tests, exact-tree/history tests, no-publication tests, workflow contracts, immutable Action pins, pinned ShellCheck/actionlint, and shell/YAML checks pass. |
 | Desktop host compatibility | `./gradlew productionDesktopCheck` on Linux x64, Linux arm64, and Windows x64; the Windows job also runs `:composeApp:downloadKotlinNativeDistribution`, and Windows runs `:composeApp:processDebugResources` | Each supported host resolves and executes its real host-selected dependency graph under strict verification. Linux arm64 support is Desktop-only because Kotlin Native does not publish a Linux arm64 host distribution. |
-| Exact-candidate aggregate | Full verification: Linux runs `./gradlew productionCheck allTests`; independent macOS jobs run `./gradlew productionIosSimulatorRuntimeTests` and the complete Apple analysis/three-architecture Release fan-out, all with strict dependency verification | All six mandatory check groups and their twelve build/test producers, including the Debug XCTest launch and unsigned Release wrapper/package inspection, pass in one full dispatch at the same recorded clean Git SHA. The focused protection diagnostic is skipped. No cross-run/SHA evidence stitching or duplicate common/desktop/Android aggregate on Apple. |
+| Exact-candidate aggregate | Full verification: Linux runs `./gradlew productionCheck allTests`; independent `ubuntu-24.04` Apple jobs link and run every KMP `iosSimulatorArm64` test and the complete Swift XCUITest suite in x86sim, and split the complete Apple analysis across the three-architecture Release fan-out, all with strict dependency verification | All five mandatory check groups and their eleven gating build/test producers, including the Debug XCUITest suite and unsigned Release wrapper/package inspection, pass in one full dispatch at the same recorded clean Git SHA. No cross-run/SHA evidence stitching or duplicate common/desktop/Android aggregate on Apple. Apple runtime evidence is `x86sim-translated-linux-x86_64`, not native ARM64. |
 | GitHub distribution packaging | `.github/workflows/github-distribution.yml`, rehearsal | Android Release APK, macOS arm64/x64 DMGs, Windows x64 MSI and Linux x64 DEB; installed-image/native-graphics/crypto probes, notices, checksums and source-bound attestations. Unsigned rehearsal output is not publishable. |
 | Public GitHub testing | `.github/workflows/github-test-release.yml` | Explicit build/publish dispatches; five native packages, isolated non-debuggable Android `.test` APK with disposable key and normal-install emulator smoke, exact-source six-job verification, closed test manifest and attestations. Public prereleases only, never Latest or signed-production acceptance. |
 
@@ -77,10 +77,11 @@ unit test.
 
 ## CI policy
 
-`.github/workflows/production-verification.yml` configures 11 job definitions.
+`.github/workflows/production-verification.yml` configures 12 job definitions.
 The Android matrix runs four independent producers for full verification.
 Its join, the Apple Release join, and the Apple runtime join retain the original
-required check names. All eleven producers and the three joins must qualify.
+required check names. All eleven gating producers and the three joins must
+qualify; the twelfth job, `ios-ui-flows`, is a non-gating x86sim UI-flow lane.
 The five required check groups cover these full producers and joins:
 
 - Linux x64: strict dependency verification, the root `productionCheck` and
@@ -94,52 +95,64 @@ The five required check groups cover these full producers and joins:
 - Windows x64: the real host-selected Desktop graph, tests, Kotlin Native
   distribution download, and Android resource processing through Windows
   `aapt2`.
-- macOS arm64 KMP runtime (`ios-kmp`): pinned Xcode `26.3` build `17C529`,
-  SDK/source validation, every KMP `iosSimulatorArm64Test` through the dedicated
-  `productionIosSimulatorRuntimeTests` aggregate, and complete native-readiness
-  controls. The job owns only `apple-aggregate`.
-- macOS arm64 Swift runtime (`ios`): an independent free runner, the identical
-  pinned toolchain/source guards, plist/privacy and effective Debug/Release
-  identity checks, and the **complete original** Debug SwiftUI/Compose XCTest
-  suite on its own fresh Simulator. The job owns only `apple-ui`; focused native
-  diagnostic modes retain their existing job identity and separate guards.
+- Every Apple lane runs on `ubuntu-24.04` with no macOS runner: pinned `xtool`,
+  `kotlin-linux-apple`, LLVM 20 and Swift build the app and frameworks, and the
+  pinned `x86sim` executes arm64 iOS Simulator binaries under translation. The
+  executor is labelled honestly as `x86sim-translated-linux-x86_64`
+  (`config/release-policy.json`); nothing in CI claims native ARM64 or a real
+  Apple host. The private Xcode `27.2` (`27B52`) SDK inputs arrive from an
+  age-encrypted GHCR store through `./.github/actions/linux-apple-setup`, the
+  only consumer of the `APPLE_LINUX_AGE_IDENTITY` secret. Decrypted Apple
+  material is deleted before any upload and is never cached; only ciphertext is.
+- KMP runtime (`ios-kmp`): Linux host, executor and SDK-floor guards, the
+  complete native-readiness controls, linkage of every KMP
+  `iosSimulatorArm64` test executable, a coverage check that no module was
+  dropped, and execution of each one in a cycle-owned x86sim device. The job
+  owns only `apple-aggregate`.
+- Swift runtime (`ios`): an independent runner with the identical guards,
+  plist/privacy and effective Debug/Release identity checks, and the **complete
+  original** Debug SwiftUI/Compose XCUITest suite (built with x86sim's Swift
+  Build `xcodebuild`) on its own fresh x86sim device, with JUnit execution and
+  crash collection. The job owns only `apple-ui` and publishes only the
+  inspected simulator app (never XCTest products) for `ios-ui-flows`.
 - The Linux `ios-runtime` join retains the protected check name **iOS simulator
-  runtime and Swift host**. Both ARM64 producers, their current-source artifact
-  identity and successful native/output cleanup are required. Failed, skipped,
-  cancelled, missing, stale or non-ARM64 outputs fail closed. Passing Intel UI
-  evidence never substitutes for this ARM64 gate.
-- Apple Release: three independent standard free macOS checkouts with identical
-  pinned Xcode/SDK-floor guards. `ios-release-simulator` runs plist/privacy
-  validation and inspects the unsigned Swift Release package, notices, identity
-  and version. Its normal strict Gradle resource/embed task links
-  `iosSimulatorArm64` Release once.
-  `ios-release-device` links optimized `iosArm64` and runs complete
-  `productionAppleStaticAnalysis` after retiring the link cycle.
-  `ios-release-x64` links optimized `iosX64`. The Linux `ios-release` join retains
-  the original required check name and rejects any unsuccessful, skipped,
-  cancelled, missing-custody or differing-source lane. The local
-  `productionAppleCheck` stays unchanged.
+  runtime and Swift host**. Both x86sim producers, their current-source artifact
+  identity, the reviewed executor label and successful output cleanup are
+  required. Failed, skipped, cancelled, missing, stale or relabelled outputs
+  fail closed.
+- Apple Release: three independent `ubuntu-24.04` checkouts with identical
+  guards. `ios-release-simulator` compiles and runs `IosSimulatorArm64` Detekt,
+  stops Gradle, then builds the unsigned arm64 Simulator Release wrapper with
+  `xtool` in a separate `--no-daemon` JVM, and inspects its plist/privacy,
+  notices, identity, version and Mach-O metadata with the Linux LLVM tools.
+  `ios-release-device` runs `IosArm64` plus shared Apple-metadata Detekt, stops
+  Gradle, then links optimized `iosArm64` in a single-worker `--no-daemon` JVM
+  with swap as a safety net. `ios-release-x64` does the same for `iosX64`
+  (link-only: x86sim executes arm64 Simulator binaries). Together the three
+  lanes cover every task of the local `productionAppleStaticAnalysis`, which the
+  Kotlin overlay cannot run as one invocation on Linux. The Linux `ios-release`
+  join retains the original required check name and rejects any unsuccessful,
+  skipped, cancelled, missing-custody or differing-source lane. The local
+  `productionAppleCheck` stays unchanged for macOS developers.
 
-Both runtime jobs are independent of all Release workers. Five standard macOS
-producers (three Release and two runtime) fit GitHub Free's five concurrent
-macOS slots. Other account workflows can cause queueing. This does not require paid capacity or guarantee a speedup.
-No parallel LTO links share one JVM. KMP evidence is `ios-runtime-verification`,
-Swift evidence is `ios-swift-verification`, and their join retains
-`ios-runtime-gate-verification`. Simulator Release package evidence remains
-`ios-release-verification`, with distinct device, Intel-simulator and Release-join
-records. Every lane keeps source/run/job ownership and cleanup receipts.
-`ios-kmp` and `ios-release-x64` own `apple-aggregate`. The Swift runtime owns
-`apple-ui`, and the simulator Release job owns `apple-wrapper`. The device
-Release job owns `apple-aggregate` and `apple-static-analysis`. Its evidence
-includes the Detekt reports and both cycle receipts. Every cycle immediately
-stops Gradle and retires owned resources. Successful upload custody precedes
-output deletion and publication of Release lane identity. Dependency-only caches
-never restore workspace outputs or verification reports.
+Both runtime jobs are independent of all Release workers. No parallel LTO links
+share one JVM. KMP evidence is `ios-runtime-verification`, Swift evidence is
+`ios-swift-verification`, and their join retains `ios-runtime-gate-verification`.
+Simulator Release package evidence remains `ios-release-verification`, with
+distinct device, x64 and Release-join records. Every lane keeps source/run/job
+ownership and cleanup receipts. `ios-kmp` and `ios-release-x64` own
+`apple-aggregate`. The Swift runtime owns `apple-ui`, and the simulator Release
+job owns `apple-wrapper`. The device Release job owns `apple-static-analysis`
+and `apple-aggregate`. Its evidence includes the Detekt reports and both cycle
+receipts. Every cycle immediately stops Gradle and retires owned resources.
+Successful upload custody precedes output deletion and publication of lane
+identity. Dependency caches never restore workspace outputs or verification
+reports, and only protected `main` pushes write them.
 
 The workflow deliberately labels framework linkage separately from executable
 simulator runtime tests. A successful link is not reported as a runtime test.
 Every full job prints the checked-out SHA and fails if the checkout is dirty.
-All five mandatory checks, all eight build/test producers and the fail-closed joins must succeed against one frozen source in the
+All five mandatory checks, all eleven gating producers and the fail-closed joins must succeed against one frozen source in the
 same full dispatch; focused or historical passes cannot fill a missing full job.
 
 The workflow has read-only repository permission and receives no signing or
@@ -183,6 +196,17 @@ ported, and no Linux job replaces their evidence:
   `ios-release-tuning-lab`, and `native-link-lab`, which were never required
   checks. Their recorded results remain in
   [`CI_PERFORMANCE_LAB.md`](CI_PERFORMANCE_LAB.md).
+- The focused `native-preflight`, `native-evidence` and `native-process-probe`
+  dispatch scopes and their `native_selection` input
+  ([`NATIVE_CONTINUATION.md`](../scripts/ci/NATIVE_CONTINUATION.md)), which ran
+  native-continuation and process-probe diagnostics in the macOS `ios` job.
+- Native Apple-silicon execution. The KMP and Swift runtime lanes now execute
+  arm64 Simulator binaries under x86sim translation on Linux x86_64 (executor
+  `x86sim-translated-linux-x86_64`), not on Apple hardware; timing, memory and
+  CoreSimulator-specific behaviour are not native-ARM64 evidence.
+- Xcode-built products. The app, XCUITest bundle and Release wrapper are built
+  by `xtool`, `kotlin-linux-apple` and x86sim's Swift Build `xcodebuild`, not by
+  Xcode on macOS, and the iOS x64 framework is linked but never executed.
 
 Any release claim that depends on this coverage needs separate physical-Mac
 evidence.

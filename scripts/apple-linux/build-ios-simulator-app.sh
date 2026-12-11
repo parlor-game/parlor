@@ -5,8 +5,15 @@
 set -euo pipefail
 umask 077
 : "${EXPORT_DIR:?}"
+here=$(cd "$(dirname "$0")" && pwd)
+restore_overlay() {
+  local rc=$?
+  python3 -B "$here/overlay-restore.py" || rc=1
+  exit "$rc"
+}
+trap restore_overlay EXIT
 # shellcheck source=scripts/apple-linux/kotlin-apple-env.sh
-source "$(dirname "$0")/kotlin-apple-env.sh" ios_simulator_arm64
+source "$here/kotlin-apple-env.sh" ios_simulator_arm64
 export PHASE=app
 xtool dev build --configuration debug --triple arm64-apple-ios-simulator --receipt .option-a/receipt.json
 export PACKAGE_SDK_TREE="$BUILD_ROOT/Xcode.app"

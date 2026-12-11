@@ -1,4 +1,14 @@
-# Focused native continuation (evidence only)
+# Focused native continuation (retired with the macOS runners, 2026-12-11)
+
+> **Retired.** The `native-preflight`, `native-evidence` and `native-process-probe`
+> dispatch scopes, the `native_selection` input and the macOS `ios` job they ran
+> were removed when every Apple lane moved to `ubuntu-24.04` (xtool +
+> kotlin-linux-apple + x86sim, executor `x86sim-translated-linux-x86_64`).
+> `native_continuation.py` and `native_process_probe.py` stay only because the
+> archived probes under `scripts/verification/ios-*` import them to re-verify
+> historical evidence; no workflow invokes them and the release contract rejects
+> their return. The text below is historical. See
+> [the current release gates](../../docs/RELEASE_GATES.md).
 
 The existing `production-verification.yml` defaults to **six-job full
 qualification** on dispatch, push and pull request. Its seven configured jobs

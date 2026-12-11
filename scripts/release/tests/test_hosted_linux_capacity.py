@@ -165,9 +165,7 @@ class HostedCapacityWorkflowTests(unittest.TestCase):
     def test_capacity_receipt_only_added_to_full_common_artifact(self):
         from scripts.release import workflow_contract as w
         for job in w.VERIFICATION_JOBS:
-            if job in {'desktop-android', 'desktop-linux-arm64',
-                       'desktop-windows-x64', 'ios', 'ios-release-simulator',
-                       'ios-release-device', 'ios-release-x64'}:
+            if job in {'desktop-android', 'desktop-linux-arm64', 'desktop-windows-x64'}:
                 paths = w.current_verification_artifact_paths(job)
                 receipts = [p for p in paths if p.endswith('-hosted-disk.json')]
                 self.assertEqual(len(receipts), 1 if job == 'desktop-android' else 0)

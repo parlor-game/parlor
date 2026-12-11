@@ -22,7 +22,8 @@ class ReleaseDocumentationTest(unittest.TestCase):
             "ios-runtime",
             "ios-release",
         )
-        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64"))
+        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64",
+                                        "ios-ui-flows"))
         names_by_id = dict(zip(job_ids, job_names))
 
         documentation = (root / "docs/RELEASE_AUTOMATION.md").read_text(encoding="utf-8")
@@ -40,7 +41,9 @@ class ReleaseDocumentationTest(unittest.TestCase):
         self.assertIn("three isolated Release lanes", instructions)
         aggregate = jobs.split("  ios-release:\n", 1)[1]
         self.assertIn("needs: [ios-release-simulator, ios-release-device, ios-release-x64]", aggregate)
-        self.assertIn("both ARM64 runtime lanes", instructions)
+        self.assertIn("both x86sim runtime lanes", instructions)
+        self.assertIn("`x86sim-translated-linux-x86_64`, never native", instructions)
+        self.assertIn("ARM64", instructions)
         runtime = jobs.split("  ios-runtime:\n", 1)[1].split("  ios-release-simulator:\n", 1)[0]
         self.assertIn("needs: [ios-kmp, ios]", runtime)
         self.assertIn("scripts.ci.apple_runtime_gate aggregate", runtime)
