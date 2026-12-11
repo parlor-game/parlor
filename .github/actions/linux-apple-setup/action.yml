@@ -41,8 +41,9 @@ runs:
         df -h / /mnt
     # Kotlin/Native release links run LLVM inside the 10 GB Gradle daemon; on the 16 GB runner a
     # release framework link exhausted memory and the runner agent was lost (lab run 48725854972).
-    - name: Add swap on the work volume for native links
-      if: inputs.compilers == 'true'
+    # x86sim boots also run close to the 16 GB limit; run 48735930504 lost a UI-flow runner mid-boot.
+    - name: Add swap on the work volume for native links and x86sim
+      if: inputs.compilers == 'true' || inputs.simulator == 'true'
       shell: bash
       run: |
         set -euo pipefail

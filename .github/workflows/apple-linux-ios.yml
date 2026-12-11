@@ -423,6 +423,7 @@ jobs:
           out="$RUNNER_TEMP/ui-evidence"
           mkdir -p "$out"
           (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
+          (while sleep 10; do printf '[mem] %s load=%s\n' "$(free -m | awk '/^Mem:/ {m="used=" $3 "M avail=" $7 "M"} /^Swap:/ {s=" swap=" $3 "M"} END {print m s}')" "$(cut -d' ' -f1-3 /proc/loadavg)"; done) &
           cd "$RUNNER_TEMP/app"
           sha256sum -c app.sha256
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
