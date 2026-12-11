@@ -109,6 +109,33 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: ${{ steps.setup.outputs.gradle-cache-key }}
+      # Feeds only the XCUITest job: a missing framework is recorded (and fails that job), not this one.
+      - name: Export the Gradle-linked ComposeApp framework for the XCUITest build
+        id: framework
+        run: |
+          set -euo pipefail
+          find composeApp/build -type d -name ComposeApp.framework -prune -print | sort | tee "$RUNNER_TEMP/framework-candidates.txt"
+          fw=""
+          while read -r dir; do
+            if [[ -d "$dir/Headers" && -d "$dir/Modules" && "$dir" == *imulator* && "$dir" == *ebug* ]]; then fw=$dir; break; fi
+          done < "$RUNNER_TEMP/framework-candidates.txt"
+          if [[ -z "$fw" ]]; then
+            echo '::warning::No Gradle-linked debug simulator ComposeApp.framework with Headers and Modules was found'
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "framework=$fw"
+          mkdir -p "$RUNNER_TEMP/compose-framework"
+          tar -C "$(dirname "$fw")" -cf "$RUNNER_TEMP/compose-framework/compose-framework.tar" ComposeApp.framework
+          echo 'found=true' >> "$GITHUB_OUTPUT"
+      - name: Upload the ComposeApp framework for the XCUITest build
+        if: steps.framework.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parlor-compose-framework-ios-simulator-linux
+          path: ${{ runner.temp }}/compose-framework/compose-framework.tar
+          retention-days: 3
+          if-no-files-found: error
       - name: Report memory and disk after a failure
         if: failure()
         run: |
@@ -498,6 +525,92 @@ jobs:
         with:
           name: parlor-ios-x86sim-ui-flows
           path: ${{ runner.temp }}/ui-evidence
+          retention-days: 7
+          if-no-files-found: warn
+
+  x86sim-xcuitest:
+    name: Build and run iosAppUITests XCUITest in x86sim (Ubuntu, Swift Build)
+    needs: build-simulator-app
+    if: github.repository == 'parlor-game/parlor' && !inputs.boot_repro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: 97477636211c905cee4b9d255f433ecdf4a585b8
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
+          persist-credentials: false
+      - uses: ./.github/actions/linux-apple-setup
+        with:
+          compilers: 'true'
+          simulator: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: parlor-ios-simulator-app-linux
+          path: ${{ runner.temp }}/app
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: parlor-compose-framework-ios-simulator-linux
+          path: ${{ runner.temp }}/compose-framework
+      - name: Build iosAppUITests with x86sim Swift Build
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/app"
+          sha256sum -c app.sha256
+          mkdir unpacked && tar -xf simulator-app.tar -C unpacked
+          app=$(find "$PWD/unpacked" -maxdepth 1 -name '*.app' -type d | head -n1)
+          test -n "$app"
+          cd "$GITHUB_WORKSPACE"
+          # x86sim thins XCTest support with llvm-lipo.
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+          bash scripts/apple-linux/build-xcuitest-x86sim.sh "$RUNNER_TEMP/compose-framework/compose-framework.tar" \
+            "$app" "$RUNNER_TEMP/xcuitest-input" "$RUNNER_TEMP/xcuitest-evidence"
+      - name: Boot simulator and run iosAppUITests
+        env:
+          LP_NUM_THREADS: '1'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/xcuitest-evidence"
+          input="$RUNNER_TEMP/xcuitest-input"
+          (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/memory-sampler.sh" 3 &
+          x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
+          x86sim fidelity ci-dev 1x
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/x86sim-boot-bounded.sh" ci-dev "$out/sim-boot.log"
+          plan=$(find "$input/Products" -maxdepth 1 -name '*.xctestrun' -print -quit)
+          test -n "$plan"
+          touch "$out/.launch-marker"
+          rc=0
+          /usr/bin/time -p timeout 5400 x86sim test ci-dev --xctestrun "$plan" --platform "$input/Platforms" \
+            --timeout 5100 --out "$input/results" --junit "$out/xcuitest.xml" 2>&1 | tee "$out/xcuitest.log" || rc=$?
+          printf 'xcuitest_exit=%s\n' "$rc" | tee "$out/xcuitest-exit.txt"
+          cp "$input/results/results.json" "$out/results.json" 2>/dev/null || true
+          bash "$GITHUB_WORKSPACE/.deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh" \
+            --since "$out/.launch-marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
+          test "$rc" -eq 0
+          python3 "$Q/scripts/qualification/require-junit-execution.py" "$out/xcuitest.xml"
+      - name: Stop simulator and remove Apple material
+        if: always()
+        run: |
+          x86sim stop ci-dev > /dev/null 2>&1 || true
+          sudo rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux "$RUNNER_TEMP/xcuitest-input"
+      - name: Upload XCUITest evidence (logs and results only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parlor-ios-x86sim-xcuitest
+          path: ${{ runner.temp }}/xcuitest-evidence
           retention-days: 7
           if-no-files-found: warn
 
