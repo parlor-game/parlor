@@ -56,12 +56,14 @@ x86sim dev setup swiftbuild 2>&1 | tail -n 40 | tee "$evidence/swiftbuild-setup.
 dev_bin="$HOME/.local/share/x86sim-dev/bin"
 ls -1 "$dev_bin" > "$evidence/dev-bin.txt" 2>&1 || true
 # iosApp's "Copy Localized App Metadata" phase calls /usr/bin/plutil and /usr/libexec/PlistBuddy by
-# absolute path; on Linux point those at x86sim's plist tools when they exist and nothing is there.
+# absolute path; on this disposable runner point the missing ones at x86sim's plist tools
+# (`x86sim tool NAME`), which only its CocoaPods shim dir and dev bin dir carry.
+: "${X86SIM_BIN:?}"
 for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
-  shim="$dev_bin/$(basename "$tool")"
-  if [[ ! -e "$tool" && -x "$shim" ]]; then
-    sudo ln -s "$shim" "$tool"
-    printf '%s -> %s\n' "$tool" "$shim" >> "$evidence/absolute-tool-shims.txt"
+  if [[ ! -e "$tool" ]]; then
+    printf '#!/bin/sh\nexec %q tool %s "$@"\n' "$X86SIM_BIN" "$(basename "$tool")" | sudo tee "$tool" > /dev/null
+    sudo chmod 755 "$tool"
+    printf '%s -> x86sim tool %s\n' "$tool" "$(basename "$tool")" >> "$evidence/absolute-tool-shims.txt"
   fi
 done
 
@@ -70,9 +72,16 @@ done
 OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -showBuildSettings \
   > "$evidence/build-settings.txt" 2>&1
+# x86sim's -showBuildSettings omits SDK_NAME (ios-linux/ios-on-linux#14): derive it from SDKROOT.
 sdk_name=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "SDK_NAME") {print $2; exit}}' \
   "$evidence/build-settings.txt")
+if [[ -z $sdk_name ]]; then
+  sdkroot=$(awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "SDKROOT") {print $2; exit}}' \
+    "$evidence/build-settings.txt")
+  sdk_name=$(basename "$sdkroot" .sdk | tr '[:upper:]' '[:lower:]')
+fi
 [[ $sdk_name =~ ^iphonesimulator[0-9]+(\.[0-9]+)*$ ]]
+echo "sdk_name=$sdk_name" | tee "$evidence/sdk-name.txt"
 frameworks="composeApp/build/xcode-frameworks/Debug/$sdk_name"
 rm -rf "$frameworks"
 mkdir -p "$frameworks"
