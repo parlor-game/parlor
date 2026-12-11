@@ -47,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # The review inventory records each file's latest change from history.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -65,6 +67,7 @@ jobs:
       - name: Validate the release system (Python contracts, tools, inventory)
         run: bash scripts/release/validate_release_system.sh
       - name: Run the Kotlin production-verification workflow contract test
+        if: ${{ !cancelled() }}
         run: >-
           ./gradlew :shared:transport-p2p:desktopTest
           --tests 'com.parlor.transport.p2p.ProductionVerificationWorkflowContractTest'
@@ -345,7 +348,11 @@ jobs:
           bash scripts/apple-linux/run-kmp-tests-x86sim.sh ci-dev "$RUNNER_TEMP/kmp/bin" "$RUNNER_TEMP/x86sim-evidence/kmp-tests"
       - name: Inventory runner-owned processes while the simulator runs
         if: always()
-        run: python3 -B scripts/apple-linux/process-inventory.py running "$RUNNER_TEMP/x86sim-evidence/processes-running.json"
+        run: |
+          python3 -B scripts/apple-linux/process-inventory.py running "$RUNNER_TEMP/x86sim-evidence/processes-running.json"
+          x86sim device list > "$RUNNER_TEMP/x86sim-evidence/device-list.txt" 2>&1 || true
+          x86sim device list --json > "$RUNNER_TEMP/x86sim-evidence/device-list.json" 2>&1 || true
+          x86sim device path ci-dev > "$RUNNER_TEMP/x86sim-evidence/device-path.txt" 2>&1 || true
       - name: Stop simulator and remove Apple support files
         if: always()
         run: |
