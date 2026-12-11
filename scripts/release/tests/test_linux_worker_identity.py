@@ -92,16 +92,37 @@ class LinuxWorkerIdentityTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Unsupported"):
                 backend.signal(stale, 2)
 
+    def test_unreadable_executable_fails_closed_unless_baselined(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            backend = self.backend(root)
+            fake_proc(root, 4101, uid=os.getuid(), ticks=300, exe="/usr/lib/systemd/systemd")
+            real = os.readlink
+
+            def denied(path, *args, **kwargs):
+                if str(path).endswith("/4101/exe"):
+                    raise PermissionError(13, "Permission denied", str(path))
+                return real(path, *args, **kwargs)
+
+            with patch.object(linux.os, "readlink", side_effect=denied):
+                with self.assertRaisesRegex(RuntimeError, "Cannot attest"):
+                    backend.snapshot(root / "tools", set())
+                baseline = set(backend.lifetimes())
+                self.assertEqual(backend.snapshot(root / "tools", baseline), [])
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux /proc and pidfd host")
     def test_live_child_is_attested_tracked_and_stopped_only_once(self) -> None:
         environment = dict(os.environ, RUNNER_TRACKING_ID=TRACKING)
+        backend = linux.LinuxWorkerBackend()
+        # Pre-existing same-user tasks (for example a non-dumpable `systemd --user`
+        # whose /proc/<pid>/exe is EACCES) belong to the baseline, exactly as in a job.
+        baseline = set(backend.lifetimes())
         child = subprocess.Popen(["sleep", "30"], env=environment)
         try:
             time.sleep(0.2)
-            backend = linux.LinuxWorkerBackend()
             identity = backend.read(child.pid)
             self.assertEqual(backend.tracking_id(identity), TRACKING)
-            self.assertIn(child.pid, [item.pid for item in backend.snapshot(Path(identity.command).parent, set())])
+            self.assertIn(child.pid, [item.pid for item in backend.snapshot(Path(identity.command).parent, baseline)])
             self.assertTrue(backend.signal(identity, 15))
             self.assertEqual(child.wait(5), -15)
             self.assertIsNone(backend.read(child.pid))
