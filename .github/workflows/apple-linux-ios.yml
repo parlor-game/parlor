@@ -1,0 +1,196 @@
+name: Apple on Linux iOS lab
+
+# Linux-only replacement lab for the macOS iOS lanes: builds the Parlor iOS Simulator app with
+# xtool + kotlin-linux-apple and launches it in x86sim. No macOS runner is used.
+on:
+  push:
+    branches:
+      - 'ci/linux-apple-**'
+    paths:
+      - .github/workflows/apple-linux-ios.yml
+      - scripts/apple-linux/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-linux-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  STORE: ghcr.io/parlor-game/parlor-apple-inputs
+  STORE_TAG: xcode-27.2-27b52-arm64
+  # Pinned ios-linux sources and public releases.
+  QUALIFICATION_SHA: 0a67ed45ea536fd80c0bf8cb2f3969916c195fb9
+  XTOOL_REF: https://github.com/ios-linux/ios-on-linux/releases/download/xtool-280c93a8c/xtool-x86_64.AppImage#sha256=1284b002e34b00788b5929f49d836d69dc8c92c39ff02deb9bc387f78a15c7c2
+  SIM_REF: https://github.com/ios-linux/ios-on-linux/releases/download/v0.11.0-wave-l/x86sim-0.11.0-276-g93913fca-x86_64.AppImage#sha256=e7bc21983cd8e620111783a127e3305f01bf9de1f24326ff3973526c17cf885e
+  IOS_RUNTIME_BUILD: 24B8117
+  BUNDLE_ID: me.parlor.ios.debug
+
+jobs:
+  build-simulator-app:
+    name: Build iOS Simulator app (Ubuntu, xtool + kotlin-linux-apple)
+    if: github.repository == 'parlor-game/parlor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ios-linux/ios-linux-qualification
+          ref: ${{ env.QUALIFICATION_SHA }}
+          path: .deps/qualification
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          check-latest: false
+      - name: Free runner disk and prepare work volume
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android
+          sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/apple-linux
+          df -h / /mnt
+      - uses: ios-linux/ios-on-linux/actions/setup-toolchain@5bd7ed7decc7ccd4fa8dd592c44df76a78f32d41
+        with:
+          install_xtool: 'true'
+          install_x86sim: 'false'
+          install_rcodesign: 'false'
+      - name: Install Darwin-capable LLVM 20, Swift 6.4.3 and build helpers
+        run: |
+          set -euo pipefail
+          bash .deps/qualification/scripts/setup/darwin-llvm.sh
+          sudo apt-get install -y --no-install-recommends squashfs-tools python3-yaml python3-pil nasm libssl-dev libxml2-dev zstd jq
+          GITHUB_WORKSPACE="$PWD/.deps/qualification" bash .deps/qualification/scripts/setup/swift-linux.sh
+      - name: Install pinned age and ORAS
+        run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+      - name: Receive encrypted Apple inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_LINUX_AGE_IDENTITY: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+        run: bash scripts/apple-linux/receive-inputs.sh "$STORE:$STORE_TAG" /mnt/apple-linux/inputs
+      - name: Build Debug simulator app with Kotlin/Native on Linux
+        env:
+          Q: ${{ github.workspace }}/.deps/qualification
+          APPLE_INPUTS_DIR: /mnt/apple-linux/inputs
+          BUILD_ROOT: /mnt/apple-linux/build
+          EXPORT_DIR: ${{ runner.temp }}/apple-linux-export
+        run: bash scripts/apple-linux/build-ios-simulator-app.sh
+      - name: Report memory and disk after a failure
+        if: failure()
+        run: |
+          free -h
+          df -h / /mnt
+          sudo journalctl -k -b --no-pager --grep='Out of memory|oom-kill|Killed process' || true
+      - name: Remove decrypted Apple inputs
+        if: always()
+        run: rm -rf /mnt/apple-linux/inputs /mnt/apple-linux/build
+      - name: Upload simulator app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parlor-ios-simulator-app-linux
+          path: |
+            ${{ runner.temp }}/apple-linux-export/simulator-app.tar
+            ${{ runner.temp }}/apple-linux-export/app.sha256
+            ${{ runner.temp }}/apple-linux-export/build-receipt.json
+          retention-days: 3
+          if-no-files-found: error
+
+  launch-in-x86sim:
+    name: Launch iOS app in x86sim (Ubuntu)
+    needs: build-simulator-app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    env:
+      X86SIM_DATA: /mnt/x86sim/data
+      X86SIM_CACHE: /mnt/x86sim/cache
+      X86SIM_APPLESIM: /mnt/x86sim/data/applesim
+      X86SIM_NO_AUTO_AOT: '1'
+      X86SIM_APP_AOT: '0'
+      A64_BOOTWATCH: '0'
+      A64_DROP: com.apple.PosterBoard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Free runner disk and prepare simulator volume
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android
+          sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/x86sim /mnt/apple-linux
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers p7zip-full
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          df -h / /mnt
+      - uses: ios-linux/ios-on-linux/actions/setup-toolchain@5bd7ed7decc7ccd4fa8dd592c44df76a78f32d41
+        with:
+          install_xtool: 'false'
+          install_x86sim: 'true'
+          install_rcodesign: 'false'
+      - name: Install pinned age and ORAS
+        run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+      - name: Receive encrypted Apple inputs and stage simulator support
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_LINUX_AGE_IDENTITY: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          bash scripts/apple-linux/receive-inputs.sh "$STORE:$STORE_TAG" /mnt/apple-linux/inputs
+          x86sim ctl xip applesim /mnt/apple-linux/inputs/XcodeSystemResources.pkg --out "$X86SIM_APPLESIM"
+          rm -rf /mnt/apple-linux/inputs
+      - name: Fetch iOS runtime from Apple's public catalogue
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if x86sim runtime fetch "$IOS_RUNTIME_BUILD"; then exit 0; fi
+            sleep $((attempt * 10))
+          done
+          exit 1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: parlor-ios-simulator-app-linux
+          path: ${{ runner.temp }}/app
+      - name: Boot simulator, install and launch Parlor
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/x86sim-evidence"
+          mkdir -p "$out/crash-reports"
+          cd "$RUNNER_TEMP/app"
+          sha256sum -c app.sha256
+          mkdir unpacked && tar -xf simulator-app.tar -C unpacked
+          app=$(find unpacked -maxdepth 1 -name '*.app' -type d | head -n1)
+          test -n "$app"
+          x86sim device create ci-dev --model "iPhone 17 Pro" --runtime "$IOS_RUNTIME_BUILD" --fidelity 1x
+          x86sim start ci-dev > "$out/sim-boot.log" 2>&1
+          x86sim --phone ci-dev wait home 900
+          x86sim --phone ci-dev install "$app"
+          x86sim --phone ci-dev launch "$BUNDLE_ID" > "$out/app-stdout.log" 2>&1
+          sleep 30
+          x86sim --phone ci-dev screenshot "$out/launch.png"
+          x86sim --phone ci-dev log show --last 3m > "$out/os_log.txt" 2>&1 || true
+          find "$X86SIM_DATA" \( -name '*.ips' -o -name '*.crash' \) -exec cp {} "$out/crash-reports/" \; || true
+          if ls "$out"/crash-reports/* >/dev/null 2>&1; then
+            echo '::error::Crash reports were produced during launch'
+            exit 1
+          fi
+      - name: Stop simulator and remove Apple support files
+        if: always()
+        run: |
+          x86sim stop ci-dev > /dev/null 2>&1 || true
+          rm -rf "$X86SIM_APPLESIM" /mnt/apple-linux
+      - name: Upload launch evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parlor-ios-x86sim-launch
+          path: ${{ runner.temp }}/x86sim-evidence
+          retention-days: 7
+          if-no-files-found: warn
