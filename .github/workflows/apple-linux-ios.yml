@@ -200,23 +200,35 @@ jobs:
         with:
           name: parlor-kmp-ios-simulator-tests-linux
           path: ${{ runner.temp }}/kmp
+      - name: Check x86sim host readiness
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/x86sim-evidence"
+          free -m
+          df -h / /mnt
+          x86sim check --no-aot 2>&1 | tee "$RUNNER_TEMP/x86sim-evidence/host-check.txt" || true
       - name: Boot simulator, install and launch Parlor
+        env:
+          LP_NUM_THREADS: '1'
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/x86sim-evidence"
           mkdir -p "$out/crash-reports"
+          # Stream kernel messages and memory into the job log so evidence survives a lost runner.
+          (sudo dmesg -w --time-format iso 2>&1 | sed -u 's/^/[kmsg] /') &
+          (while sleep 15; do printf '[mem] %s\n' "$(free -m | awk '/^Mem:/ {print "used=" $3 "M avail=" $7 "M"}')"; done) &
           cd "$RUNNER_TEMP/app"
           sha256sum -c app.sha256
           mkdir unpacked && tar -xf simulator-app.tar -C unpacked
           app=$(find unpacked -maxdepth 1 -name '*.app' -type d | head -n1)
           test -n "$app"
-          # x86sim v0.11.0-wave-l CLI: --ios selects the runtime; fidelity is a device setting applied at boot.
+          # x86sim v0.11.0-wave-l CLI, as in x86sim ci/x86sim-ci.sh and the qualification Parlor runner.
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
-          x86sim --phone ci-dev fidelity 1x
-          x86sim start ci-dev > "$out/sim-boot.log" 2>&1
-          x86sim --phone ci-dev wait home 900
+          x86sim fidelity ci-dev 1x
+          timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
+          timeout 960 x86sim --phone ci-dev wait home 900
           x86sim --phone ci-dev install "$app"
-          x86sim --phone ci-dev launch "$BUNDLE_ID" > "$out/app-stdout.log" 2>&1
+          x86sim --phone ci-dev launch "$BUNDLE_ID" 2>&1 | tee "$out/app-stdout.log"
           sleep 30
           x86sim --phone ci-dev screenshot "$out/launch.png"
           x86sim --phone ci-dev log show --last 3m > "$out/os_log.txt" 2>&1 || true
