@@ -29,6 +29,45 @@ from ui_driver import Device  # noqa: E402
 BUNDLE_ID = "me.parlor.ios.debug"
 BACK = r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\."
 SENSITIVE = re.compile(rf"\b{ROOM_CODE}\b|\S+@\S+|https?://\S+|parlor://\S+|\b(?:\d{{1,3}}\.){{3}}\d{{1,3}}\b")
+SPRINGBOARD = "com.apple.springboard"
+
+
+class X86simDevice(Device):
+    """The installed-suite device, made ready only through capabilities x86sim advertises.
+
+    The x86sim backend rejects app.wait_ready with 422 unsupported_command
+    (ui-test-actions/ui-test-actions#124), so readiness is the same observation done
+    by hand: a running process, then the app in front with visible accessibility nodes.
+    """
+
+    def ready(self, timeout=180):
+        from agent import ClientError
+
+        deadline = time.monotonic() + timeout
+        last = {}
+        while time.monotonic() < deadline:
+            try:
+                status = self.action("app.status", id=self.app_id)
+                last = {"running": status.get("running"), "lifecycle": status.get("lifecycle")}
+                if status.get("running"):
+                    snapshot = self.tree("full", scope="active")
+                    front = snapshot.get("foreground_app")
+                    performance = snapshot.get("performance") or {}
+                    visible = sum(1 for node in snapshot.get("nodes") or []
+                                  if node.get("owner_app") == self.app_id and node.get("visible", False))
+                    last.update(front=front, visible_nodes=visible,
+                                incomplete=bool(performance.get("x86sim_foreground_incomplete")))
+                    if front in (None, self.app_id) and visible and not last["incomplete"]:
+                        self.ui.screenshot()  # Establishes the capture geometry used by swipes.
+                        return
+                    if front == SPRINGBOARD and not last["incomplete"]:
+                        self.action("app.foreground", id=self.app_id, wait_ready=True, timeout_ms=30000)
+            except ClientError as error:
+                if not (error.retryable or getattr(error, "status", None) in (500, 502, 503, 504)
+                        or error.code in ("app_not_running", "app_transition_timeout")):
+                    raise
+            time.sleep(0.5)
+        raise TimeoutError(f"{self.name}: app accessibility tree did not become ready ({json.dumps(last)})")
 
 
 def await_profile(work, seconds=900):
@@ -98,7 +137,7 @@ def main(work, token, output):
         identity = ui.identify()
         if identity["target"] != "ios":
             raise ValueError("Unexpected controller target")
-        device = Device(ui, "ios", BUNDLE_ID, "TestSeat1", None)
+        device = X86simDevice(ui, "ios", BUNDLE_ID, "TestSeat1", None)
         report["capabilities"] = device.action("device.info").get("capabilities")
         device.ready()
         public_setups(device, output, report)

@@ -10,6 +10,7 @@ on:
       - .github/workflows/apple-linux-ios.yml
       - .github/actions/linux-apple-setup/**
       - scripts/apple-linux/**
+      - scripts/verification/installed-suite/**
   workflow_dispatch:
     inputs:
       boot_repro:
@@ -21,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apple-linux-ios-${{ github.ref }}
+  group: apple-linux-ios-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -189,6 +190,8 @@ jobs:
           fi
           gradle_tasks=(":composeApp:${tasks[0]#!}")
           for t in "${tasks[@]:1}"; do gradle_tasks+=("${t#!}"); done
+          (sudo dmesg -w --time-format iso 2>&1 | grep --line-buffered -iE 'oom|killed process' | sed -u 's/^/[kmsg] /') &
+          (while sleep 30; do printf '[mem] %s\n' "$(free -m | awk '/^Mem:/ {m="used=" $3 "M avail=" $7 "M"} /^Swap:/ {s=" swap=" $3 "M"} END {print m s}')"; done) &
           bash scripts/apple-linux/gradle-apple.sh "$KONAN" "${gradle_tasks[@]}" 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" "${tasks[@]}"
       - name: Save Apple Gradle dependencies (push events only; branch-scoped)
@@ -282,7 +285,7 @@ jobs:
           x86sim --phone ci-dev screenshot "$out/launch.png"
           x86sim --phone ci-dev logs "$BUNDLE_ID" --lines 2000 > "$out/os_log.txt" 2>&1 || true
           x86sim --phone ci-dev ps > "$out/processes.txt" 2>&1 || true
-          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+          bash "$GITHUB_WORKSPACE/.deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh" \
             --since "$marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
           if awk -F'\t' 'NR > 1 && $1 == "other" {found = 1} END {exit !found}' "$out/crash-reports/summary.tsv"; then
             echo '::warning::Non-Parlor processes wrote crash reports during the run (see crash-reports/summary.tsv)'
@@ -427,7 +430,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/ui-evidence"
           cat "$out/agent.log" || true
-          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+          bash "$GITHUB_WORKSPACE/.deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh" \
             --since "$out/.launch-marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
           test "$(cat "$RUNNER_TEMP/agent/exit" 2>/dev/null)" = 0
           jq -e '.status == "passed"' "$out/result.json"
