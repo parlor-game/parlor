@@ -318,8 +318,7 @@ jobs:
           # x86sim v0.11.0-wave-l CLI (ios-on-linux README / run-x86sim-ci.sh as of 9747763).
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
           x86sim fidelity ci-dev 1x
-          timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
-          timeout 960 x86sim --phone ci-dev wait home 900
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/x86sim-boot-bounded.sh" ci-dev "$out/sim-boot.log"
           x86sim --phone ci-dev install "$app"
           # Crash reports older than this marker are not from this run (ios-linux/ios-on-linux#12).
           marker="$out/.launch-marker"
@@ -432,8 +431,7 @@ jobs:
           x86sim help > "$out/x86sim-help.txt" 2>&1 || true
           x86sim device create --model "iPhone 17 Pro" --ios "$IOS_RUNTIME_BUILD" ci-dev
           x86sim fidelity ci-dev 1x
-          timeout 300 x86sim start ci-dev --wait 120 2>&1 | tee "$out/sim-boot.log"
-          timeout 960 x86sim --phone ci-dev wait home 900
+          bash "$GITHUB_WORKSPACE/scripts/apple-linux/x86sim-boot-bounded.sh" ci-dev "$out/sim-boot.log"
           x86sim --phone ci-dev install "$app"
           printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
           printf 'installs=%s\n' "$(jq -cn --arg id "$BUNDLE_ID" --arg app "$app" '{($id): $app}')" >> "$GITHUB_OUTPUT"
