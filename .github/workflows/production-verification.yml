@@ -1533,6 +1533,11 @@ jobs:
           /usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch arm64
           file "$binary" | tee build/ci-evidence/release-framework-binary.txt
           sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256
+          # The same unsigned xtool device app the App Store candidate signs, then the candidate's sign,
+          # IPA and independent validation path with a throwaway identity generated in this job.
+          bash scripts/apple-linux/build-ios-device-release.sh build/ci-evidence
+          python3 -B scripts/release/ios_candidate_linux.py rehearse --app xtool/Parlor.app --dsym xtool/Parlor.app.dSYM \
+            --evidence build/ci-evidence
 
       - name: Stop Gradle after apple-aggregate and retire owned Apple resources
         id: apple_aggregate_finish

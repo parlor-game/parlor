@@ -705,6 +705,12 @@ class ProductionVerificationWorkflowContractTest {
             assertTrue(job.indexOf("./gradlew --stop") in 0 until job.indexOf("GRADLE_APPLE_PROFILE=\"link\""))
         }
         assertTrue(releaseWrapper.indexOf("./gradlew --stop") in 0 until releaseWrapper.indexOf("--configuration release"))
+        val deviceBuild = deviceJob.indexOf("bash scripts/apple-linux/build-ios-device-release.sh build/ci-evidence")
+        val rehearsal = deviceJob.indexOf("scripts/release/ios_candidate_linux.py rehearse --app xtool/Parlor.app")
+        assertTrue(
+            deviceJob.indexOf("GRADLE_APPLE_PROFILE=\"link\"") in 0 until deviceBuild && deviceBuild in 0 until rehearsal,
+            "The device lane builds the unsigned xtool device app, then rehearses the candidate sign/IPA/validation path",
+        )
         listOf(runtimeJob, swiftJob, releaseJob, deviceJob, x64Job).forEach { job ->
             assertFalse("./gradlew allTests" in job, "Apple CI must not duplicate the Linux common/desktop/Android aggregate")
             assertFalse("./gradlew productionAppleCheck" in job)

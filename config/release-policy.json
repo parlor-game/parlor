@@ -61,9 +61,8 @@
       "abi": "x86_64"
     },
     "apple": {
-      "xcode_version": "26.3",
-      "xcode_build": "17C529",
-      "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+      "xcode_version": "27.2",
+      "xcode_build": "27B52",
       "minimum_ios_sdk_major": 26,
       "deployment_target": "16.0"
     },

@@ -694,6 +694,9 @@ LINUX_APPLE_LANE_RUNS = {
         '/usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch arm64',
         'file "$binary" | tee build/ci-evidence/release-framework-binary.txt',
         'sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256',
+        "bash scripts/apple-linux/build-ios-device-release.sh build/ci-evidence",
+        "python3 -B scripts/release/ios_candidate_linux.py rehearse --app xtool/Parlor.app --dsym xtool/Parlor.app.dSYM \\",
+        "  --evidence build/ci-evidence",
     ),
     ("ios-release-x64", "apple-aggregate"): (
         "bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee \"$log\"",
@@ -712,6 +715,15 @@ LINUX_APPLE_LANE_RUNS = {
 
 LINUX_APPLE_SCRIPT_LINES = {
     # Required lines, in order, of the reviewed scripts the Apple lanes delegate to.
+    "scripts/apple-linux/build-ios-device-release.sh": (
+        'source "$here/kotlin-apple-env.sh" ios_arm64',
+        'python3 -B "$here/release-spec.py" "$Q/integrations/option-a/parlor/xtool.yml" xtool.yml',
+        "xtool dev build --configuration release --triple arm64-apple-ios \\",
+        'test -x "$app/Parlor"',
+        "test -d xtool/Parlor.app.dSYM",
+        'python3 -B scripts/release/ios_candidate_linux.py stamp-sdk-metadata --app "$app" \\',
+        '/usr/lib/llvm-20/bin/llvm-lipo "$app/Parlor" -verify_arch arm64',
+    ),
     "scripts/apple-linux/run-swift-host-x86sim.sh": (
         'EXPORT_DIR="$export_dir" bash "$here/build-ios-simulator-app.sh" 2>&1 | tee "$evidence/xtool-debug-build.log"',
         './gradlew --stop',
@@ -1377,10 +1389,12 @@ def verify_candidate(text: str) -> None:
     if "Retain Android dependency and deep-validation evidence" not in text:
         fail("candidate workflow does not retain Android dependency/validation evidence")
     required_apple_toolchain = (
-        "/Applications/Xcode_26.3.app/Contents/Developer",
-        'test "$(xcodebuild -version | sed -n \'1p\')" = "Xcode 26.3"',
-        'test "$(xcodebuild -version | sed -n \'2p\')" = "Build version 17C529"',
+        "uses: ./.github/actions/linux-apple-setup",
+        'test "$(jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json")" = '
+        '"$(jq -r .toolchains.apple.xcode_build config/release-policy.json)"',
         ".toolchains.apple.minimum_ios_sdk_major",
+        "bash scripts/apple-linux/build-ios-device-release.sh build/release-candidate/ios",
+        "sudo rm -rf /mnt/apple-linux",
     )
     for token in required_apple_toolchain:
         if token not in text:
@@ -1532,9 +1546,8 @@ def verify_policy() -> None:
         fail("protected release environments differ from the reviewed authorization model")
     apple_toolchain = policy.get("toolchains", {}).get("apple", {})
     if apple_toolchain != {
-        "xcode_version": "26.3",
-        "xcode_build": "17C529",
-        "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+        "xcode_version": "27.2",
+        "xcode_build": "27B52",
         "minimum_ios_sdk_major": 26,
         "deployment_target": "16.0",
     }:
@@ -1589,7 +1602,9 @@ def verify_review_inventory_gate(script: str) -> None:
 
 def verify_signing_scripts() -> None:
     build = (ROOT / "scripts" / "release" / "build_ios_candidate.sh").read_text(encoding="utf-8")
-    validator = (ROOT / "scripts" / "release" / "validate_ios_artifact.sh").read_text(encoding="utf-8")
+    validator_entry = (ROOT / "scripts" / "release" / "validate_ios_artifact.sh").read_text(encoding="utf-8")
+    candidate_tool = (ROOT / "scripts" / "release" / "ios_candidate_linux.py").read_text(encoding="utf-8")
+    validator = validator_entry + candidate_tool
     store_client = (ROOT / "scripts" / "release" / "store_api.py").read_text(encoding="utf-8")
     release_tool = (ROOT / "scripts" / "release" / "release_tool.py").read_text(encoding="utf-8")
     release_system_validator = (
@@ -1608,9 +1623,9 @@ def verify_signing_scripts() -> None:
             fail(f"{name} can use Apple signing/Store credentials before identity ownership approval")
     cleanup_contract = (
         "cleanup_status=0",
-        "could not restore the original user keychain search list",
-        "could not restore the original default keychain",
-        "could not delete the ephemeral signing keychain",
+        "could not remove a partial signed iOS output",
+        "the candidate app must arrive unsigned",
+        "scripts/release/ios_candidate_linux.py\" sign",
         "trap 'cleanup $?' EXIT",
         "trap 'exit 130' INT",
         "trap 'exit 143' TERM",
@@ -1625,15 +1640,37 @@ def verify_signing_scripts() -> None:
         "unset PARLOR_APPLE_PROFILE_PATH",
     ):
         if token not in build:
-            fail(f"iOS signing source secret remains visible to Xcode: {token!r}")
+            fail(f"iOS signing source secret remains visible after signing: {token!r}")
+    for token in (
+        'password = os.environ.pop("PARLOR_APPLE_CERTIFICATE_PASSWORD")',
+        'p12 = Path(os.environ.pop("PARLOR_APPLE_CERTIFICATE_P12_PATH"))',
+        'profile = Path(os.environ.pop("PARLOR_APPLE_PROFILE_PATH"))',
+        'if not key.startswith(("PARLOR_APPLE_", "APP_STORE_CONNECT_", "API_KEY"))}',
+        "os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600",
+        "password_file.unlink()",
+        "key_path.unlink()",
+        '"assert-store-identity-approved",',
+        "rehearsal != (team_id == REHEARSAL_TEAM_ID)",
+    ):
+        if token not in candidate_tool:
+            fail(f"iOS signing source secret remains visible to xtool: {token!r}")
+    if not validator_entry.rstrip().split("\n")[-9].startswith(
+            'exec python3 "$repo_root/scripts/release/ios_candidate_linux.py" validate'):
+        fail("iOS artifact validation must exec the independent Linux validator")
     validator_contract = (
-        '"toolchains"]["apple"]["xcode_build"',
-        '"toolchains"]["apple"]["minimum_ios_sdk_major"',
-        '"toolchains"]["apple"]["deployment_target"',
+        '["toolchains"]["apple"]["xcode_build"]',
+        '["minimum_ios_sdk_major"]',
+        '["deployment_target"]',
         "DTXcodeBuild",
         "DTSDKName",
         "MinimumOSVersion",
-        '"xcrun", "vtool", "-show-build"',
+        'expected["xcode_build"]',
+        'expected["minimum_ios_sdk_major"]',
+        'expected["deployment_target"]',
+        "LC_BUILD_VERSION",
+        "signed code page hash mismatch",
+        "cms_signer_certificate(entries[CSSLOT_SIGNATURESLOT], directories[0], work)",
+        "contains an unsealed file",
         'platform != "IOS"',
         "macho_minimum_os_versions",
     )
@@ -1665,7 +1702,6 @@ def verify_signing_scripts() -> None:
     for name in (
         "upload_ios_candidate.sh",
         "validate_android_artifact.sh",
-        "validate_ios_artifact.sh",
         "validate_release_system.sh",
     ):
         script = (ROOT / "scripts" / "release" / name).read_text(encoding="utf-8")
@@ -1673,10 +1709,23 @@ def verify_signing_scripts() -> None:
             if token not in script:
                 fail(f"{name} does not preserve exit/signal status during cleanup: {token!r}")
     upload = (ROOT / "scripts" / "release" / "upload_ios_candidate.sh").read_text(encoding="utf-8")
-    if 'export API_PRIVATE_KEYS_DIR="$temporary_dir/private_keys"' not in upload or "export HOME=" in upload:
-        fail("Apple upload does not use the supported scoped API-key directory")
-    if 'rm -f "$raw_log"' not in upload:
+    if "store_api.py\" apple-upload-build" not in upload or "altool" in upload or "export HOME=" in upload:
+        fail("Apple upload must use the App Store Connect Build Uploads API, not a macOS-only transport")
+    if 'rm -f "$raw_response"' not in upload:
         fail("Apple upload can retain its raw response after completion")
+    for token in (
+        '"/buildUploads",',
+        '"/buildUploadFiles",',
+        'f"/buildUploadFiles/{quote(file_id)}",',
+        '"uploaded": True,',
+        "validated_upload_operations(reserved.get(\"attributes\", {}), size)",
+        "Creating an upload is not idempotent: never retried",
+        '"authorization", "host", "content-length"',
+        'client.assert_build_absent(app_id, identity["build_number"])',
+        "if value == \"FAILED\":",
+    ):
+        if token not in store_client:
+            fail(f"App Store Connect build upload is not fail-closed: {token!r}")
 
 
 def verify_android_runtime_script() -> None:

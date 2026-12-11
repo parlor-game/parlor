@@ -639,7 +639,7 @@ jobs:
     concurrency:
       group: parlor-app-store-connect-production-identity
       cancel-in-progress: false
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     environment: testing-ios
     permissions:
@@ -647,8 +647,9 @@ jobs:
       attestations: write
       contents: read
       id-token: write
+      packages: read
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      PYTHONDONTWRITEBYTECODE: '1'
     outputs:
       artifact_b64: ${{ steps.outputs.outputs.artifact_b64 }}
       receipt_b64: ${{ steps.outputs.outputs.receipt_b64 }}
@@ -831,24 +832,46 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      - name: Run Apple tests, static analysis, and release linkage
+      # Pinned xtool, kotlin-linux-apple, LLVM 20 and Swift; the private Xcode SDK inputs arrive
+      # age-encrypted from GHCR and are deleted before any signing input is materialized.
+      - name: Prepare the Linux Apple toolchain
+        id: setup
+        if: ${{ steps.ios_state_recovery.outputs.recovered != 'true' }}
+        uses: ./.github/actions/linux-apple-setup
+        with:
+          compilers: 'true'
+          link-swap: 'true'
+          gradle-cache-scope: candidate-ios_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+
+      - name: Run Apple static analysis, release linkage, and the unsigned device Release build
         if: ${{ steps.ios_state_recovery.outputs.recovered != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$(xcodebuild -version | sed -n '1p')" = "Xcode 26.3"
-          test "$(xcodebuild -version | sed -n '2p')" = "Build version 17C529"
-          test "$(jq -r .toolchains.apple.developer_dir config/release-policy.json)" = "$DEVELOPER_DIR"
-          test "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)" = "17C529"
-          ios_sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          evidence=build/release-candidate/ios
+          test "$(jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json")" = "$(jq -r .toolchains.apple.xcode_build config/release-policy.json)"
+          ios_sdk=$(jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json")
           test "${ios_sdk%%.*}" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
-          ./gradlew productionAppleCheck allTests \
-            --dependency-verification=strict \
-            --no-daemon \
-            --stacktrace \
-            --console=plain
-          plutil -lint iosApp/iosApp/Info.plist
-          plutil -lint iosApp/iosApp/PrivacyInfo.xcprivacy
+          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist iosApp/iosApp/PrivacyInfo.xcprivacy
+          log="$evidence/gradle-static-analysis.log"
+          bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:compileKotlinIosArm64 detektIosArm64Main \
+            detektIosArm64Test detektMetadataIosMain detektMetadataAppleMain detektMetadataNativeMain 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!compileKotlinIosArm64' detektIosArm64Main \
+            detektIosArm64Test '!detektMetadataIosMain' detektMetadataAppleMain detektMetadataNativeMain
+          ./gradlew --stop
+          log="$evidence/gradle-release-link.log"
+          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:linkReleaseFrameworkIosArm64 2>&1 | tee "$log"
+          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkReleaseFrameworkIosArm64'
+          ./gradlew --stop
+          bash scripts/apple-linux/build-ios-device-release.sh build/release-candidate/ios
+
+      # Decrypted Xcode SDK material never reaches signing, an artifact or a cache.
+      - name: Remove decrypted Apple inputs before signing
+        if: ${{ always() && steps.ios_state_recovery.outputs.recovered != 'true' }}
+        shell: bash
+        run: sudo rm -rf /mnt/apple-linux
 
       - name: Materialize protected Apple signing inputs
         if: ${{ steps.ios_state_recovery.outputs.recovered != 'true' }}
@@ -877,9 +900,10 @@ jobs:
           set -euo pipefail
           [[ "$PARLOR_APPLE_BUNDLE_ID" == me.parlor.ios ]]
           scripts/release/build_ios_candidate.sh \
+            xtool/Parlor.app \
+            xtool/Parlor.app.dSYM \
             "$RUNNER_TEMP/Parlor.xcarchive" \
             "$RUNNER_TEMP/parlor-export" \
-            "$RUNNER_TEMP/parlor-derived-data" \
             build/release-candidate/ios
 
       - name: Remove Apple signing source files before third-party Actions
@@ -1061,8 +1085,11 @@ jobs:
             "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8" \
             "$API_KEY_ID" \
             "$API_ISSUER_ID" \
+            "$APP_ID" \
+            "${{ needs.preflight.outputs.marketing_version }}" \
+            "${{ needs.preflight.outputs.build_number }}" \
             build/release-candidate/ios/upload-transport.json \
-            build/release-candidate/ios/altool-upload.json
+            build/release-candidate/ios/build-upload-response.json
 
       - name: Checkpoint accepted Apple upload transport before processing wait
         if: ${{ inputs.publish && steps.ios_state_recovery.outputs.receipt_recovered != 'true' && steps.ios_state_recovery.outputs.upload_recovered != 'true' }}

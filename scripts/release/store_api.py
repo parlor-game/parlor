@@ -52,6 +52,9 @@ APPLE_API = "https://api.appstoreconnect.apple.com/v1"
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 SAFE_RETRY_DELAYS = (1, 2, 4)
 STORE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+APPLE_UPLOAD_TRANSPORT = "app-store-connect-build-upload"
+MAX_APPLE_UPLOAD_OPERATIONS = 4096
+MAX_APPLE_IPA_BYTES = 2 * 1024 * 1024 * 1024
 APPLE_REVIEW_READY = "READY_FOR_REVIEW"
 APPLE_SUBMITTED_REVIEW_STATES = {
     "WAITING_FOR_REVIEW",
@@ -833,6 +836,67 @@ class AppleClient(JsonClient):
         if data:
             fail("iOS build number already exists without a trusted candidate receipt")
 
+    def create_build_upload(self, app_id: str, marketing_version: str, build_number: str) -> dict[str, Any]:
+        # Creating an upload is not idempotent: never retried; a failure is resumed by a new build number.
+        response = self.request(
+            "POST",
+            "/buildUploads",
+            {
+                "data": {
+                    "type": "buildUploads",
+                    "attributes": {
+                        "cfBundleShortVersionString": marketing_version,
+                        "cfBundleVersion": build_number,
+                        "platform": "IOS",
+                    },
+                    "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                }
+            },
+            expected=(201,),
+        )
+        return require_resource(response, "buildUploads")
+
+    def reserve_build_upload_file(self, upload_id: str, file_name: str, file_size: int) -> dict[str, Any]:
+        response = self.request(
+            "POST",
+            "/buildUploadFiles",
+            {
+                "data": {
+                    "type": "buildUploadFiles",
+                    "attributes": {
+                        "assetType": "ASSET",
+                        "fileName": file_name,
+                        "fileSize": file_size,
+                        "uti": "com.apple.ipa",
+                    },
+                    "relationships": {"buildUpload": {"data": {"type": "buildUploads", "id": upload_id}}},
+                }
+            },
+            expected=(201,),
+        )
+        return require_resource(response, "buildUploadFiles")
+
+    def commit_build_upload_file(self, file_id: str, md5_hex: str) -> dict[str, Any]:
+        response = self.request(
+            "PATCH",
+            f"/buildUploadFiles/{quote(file_id)}",
+            {
+                "data": {
+                    "type": "buildUploadFiles",
+                    "id": file_id,
+                    "attributes": {
+                        "sourceFileChecksums": {"file": {"hash": md5_hex, "algorithm": "MD5"}},
+                        "uploaded": True,
+                    },
+                }
+            },
+        )
+        return require_resource(response, "buildUploadFiles")
+
+    def build_upload(self, upload_id: str) -> dict[str, Any]:
+        response = self.request("GET", f"/buildUploads/{quote(upload_id)}", safe_retry=True)
+        return require_resource(response, "buildUploads")
+
     def build(self, build_id: str) -> dict[str, Any]:
         return self.request("GET", f"/builds/{quote(build_id)}", safe_retry=True)
 
@@ -1125,6 +1189,177 @@ def validate_beta_group(
         fail(f"Configured TestFlight {kind} group does not belong to the candidate app")
 
 
+def require_resource(response: dict[str, Any], resource_type: str) -> dict[str, Any]:
+    data = response.get("data")
+    if not isinstance(data, dict) or data.get("type") != resource_type:
+        fail(f"App Store Connect returned an unexpected {resource_type} resource")
+    require_store_id(data.get("id"), f"App Store Connect {resource_type} ID")
+    if not isinstance(data.get("attributes", {}), dict):
+        fail(f"App Store Connect {resource_type} attributes are malformed")
+    return data
+
+
+def ipa_identity(ipa: Path) -> dict[str, str]:
+    import plistlib
+    import zipfile
+
+    with zipfile.ZipFile(ipa) as archive:
+        names = [
+            name for name in archive.namelist()
+            if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)
+        ]
+        if len(names) != 1:
+            fail("IPA must contain exactly one top-level application Info.plist")
+        info_entry = archive.getinfo(names[0])
+        if info_entry.file_size > MAX_RESPONSE_BYTES:
+            fail("IPA Info.plist exceeds the reviewed bound")
+        try:
+            info = plistlib.loads(archive.read(info_entry))
+        except (plistlib.InvalidFileException, ValueError):
+            fail("IPA Info.plist is malformed")
+    if not isinstance(info, dict):
+        fail("IPA Info.plist is malformed")
+    return {
+        "bundle_id": str(info.get("CFBundleIdentifier", "")),
+        "marketing_version": str(info.get("CFBundleShortVersionString", "")),
+        "build_number": str(info.get("CFBundleVersion", "")),
+    }
+
+
+def validated_upload_operations(file_attributes: dict[str, Any], size: int) -> list[dict[str, Any]]:
+    operations = file_attributes.get("uploadOperations")
+    if not isinstance(operations, list) or not operations or len(operations) > MAX_APPLE_UPLOAD_OPERATIONS:
+        fail("App Store Connect returned an unbounded or empty upload plan")
+    expected_offset = 0
+    result = []
+    for operation in sorted(operations, key=lambda item: item.get("offset", -1) if isinstance(item, dict) else -1):
+        if not isinstance(operation, dict):
+            fail("App Store Connect returned a malformed upload operation")
+        offset, length = operation.get("offset"), operation.get("length")
+        if not isinstance(offset, int) or not isinstance(length, int) or offset != expected_offset or length <= 0:
+            fail("App Store Connect upload operations do not cover the IPA contiguously")
+        url = urllib.parse.urlparse(str(operation.get("url", "")))
+        if url.scheme != "https" or not url.netloc:
+            fail("App Store Connect returned a non-HTTPS upload URL")
+        if str(operation.get("method", "")).upper() != "PUT":
+            fail("App Store Connect returned an unreviewed upload method")
+        headers = operation.get("requestHeaders") or []
+        if not isinstance(headers, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("name"), str) or not isinstance(item.get("value"), str)
+            or item["name"].lower() in {"authorization", "host", "content-length"}
+            for item in headers
+        ):
+            fail("App Store Connect returned unreviewed upload headers")
+        result.append({"url": operation["url"], "offset": offset, "length": length,
+                       "headers": {item["name"]: item["value"] for item in headers}})
+        expected_offset += length
+    if expected_offset != size:
+        fail("App Store Connect upload operations do not cover the IPA exactly")
+    return result
+
+
+def put_upload_part(operation: dict[str, Any], payload: bytes) -> None:
+    # Each part PUT replaces the same reserved byte range, so transient failures may be retried.
+    attempts = len(SAFE_RETRY_DELAYS) + 1
+    for attempt in range(attempts):
+        request = urllib.request.Request(
+            operation["url"],
+            data=payload,
+            method="PUT",
+            headers={**operation["headers"], "User-Agent": "parlor-store-release/1"},
+        )
+        try:
+            with open_store_request(request, timeout=300) as response:
+                read_bounded(response)
+                if response.status not in (200, 201, 204):
+                    fail(f"App Store Connect upload part returned HTTP {response.status}")
+                return
+        except urllib.error.HTTPError as error:
+            retryable = error.code == 429 or 500 <= error.code <= 599
+            error.close()
+            if retryable and attempt + 1 < attempts:
+                time.sleep(SAFE_RETRY_DELAYS[attempt])
+                continue
+            fail(f"App Store Connect upload part returned HTTP {error.code}")
+        except urllib.error.URLError:
+            if attempt + 1 < attempts:
+                time.sleep(SAFE_RETRY_DELAYS[attempt])
+                continue
+            fail("App Store Connect upload part request failed")
+    fail("App Store Connect upload retry policy exhausted")
+
+
+def apple_upload_build_execute(args: argparse.Namespace) -> dict[str, Any]:
+    ipa = Path(args.ipa)
+    if ipa.is_symlink() or not ipa.is_file():
+        fail("iOS upload source is not a regular IPA file")
+    size = ipa.stat().st_size
+    if size <= 0 or size > MAX_APPLE_IPA_BYTES:
+        fail("iOS upload source exceeds the reviewed 2 GiB bound")
+    app_id = require_store_id(args.app_id, "App Store Connect app ID")
+    identity = ipa_identity(ipa)
+    if identity != {
+        "bundle_id": policy()["applications"]["ios"]["store_bundle_id"],
+        "marketing_version": args.marketing_version,
+        "build_number": str(require_positive_int(args.build_number, "iOS build number")),
+    }:
+        fail("IPA identity differs from the reviewed candidate version/build")
+    artifact_sha256 = sha256_file(ipa)
+    md5 = hashlib.md5(usedforsecurity=False)
+    with ipa.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            md5.update(chunk)
+    client = apple_client(args)
+    validate_apple_app(client, app_id, identity["bundle_id"])
+    client.assert_build_absent(app_id, identity["build_number"])
+    upload = client.create_build_upload(app_id, identity["marketing_version"], identity["build_number"])
+    reserved = client.reserve_build_upload_file(upload["id"], ipa.name, size)
+    for operation in validated_upload_operations(reserved.get("attributes", {}), size):
+        with ipa.open("rb") as stream:
+            stream.seek(operation["offset"])
+            payload = stream.read(operation["length"])
+        if len(payload) != operation["length"]:
+            fail("IPA changed size during upload")
+        put_upload_part(operation, payload)
+    if sha256_file(ipa) != artifact_sha256:
+        fail("IPA bytes changed during upload")
+    client.commit_build_upload_file(reserved["id"], md5.hexdigest())
+    final: dict[str, Any] = {}
+    for attempt in range(args.max_polls):
+        final = client.build_upload(upload["id"])
+        state = final.get("attributes", {}).get("state", {})
+        value = state.get("state") if isinstance(state, dict) else None
+        if value == "FAILED":
+            codes = sorted(
+                str(item.get("code", ""))[:80]
+                for item in (state.get("errors") or [])
+                if isinstance(item, dict)
+            )[:20]
+            fail(f"App Store Connect rejected the build upload: {codes}")
+        if value in {"PROCESSING", "COMPLETE"}:
+            break
+        if value != "AWAITING_UPLOAD":
+            fail("App Store Connect returned an unknown build-upload state")
+        if attempt + 1 < args.max_polls:
+            time.sleep(args.poll_seconds)
+    else:
+        fail("App Store Connect did not accept the uploaded IPA before the reviewed deadline")
+    raw = json_bytes(final)
+    raw_response = Path(args.raw_response)
+    raw_response.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(raw_response, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as stream:
+        stream.write(raw)
+    return {
+        "schema_version": 1,
+        "transport": APPLE_UPLOAD_TRANSPORT,
+        "accepted": True,
+        "upload_request_id": upload["id"],
+        "response_sha256": hashlib.sha256(raw).hexdigest(),
+        "artifact_sha256": artifact_sha256,
+    }
+
+
 def validate_apple_upload_transport(path: Path, artifact: dict[str, Any], request_id: str) -> dict[str, Any]:
     transport = load_json(path)
     required = {
@@ -1137,8 +1372,12 @@ def validate_apple_upload_transport(path: Path, artifact: dict[str, Any], reques
     }
     if set(transport) != required:
         fail("Apple upload-transport receipt has unsupported or missing fields")
-    if transport["schema_version"] != 1 or transport["transport"] != "xcrun-altool" or transport["accepted"] is not True:
-        fail("Apple upload-transport receipt is not an accepted altool upload")
+    if (
+        transport["schema_version"] != 1
+        or transport["transport"] != APPLE_UPLOAD_TRANSPORT
+        or transport["accepted"] is not True
+    ):
+        fail("Apple upload-transport receipt is not an accepted App Store Connect build upload")
     if not request_id or transport["upload_request_id"] != request_id:
         fail("Apple upload request ID differs from its transport receipt")
     if require_sha256(transport["artifact_sha256"], "Apple upload artifact SHA-256") != artifact["sha256"]:
@@ -1648,6 +1887,17 @@ def build_parser() -> argparse.ArgumentParser:
     add_apple_auth(apple_unique)
     apple_unique.add_argument("--execute", action="store_true")
 
+    apple_upload = commands.add_parser("apple-upload-build")
+    apple_upload.add_argument("--ipa", required=True)
+    apple_upload.add_argument("--app-id", required=True)
+    apple_upload.add_argument("--marketing-version", required=True)
+    apple_upload.add_argument("--build-number", required=True)
+    apple_upload.add_argument("--raw-response", required=True)
+    apple_upload.add_argument("--max-polls", type=int, default=60)
+    apple_upload.add_argument("--poll-seconds", type=int, default=10)
+    add_apple_auth(apple_upload)
+    add_execute_output(apple_upload)
+
     apple_internal = commands.add_parser("apple-internal")
     apple_internal.add_argument("--source", required=True)
     apple_internal.add_argument("--artifact", required=True)
@@ -1782,6 +2032,18 @@ def main() -> int:
             app_id,
             str(require_positive_int(args.build_number, "iOS build number")),
         )
+        return 0
+    if args.command == "apple-upload-build":
+        if args.max_polls < 1 or args.max_polls > 120 or args.poll_seconds < 1 or args.poll_seconds > 120:
+            fail("Apple upload poll bounds are outside the reviewed policy")
+        if not args.execute:
+            require_store_id(args.app_id, "App Store Connect app ID")
+            identity = ipa_identity(Path(args.ipa))
+            if identity["bundle_id"] != policy()["applications"]["ios"]["store_bundle_id"]:
+                fail("IPA Bundle ID is not the canonical Store identity")
+            print("validation-only: no App Store Connect request was made")
+            return 0
+        atomic_write_json(Path(args.output), apple_upload_build_execute(args))
         return 0
     if args.command == "google-check-unique":
         package = require_store_id(args.package, "Google Play package")

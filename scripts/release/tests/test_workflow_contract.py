@@ -1031,13 +1031,12 @@ class WorkflowContractTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             workflow_contract.verify_production(workflow)
 
-    def test_ios_profile_refusal_cannot_delete_a_preexisting_profile(self) -> None:
-        script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
-        refusal = script.index('if [[ -e "$profile_destination" ]]')
-        install = script.index('install -m 600 "$PARLOR_APPLE_PROFILE_PATH" "$profile_destination"')
-        mark_owned = script.index("installed_profile=$profile_destination")
-        self.assertLess(refusal, install)
-        self.assertLess(install, mark_owned)
+    def test_ios_signing_key_is_created_exclusively_inside_a_private_directory(self) -> None:
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        self.assertIn("os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600", tool)
+        # The Linux signer embeds the profile in the copied app; nothing is installed into a shared
+        # per-user profile directory, so there is no preexisting profile to refuse or delete.
+        self.assertNotIn("Provisioning Profiles", tool)
 
     def test_ios_signing_cleanup_is_fail_closed(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
@@ -1046,34 +1045,44 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("trap 'cleanup $?' EXIT", script)
         self.assertNotIn("|| true", script)
 
-    def test_ios_build_phases_do_not_inherit_source_signing_secrets(self) -> None:
+    def test_ios_signing_subprocesses_do_not_inherit_source_signing_secrets(self) -> None:
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        sign = tool.index('run(["xtool", "sign"')
+        self.assertLess(tool.index('key.startswith(("PARLOR_APPLE_", "APP_STORE_CONNECT_", "API_KEY"))'), sign)
+        for token in (
+            'os.environ.pop("PARLOR_APPLE_CERTIFICATE_PASSWORD")',
+            'os.environ.pop("PARLOR_APPLE_CERTIFICATE_P12_PATH")',
+            'os.environ.pop("PARLOR_APPLE_PROFILE_PATH")',
+        ):
+            self.assertIn(token, tool)
         script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
-        xcode = script.index("xcodebuild \\")
+        self.assertNotIn("xcodebuild", script)
         for token in (
             "unset PARLOR_APPLE_CERTIFICATE_PASSWORD",
             "unset PARLOR_APPLE_CERTIFICATE_P12_PATH",
             "unset PARLOR_APPLE_PROFILE_PATH",
         ):
-            self.assertLess(script.index(token), xcode)
+            self.assertIn(token, script)
 
     def test_ios_artifact_validator_enforces_pinned_store_toolchain(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/validate_ios_artifact.sh").read_text(encoding="utf-8")
+        self.assertIn('exec python3 "$repo_root/scripts/release/ios_candidate_linux.py" validate', script)
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
         for token in (
-            "DTXcodeBuild",
+            '"DTXcodeBuild": expected["xcode_build"]',
             "DTSDKName",
-            "MinimumOSVersion",
-            '"xcrun", "vtool", "-show-build"',
+            '"MinimumOSVersion": expected["deployment_target"]',
+            "LC_BUILD_VERSION",
             'platform != "IOS"',
             "macho_minimum_os_versions",
         ):
-            self.assertIn(token, script)
+            self.assertIn(token, tool)
 
     def test_all_release_temporary_directories_use_signal_safe_cleanup(self) -> None:
         for name in (
             "build_ios_candidate.sh",
             "upload_ios_candidate.sh",
             "validate_android_artifact.sh",
-            "validate_ios_artifact.sh",
             "validate_release_system.sh",
         ):
             with self.subTest(script=name):
@@ -1081,11 +1090,17 @@ class WorkflowContractTest(unittest.TestCase):
                 self.assertIn("trap 'cleanup $?' EXIT", script)
                 self.assertIn("trap 'exit 130' INT", script)
                 self.assertIn("trap 'exit 143' TERM", script)
+        # validate_ios_artifact.sh execs the Python validator, whose TemporaryDirectory work trees unwind
+        # through SIGTERM/SIGINT handlers that raise SystemExit.
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        self.assertIn("signal.signal(signal.SIGTERM, terminate)", tool)
+        self.assertIn("signal.signal(signal.SIGINT, terminate)", tool)
 
-    def test_ios_upload_uses_scoped_key_directory_and_removes_raw_response(self) -> None:
+    def test_ios_upload_uses_the_build_upload_api_and_removes_raw_response(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/upload_ios_candidate.sh").read_text(encoding="utf-8")
-        self.assertIn('export API_PRIVATE_KEYS_DIR="$temporary_dir/private_keys"', script)
-        self.assertIn('rm -f "$raw_log"', script)
+        self.assertIn('store_api.py" apple-upload-build', script)
+        self.assertIn('rm -f "$raw_response"', script)
+        self.assertNotIn("altool", script)
         self.assertNotIn("export HOME=", script)
 
 
