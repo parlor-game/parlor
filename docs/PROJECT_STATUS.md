@@ -17,7 +17,9 @@
 - **Kept, re-filed on darwinkit:** darwinkit v1.0.0 ships the wave-l.3 launcher unchanged. The device-delete
   overlay-workdir cleanup stays for [darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2), and
   distributed rosters stay Android-only for [darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1)
-  (no wire mDNS). The Kotlin/Native compile → `./gradlew --stop` → `--no-daemon` link memory split and the
+  (no wire mDNS). darwinkit's option-a bundle check still reads the split releases' `XTOOL_REF`/`SIM_REF`, so the
+  installer sets both to the one darwinkit pin until
+  [darwinkit#4](https://github.com/ios-linux/darwinkit/issues/4) is fixed. The Kotlin/Native compile → `./gradlew --stop` → `--no-daemon` link memory split and the
   link-only swap stay. `kotlin-linux-apple`'s SDK version check is now opt-in, so CI pins it to the
   policy's Xcode inputs version (27.2) through `EXPECTED_SDK_VERSION`.
 

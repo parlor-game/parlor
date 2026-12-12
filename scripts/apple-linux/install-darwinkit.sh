@@ -68,6 +68,9 @@ fi
 if [[ -n ${GITHUB_ENV:-} ]]; then
   # DARWINKIT_REF is the receipt pin kotlin-apple-env.sh folds into XTOOL_INPUT_DIGEST; this file stays its only source.
   printf 'DARWINKIT_REF=%s#sha256=%s\nDARWINKIT_APPIMAGE_DIR=%s\n' "$release/$name" "$sha" "$dir" >> "$GITHUB_ENV"
+  # darwinkit's option-a check_bundle.py still reads the two per-AppImage pins of the split releases
+  # (https://github.com/ios-linux/darwinkit/issues/4); both tools come from this one image.
+  printf 'XTOOL_REF=%s#sha256=%s\nSIM_REF=%s#sha256=%s\n' "$release/$name" "$sha" "$release/$name" "$sha" >> "$GITHUB_ENV"
   ((want_xtool)) && printf 'XTOOL_BIN=%s\n' "$dest/bin/xtool" >> "$GITHUB_ENV"
   if ((want_x86sim)); then
     # collect-x86sim-crashes.sh skips reports byte-identical to fixtures shipped in this tree.
