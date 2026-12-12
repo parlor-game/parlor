@@ -290,8 +290,10 @@ def inspect_release_artifacts(app: Path, source: Path, binary_probe, source_path
                 "CFBundleShortVersionString": versions["PARLOR_VERSION_NAME"], "CFBundleVersion": versions["PARLOR_BUILD_NUMBER"],
                 "MinimumOSVersion": "16.0", "CFBundleSupportedPlatforms": ["iPhoneSimulator"],
                 "DTPlatformName": "iphonesimulator", "CFBundleLocalizations": ["en", "ar"]}
-    if any(info.get(key) != value for key, value in expected.items()):
-        raise RuntimeError("Release plist identity/version/platform/deployment/localizations differ from source contract")
+    differing = sorted(key for key, value in expected.items() if info.get(key) != value)
+    if differing:
+        raise RuntimeError("Release plist identity/version/platform/deployment/localizations differ from source contract: "
+                           + ",".join(differing))
     source_info = read_plist(source / "iosApp/iosApp/Info.plist")
     for key in ("NSBonjourServices", "NSLocalNetworkUsageDescription"):
         if info.get(key) != source_info.get(key):

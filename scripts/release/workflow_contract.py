@@ -746,6 +746,7 @@ LINUX_APPLE_SCRIPT_LINES = {
         'xtool dev build --configuration release --triple arm64-apple-ios-simulator \\',
         'test -x "$app/Parlor"',
         'python3 -B "$here/plist-lint.py" "$app/Info.plist"',
+        'python3 -B scripts/release/ios_candidate_linux.py stamp-sdk-metadata --app "$app" --platform iphonesimulator \\',
         'sha256sum "$app/Parlor" | tee "$evidence/xtool-binary.sha256"',
         'python3 -B scripts/verification/third_party_notices.py --package "$app" --json > "$evidence/ios-release-notices.json"',
     ),

@@ -37,6 +37,12 @@ grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo | tee "$evi
 app=xtool/Parlor.app
 test -x "$app/Parlor"
 python3 -B "$here/plist-lint.py" "$app/Info.plist"
+# xtool records no DT* toolchain keys; stamp the exact simulator SDK and Xcode 27.2 identity it compiled against.
+python3 -B scripts/release/ios_candidate_linux.py stamp-sdk-metadata --app "$app" --platform iphonesimulator \
+  --sdk "$(jq -er .destination.sdkRootPath .option-a/receipt-release.json)" \
+  --xcode "$BUILD_ROOT/Xcode.app" --inputs-manifest "$APPLE_INPUTS_DIR/manifest.json" \
+  --evidence "$evidence/ios-simulator-sdk-metadata.json"
+python3 -B "$here/plist-lint.py" "$app/Info.plist"
 python3 -B - "$app/Info.plist" <<'PY'
 import plistlib, re, sys
 info = plistlib.loads(open(sys.argv[1], "rb").read())

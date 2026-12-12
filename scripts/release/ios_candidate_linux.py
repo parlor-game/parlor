@@ -607,15 +607,22 @@ def validate_certificate(der: bytes, team_id: str) -> None:
 # Info.plist SDK identity
 
 
-def sdk_identity(sdk: Path, xcode: Path, manifest: Path) -> dict[str, str]:
+# DTPlatformName -> the CFBundleSupportedPlatforms value xtool writes for that SDK.
+SDK_PLATFORMS = {"iphoneos": "iPhoneOS", "iphonesimulator": "iPhoneSimulator"}
+
+
+def sdk_identity(sdk: Path, xcode: Path, manifest: Path, platform: str = "iphoneos") -> dict[str, str]:
+    if platform not in SDK_PLATFORMS:
+        fail("unreviewed SDK platform")
     settings_path = sdk / "SDKSettings.json"
     if not settings_path.is_file():
-        fail("iPhoneOS SDK has no SDKSettings.json")
+        fail(f"{SDK_PLATFORMS[platform]} SDK has no SDKSettings.json")
     settings = json.loads(settings_path.read_text(encoding="utf-8"))
     canonical = str(settings.get("CanonicalName", ""))
     version = str(settings.get("Version", ""))
-    if not re.fullmatch(r"iphoneos[0-9]+(?:\.[0-9]+)*", canonical) or canonical != f"iphoneos{version}":
-        fail("SDK is not a physical iPhoneOS SDK")
+    if not re.fullmatch(platform + r"[0-9]+(?:\.[0-9]+)*", canonical) or canonical != f"{platform}{version}":
+        fail("SDK is not a physical iPhoneOS SDK" if platform == "iphoneos" else
+             f"SDK is not the {SDK_PLATFORMS[platform]} SDK")
     system_version = read_plist(sdk / "System/Library/CoreServices/SystemVersion.plist")
     sdk_build = str(system_version.get("ProductBuildVersion", ""))
     if not re.fullmatch(r"[0-9]+[A-Z][0-9]+[a-z]?", sdk_build):
@@ -633,7 +640,7 @@ def sdk_identity(sdk: Path, xcode: Path, manifest: Path) -> dict[str, str]:
     return {
         "DTCompiler": DT_COMPILER,
         "DTPlatformBuild": sdk_build,
-        "DTPlatformName": "iphoneos",
+        "DTPlatformName": platform,
         "DTPlatformVersion": version,
         "DTSDKBuild": sdk_build,
         "DTSDKName": canonical,
@@ -647,9 +654,11 @@ def stamp_sdk_metadata(args: argparse.Namespace) -> None:
     info_path = app / "Info.plist"
     info = read_plist(info_path)
     before = {key: info.get(key) for key in sorted(info) if key.startswith("DT")}
-    identity = sdk_identity(Path(args.sdk), Path(args.xcode), Path(args.inputs_manifest))
-    if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
-        fail("app was not built for the physical iOS platform")
+    platform = getattr(args, "platform", "iphoneos")
+    identity = sdk_identity(Path(args.sdk), Path(args.xcode), Path(args.inputs_manifest), platform)
+    if info.get("CFBundleSupportedPlatforms") != [SDK_PLATFORMS[platform]]:
+        fail("app was not built for the physical iOS platform" if platform == "iphoneos" else
+             f"app was not built for the {SDK_PLATFORMS[platform]} platform")
     for key, value in before.items():
         if key in identity and value != identity[key]:
             fail(f"app already records a different {key}")
@@ -1059,6 +1068,7 @@ def main(argv: list[str] | None = None) -> int:
     stamp.add_argument("--xcode", required=True)
     stamp.add_argument("--inputs-manifest", required=True)
     stamp.add_argument("--evidence", required=True)
+    stamp.add_argument("--platform", choices=sorted(SDK_PLATFORMS), default="iphoneos")
     sign = commands.add_parser("sign")
     sign.add_argument("--app", required=True)
     sign.add_argument("--dsym")

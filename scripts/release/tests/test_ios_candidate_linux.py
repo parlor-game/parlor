@@ -7,8 +7,10 @@ Apple toolchain, SDK or simulator is involved.
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import hashlib
+import json
 import plistlib
 import shutil
 import struct
@@ -362,6 +364,65 @@ class IosCandidateValidatorTest(unittest.TestCase):
                 self.work / "Parlor.app", None, self.work / "a", self.work / "e", self.work / "v",
                 p12=self.work / "p12", password="x", profile=self.work / "p", team_id="ABCDE12345",
                 bundle_id=BUNDLE, certificate_sha256="0" * 64, rehearsal=True)
+
+
+class SdkMetadataStampTest(unittest.TestCase):
+    """xtool writes no DT* keys; both Release wrappers stamp the exact SDK they compiled against."""
+
+    def setUp(self) -> None:
+        self.work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work)
+        toolchain = candidate.apple_policy()
+        self.xcode = self.work / "Xcode.app"
+        (self.xcode / "Contents").mkdir(parents=True)
+        (self.xcode / "Contents/version.plist").write_bytes(plistlib.dumps(
+            {"CFBundleShortVersionString": toolchain["xcode_version"], "ProductBuildVersion": toolchain["xcode_build"]}))
+        self.manifest = self.work / "manifest.json"
+        self.manifest.write_text(json.dumps({"xcode_version": toolchain["xcode_version"],
+                                             "xcode_build": toolchain["xcode_build"]}))
+
+    def sdk(self, canonical: str, version: str) -> Path:
+        sdk = self.work / (canonical + ".sdk")
+        (sdk / "System/Library/CoreServices").mkdir(parents=True)
+        (sdk / "SDKSettings.json").write_text(json.dumps({"CanonicalName": canonical, "Version": version}))
+        (sdk / "System/Library/CoreServices/SystemVersion.plist").write_bytes(
+            plistlib.dumps({"ProductBuildVersion": "24B8117"}))
+        return sdk
+
+    def stamp(self, platforms: list[str], sdk: Path, platform: str | None) -> dict:
+        app = self.work / "Parlor.app"
+        app.mkdir(exist_ok=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleSupportedPlatforms": platforms}))
+        args = argparse.Namespace(app=str(app), sdk=str(sdk), xcode=str(self.xcode),
+                                  inputs_manifest=str(self.manifest), evidence=str(self.work / "stamp.json"))
+        if platform is not None:
+            args.platform = platform
+        candidate.stamp_sdk_metadata(args)
+        return plistlib.loads((app / "Info.plist").read_bytes())
+
+    def test_device_and_simulator_wrappers_record_their_own_sdk(self) -> None:
+        device = self.stamp(["iPhoneOS"], self.sdk("iphoneos27.2", "27.2"), None)
+        self.assertEqual((device["DTPlatformName"], device["DTSDKName"]), ("iphoneos", "iphoneos27.2"))
+        simulator = self.stamp(["iPhoneSimulator"], self.sdk("iphonesimulator27.2", "27.2"), "iphonesimulator")
+        self.assertEqual((simulator["DTPlatformName"], simulator["DTSDKName"]),
+                         ("iphonesimulator", "iphonesimulator27.2"))
+        self.assertEqual(simulator["DTXcodeBuild"], candidate.apple_policy()["xcode_build"])
+
+    def test_platform_sdk_and_app_must_agree(self) -> None:
+        cases = (
+            ("not a physical iPhoneOS SDK", ["iPhoneOS"], ("iphonesimulator27.2", "27.2"), "iphoneos"),
+            ("not the iPhoneSimulator SDK", ["iPhoneSimulator"], ("iphoneos27.2", "27.2"), "iphonesimulator"),
+            ("not built for the iPhoneSimulator platform", ["iPhoneOS"], ("iphonesimulator27.2", "27.2"),
+             "iphonesimulator"),
+            ("not built for the physical iOS platform", ["iPhoneSimulator"], ("iphoneos27.2", "27.2"), "iphoneos"),
+        )
+        for message, platforms, sdk, platform in cases:
+            with self.subTest(message=message):
+                shutil.rmtree(self.work / "Parlor.app", ignore_errors=True)
+                with self.assertRaisesRegex(candidate.CandidateError, message):
+                    self.stamp(platforms, self.sdk(*sdk) if not (self.work / (sdk[0] + ".sdk")).exists()
+                               else self.work / (sdk[0] + ".sdk"), platform)
+
 
 if __name__ == "__main__":
     unittest.main()
