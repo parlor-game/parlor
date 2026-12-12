@@ -55,12 +55,18 @@ bwrap --unshare-user --ro-bind / / -- /usr/bin/true
 x86sim dev setup swiftbuild 2>&1 | tail -n 40 | tee "$evidence/swiftbuild-setup.log"
 dev_bin="$HOME/.local/share/x86sim-dev/bin"
 ls -1 "$dev_bin" > "$evidence/dev-bin.txt" 2>&1 || true
-# iosApp's "Copy Localized App Metadata" phase takes plutil and PlistBuddy from PATH before the macOS
-# absolute paths, so x86sim's own plist tools serve it here without touching /usr.
-for tool in plutil PlistBuddy; do
-  test -x "$dev_bin/$tool"
+# iosApp's "Copy Localized App Metadata" phase calls /usr/bin/plutil and /usr/libexec/PlistBuddy by
+# absolute path, and Swift Build's settings resolution reads the SDK bundle's plists through them too
+# (without them -showBuildSettings reports a placeholder Xcode 27.0 SDK). On this disposable runner link
+# both paths straight to darwinkit x86sim's native plist tools in its dev bin dir.
+for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
+  native="$dev_bin/$(basename "$tool")"
+  test -x "$native"
+  if [[ ! -e "$tool" ]]; then
+    sudo ln -s "$native" "$tool"
+    printf '%s -> %s\n' "$tool" "$native" >> "$evidence/absolute-tool-shims.txt"
+  fi
 done
-export PATH="$dev_bin:$PATH"
 
 # The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME),
 # where SDK_NAME carries the SDK version (iphonesimulator27.2), as embedAndSignAppleFrameworkForXcode writes it.

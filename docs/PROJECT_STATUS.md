@@ -10,8 +10,9 @@
   (`ios-on-linux`, `x86sim`, `xtool`, `ios-linux-qualification`) are gone from workflows and scripts, and the
   workflow contract rejects them.
 - **Workarounds removed:** the second AppImage, the `LD_LIBRARY_PATH` / `libnghttp2` git, curl and actool wrappers,
-  the `sudo` `/usr/bin/plutil` and `/usr/libexec/PlistBuddy` symlinks (the localized-metadata phase now takes the
-  plist tools from `PATH`), and the lowest-PID restart fallback. UI Test Actions v5.4.3 reports x86sim's main
+  and the lowest-PID restart fallback. The XCUITest build keeps `/usr/bin/plutil` and `/usr/libexec/PlistBuddy`
+  linked straight to darwinkit x86sim's native plist tools: the Xcode project's metadata phase calls them by
+  absolute path, and without them Swift Build's `-showBuildSettings` reported a placeholder Xcode 27.0 SDK. UI Test Actions v5.4.3 reports x86sim's main
   `pid` ([ui-test-actions#131](https://github.com/ui-test-actions/ui-test-actions/issues/131)), and both platforms
   pin that release. darwinkit v1.0.1/v1.0.2 fixed the issues filed during this migration, so these went too:
   the device-delete overlay-workdir cleanup ([darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2):
