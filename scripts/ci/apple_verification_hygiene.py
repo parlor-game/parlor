@@ -1,6 +1,7 @@
-"""Per-cycle Apple CI ownership: stop Gradle, owned simulator, and Xcode workers.
+"""Per-cycle Apple CI ownership: stop Gradle, the owned x86sim device, and toolchain workers.
 
-Restricted to the closed isolated GitHub Apple runtime/Release lane-cycle map.
+Restricted to the closed isolated GitHub Apple runtime/Release lane-cycle map, which
+runs only on reviewed ubuntu-24.04 hosts (xtool, kotlin-linux-apple, x86sim).
 Never changes RUNNER_TRACKING_ID,
 signals a numeric PID/PGID, reuses a device profile, or removes build evidence.
 The final output cleaner separately requires these receipts and retained uploads.
@@ -17,28 +18,11 @@ import time
 import uuid
 from pathlib import Path
 
-from scripts.ci import owned_ci_simulator as simulator
 from scripts.ci import owned_x86sim_device as x86sim_device
 from scripts.ci import verification_hygiene as common
-from scripts.ci.darwin_worker_identity import DarwinWorkerBackend, MAX_PROCESSES
+from scripts.ci.linux_worker_identity import MAX_PROCESSES, LinuxWorkerBackend
 
 CYCLES = common.APPLE_CYCLES
-WORKER_PATHS = (
-    "Contents/Developer/usr/bin/xcodebuild",
-    "Contents/Developer/usr/bin/ibtoold",
-    "Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/"
-    "sourcekitd.framework/Versions/A/XPCServices/SourceKitService.xpc/Contents/MacOS/SourceKitService",
-    "Contents/SharedFrameworks/XCBuild.framework/Versions/A/PlugIns/"
-    "XCBBuildService.bundle/Contents/MacOS/XCBBuildService",
-    # Same Apple-signed Xcode 26.3 / 17C529 component on standard ARM64/Intel
-    # runners, independently inventoried in 41981135725. Exact task/lifetime/
-    # audit-token checks below still authorize every signal; no basename grant.
-    "Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/"
-    "SWBBuildService.bundle/Contents/MacOS/SWBBuildService",
-    # Actual Xcode 26.3 / 17C529 component, independently inventoried in run
-    # 40812954673. A basename is not an executable or process ownership grant.
-    "Contents/SharedFrameworks/DVTInstrumentsFoundation.framework/Versions/A/Resources/DTServiceHub",
-)
 # x86sim's self-unpacked application on the hosted Ubuntu runner. Exact executables only;
 # all five were inventoried with the runner marker in run 48735930504.
 LINUX_X86SIM_ROOT = Path("/mnt/x86sim/data/app")
@@ -75,13 +59,12 @@ def tracking_digest() -> str:
 
 
 def owns_simulator(task: dict, cycle: str) -> bool:
-    """The ios/apple-ui device everywhere; on Ubuntu the KMP runtime lane also boots x86sim."""
-    job = task.get("GITHUB_JOB")
-    return (job, cycle) == ("ios", "apple-ui") or LINUX and (job, cycle) == ("ios-kmp", "apple-aggregate")
+    """The Swift-host (ios/apple-ui) and KMP runtime (ios-kmp/apple-aggregate) cycles boot x86sim."""
+    return (task.get("GITHUB_JOB"), cycle) in {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")}
 
 
 def linux_configuration(root: Path) -> dict:
-    policy = simulator.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
+    policy = x86sim_device.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
     version = policy["x86sim_version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[0-9a-f]{7,40}", version):
         raise RuntimeError("Invalid pinned x86sim version")
@@ -100,7 +83,7 @@ def linux_configuration(root: Path) -> dict:
 
 
 def linux_toolchain_configuration(root: Path) -> dict:
-    policy = simulator.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
+    policy = x86sim_device.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
     application = LINUX_TOOLCHAIN_ROOT.resolve(strict=True)
     if application != LINUX_TOOLCHAIN_ROOT or not application.is_dir():
         raise RuntimeError("Unexpected or redirected LLVM toolchain layout")
@@ -115,26 +98,11 @@ def linux_toolchain_configuration(root: Path) -> dict:
 
 
 def configuration(root: Path, task: dict | None = None, cycle: str | None = None) -> dict:
-    if LINUX:
-        if task is not None and cycle is not None and not owns_simulator(task, cycle):
-            return linux_toolchain_configuration(root)
-        return linux_configuration(root)
-    policy = simulator.read_record(root / "config/release-policy.json")
-    expected = policy["toolchains"]["apple"]["developer_dir"]
-    if os.environ.get("DEVELOPER_DIR") != expected:
-        raise RuntimeError("Apple cleanup requires the exact policy-selected Xcode")
-    developer = Path(expected).resolve(strict=True)
-    if developer.name != "Developer" or developer.parent.name != "Contents":
-        raise RuntimeError("Unexpected Xcode application layout")
-    application = developer.parent.parent
-    workers = []
-    for relative in WORKER_PATHS:
-        path = (application / relative).resolve(strict=True)
-        if application not in path.parents or not path.is_file() or not os.access(path, os.X_OK):
-            raise RuntimeError("Missing or redirected pinned Xcode worker executable")
-        workers.append(str(path))
-    return {"application": str(application), "developer_dir": str(developer),
-            "workers": workers, "tracking_sha256": tracking_digest(), "uid": os.getuid()}
+    if not LINUX:
+        raise RuntimeError("Apple verification ownership runs only on reviewed ubuntu-24.04 hosts")
+    if task is not None and cycle is not None and not owns_simulator(task, cycle):
+        return linux_toolchain_configuration(root)
+    return linux_configuration(root)
 
 
 def cycle_prefix(prefix: Path, cycle: str) -> Path:
@@ -165,7 +133,7 @@ def prepare(root: Path, prefix: Path, task: dict, cycle: str, backend, config: d
 def validate_claim(root: Path, prefix: Path, task: dict, cycle: str, config: dict) -> dict:
     if cycle not in common.apple_cycles(task):
         raise RuntimeError("Apple verification cycle is not assigned to this job")
-    claim = simulator.read_record(claim_path(prefix))
+    claim = x86sim_device.read_record(claim_path(prefix))
     if (claim.get("schema") != 1 or claim.get("task") != task or
             claim.get("source") != source(root) or claim.get("cycle") != cycle or
             any(claim.get(key) != value for key, value in config.items()) or
@@ -211,7 +179,6 @@ def stop_workers(claim: dict, backend, tracking: str, clock=time.monotonic, slee
                 if application in executable.parents:
                     relative = str(executable.relative_to(application))
                     if (len(relative) <= 512 and
-                            (relative.startswith("Contents/") or str(executable) in claim["workers"]) and
                             str(application / relative) == identity.command and
                             not {".", ".."}.intersection(executable.parts) and
                             re.fullmatch(r"[A-Za-z0-9_+.-]{1,128}(?:/[A-Za-z0-9_+.-]{1,128}){1,12}", relative)):
@@ -222,7 +189,7 @@ def stop_workers(claim: dict, backend, tracking: str, clock=time.monotonic, slee
         alive = []
         try:
             candidates = backend.snapshot(application, baseline)
-            # Re-open previously admitted lifetimes even if they exec outside Xcode.
+            # Re-open previously admitted lifetimes even if they exec outside the pinned toolchain.
             for identity, _ in known.values():
                 current = backend.read(identity.pid)
                 if current is not None and current != identity:
@@ -230,14 +197,14 @@ def stop_workers(claim: dict, backend, tracking: str, clock=time.monotonic, slee
                 elif current is not None and current not in candidates:
                     candidates.append(current)
             if len(candidates) > MAX_WORKERS or len(known) + len(denied) + len(excluded) > MAX_WORKERS:
-                raise RuntimeError("Xcode worker cleanup ceiling exceeded")
+                raise RuntimeError("Toolchain worker cleanup ceiling exceeded")
             for identity in candidates:
                 key = identity.lifetime
                 if key in baseline or key in denied or key in excluded or identity.pid in quarantined_pids:
                     continue
                 if key not in observed:
                     if len(observed) >= MAX_WORKERS:
-                        raise RuntimeError("Xcode worker-history ceiling exceeded")
+                        raise RuntimeError("Toolchain worker-history ceiling exceeded")
                     observed.add(key)
                 if (identity.uid != claim["uid"] or application not in Path(identity.command).parents):
                     error(identity, "Unexpected worker ownership or executable")
@@ -257,14 +224,14 @@ def stop_workers(claim: dict, backend, tracking: str, clock=time.monotonic, slee
                     if current != identity:
                         raise RuntimeError("Worker changed during tracking attestation")
                     if marker is None:
-                        raise RuntimeError("New Xcode worker has no readable task-tracking marker")
+                        raise RuntimeError("New toolchain worker has no readable task-tracking marker")
                     if marker != tracking:
                         if previous is not None:
                             raise RuntimeError("Admitted worker changed task-tracking marker")
                         excluded.add(key)
                         continue
                     if identity.command not in claim["workers"]:
-                        raise RuntimeError("Unrecognized task-tracked Xcode worker executable")
+                        raise RuntimeError("Unrecognized task-tracked toolchain worker executable")
                     alive.append(identity)
                     last_signal = previous[1] if previous is not None else None
                     signum = 15 if last_signal is None else 9 if clock() - started >= 5 and last_signal == 15 else None
@@ -285,28 +252,24 @@ def stop_workers(claim: dict, backend, tracking: str, clock=time.monotonic, slee
             break
         if clock() - started >= 12 or iteration == 120:
             for identity in alive:
-                error(identity, "Task-owned Xcode worker survived bounded TERM/KILL cleanup")
+                error(identity, "Task-owned toolchain worker survived bounded TERM/KILL cleanup")
             break
         sleep(0.1)
     return {"result": "FAIL" if errors else "PASS", "events": events, "errors": errors,
             "excluded_lifetimes": len(excluded), "baseline_lifetimes": len(baseline),
-            "scope": "New exact-Xcode workers with unchanged exact runner marker and native audit identity"}
+            "scope": "New exact pinned-toolchain workers with unchanged exact runner marker and pidfd identity"}
 
 
 def worker_backend():
-    if LINUX:
-        from scripts.ci.linux_worker_identity import LinuxWorkerBackend
-        return LinuxWorkerBackend()
-    return DarwinWorkerBackend()
+    return LinuxWorkerBackend()
 
 
 def simulator_backend():
-    return x86sim_device.X86simBackend() if LINUX else simulator.SimctlBackend()
+    return x86sim_device.X86simBackend()
 
 
 def finish(root: Path, prefix: Path, task: dict, cycle: str, preparation: str, run: str,
-           backend_factory=worker_backend, simulator_factory=simulator_backend, linux: bool | None = None) -> dict:
-    linux = LINUX if linux is None else linux
+           backend_factory=worker_backend, simulator_factory=simulator_backend) -> dict:
     receipt = {"schema": 1, "task": task, "cycle": cycle, "started_at": common.timestamp(),
                "prepare_outcome": preparation, "run_outcome": run, "errors": []}
     # First operation even on failed/skipped/cancelled cycles: release Gradle RAM.
@@ -317,7 +280,7 @@ def finish(root: Path, prefix: Path, task: dict, cycle: str, preparation: str, r
         receipt["source"] = source(root)
         if receipt["gradle_stop"]["exit_code"] != 0:
             raise RuntimeError("Gradle stop failed; do not race ongoing compilation")
-        files = [claim_path(prefix), *simulator.paths(prefix), simulator.adoption_path(prefix)]
+        files = [claim_path(prefix), *x86sim_device.paths(prefix), x86sim_device.adoption_path(prefix)]
         if preparation == "skipped" and run == "skipped":
             if any(path.exists() or path.is_symlink() for path in files):
                 raise RuntimeError("Skipped cycle cannot reuse historical resource claims")
@@ -329,36 +292,21 @@ def finish(root: Path, prefix: Path, task: dict, cycle: str, preparation: str, r
         receipt["claim_sha256"] = hashlib.sha256(claim_path(prefix).read_bytes()).hexdigest()
         backend = backend_factory()
         owned = owns_simulator(task, cycle)
-        journals = (*simulator.paths(prefix), simulator.adoption_path(prefix))
+        journals = (*x86sim_device.paths(prefix), x86sim_device.adoption_path(prefix))
         tracking = os.environ.get("RUNNER_TRACKING_ID", "")
-        if linux:
-            # x86sim guest tasks carry no runner marker and so can never be signalled by
-            # exact ownership: delete the owned device (which stops them) first, then
-            # require that no task-owned x86sim worker survives.
-            receipt["order"] = ["simulator", "workers"]
-            try:
-                if not owned and any(path.exists() or path.is_symlink() for path in journals):
-                    raise RuntimeError("Simulator journal is not allowed in this cycle")
-                receipt["simulator"] = (x86sim_device.cleanup(prefix, claim, simulator_factory()) if owned
-                                        else {"result": "NOT_APPLICABLE"})
-            except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError,
-                    subprocess.SubprocessError) as failure:
-                receipt["errors"].append({"component": "simulator", "error": str(failure)})
-        else:
-            # Quiesce cancellation-surviving xcodebuild before touching its device.
-            receipt["workers_before_simulator"] = stop_workers(claim, backend, tracking)
-            if receipt["workers_before_simulator"]["result"] != "PASS":
-                raise RuntimeError("Xcode work is not quiescent; retain device and build evidence")
-            try:
-                if not owned and any(path.exists() or path.is_symlink() for path in journals):
-                    raise RuntimeError("Simulator journal is not allowed in this cycle")
-                receipt["simulator"] = (simulator.cleanup(prefix, claim, simulator_factory()) if owned
-                                        else {"result": "NOT_APPLICABLE"})
-            except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError,
-                    subprocess.SubprocessError) as failure:
-                receipt["errors"].append({"component": "simulator", "error": str(failure)})
+        # x86sim guest tasks carry no runner marker and so can never be signalled by
+        # exact ownership: delete the owned device (which stops them) first, then
+        # require that no task-owned x86sim or LLVM worker survives.
+        receipt["order"] = ["simulator", "workers"]
         try:
-            # simctl may itself have requested XPC work; verify quiescence again.
+            if not owned and any(path.exists() or path.is_symlink() for path in journals):
+                raise RuntimeError("Simulator journal is not allowed in this cycle")
+            receipt["simulator"] = (x86sim_device.cleanup(prefix, claim, simulator_factory()) if owned
+                                    else {"result": "NOT_APPLICABLE"})
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError,
+                subprocess.SubprocessError) as failure:
+            receipt["errors"].append({"component": "simulator", "error": str(failure)})
+        try:
             receipt["workers"] = stop_workers(claim, backend, tracking)
             if receipt["workers"]["result"] != "PASS":
                 receipt["errors"].append({"component": "workers", "error": "See bounded native-worker receipt"})
@@ -386,10 +334,7 @@ def main() -> int:
         if not owns_simulator(task, cycle):
             raise RuntimeError("Only a simulator-owning Apple cycle may create a simulator")
         claim = validate_claim(root, owned, task, cycle, configuration(root, task, cycle))
-        if LINUX:
-            print(x86sim_device.create(owned, claim, x86sim_device.X86simBackend(), claim["ios_runtime_build"]))
-        else:
-            print(simulator.create(owned, claim, simulator.SimctlBackend()))
+        print(x86sim_device.create(owned, claim, x86sim_device.X86simBackend(), claim["ios_runtime_build"]))
         return 0
     if mode == "finish":
         result = finish(root, owned, task, cycle, os.environ.get("PARLOR_APPLE_PREPARE_OUTCOME", ""),

@@ -1,8 +1,8 @@
 """Journal-first ownership of one fresh x86sim device on a GitHub-hosted Ubuntu runner.
 
-The Linux counterpart of owned_ci_simulator: never a pre-existing device, never
-a name heuristic beyond the exact nonce-derived name, and an intent journal
-before the first resource-creating command. All subprocesses are invoked only by
+Never a pre-existing device, never a name heuristic beyond the exact
+nonce-derived name, and an intent journal before the first resource-creating
+command. All subprocesses are invoked only by
 the explicit CI entry point; tests inject a synthetic backend.
 """
 from __future__ import annotations
@@ -13,13 +13,29 @@ import re
 import subprocess
 from pathlib import Path
 
-from scripts.ci.owned_ci_simulator import adoption_path, paths, read_record
 from scripts.ci.verification_hygiene import timestamp, write_new
 
 MAX_DEVICES = 64
 MAX_RECORD = 1024 * 1024
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 MODEL = "iPhone 17 Pro"
+
+
+def read_record(path: Path) -> dict:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_RECORD:
+        raise RuntimeError("Missing, redirected, or oversized ownership record")
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise RuntimeError("Invalid ownership record")
+    return value
+
+
+def paths(prefix: Path) -> tuple[Path, Path]:
+    return Path(str(prefix) + "-simulator-plan.json"), Path(str(prefix) + "-simulator-create.json")
+
+
+def adoption_path(prefix: Path) -> Path:
+    return Path(str(prefix) + "-simulator-adopted.json")
 
 
 def device_name(claim: dict) -> str:

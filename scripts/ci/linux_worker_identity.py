@@ -1,7 +1,6 @@
 """Read/stop attested Apple-toolchain workers on reviewed ubuntu-24.04 CI hosts.
 
-Linux counterpart of darwin_worker_identity for the Apple-on-Linux lanes (xtool,
-kotlin-linux-apple, x86sim). Identity is /proc state read twice around the
+Process ownership for the Apple-on-Linux lanes (xtool, kotlin-linux-apple, x86sim). Identity is /proc state read twice around the
 executable link; a signal is delivered only through a pidfd opened for, and
 re-attested as, that exact process lifetime, so a recycled PID is never signalled.
 No PID/PGID kill fallback, process launch, or environment logging occurs.
@@ -12,12 +11,24 @@ import errno
 import os
 import signal as signals
 from pathlib import Path
+from typing import NamedTuple
 
-from scripts.ci.darwin_worker_identity import MAX_PROCESSES, ProcessIdentity
-
+MAX_PROCESSES = 4096
 TRACKING_KEY = b"RUNNER_TRACKING_ID="
 MAX_ENVIRONMENT_BYTES = 4 * 1024 * 1024
 MAX_STATUS_BYTES = 64 * 1024
+
+
+class ProcessIdentity(NamedTuple):
+    pid: int
+    uid: int
+    started: tuple[int, int]
+    command: str
+    token: tuple[int, ...]
+
+    @property
+    def lifetime(self) -> tuple:
+        return self.pid, self.uid, self.started
 
 
 def parse_tracking_id(environment: bytes) -> str | None:

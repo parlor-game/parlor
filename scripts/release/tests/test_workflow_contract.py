@@ -448,41 +448,25 @@ class WorkflowContractTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(RuntimeError):
                 workflow_contract.verify_validation(changed)
 
-    def test_ios_readiness_control_suites_are_complete_fail_closed_and_before_runtime(self) -> None:
+    def test_retired_macos_readiness_harness_cannot_return_to_the_kmp_runtime(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         job = workflow_contract.validation_job(workflow, "ios-kmp")
         original = workflow_contract.validation_step(job, "Run all KMP iOS simulator runtime tests in x86sim")
         workflow_contract.verify_validation(workflow)
-        commands = [line.strip() for line in original.splitlines() if line.strip().startswith('/usr/bin/python3 -B -m unittest')]
-        self.assertEqual(len(commands), 2)
-        for command in commands:
-            for replacement in ('# ' + command, command + ' || true', command.replace("'test_*.py'", "'test_l08_copy.py'"),
-                                command.replace('/usr/bin/python3 -B', 'python3'), ''):
-                changed = workflow.replace(original, original.replace(command, replacement, 1), 1)
-                with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, 'complete iOS readiness controls'):
-                    workflow_contract.verify_validation(changed)
-        for changed_step in (original.replace('set -euo pipefail', 'set -eu'),
-                             original.replace('          ' + commands[0] + '\n', '') + '\n          ' + commands[0]):
-            with self.subTest(step=changed_step[:80]), self.assertRaises(RuntimeError):
-                workflow_contract.verify_validation(workflow.replace(original, changed_step, 1))
-
-    def test_ios_readiness_temporary_scope_cannot_alias_escape_or_force_remove(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-kmp")
-        original = workflow_contract.validation_step(job, "Run all KMP iOS simulator runtime tests in x86sim")
-        for old, new in (
-            ('test ! -L "$RUNNER_TEMP"', 'true'),
-            ('test "$(cd -- "$RUNNER_TEMP" && pwd -P)" = "$RUNNER_TEMP"', 'true'),
-            ('mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX"', 'mktemp -d'),
-            ('export TMPDIR="$native_control_tmp"', 'export TMPDIR=/tmp'),
-            ("trap 'retire_native_control_tmp' EXIT", 'trap true EXIT'),
-            ('rmdir -- "$native_control_tmp"', 'rm -rf -- "$native_control_tmp"'),
-            ('native_control_status=1', 'native_control_status=0'),
-            ('          retire_native_control_tmp\n', ''),
+        anchor = "          log=build/ci-evidence/gradle-kmp-test-link.log\n"
+        self.assertEqual(original.count(anchor), 1)
+        for injected in (
+            "/usr/bin/python3 -B -m unittest discover -s scripts/verification/ios-readiness -p 'test_*.py' -v",
+            "/usr/bin/python3 -B -m unittest discover -s remediation-runs/2026-09-08-continuation/protection-application-01 -p 'test_*.py'",
+            'native_control_tmp="$(mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX")"',
+            "xcrun simctl list devices",
         ):
-            self.assertEqual(original.count(old), 1)
-            with self.subTest(mutation=new), self.assertRaisesRegex(RuntimeError, 'canonical private temporary'):
-                workflow_contract.verify_validation(workflow.replace(original, original.replace(old, new, 1), 1))
+            changed = workflow.replace(original, original.replace(anchor, "          " + injected + "\n" + anchor, 1), 1)
+            with self.subTest(injected=injected), self.assertRaisesRegex(RuntimeError, "retired macOS readiness harness"):
+                workflow_contract.verify_validation(changed)
+        dropped = workflow.replace(original, original.replace("gradle-apple.sh ios_simulator_arm64", "gradle-apple.sh unreviewed", 1), 1)
+        with self.assertRaises(RuntimeError):
+            workflow_contract.verify_validation(dropped)
 
     def test_each_apple_job_requires_its_own_exact_source_and_toolchain_guard_body(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()

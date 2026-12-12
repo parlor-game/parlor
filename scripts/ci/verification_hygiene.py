@@ -436,15 +436,11 @@ def verify_apple_cleanup(root: Path, claim_path: Path, task: dict, outcomes: dic
                     owned_claim.exists() or owned_claim.is_symlink()):
                 raise RuntimeError("Apple NOT_RUN receipt has a conflicting resource claim")
         elif value.get("result") == "PASS":
-            # Ubuntu/x86sim deletes the owned device before stopping workers (its guest
-            # tasks carry no runner marker); macOS quiesces Xcode before touching simctl.
-            linux_order = APPLE_LINUX_HOST and value.get("order") == ["simulator", "workers"]
-            owns_device = (task.get("GITHUB_JOB"), cycle) in (
-                {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")} if linux_order else {("ios", "apple-ui")})
-            if (outcome.get("prepare") != "success" or
-                    "order" in value and not linux_order or
-                    (("workers_before_simulator" in value) if linux_order else
-                     value.get("workers_before_simulator", {}).get("result") != "PASS") or
+            # Apple lanes run only on ubuntu-24.04: x86sim deletes the owned device before
+            # the task-owned workers are stopped (its guest tasks carry no runner marker).
+            owns_device = (task.get("GITHUB_JOB"), cycle) in {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")}
+            if (not APPLE_LINUX_HOST or outcome.get("prepare") != "success" or
+                    value.get("order") != ["simulator", "workers"] or "workers_before_simulator" in value or
                     value.get("workers", {}).get("result") != "PASS" or
                     value.get("simulator", {}).get("result") not in {"PASS", "NOT_CREATED", "NOT_APPLICABLE"} or
                     not owns_device and value.get("simulator", {}).get("result") != "NOT_APPLICABLE" or

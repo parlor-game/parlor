@@ -18,18 +18,18 @@ remain separate evidence.
 |---|---|---|
 | Common/domain/desktop tests | `./gradlew productionDesktopCheck` | Every KMP module's `desktopTest` passes; the app's desktop main code compiles as a dependency. |
 | Repository test aggregate | `./gradlew allTests` | The explicit root aggregate runs every KMP module's `allTests` task that exists; platform-host limitations are reported by Gradle rather than silently omitted. |
-| iOS simulator runtime tests | `./gradlew productionIosSimulatorRuntimeTests` on Apple Silicon macOS | Every KMP module's executable `iosSimulatorArm64Test` task runs; new KMP modules join automatically. This is runtime-test evidence for the simulator only, not physical-device evidence. |
-| iOS app launch UI test | The `xcodebuild test` command in `IOS_SETUP.md` | The real SwiftUI wrapper launches on an iOS Simulator, instantiates the exported Kotlin controller, renders the Compose home screen, remains foreground, and presents no alert during the observation window. This is simulator launch evidence, not Local Network permission evidence. |
+| iOS simulator runtime tests | CI `ios-kmp` on `ubuntu-24.04`: `scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 linkDebugTestIosSimulatorArm64`, then `scripts/apple-linux/run-kmp-tests-x86sim.sh` in a cycle-owned x86sim device (`./gradlew productionIosSimulatorRuntimeTests` remains the Apple Silicon developer equivalent) | Every KMP module's `iosSimulatorArm64` test executable links and runs; new KMP modules join automatically and `check-kmp-test-coverage.sh` rejects an omitted one. This is x86sim-translated simulator evidence only, not native-ARM64 or physical-device evidence. |
+| iOS app launch UI test | CI `ios` on `ubuntu-24.04`: `scripts/apple-linux/run-swift-host-x86sim.sh` | The real SwiftUI wrapper and its original Debug XCUITest suite run in a fresh x86sim device: the exported Kotlin controller is instantiated, the Compose home screen renders, the app remains foreground, and no alert appears during the observation window. This is simulator launch evidence, not Local Network permission evidence. |
 | Android release | `./gradlew productionAndroidCheck` | Android debug and release unit tests, release Kotlin compilation, R8, unsigned release AAB, `lintRelease`, and the allowlist-enforcing `verifyReleaseLintWarnings` task all pass. |
 | Android device runtime | `scripts/android/run_release_managed_device_smoke.sh` | Both lanes are mandatory: black-box launch/settings-I/O/multicast checks on the R8-shrunk Release (API 35), then internal navigator, native recovery-storage and EN/AR Home discard assertions on Debug (API 34, below `List.removeLast` availability). Debug requires 27 methods: navigation3, native label/action-owner5, reveal-decision4, storage7 and Home8; Release retains3. Native storage uses real Keystore/files/preferences with isolated synthetic records, including deletion, migration, authentication, sibling preservation and reconstructed adapters. Home uses the shipping Activity and accessibility actions with legal Last Light/Mafia/Whodunit fixtures, selected deletion after Activity relaunch and actual deletion-failure/polite-live-region checks. No UI or store is replaced. This is not process-death, physical screen-reader, complete in-game resume or lock acceptance. Separate test source sets avoid retaining test-only APIs in the Store binary; no R8 keep-rule or optimization relaxation is used. Each Linux lane records its own descendant cleanup receipt. |
 | Android saved-session process boundary | `python3 -B -m scripts.android.run_resume_process_acceptance --output build/ci-evidence/android-process-acceptance`, inside the existing isolated hosted supervisor after APK build | Twelve actual Last Light/Mafia/Whodunit × EN/AR × local/multiplayer Home cancel/remove cases, each with separate native prepare/verify invocations, real app launch, forced process termination, independent PID absence and a new process nonce. Exact decoded sibling state, unrelated credential, preferences and selected-entry absence must survive. Synthetic membership storage does not prove authenticated admission/rejoin; this is not physical memory-pressure, iOS lock/keybag or TalkBack acceptance. All24 original JUnit outcomes, source/APK/log hashes and owned cleanup are required. |
-| iOS KMP release | `./gradlew productionAppleCheck` on macOS | Apple type-aware static analysis passes and Release frameworks link serially for `iosArm64`, `iosSimulatorArm64`, and `iosX64` without concurrent-LTO heap pressure. |
-| Unsigned Swift Release wrapper | The Release `xcodebuild` command in `IOS_SETUP.md`/`RELEASE_RUNBOOK.md` with `ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`, and signing disabled | The arm64 simulator `.app` builds, its executable and plist/privacy inputs are inspected, and its checksum is recorded. Other Kotlin/Native architectures remain independently covered by `productionAppleCheck`; neither result is physical-device runtime evidence. |
+| iOS KMP release | CI `ios-release-device`/`ios-release-simulator`/`ios-release-x64` on `ubuntu-24.04` with the pinned `kotlin-linux-apple` (`./gradlew productionAppleCheck` remains the macOS developer equivalent) | Apple type-aware static analysis passes (compile + Detekt, `./gradlew --stop`, then each link with `--no-daemon --max-workers=1`) and Release frameworks link for `iosArm64`, `iosSimulatorArm64`, and `iosX64` without concurrent-LTO heap pressure. |
+| Unsigned Swift Release wrapper | CI `ios-release-simulator`: the pinned `xtool` builds the arm64 Simulator Release wrapper unsigned | The arm64 simulator `.app` builds, its executable and plist/privacy inputs are inspected with the Linux LLVM tools, and its checksum is recorded. Other Kotlin/Native architectures remain independently linked; neither result is physical-device runtime evidence. |
 | Host-independent aggregate | `./gradlew productionCheck` | Desktop/common, Android unit, repository-wide Detekt/static-analysis, shell-dispatch validation, and unsigned Android release gates (including lint warning verification) pass. Apple remains separate `ubuntu-24.04` x86sim/xtool jobs. |
 | Release automation security | `./gradlew productionReleaseAutomationCheck` | Candidate/provenance tampering tests, exact-tree/history tests, no-publication tests, workflow contracts, immutable Action pins, pinned ShellCheck/actionlint, and shell/YAML checks pass. |
 | Desktop host compatibility | `./gradlew productionDesktopCheck` on Linux x64, Linux arm64, and Windows x64; the Windows job also runs `:composeApp:downloadKotlinNativeDistribution`, and Windows runs `:composeApp:processDebugResources` | Each supported host resolves and executes its real host-selected dependency graph under strict verification. Linux arm64 support is Desktop-only because Kotlin Native does not publish a Linux arm64 host distribution. |
 | Exact-candidate aggregate | Full verification: Linux runs `./gradlew productionCheck allTests`; independent `ubuntu-24.04` Apple jobs link and run every KMP `iosSimulatorArm64` test and the complete Swift XCUITest suite in x86sim, and split the complete Apple analysis across the three-architecture Release fan-out, all with strict dependency verification | All five mandatory check groups and their eleven gating build/test producers, including the Debug XCUITest suite and unsigned Release wrapper/package inspection, pass in one full dispatch at the same recorded clean Git SHA. No cross-run/SHA evidence stitching or duplicate common/desktop/Android aggregate on Apple. Apple runtime evidence is `x86sim-translated-linux-x86_64`, not native ARM64. |
-| GitHub distribution packaging | `.github/workflows/github-distribution.yml`, rehearsal | Android Release APK, macOS arm64/x64 DMGs, Windows x64 MSI and Linux x64 DEB; installed-image/native-graphics/crypto probes, notices, checksums and source-bound attestations. Unsigned rehearsal output is not publishable. |
+| GitHub distribution packaging | `.github/workflows/github-distribution.yml`, rehearsal | Android Release APK, zipped macOS arm64/x64 `Parlor.app`s assembled, ad-hoc signed and independently re-verified on `ubuntu-24.04` (`scripts/release/macos_desktop_linux.py`), Windows x64 MSI and Linux x64 DEB; installed-image/native-graphics/crypto probes (for macOS only on the Linux source image; the macOS launcher itself never runs, see below), notices, checksums and source-bound attestations. Unsigned rehearsal output is not publishable. |
 | Public GitHub testing | `.github/workflows/github-test-release.yml` | Explicit build/publish dispatches; five native packages, isolated non-debuggable Android `.test` APK with disposable key and normal-install emulator smoke, exact-source six-job verification, closed test manifest and attestations. Public prereleases only, never Latest or signed-production acceptance. |
 
 The root tasks discover KMP modules through the multiplatform plugin. A newly
@@ -61,7 +61,7 @@ receipt:
 | Gate | Required receipt |
 |---|---|
 | Android signing | `./gradlew productionAndroidSigningCheck --no-configuration-cache` with protected credentials, then a signed AAB receipt; Play App Signing enrollment confirmed; key fingerprints recorded out of band. |
-| iOS archive/signing | Successful Release archive using Xcode `26.3` build `17C529` and physical iOS SDK major `26` or newer, with the distribution certificate and provisioning profile in the intended App Store Connect team. The IPA validator also proves deployment target `16.0` and device-platform Mach-O metadata. |
+| iOS archive/signing | Successful protected `testing-candidate.yml` run on `ubuntu-24.04`: the pinned `xtool` builds the device Release app against the Xcode `27.2` (`27B52`) SDK inputs (physical iOS SDK major `26` or newer), and `scripts/release/ios_candidate_linux.py sign`/`validate` sign it with the distribution certificate and provisioning profile of the intended App Store Connect team. The IPA validator also proves deployment target `16.0`, the stamped SDK identity and device-platform Mach-O metadata. Every verification only rehearses this path with a throwaway identity; it has not yet run with real credentials or been accepted by App Store Connect. |
 | Android devices | Canonical `P2P_MANUAL_TEST.md` rows on supported APIs: Android-to-Android in both host directions, three-device play, normal LAN, relevant hotspot topologies, background/foreground, network change, transient resume versus final Leave, host exit, rematch, and repeated sessions. Confirm no Nearby/Location runtime prompt appears. |
 | Apple devices | Canonical rows on physical iPhone/iPad pairs and mixed Android/iOS pairs in both host directions, including Local Network denial/Settings recovery, three devices, normal LAN, applicable Personal Hotspot topologies, lifecycle/process death, and repeated sessions. |
 | Cross-platform synchronization | All registered games complete on Android host/iOS peer and iOS host/Android peer; simultaneous commands, snapshots, resume, terminal state, and private-state isolation have dated evidence. |
@@ -197,16 +197,36 @@ ported, and no Linux job replaces their evidence:
   checks. Their recorded results remain in
   [`CI_PERFORMANCE_LAB.md`](CI_PERFORMANCE_LAB.md).
 - The focused `native-preflight`, `native-evidence` and `native-process-probe`
-  dispatch scopes and their `native_selection` input
-  ([`NATIVE_CONTINUATION.md`](../scripts/ci/NATIVE_CONTINUATION.md)), which ran
-  native-continuation and process-probe diagnostics in the macOS `ios` job.
+  dispatch scopes and their `native_selection` input, which ran the
+  native-continuation and process-probe diagnostics in the macOS `ios` job. Those
+  Darwin-only tools (`darwin_worker_identity`, `native_continuation`,
+  `native_process_probe`, `owned_ci_simulator`) and the Xcode/XCUITest readiness
+  harness they drove (`scripts/verification/ios-readiness`,
+  `ios-input-boundaries`, `ios-os-recovery`, `ios-settings-sheet`) were deleted;
+  `ios-kmp` no longer runs their control tests. Their history is under
+  `remediation-runs/` and `docs/audits/`.
 - Native Apple-silicon execution. The KMP and Swift runtime lanes now execute
   arm64 Simulator binaries under x86sim translation on Linux x86_64 (executor
   `x86sim-translated-linux-x86_64`), not on Apple hardware; timing, memory and
   CoreSimulator-specific behaviour are not native-ARM64 evidence.
 - Xcode-built products. The app, XCUITest bundle and Release wrapper are built
   by `xtool`, `kotlin-linux-apple` and x86sim's Swift Build `xcodebuild`, not by
-  Xcode on macOS, and the iOS x64 framework is linked but never executed.
+  Xcode on macOS, and the iOS x64 framework is linked but never executed. The
+  App Store candidate is signed by `xtool sign` (embedded `rcodesign`) instead of
+  `xcodebuild -exportArchive`/`codesign`.
+- macOS Desktop packaging on a Mac. Compose cannot build a foreign-OS app image,
+  so `macos_desktop_linux.py` assembles `Parlor.app` from the Linux Compose image,
+  the verified macOS Skiko runtime, a runtime cross-linked by the pinned Linux
+  `jlink` from the pinned macOS Temurin `jmods`, and jpackage's own macOS
+  launcher. Lost: the packaged launcher and its crypto/native-graphics probe are
+  never executed (no macOS host); Gatekeeper `spctl` assessment is replaced by
+  notarization acceptance and the stapled ticket (`rcodesign`); the distribution
+  is a zipped `.app`, not a DMG.
+- Android-to-iOS LAN interoperability in the installed-app suite. x86sim's
+  Bonjour is device-local (no wire multicast), so the iOS installed-app lane runs
+  only the single-device UX, social and visual rows; distributed rosters use
+  Android hosts and peers only. Mixed Android/iOS LAN play remains a physical-
+  device gate (`P2P_MANUAL_TEST.md`).
 
 Any release claim that depends on this coverage needs separate physical-Mac
 evidence.

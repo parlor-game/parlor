@@ -1167,37 +1167,11 @@ def verify_validation(text: str) -> None:
         fail("validation workflow review-inventory gate requires full Git history")
     runtime = validation_job(text, "ios-kmp")
     native_controls = validation_step(runtime, "Run all KMP iOS simulator runtime tests in x86sim")
-    temporary_scope = '''          (
-          test -d "$RUNNER_TEMP" && test ! -L "$RUNNER_TEMP"
-          test "$(cd -- "$RUNNER_TEMP" && pwd -P)" = "$RUNNER_TEMP"
-          native_control_tmp="$(mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX")"
-          retire_native_control_tmp() {
-            native_control_status=$?
-            trap - EXIT
-            if ! rmdir -- "$native_control_tmp"; then
-              echo "Native control temporary directory is not empty; preserve it and fail." >&2
-              native_control_status=1
-            fi
-            exit "$native_control_status"
-          }
-          trap 'retire_native_control_tmp' EXIT
-          export TMPDIR="$native_control_tmp"
-'''
-    if (native_controls.count(temporary_scope) != 1 or
-            native_controls.count('          retire_native_control_tmp\n          )\n') != 1 or
-            native_controls.count('export TMPDIR=') != 1):
-        fail("iOS readiness controls require scoped canonical private temporary ownership and fail-closed retirement")
-    for directory, report in (
-        ("scripts/verification/ios-readiness", "ios-readiness-control-tests.log"),
-        ("remediation-runs/2026-09-08-continuation/protection-application-01", "ios-protection-application-control-tests.log"),
-    ):
-        command = ("/usr/bin/python3 -B -m unittest discover -s " + directory +
-                   " -p 'test_*.py' -v 2>&1 | tee build/ci-evidence/" + report)
-        if (native_controls.count(command) != 1 or native_controls.count("          " + command + "\n") != 1 or
-                "gradle-apple.sh" not in native_controls or
-                native_controls.index(command) > native_controls.index("gradle-apple.sh") or
-                native_controls.index(command) < native_controls.index('export TMPDIR=')):
-            fail("validation workflow must run complete iOS readiness controls fail-closed before the Apple runtime aggregate")
+    # The Xcode/XCUITest readiness harness (ios-readiness, ios-input-boundaries, protection
+    # probes) ran only on macOS hosts and is retired with them; it must not silently return.
+    if re.search(r"ios-readiness|ios-input-boundaries|protection-application|native[-_]control|xcodebuild|xcrun",
+                 runtime) or "gradle-apple.sh ios_simulator_arm64" not in native_controls:
+        fail("ios-kmp must run only the Linux x86sim KMP runtime, never the retired macOS readiness harness")
     for job_id in LINUX_APPLE_LANES:
         if "./gradlew allTests" in validation_job(text, job_id) or "productionAppleStaticAnalysis" in validation_job(text, job_id):
             fail("Apple validation must not duplicate the Linux aggregate or a per-target-disabled Apple aggregate")

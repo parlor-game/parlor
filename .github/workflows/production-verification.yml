@@ -763,25 +763,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "Links every KMP iosSimulatorArm64 test executable on Linux and runs each one in a cycle-owned x86sim device."
-          (
-          test -d "$RUNNER_TEMP" && test ! -L "$RUNNER_TEMP"
-          test "$(cd -- "$RUNNER_TEMP" && pwd -P)" = "$RUNNER_TEMP"
-          native_control_tmp="$(mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX")"
-          retire_native_control_tmp() {
-            native_control_status=$?
-            trap - EXIT
-            if ! rmdir -- "$native_control_tmp"; then
-              echo "Native control temporary directory is not empty; preserve it and fail." >&2
-              native_control_status=1
-            fi
-            exit "$native_control_status"
-          }
-          trap 'retire_native_control_tmp' EXIT
-          export TMPDIR="$native_control_tmp"
-          /usr/bin/python3 -B -m unittest discover -s scripts/verification/ios-readiness -p 'test_*.py' -v 2>&1 | tee build/ci-evidence/ios-readiness-control-tests.log
-          /usr/bin/python3 -B -m unittest discover -s remediation-runs/2026-09-08-continuation/protection-application-01 -p 'test_*.py' -v 2>&1 | tee build/ci-evidence/ios-protection-application-control-tests.log
-          retire_native_control_tmp
-          )
           log=build/ci-evidence/gradle-kmp-test-link.log
           bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkDebugTestIosSimulatorArm64'
