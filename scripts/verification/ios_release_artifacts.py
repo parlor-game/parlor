@@ -183,7 +183,10 @@ def verify_native_probe(relative: str, path: Path, probe: dict) -> dict:
     minimum = re.findall(r"^\s*minos\s+([0-9]+(?:\.[0-9]+){1,2})\s*$", probe["build"], re.MULTILINE)
     if (not platforms or any(value != "IOSSIMULATOR" for value in platforms) or not minimum or
             len(platforms) != len(minimum) or any(version_tuple(value) > (16, 0, 0) for value in minimum)):
-        raise RuntimeError("Native platform/deployment is incompatible with the iOS Simulator app floor")
+        # Name the public app-relative binary and its bounded load-command values for diagnosis.
+        observed = ",".join(f"{platform}/{minos}" for platform, minos in zip(platforms[:4], minimum[:4]))
+        raise RuntimeError("Native platform/deployment is incompatible with the iOS Simulator app floor: "
+                           f"{relative[:160]} platforms={len(platforms)} minos={len(minimum)} [{observed[:120]}]")
     if relative == "Parlor" and "executable" not in probe["file"]:
         raise RuntimeError("Main app artifact is not executable Mach-O code")
     uuid_lines = probe["uuid"].splitlines()

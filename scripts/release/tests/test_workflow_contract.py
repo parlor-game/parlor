@@ -432,6 +432,21 @@ class WorkflowContractTest(unittest.TestCase):
                 with self.subTest(job=job_id, replacement=replacement), self.assertRaises(RuntimeError):
                     workflow_contract.verify_validation(changed)
 
+    def test_device_release_builds_require_the_linux_actool(self) -> None:
+        # Run 48961813048: the device Release app failed with 'Executable "actool" is not found'.
+        verification = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
+        device = workflow_contract.validation_job(verification, "ios-release-device")
+        self.assertEqual(device.count("          actool: 'true'\n"), 1)
+        with self.assertRaises(RuntimeError):
+            workflow_contract.verify_validation(verification.replace(device, device.replace("          actool: 'true'\n", "", 1), 1))
+        candidate = (workflow_contract.ROOT / ".github/workflows/testing-candidate.yml").read_text(encoding="utf-8")
+        workflow_contract.verify_candidate(candidate)
+        changed = candidate.replace("          actool: 'true'\n          gradle-cache-scope: candidate-ios_arm64\n",
+                                    "          gradle-cache-scope: candidate-ios_arm64\n", 1)
+        self.assertNotEqual(changed, candidate)
+        with self.assertRaisesRegex(RuntimeError, "actool"):
+            workflow_contract.verify_candidate(changed)
+
     def test_release_device_requires_analysis_and_its_own_custody(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
         device = workflow_contract.validation_job(workflow, "ios-release-device")

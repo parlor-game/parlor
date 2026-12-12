@@ -642,7 +642,7 @@ LINUX_APPLE_LANES = {
                               "apple_release_gate"),
     "ios-release-device": ([("apple-static-analysis", "Run Apple static analysis for IosArm64 and shared Apple source sets"),
                             ("apple-aggregate", "Link optimized IosArm64 Release framework")],
-                           "ios-release-device-verification", (), "release-ios_arm64", "apple_release_gate"),
+                           "ios-release-device-verification", ("actool",), "release-ios_arm64", "apple_release_gate"),
     "ios-release-x64": ([("apple-aggregate", "Link optimized IosX64 Release framework")],
                         "ios-release-x64-verification", (), "release-ios_x64", "apple_release_gate"),
 }
@@ -1348,6 +1348,10 @@ def verify_candidate(text: str) -> None:
         fail("candidate control/preflight job must not receive or reference Store secrets")
     verify_android_runtime_smoke("testing-candidate.yml preflight", preflight)
     verify_android_sdk_provisioning(text, "preflight")
+    ios = text[text.index("\n  ios:"):]
+    if ("bash scripts/apple-linux/build-ios-device-release.sh" in ios and
+            "          actool: 'true'\n          gradle-cache-scope: candidate-ios_arm64\n" not in ios):
+        fail("candidate iOS build compiles asset catalogs and requires the reviewed Linux actool")
     if "candidate_sha" not in text or "^[0-9a-f]{40}$" not in text:
         fail("candidate workflow does not require an exact full commit SHA")
     if "testing-android" not in text or "testing-ios" not in text:

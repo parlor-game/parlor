@@ -841,6 +841,7 @@ jobs:
         with:
           compilers: 'true'
           link-swap: 'true'
+          actool: 'true'
           gradle-cache-scope: candidate-ios_arm64
           age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
           token: ${{ github.token }}

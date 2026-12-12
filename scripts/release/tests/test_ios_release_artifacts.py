@@ -111,6 +111,9 @@ class ReleaseArtifactTest(unittest.TestCase):
         for value in (None, {}, dict(original, unexpected="extra")):
             with self.subTest(value=type(value).__name__), self.assertRaises(RuntimeError):
                 artifacts.verify_native_probe("Parlor", path, value)
+        with self.assertRaisesRegex(RuntimeError, r"Frameworks/ComposeApp.framework/ComposeApp platforms=1 minos=1 \[IOSSIMULATOR/17.0\]"):
+            artifacts.verify_native_probe("Frameworks/ComposeApp.framework/ComposeApp", path,
+                                          dict(original, build="platform IOSSIMULATOR\n minos 17.0\n"))
 
     def test_uuid_is_single_arm64_and_bound_to_actual_path(self):
         path = self.app / "Parlor"
