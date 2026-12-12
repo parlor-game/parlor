@@ -27,7 +27,7 @@ original paths; historical results do not certify a newer checkout.
   Gradle). Do not hardcode versions in Gradle or Info.plist.
 - iOS: no CocoaPods. Open `iosApp/iosApp.xcodeproj` or the `.run/iOS App`
   configuration (local Mac). CI and Store candidates build on `ubuntu-24.04`
-  with the pinned `xtool`/`kotlin-linux-apple`/x86sim against Xcode 27.2
+  with the pinned `ios-linux/darwinkit` (`xtool`/x86sim/`kotlin-linux-apple`) against Xcode 27.2
   (27B52) SDK inputs; deployment target 16.
 - Debug Android/iOS IDs use a `.debug` suffix so they can sit beside Store
   installs. `com.parlor.app` is pinned by `verifyApplicationIdentities` and is

@@ -77,16 +77,20 @@ iOS release frameworks; linkage is not runtime validation. See
 `docs/RELEASE_GATES.md` for the exact current matrix and external gates.
 
 CI has no macOS runners. Every Apple job runs on `ubuntu-24.04` with the pinned
-`xtool`, `kotlin-linux-apple` and `x86sim` from `ios-linux/*`, using an
+unified `ios-linux/darwinkit` toolchain (one AppImage serving `xtool` and
+`x86sim`, plus its `integrations/kotlin-linux-apple`), using an
 age-encrypted Xcode SDK input store that only `./.github/actions/linux-apple-setup`
 may decrypt (secret `APPLE_LINUX_AGE_IDENTITY`). Its runtime evidence is labelled
 `x86sim-translated-linux-x86_64`; never relabel it as native ARM64, and never
 upload or cache decrypted Apple inputs or XCTest products. The Mac-host-only
-coverage this gave up is listed in `docs/RELEASE_GATES.md`. File toolchain,
-SDK, xtool, kotlin-linux-apple or x86sim defects on
-`ios-linux/ios-on-linux`, and UI-automation defects on
-`ui-test-actions/ui-test-actions`, rather than working around them silently;
-a necessary workaround stays narrowly scoped and links its issue.
+coverage this gave up is listed in `docs/RELEASE_GATES.md`. The split
+`ios-linux/ios-on-linux`, `ios-linux/x86sim`, `ios-linux/xtool` and
+`ios-linux/ios-linux-qualification` repositories are archived: never pin or file
+on them. File Darwin/iOS/macOS SDK, Swift/Xcode/KMP build, packaging, signing,
+xtool, kotlin-linux-apple or x86sim defects on `ios-linux/darwinkit`, and
+UI-automation defects on `ui-test-actions/ui-test-actions`, rather than working
+around them silently; a necessary workaround stays narrowly scoped and links its
+issue. Never file on third-party upstream repositories.
 
 The iOS App Store candidate (`scripts/release/ios_candidate_linux.py`) and the
 macOS Desktop apps (`scripts/release/macos_desktop_linux.py`, zipped `.app`,
