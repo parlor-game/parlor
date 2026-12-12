@@ -62,7 +62,8 @@ build, or an unverified repository override.
 # Host-independent automated release gates
 ./gradlew productionCheck allTests --dependency-verification=strict
 
-# Apple static analysis and release framework linkage (macOS)
+# Apple static analysis and release framework linkage (local Mac; CI runs the
+# same tasks on ubuntu-24.04 through scripts/apple-linux/gradle-apple.sh)
 ./gradlew productionAppleCheck --dependency-verification=strict
 
 # Protected signing gate; requires real release credentials
@@ -74,6 +75,26 @@ tests, release compilation, lint policy, R8/AAB creation, shell dispatch, and
 repository-wide static analysis. `productionAppleCheck` links the supported
 iOS release frameworks; linkage is not runtime validation. See
 `docs/RELEASE_GATES.md` for the exact current matrix and external gates.
+
+CI has no macOS runners. Every Apple job runs on `ubuntu-24.04` with the pinned
+`xtool`, `kotlin-linux-apple` and `x86sim` from `ios-linux/*`, using an
+age-encrypted Xcode SDK input store that only `./.github/actions/linux-apple-setup`
+may decrypt (secret `APPLE_LINUX_AGE_IDENTITY`). Its runtime evidence is labelled
+`x86sim-translated-linux-x86_64`; never relabel it as native ARM64, and never
+upload or cache decrypted Apple inputs or XCTest products. The Mac-host-only
+coverage this gave up is listed in `docs/RELEASE_GATES.md`. File toolchain,
+SDK, xtool, kotlin-linux-apple or x86sim defects on
+`ios-linux/ios-on-linux`, and UI-automation defects on
+`ui-test-actions/ui-test-actions`, rather than working around them silently;
+a necessary workaround stays narrowly scoped and links its issue.
+
+The iOS App Store candidate (`scripts/release/ios_candidate_linux.py`) and the
+macOS Desktop apps (`scripts/release/macos_desktop_linux.py`, zipped `.app`,
+`rcodesign`) are also built and signed on Linux. Verification only rehearses
+them with throwaway identities; real signing, notarization and Store upload
+stay behind the protected environments and explicit authorization. Darwin-only
+diagnostics and the Xcode readiness harness were removed; do not reintroduce
+macOS runners, `xcodebuild`/`xcrun` steps or `continue-on-error` to get green.
 
 ## Architecture invariants
 

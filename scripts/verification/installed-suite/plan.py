@@ -7,7 +7,14 @@ from pathlib import Path
 from lobbies import BY_ID
 from viewports import VIEWPORTS
 
-PLATFORMS = {"android": "ubuntu-24.04", "ios": "macos-15"}
+# iOS runs as the arm64 Simulator app in x86sim, translated on ubuntu-24.04 (no macOS runner).
+PLATFORMS = {"android": "ubuntu-24.04", "ios": "ubuntu-24.04"}
+# x86sim's mDNSResponder stand-in answers Bonjour only on the device itself or through its own
+# broker; it neither sends nor receives wire mDNS, so an x86sim seat can neither discover nor be
+# discovered by the Android seats' P2pKit NSD
+# (https://github.com/ios-linux/ios-on-linux/issues/17). Distributed rosters are therefore
+# Android-only; the lost Android-iOS interoperability is a documented release gate.
+DISTRIBUTED_PLATFORMS = ("android",)
 PRESET_GAMES = ("ghamza", "word-impostor", "egyptian-dominoes")
 UX = "ux-and-single-device"
 SOCIAL = "social-features"
@@ -19,7 +26,7 @@ VISUAL = "visual-review"
 def plan(suite, game, host_platform):
     if suite not in (UX, SOCIAL, PRESETS, MULTIPLAYER, VISUAL) or game not in ("all", *BY_ID):
         raise ValueError("Invalid suite or game")
-    if host_platform not in ("both", *PLATFORMS):
+    if host_platform not in DISTRIBUTED_PLATFORMS:
         raise ValueError("Invalid host platform")
     if suite in (UX, SOCIAL):
         return [row(platform, platform, 1, [], (), False) for platform in PLATFORMS]
@@ -28,10 +35,9 @@ def plan(suite, game, host_platform):
                 for platform in PLATFORMS for viewport in VIEWPORTS]
     games = PRESET_GAMES if suite == PRESETS else tuple(BY_ID) if game == "all" else (game,)
     count = max(BY_ID[entry].seats for entry in games)
-    hosts = PLATFORMS if suite == PRESETS or host_platform == "both" else (host_platform,)
     rows = []
-    for host in hosts:
-        layout = [host, "ios" if host == "android" else "android", *(["android"] * (count - 2))]
+    for host in DISTRIBUTED_PLATFORMS:
+        layout = [host] * count
         rows.extend(row(platform, host, seat, layout, games, True)
                     for seat, platform in enumerate(layout, 1))
     return rows

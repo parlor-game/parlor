@@ -82,9 +82,9 @@ jobs:
           - platform: android
             runner: ubuntu-24.04
           - platform: macos-arm64
-            runner: macos-15
+            runner: ubuntu-24.04
           - platform: macos-x64
-            runner: macos-15-intel
+            runner: ubuntu-24.04
           - platform: windows-x64
             runner: windows-2025
           - platform: linux-x64
@@ -132,7 +132,8 @@ jobs:
           sudo chmod 0666 /dev/kvm
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
       - name: Install Linux packaging dependencies
-        if: matrix.platform == 'linux-x64'
+        # macOS apps are assembled on Linux from the Linux image, whose launcher is probed here.
+        if: matrix.platform == 'linux-x64' || startsWith(matrix.platform, 'macos-')
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y fakeroot libasound2t64 libgl1 libxi6 libxrender1 libxtst6

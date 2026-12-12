@@ -234,7 +234,7 @@ def release_body(current: dict, build_run: int, verification_run: int) -> str:
             "- **Android 8+:** install the Android APK as **Parlor Test** (`me.parlor.android.test`). Android requires a signature, "
             "so this APK uses a disposable test key, not the Store or Debug key. Allow installation from your browser when prompted. "
             "Different test releases require uninstalling the old Parlor Test first; this deletes its local sessions. Store/Debug apps stay separate.\n"
-            "- **macOS 11+:** choose `macos-arm64` for Apple Silicon or `macos-x64` for Intel, open the DMG and copy Parlor to Applications. "
+            "- **macOS 11+:** choose `macos-arm64` for Apple Silicon or `macos-x64` for Intel, unzip it and move Parlor to Applications. "
             "The app is ad-hoc signed, NOT Apple-notarized. If macOS blocks it, verify the checksum first, then use System Settings → Privacy & Security → Open Anyway for this app only. "
             "Do not disable Gatekeeper globally; managed devices may prohibit unsigned apps.\n"
             "- **Windows x64:** run the MSI. It is unsigned and may show an unknown-publisher/SmartScreen warning. "

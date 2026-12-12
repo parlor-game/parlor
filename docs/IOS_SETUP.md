@@ -9,7 +9,7 @@ Simulator or physical device. The minimum deployment target is iOS 16.
 
 | Tool | Minimum version | Notes |
 | --- | --- | --- |
-| **Xcode** | 16.0+ for local development; exact release policy for Store candidates | Local development may use a compatible Xcode, but Store-qualified CI currently pins Xcode 26.3 build 17C529 and requires a physical iOS SDK major of at least 26. The app deployment target remains iOS 16.0. |
+| **Xcode** | 16.0+ for local Mac development | Local development may use a compatible Xcode. CI and Store candidates have no Mac: they build on `ubuntu-24.04` with the pinned `xtool`/`kotlin-linux-apple` against the policy-pinned Xcode 27.2 (`27B52`) SDK inputs and require a physical iOS SDK major of at least 26 (see [Validation on Linux CI](#on-linux-ci-no-mac)). The app deployment target remains iOS 16.0. |
 | **JDK** | 21 (Temurin / Zulu / Adoptium) | The Gradle toolchain auto-downloads if missing, but having one installed avoids first-build delay. |
 | **Android Studio** | Koala (2024.1) or newer | Comes with the bundled JDK Parlor expects. |
 | **Kotlin Multiplatform plugin** | bundled with current AS | Settings → Plugins → "Kotlin Multiplatform" must be enabled. Drives the **iOS App** run configuration. |
@@ -57,7 +57,7 @@ The `Compile Kotlin Framework` build phase runs `./gradlew
 :composeApp:embedAndSignAppleFrameworkForXcode` automatically; you do *not*
 need to build the framework manually first.
 
-### From the command line (CI smoke)
+### From the command line (local Mac smoke)
 
 ```bash
 ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
@@ -195,11 +195,30 @@ gradlew.bat :shared:design-system:compileCommonMainKotlinMetadata
 gradlew.bat :game-modes:whodunit:compileCommonMainKotlinMetadata
 ```
 
-Linking the actual framework is **macOS-only** — Kotlin/Native cannot produce
-iOS binaries from Windows. The Gradle build prints a warning and skips iOS
-targets on non-Mac hosts.
+Linking the actual framework needs macOS or the pinned Linux Apple toolchain
+below — Kotlin/Native cannot produce iOS binaries from Windows. The Gradle
+build prints a warning and skips iOS targets on hosts without either.
 
-### From macOS (the real validation)
+### On Linux CI (no Mac)
+
+Every Apple CI job runs on `ubuntu-24.04` with the pinned `xtool`,
+`kotlin-linux-apple` and `x86sim` from `ios-linux/*`. The age-encrypted Xcode
+SDK inputs are decrypted only by `./.github/actions/linux-apple-setup`, so these
+scripts run in GitHub Actions, not on a contributor machine:
+
+| Purpose | Entry point |
+| --- | --- |
+| Kotlin/Native Apple tasks (static analysis, Release links) | `scripts/apple-linux/gradle-apple.sh <target> <tasks…>` |
+| KMP `iosSimulatorArm64` runtime tests in x86sim | `scripts/apple-linux/run-kmp-tests-x86sim.sh` |
+| Debug app + original XCUITest suite in x86sim | `scripts/apple-linux/build-xcuitest-x86sim.sh`, `run-swift-host-x86sim.sh` |
+| Unsigned arm64 Simulator Release wrapper | `scripts/apple-linux/build-ios-release-simulator.sh` |
+| Unsigned device Release app → signed IPA | `scripts/apple-linux/build-ios-device-release.sh`, `scripts/release/ios_candidate_linux.py` |
+
+Runtime evidence is labelled `x86sim-translated-linux-x86_64`: arm64 Simulator
+binaries translated on Linux x86_64, never native ARM64 or a physical device.
+The Mac-only coverage given up is listed in [`RELEASE_GATES.md`](RELEASE_GATES.md).
+
+### From macOS (local developer validation)
 
 ```bash
 # Production release frameworks for iosArm64, iosSimulatorArm64, and iosX64:

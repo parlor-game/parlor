@@ -41,3 +41,12 @@ local.properties
 # Kotlin Multiplatform
 **/*.klib
 **/kotlin-js-store/
+
+# Linux Apple CI (ubuntu-24.04): pinned tool checkouts, the kotlin-linux-apple overlay files,
+# xtool's spec and outputs, and the ui-test-actions client. Never source inputs.
+/.deps/
+/.option-a/
+/xtool.yml
+/xtool/
+/.build/
+/ui-client/

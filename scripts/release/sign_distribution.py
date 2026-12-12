@@ -5,29 +5,23 @@ from __future__ import annotations
 import argparse
 import base64
 from contextlib import contextmanager
-import hashlib
-import json
 import os
 from pathlib import Path
 import plistlib
 import re
-import secrets
-import shlex
 import shutil
 import signal
 import sys
 import tempfile
 
 from scripts.release import desktop_package as packages
-from scripts.release.distribution_image import NATIVE_NAMES, app_directory, inventory_digest, verify_no_embedded_native
+from scripts.release import macos_desktop_linux as macos
+from scripts.release.distribution_image import inventory_digest
 from scripts.release.github_distribution import (
     GitHub, OUT, ROOT, PLATFORMS, SIGNING_ENVIRONMENTS, canonical, digest, filename, load,
     require, require_approval, run, source, version,
 )
 
-MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce",
-               b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca", b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca"}
-JVM_ENTITLEMENTS = {"com.apple.security.cs.allow-jit": True, "com.apple.security.cs.allow-unsigned-executable-memory": True}
 
 
 def secret(name: str) -> str:
@@ -90,169 +84,70 @@ def sign_android(path: Path, temporary: Path) -> dict:
     return {"signing": "android-apk", "certificate_sha256": pin}
 
 
-@contextmanager
-def mac_keychain(temporary: Path):
-    """Install traps before import; restore both OS defaults even on forced failure."""
-    previous_list = shlex.split(run(["security", "list-keychains", "-d", "user"]))
-    previous_default = shlex.split(run(["security", "default-keychain", "-d", "user"]))
-    require(bool(previous_list) and len(previous_default) == 1, "Cannot record original keychain preferences")
-    keychain = temporary / "publisher.keychain-db"
-    password = secrets.token_urlsafe(36)
-    created = False
+def mac_identity(temporary: Path) -> tuple[Path, Path, str, str]:
+    """Decode and check the Developer ID PKCS#12 before any code is signed.
+
+    The password and PKCS#12 exist only as 0600 files below this job's private temporary
+    directory; rcodesign reads them from there (no macOS keychain exists on Linux).
+    """
+    pin = certificate_pin()
+    team = os.environ.get("GH_DIST_MACOS_TEAM_ID", "")
+    require(re.fullmatch(r"[A-Z0-9]{10}", team) is not None, "Invalid Developer ID team")
+    p12 = temporary / "publisher.p12"
+    decode_secret("GH_DIST_MACOS_CERTIFICATE_BASE64", p12)
+    password = temporary / "publisher.password"
+    with password.open("x", encoding="utf-8") as stream:
+        os.chmod(password, 0o600)
+        stream.write(secret("GH_DIST_MACOS_CERTIFICATE_PASSWORD") + "\n")
+    pem, der = temporary / "publisher.pem", temporary / "publisher.der"
+    key, public = temporary / "publisher.key", temporary / "publisher.pub"
+    run(["openssl", "pkcs12", "-in", str(p12), "-clcerts", "-nokeys", "-passin", f"file:{password}", "-out", str(pem)])
+    require(pem.read_text().count("-----BEGIN CERTIFICATE-----") == 1, "Expected one Developer ID leaf certificate")
+    run(["openssl", "x509", "-in", str(pem), "-outform", "DER", "-out", str(der)])
+    require(digest(der) == pin, "Developer ID certificate differs from the protected pin")
+    run(["openssl", "x509", "-in", str(pem), "-checkend", "2592000", "-noout"])
+    description = run(["openssl", "x509", "-in", str(pem), "-subject", "-nameopt", "RFC2253", "-text", "-noout"])
+    require(f"OU={team}," in description and "CN=Developer ID Application:" in description
+            and "1.2.840.113635.100.6.1.13" in description,
+            "Certificate is not the approved team's Developer ID Application identity")
     try:
-        run(["security", "create-keychain", "-p", password, str(keychain)])
-        created = True
-        run(["security", "set-keychain-settings", "-lut", "21600", str(keychain)])
-        run(["security", "unlock-keychain", "-p", password, str(keychain)])
-        cert = temporary / "publisher.p12"
-        decode_secret("GH_DIST_MACOS_CERTIFICATE_BASE64", cert)
-        run(["security", "import", str(cert), "-k", str(keychain), "-P", secret("GH_DIST_MACOS_CERTIFICATE_PASSWORD"),
-             "-T", "/usr/bin/codesign"])
-        run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", password, str(keychain)])
-        pem = temporary / "publisher.pem"
-        der = temporary / "publisher.der"
-        run(["openssl", "pkcs12", "-in", str(cert), "-clcerts", "-nokeys", "-passin", "env:GH_DIST_MACOS_CERTIFICATE_PASSWORD", "-out", str(pem)])
-        require(pem.read_text().count("-----BEGIN CERTIFICATE-----") == 1, "Expected one Developer ID leaf certificate")
-        run(["openssl", "x509", "-in", str(pem), "-outform", "DER", "-out", str(der)])
-        pin = certificate_pin()
-        require(digest(der) == pin, "Developer ID certificate differs from the protected pin")
-        run(["openssl", "x509", "-in", str(pem), "-checkend", "2592000", "-noout"])
-        description = run(["openssl", "x509", "-in", str(pem), "-subject", "-nameopt", "RFC2253", "-text", "-noout"])
-        team = os.environ.get("GH_DIST_MACOS_TEAM_ID", "")
-        require(re.fullmatch(r"[A-Z0-9]{10}", team) is not None and f"OU={team}," in description
-                and "CN=Developer ID Application:" in description and "1.2.840.113635.100.6.1.13" in description,
-                "Certificate is not the approved team's Developer ID Application identity")
-        run(["security", "verify-cert", "-c", str(pem), "-p", "codeSign", "-R", "online"])
-        identity = hashlib.sha1(der.read_bytes()).hexdigest().upper()  # security's selector, NOT our integrity digest.
-        available = run(["security", "find-identity", "-v", "-p", "codesigning", str(keychain)])
-        require(identity in available, "Developer ID certificate has no usable matching private key")
-        yield str(keychain), identity, pin, team
+        run(["openssl", "pkcs12", "-in", str(p12), "-nocerts", "-nodes", "-passin", f"file:{password}", "-out", str(key)])
+        os.chmod(key, 0o600)
+        private_public = run(["openssl", "pkey", "-in", str(key), "-pubout"])
+        run(["openssl", "x509", "-in", str(pem), "-pubkey", "-noout", "-out", str(public)])
+        require(private_public.strip() == public.read_text().strip(), "Developer ID certificate has no matching private key")
     finally:
-        errors = []
-        if created or keychain.exists():
-            for command in (["security", "list-keychains", "-d", "user", "-s", *previous_list],
-                            ["security", "default-keychain", "-d", "user", "-s", previous_default[0]],
-                            ["security", "delete-keychain", str(keychain)]):
-                try:
-                    run(command)
-                except (RuntimeError, OSError):
-                    errors.append(True)
-        require(not errors and not keychain.exists(), "Ephemeral signing keychain cleanup failed")
-
-
-def macho_files(image: Path) -> list[Path]:
-    result = []
-    for path in image.rglob("*"):
-        if path.is_file() and not path.is_symlink():
-            with path.open("rb") as stream:
-                if stream.read(4) in MACHO_MAGIC:
-                    result.append(path)
-    require(0 < len(result) < 1000, "Invalid native macOS hierarchy")
-    return sorted(result, key=lambda path: (-len(path.parts), str(path)))
-
-
-def signature_flags(text: str) -> int:
-    match = re.search(r"\bflags=0x([0-9a-fA-F]+)\b", text)
-    require(match is not None, "Native signature lacks structural flags")
-    return int(match[1], 16)
-
-
-def verify_mac_signature(path: Path, temporary: Path, pin: str, team: str, runtime: bool = True) -> None:
-    run(["codesign", "--verify", "--strict", "-R", "anchor apple generic", str(path)])
-    text = run(["codesign", "--display", "--verbose=4", str(path)])
-    flags = signature_flags(text)
-    require(not flags & 2 and (not runtime or flags & 0x10000 != 0), "Ad-hoc or non-hardened production signature")
-    require(f"TeamIdentifier={team}" in text.splitlines() and re.search(r"(?m)^Timestamp=.+$", text) is not None,
-            "Native team or secure timestamp differs")
-    prefix = temporary / "verified-leaf-"
-    run(["codesign", "--display", "--extract-certificates", str(prefix), str(path)])
-    require(digest(Path(str(prefix) + "0")) == pin, "Native signature certificate differs")
-    for cert in temporary.glob("verified-leaf-*"):
-        cert.unlink()
-    entitlements = run(["codesign", "--display", "--entitlements", ":-", str(path)])
-    start, end = entitlements.find("<?xml"), entitlements.find("</plist>")
-    if start >= 0:
-        require(end > start, "Malformed native entitlements")
-        actual = plistlib.loads(entitlements[start:end + len("</plist>")].encode())
-        require(isinstance(actual, dict) and all(key in JVM_ENTITLEMENTS and value is True for key, value in actual.items()),
-                "Unexpected production entitlement (debug/library-validation bypass is forbidden)")
-
-
-def notarize(path: Path, temporary: Path) -> None:
-    key = temporary / "notary.p8"
-    if not key.exists():
-        decode_secret("GH_DIST_APPLE_API_KEY_BASE64", key)
-    key_id, issuer = secret("GH_DIST_APPLE_API_KEY_ID"), secret("GH_DIST_APPLE_API_ISSUER_ID")
-    require(re.fullmatch(r"[A-Z0-9]{10}", key_id) is not None and
-            re.fullmatch(r"[0-9a-fA-F-]{36}", issuer) is not None, "Invalid notarization credential identifiers")
-    response = json.loads(run(["xcrun", "notarytool", "submit", str(path), "--key", str(key), "--key-id", key_id,
-                               "--issuer", issuer, "--wait", "--timeout", "30m", "--output-format", "json"], timeout=1860))
-    require(response.get("status") == "Accepted", "Notarization was not Accepted; no publication is permitted")
-
-
-def verify_mac_image(image: Path, temporary: Path, pin: str, team: str) -> None:
-    verify_no_embedded_native(image)
-    for path in macho_files(image):
-        verify_mac_signature(path, temporary, pin, team)
-    verify_mac_signature(image / "Contents/runtime", temporary, pin, team)
-    verify_mac_signature(image, temporary, pin, team)
-    run(["xcrun", "stapler", "validate", str(image)])
-    run(["spctl", "--assess", "--type", "execute", str(image)])
+        key.unlink(missing_ok=True)
+    return p12, password, pin, team
 
 
 def sign_mac(platform: str, temporary: Path) -> dict:
     image = packages.image_path(platform)
-    with mac_keychain(temporary) as (keychain, identity, pin, team):
-        entitlements = temporary / "jvm-entitlements.plist"
-        entitlements.write_bytes(plistlib.dumps(JVM_ENTITLEMENTS))
-        files = macho_files(image)
-        bundles = [image / "Contents/runtime", image]
-        # Capture/verify original signatures before modifying a containing bundle.
-        states = {}
-        for path in files + bundles:
-            metadata = run(["codesign", "--display", "--verbose=4", str(path)], success_codes=(0, 1))
-            if "code object is not signed at all" in metadata:
-                states[path] = "unsigned"
-            else:
-                run(["codesign", "--verify", "--strict", str(path)])
-                states[path] = "adhoc" if signature_flags(metadata) & 2 else "vendor"
-                if states[path] == "vendor":
-                    # Preserve valid vendor signatures. A foreign team cannot be
-                    # loaded by this deliberately library-validated runtime.
-                    verify_mac_signature(path, temporary, pin, team)
-        for path in files:
-            arches = set(run(["lipo", "-archs", str(path)]).strip().split())
-            expected = "arm64" if platform == "macos-arm64" else "x86_64"
-            require(expected in arches and arches <= {"arm64", "x86_64"}, "Wrong packaged Mach-O architecture")
-        for path in files + bundles:
-            if states[path] == "vendor":
-                continue
-            command = ["codesign", "--force", "--sign", identity, "--keychain", keychain, "--options", "runtime", "--timestamp"]
-            if path in bundles or path.suffix not in {".dylib", ".jnilib"}:
-                command += ["--entitlements", str(entitlements)]
-            # The native checksum is a resource sealed by the outer app signature.
-            if path == image:
-                native = app_directory(image, platform) / NATIVE_NAMES[platform]
-                native.with_name(native.name + ".sha256").write_text(digest(native), encoding="ascii")
-            run(command + [str(path)])
-            verify_mac_signature(path, temporary, pin, team)
-        request = temporary / "notary-app.zip"
-        run(["ditto", "-c", "-k", "--keepParent", str(image), str(request)], timeout=600)
-        notarize(request, temporary)
-        request.unlink()
-        run(["xcrun", "stapler", "staple", str(image)], timeout=180)
-        verify_mac_image(image, temporary, pin, team)
-        final = packages.package(platform)
-        run(["codesign", "--sign", identity, "--keychain", keychain, "--timestamp", str(final)])
-        verify_mac_signature(final, temporary, pin, team, runtime=False)
-        notarize(final, temporary)
-        run(["xcrun", "stapler", "staple", str(final)], timeout=180)
-        run(["xcrun", "stapler", "validate", str(final)])
-        run(["spctl", "--assess", "--type", "open", "--context", "context:primary-signature", str(final)])
-        verify_mac_signature(final, temporary, pin, team, runtime=False)
-        packages.inspect_installer(platform, final, lambda app: verify_mac_image(app, temporary, pin, team))
+    p12, password, pin, team = mac_identity(temporary)
+    entitlements = temporary / "jvm-entitlements.plist"
+    entitlements.write_bytes(plistlib.dumps(macos.JVM_ENTITLEMENTS))
+    # Developer ID + hardened runtime + secure timestamp on every Mach-O; JVM entitlements on the launcher.
+    macos.sign_developer_id(image, platform, p12, password, entitlements)
+    password.unlink()
+    p12.unlink()
+    macos.verify_app(image, platform, signer=pin, team=team, hardened=True)
+    key = temporary / "notary.p8"
+    decode_secret("GH_DIST_APPLE_API_KEY_BASE64", key)
+    key_id, issuer = secret("GH_DIST_APPLE_API_KEY_ID"), secret("GH_DIST_APPLE_API_ISSUER_ID")
+    require(re.fullmatch(r"[A-Z0-9]{10}", key_id) is not None and
+            re.fullmatch(r"[0-9a-fA-F-]{36}", issuer) is not None, "Invalid notarization credential identifiers")
+    unified = temporary / "notary.json"
+    macos.encode_api_key(platform, issuer, key_id, key, unified)
+    key.unlink()
+    # Exits non-zero unless the notary service returns Accepted; staples the ticket into the app.
+    macos.notarize_and_staple(image, platform, unified)
+    unified.unlink()
+    macos.verify_app(image, platform, signer=pin, team=team, hardened=True, stapled=True)
+    final = packages.package(platform)
+    packages.inspect_installer(platform, final, lambda app: macos.verify_app(
+        app, platform, signer=pin, team=team, hardened=True, stapled=True))
     return {"signing": "developer-id-notarized", "certificate_sha256": pin, "team_id": team,
-            "notarization": "Accepted", "stapled": True, "gatekeeper": True, "nested_signatures": True}
+            "notarization": "Accepted", "stapled": True, "nested_signatures": True}
 
 
 def sign_windows(temporary: Path) -> dict:

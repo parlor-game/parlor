@@ -94,6 +94,9 @@ tasks.named("desktopTest") {
         rootProject.file("docs/archives/history/ARCHITECTURE.md"),
         rootProject.file("build.gradle.kts"),
         rootProject.file(".github/workflows/production-verification.yml"),
+        rootProject.fileTree("scripts/apple-linux") {
+            include("*.sh", "*.py")
+        },
         rootProject.file("iosApp/iosApp.xcodeproj/project.pbxproj"),
         rootProject.file("iosApp/iosApp.xcodeproj/xcshareddata/xcschemes/iosApp.xcscheme"),
         rootProject.file("iosApp/iosAppUITests/IOSAppLaunchUITests.swift"),

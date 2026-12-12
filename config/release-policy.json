@@ -61,10 +61,20 @@
       "abi": "x86_64"
     },
     "apple": {
-      "xcode_version": "26.3",
-      "xcode_build": "17C529",
-      "developer_dir": "/Applications/Xcode_26.3.app/Contents/Developer",
+      "xcode_version": "27.2",
+      "xcode_build": "27B52",
       "minimum_ios_sdk_major": 26,
+      "deployment_target": "16.0"
+    },
+    "apple_linux": {
+      "runner": "ubuntu-24.04",
+      "executor": "x86sim-translated-linux-x86_64",
+      "inputs_image": "ghcr.io/parlor-game/parlor-apple-inputs:xcode-27.2-27b52-arm64",
+      "xcode_inputs_version": "27.2",
+      "xcode_inputs_build": "27B52",
+      "ios_runtime_build": "24B8117",
+      "x86sim_release": "v0.11.0-wave-l.3",
+      "x86sim_version": "0.11.0-279-g1938d6aa",
       "deployment_target": "16.0"
     }
   },

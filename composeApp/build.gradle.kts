@@ -789,6 +789,33 @@ compose.resources {
     packageOfResClass = "com.parlor.app.resources"
 }
 
+// The Linux-hosted macOS desktop packager (scripts/release/macos_desktop_linux.py) swaps the host's
+// Skiko runtime for the strictly verified macOS one; resolving it here keeps it under dependency
+// verification. The version is the reviewed notices pin that prepare_skiko already enforces.
+val macosDesktopSkikoRuntime: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val reviewedSkikoVersion: String = Regex("\"skiko\": \"([0-9.]+)\"")
+    .find(rootProject.file("config/third-party-notices.json").readText())
+    ?.groupValues
+    ?.get(1)
+    ?: error("config/third-party-notices.json lacks the reviewed Skiko version")
+dependencies {
+    listOf("macos-arm64", "macos-x64").forEach { target ->
+        macosDesktopSkikoRuntime("org.jetbrains.skiko:skiko-awt-runtime-$target:$reviewedSkikoVersion")
+    }
+}
+tasks.register("resolveMacosDesktopSkikoRuntime") {
+    description = "Resolves the verified macOS Skiko runtimes for the Linux-hosted macOS desktop packager."
+    val runtime: FileCollection = macosDesktopSkikoRuntime
+    inputs.files(runtime)
+    doLast {
+        check(runtime.files.size == 2) { "Expected exactly the two reviewed macOS Skiko runtime JARs" }
+    }
+}
+
 compose.desktop {
     application {
         mainClass = "com.parlor.app.MainKt"

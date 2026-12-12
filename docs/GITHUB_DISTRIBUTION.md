@@ -28,7 +28,7 @@ the fixed Windows upgrade identity, not only the output filename.
 | Target | Artifact | Candidate requirements |
 |---|---|---|
 | Android | Release APK, `me.parlor.android` | Existing real publisher key, pinned certificate, v2/v3 signatures, zip alignment, non-debug manifest/privacy/notice checks |
-| macOS arm64 and x64 | Separate self-contained DMGs, `me.parlor.desktop` | Developer ID on native hierarchy, outer app and image; hardened JVM; Accepted notarization for app and DMG; staples; mounted app and Gatekeeper checks |
+| macOS arm64 and x64 | Separate self-contained zipped `Parlor.app`s, `me.parlor.desktop`, assembled on `ubuntu-24.04` by `scripts/release/macos_desktop_linux.py` | Developer ID (pinned `rcodesign`) on the native hierarchy and outer app; hardened JVM; Accepted notarization and stapled ticket; independent re-verification of every Mach-O, CodeDirectory, CMS signer and resource seal. No macOS host: the packaged launcher is never executed and Gatekeeper `spctl` is not run (see [`RELEASE_GATES.md`](RELEASE_GATES.md)) |
 | Windows x64 | Per-user MSI | Publisher-owned launcher/Skiko signed before installer; valid vendor signatures preserved; trusted Code Signing certificate and timestamp; extracted payload verification |
 | Linux x64 | DEB, package `parlor` | Native package identity/architecture, extracted payload/runtime probe, SHA-256 and attested provenance |
 
@@ -41,8 +41,6 @@ Linux `jpackage` dereferences JDK legal-file aliases while copying an app image.
 Preparation materializes only bounded aliases within `runtime/legal`, preserving
 their exact bytes before hashing. The installed-image comparison still requires
 every file to match; it never ignores native code or silently accepts a mismatch.
-Temporary DMG staging (including the `/Applications` link) is retired on success
-and failure, so later repository scans cannot traverse installed applications.
 Installer-only metadata is also staged **before** image verification: Windows'
 `app/.package` contains exactly `Parlor`, and Debian's `share/doc/copyright`
 uses the same reviewed `config/github-distribution/linux/copyright` resource

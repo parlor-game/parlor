@@ -128,16 +128,48 @@ def bounded_command(arguments: list[str], *, cwd: Path | None = None,
         return data
 
 
+LINUX_LLVM = "/usr/lib/llvm-20/bin/"
+# llvm-objdump prints MachOObjectFile::getBuildPlatform names; vtool prints the PLATFORM_ names.
+# llvm-objdump spells simulator platforms both ways across releases; the pinned LLVM 20 prints
+# "iossimulator" for Kotlin frameworks (run 48964102629, job 150600210404).
+LLVM_PLATFORMS = {"ios": "IOS", "iossim": "IOSSIMULATOR", "iossimulator": "IOSSIMULATOR", "macos": "MACOS",
+                  "tvos": "TVOS", "tvossim": "TVOSSIMULATOR", "tvossimulator": "TVOSSIMULATOR",
+                  "watchos": "WATCHOS", "watchossim": "WATCHOSSIMULATOR", "watchossimulator": "WATCHOSSIMULATOR",
+                  "maccatalyst": "MACCATALYST", "macCatalyst": "MACCATALYST"}
+
+
+def llvm_build_versions(headers: str) -> str:
+    """Reduce llvm-objdump --private-headers to vtool-shaped LC_BUILD_VERSION platform/minos lines."""
+    lines, current = [], None
+    for raw in headers.splitlines():
+        fields = raw.split()
+        if len(fields) == 2 and fields[0] == "cmd":
+            current = fields[1] == "LC_BUILD_VERSION"
+        elif current and len(fields) == 2 and fields[0] == "platform":
+            lines.append(" platform " + LLVM_PLATFORMS.get(fields[1], "UNKNOWN-" + fields[1][:32]))
+        elif current and len(fields) == 2 and fields[0] == "minos":
+            lines.append("    minos " + fields[1])
+    return "\n".join(lines) + "\n"
+
+
 def native_probe(path: Path) -> dict:
-    if sys.platform != "darwin":
-        raise RuntimeError("Actual native metadata inspection requires macOS/Xcode")
-    commands = {
-        "file": ["/usr/bin/file", "-b", str(path)],
-        "archs": ["/usr/bin/xcrun", "lipo", "-archs", str(path)],
-        "build": ["/usr/bin/xcrun", "vtool", "-show-build", str(path)],
-        "uuid": ["/usr/bin/xcrun", "dwarfdump", "--uuid", str(path)],
-    }
-    return {key: bounded_command(command).decode("utf-8") for key, command in commands.items()}
+    if sys.platform == "darwin":
+        commands = {
+            "file": ["/usr/bin/file", "-b", str(path)],
+            "archs": ["/usr/bin/xcrun", "lipo", "-archs", str(path)],
+            "build": ["/usr/bin/xcrun", "vtool", "-show-build", str(path)],
+            "uuid": ["/usr/bin/xcrun", "dwarfdump", "--uuid", str(path)],
+        }
+        return {key: bounded_command(command).decode("utf-8") for key, command in commands.items()}
+    if sys.platform.startswith("linux"):
+        # Ubuntu/xtool lane: the same read-only metadata through the pinned LLVM 20 Mach-O tools.
+        headers = bounded_command([LINUX_LLVM + "llvm-objdump", "--macho", "--private-headers", str(path)],
+                                  limit=MAX_TOOL_BYTES * 16).decode("utf-8")
+        return {"file": bounded_command(["/usr/bin/file", "-b", str(path)]).decode("utf-8"),
+                "archs": bounded_command([LINUX_LLVM + "llvm-lipo", "-archs", str(path)]).decode("utf-8"),
+                "build": llvm_build_versions(headers),
+                "uuid": bounded_command([LINUX_LLVM + "llvm-dwarfdump", "--uuid", str(path)]).decode("utf-8")}
+    raise RuntimeError("Actual native metadata inspection requires macOS/Xcode or the Linux LLVM 20 Mach-O tools")
 
 
 def version_tuple(value: str) -> tuple:
@@ -155,7 +187,10 @@ def verify_native_probe(relative: str, path: Path, probe: dict) -> dict:
     minimum = re.findall(r"^\s*minos\s+([0-9]+(?:\.[0-9]+){1,2})\s*$", probe["build"], re.MULTILINE)
     if (not platforms or any(value != "IOSSIMULATOR" for value in platforms) or not minimum or
             len(platforms) != len(minimum) or any(version_tuple(value) > (16, 0, 0) for value in minimum)):
-        raise RuntimeError("Native platform/deployment is incompatible with the iOS Simulator app floor")
+        # Name the public app-relative binary and its bounded load-command values for diagnosis.
+        observed = ",".join(f"{platform}/{minos}" for platform, minos in zip(platforms[:4], minimum[:4]))
+        raise RuntimeError("Native platform/deployment is incompatible with the iOS Simulator app floor: "
+                           f"{relative[:160]} platforms={len(platforms)} minos={len(minimum)} [{observed[:120]}]")
     if relative == "Parlor" and "executable" not in probe["file"]:
         raise RuntimeError("Main app artifact is not executable Mach-O code")
     uuid_lines = probe["uuid"].splitlines()
@@ -165,7 +200,8 @@ def verify_native_probe(relative: str, path: Path, probe: dict) -> dict:
         raise RuntimeError("Native UUID must identify exactly this arm64 artifact path")
     return {"architectures": ["arm64"], "platforms": platforms,
             "minimum_os_versions": sorted(set(minimum)), "uuid": match.group(1).lower(),
-            "file_description": probe["file"].strip(), "evidence_kind": "native-file-lipo-vtool-dwarfdump-metadata-only"}
+            "file_description": probe["file"].strip(),
+            "evidence_kind": "native-file-lipo-build-version-dwarfdump-metadata-only"}
 
 
 def source_versions(source: Path) -> dict:
@@ -254,8 +290,10 @@ def inspect_release_artifacts(app: Path, source: Path, binary_probe, source_path
                 "CFBundleShortVersionString": versions["PARLOR_VERSION_NAME"], "CFBundleVersion": versions["PARLOR_BUILD_NUMBER"],
                 "MinimumOSVersion": "16.0", "CFBundleSupportedPlatforms": ["iPhoneSimulator"],
                 "DTPlatformName": "iphonesimulator", "CFBundleLocalizations": ["en", "ar"]}
-    if any(info.get(key) != value for key, value in expected.items()):
-        raise RuntimeError("Release plist identity/version/platform/deployment/localizations differ from source contract")
+    differing = sorted(key for key, value in expected.items() if info.get(key) != value)
+    if differing:
+        raise RuntimeError("Release plist identity/version/platform/deployment/localizations differ from source contract: "
+                           + ",".join(differing))
     source_info = read_plist(source / "iosApp/iosApp/Info.plist")
     for key in ("NSBonjourServices", "NSLocalNetworkUsageDescription"):
         if info.get(key) != source_info.get(key):

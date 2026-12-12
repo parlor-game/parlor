@@ -1,8 +1,12 @@
-"""Join isolated ARM64 KMP/Swift runtime lanes without waiving either suite.
+"""Join isolated KMP/Swift iOS runtime lanes without waiving either suite.
 
 Only current-source successful runs, native retirement and retained artifact
 custody can satisfy the original required iOS runtime check. Apple Release
 linkage and static analysis are qualified independently.
+
+Both lanes execute arm64 iOS Simulator code translated by x86sim on the pinned
+GitHub-hosted Ubuntu x86_64 runner. Every lane reports that executor, from
+config/release-policy.json, as its architecture; nothing labels it native ARM64.
 """
 from __future__ import annotations
 
@@ -29,11 +33,19 @@ def read_json(path: Path) -> dict:
     return value
 
 
+def executor(root: Path) -> str:
+    value = read_json(root / "config/release-policy.json")["toolchains"]["apple_linux"]["executor"]
+    if not isinstance(value, str) or not re.fullmatch(r"x86sim-translated-linux-x86_64", value):
+        raise RuntimeError("Unexpected iOS runtime executor policy")
+    return value
+
+
 def lane_identity(root: Path, prefix: Path, task: dict) -> dict:
     if task.get("GITHUB_JOB") not in LANES:
         raise RuntimeError("Unknown Apple runtime lane")
-    if platform.machine() != "arm64":
-        raise RuntimeError("Both iOS runtime lanes require native ARM64 execution")
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        raise RuntimeError("iOS runtime lanes run only on the pinned x86sim Ubuntu x86_64 executor")
+    architecture = executor(root)
     source = hygiene.source_identity(root)
     claim = read_json(Path(str(prefix) + "-ownership.json"))
     cleanup_path = Path(str(prefix) + "-cleanup.json")
@@ -67,12 +79,12 @@ def lane_identity(root: Path, prefix: Path, task: dict) -> dict:
         raise RuntimeError("Apple lane evidence was not retained")
     return dict(source_sha=source["head"], source_tree=source["tree"], evidence_id=upload["artifact_id"],
                 evidence_sha256=upload["artifact_digest"],
-                cleanup_sha256=hashlib.sha256(cleanup_path.read_bytes()).hexdigest(), architecture="arm64")
+                cleanup_sha256=hashlib.sha256(cleanup_path.read_bytes()).hexdigest(), architecture=architecture)
 
 
-def aggregate(needs: dict, head: str, tree: str) -> dict:
+def aggregate(needs: dict, head: str, tree: str, expected_executor: str) -> dict:
     if not isinstance(needs, dict) or set(needs) != set(LANES):
-        raise RuntimeError("Apple runtime requires both the ARM64 KMP and Swift suites")
+        raise RuntimeError("Apple runtime requires both the KMP and Swift iOS suites")
     for lane in LANES:
         value = needs[lane]
         if not isinstance(value, dict) or value.get("result") != "success":
@@ -82,8 +94,8 @@ def aggregate(needs: dict, head: str, tree: str) -> dict:
             raise RuntimeError("Incomplete Apple lane custody: " + lane)
         if outputs["source_sha"] != head or outputs["source_tree"] != tree:
             raise RuntimeError("Apple lane source differs from triggering checkout: " + lane)
-        if outputs["architecture"] != "arm64":
-            raise RuntimeError("Required ARM64 runtime execution was substituted: " + lane)
+        if outputs["architecture"] != expected_executor:
+            raise RuntimeError("Apple lane executor differs from the policy executor: " + lane)
         for field in ("evidence_sha256", "cleanup_sha256"):
             if not isinstance(outputs[field], str) or not re.fullmatch(r"[0-9a-f]{64}", outputs[field]):
                 raise RuntimeError("Invalid Apple lane digest: " + lane)
@@ -91,7 +103,8 @@ def aggregate(needs: dict, head: str, tree: str) -> dict:
             raise RuntimeError("Invalid Apple lane artifact ID: " + lane)
     if len({needs[lane]["outputs"]["evidence_id"] for lane in LANES}) != len(LANES):
         raise RuntimeError("Apple lanes cannot reuse another lane's artifact")
-    return {"schema": 1, "result": "PASS", "source_sha": head, "source_tree": tree, "lanes": needs}
+    return {"schema": 1, "result": "PASS", "source_sha": head, "source_tree": tree,
+            "executor": expected_executor, "lanes": needs}
 
 
 def main() -> int:
@@ -112,7 +125,7 @@ def main() -> int:
         raw = os.environ["PARLOR_APPLE_RUNTIME_NEEDS"]
         if len(raw) > 65536:
             raise RuntimeError("Excessive aggregate input")
-        value = aggregate(json.loads(raw), source["head"], source["tree"])
+        value = aggregate(json.loads(raw), source["head"], source["tree"], executor(root))
         value.update(run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"])
         for key in ("run_id", "run_attempt"):
             if not re.fullmatch(r"[1-9][0-9]*", value[key]):

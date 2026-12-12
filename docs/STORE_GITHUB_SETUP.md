@@ -224,6 +224,13 @@ you do not supply GitHub variables for them.
    exporting a certificate-only file.
 4. Export the certificate together with its private key as
    `Parlor-Distribution.p12`, protected by a strong export password.
+   Without a Mac, create the key and CSR with OpenSSL in a protected terminal
+   (`openssl req -new -newkey rsa:2048 -nodes -keyout distribution.key -out
+   distribution.csr -subj "/emailAddress=<you>/CN=<name>/C=<country>"`), upload
+   the CSR in step 3, then build the PKCS#12 with `openssl pkcs12 -export -inkey
+   distribution.key -in distribution.cer -out Parlor-Distribution.p12` (convert
+   a DER `.cer` with `openssl x509 -inform DER` first). CI signs on Linux, so the
+   identity never needs a keychain.
 5. Store Base64 of the `.p12` as
    `PARLOR_APPLE_DISTRIBUTION_CERTIFICATE_P12_B64`. Store the export password as
    `PARLOR_APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD`.

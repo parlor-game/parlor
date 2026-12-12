@@ -3,14 +3,20 @@
 import hashlib
 import json
 import os
+import plistlib
 import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 
 APP_IDS = {"android": "me.parlor.android.debug", "ios": "me.parlor.ios.debug"}
-UITA_SHA = "7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d"
+UITA_SHA = {"android": "7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d",
+            # v5.4.1: the x86sim backend (app.wait_ready, ios-backend: x86sim).
+            "ios": "fe84ef4268aaa4ed4c915bd8e0c0cfef1002964c"}
+RELEASE_TOOLS = Path(__file__).resolve().parents[2] / "release"
+ARCHIVES = {"android": "app.apk", "ios": "app.tar"}
 
 
 def command(*argv, timeout=120, **kwargs):
@@ -55,6 +61,56 @@ def bundle_diff_summary(expected_bundle, observed_bundle, *, limit=20):
     return "; ".join(parts) or "identical entries"
 
 
+def x86sim(device, *args, timeout=120):
+    return command("x86sim", "--phone", device, *args, timeout=timeout)
+
+
+def verify_simulator_bundle(app, app_id):
+    """Linux replacement for `codesign --verify --strict` on the x86sim Simulator app.
+
+    Checks the bundle identity, a thin arm64 iOS Simulator main executable, and every page and
+    special-slot hash (Info.plist, requirements, CodeResources, entitlements) of its CodeDirectory.
+    The xtool Debug build is ad-hoc signed, as Xcode's `CODE_SIGN_IDENTITY=-` build was.
+    """
+    if str(RELEASE_TOOLS) not in sys.path:
+        sys.path.insert(0, str(RELEASE_TOOLS))
+    import ios_candidate_linux as code
+
+    info_path = app / "Info.plist"
+    info = plistlib.loads(info_path.read_bytes())
+    if info.get("CFBundleIdentifier") != app_id:
+        raise ValueError("Simulator bundle identifier mismatch")
+    executable = app / info["CFBundleExecutable"]
+    if executable.is_symlink() or not executable.is_file():
+        raise ValueError("Simulator executable is missing or redirected")
+    slices = code.macho_slices(executable.read_bytes())
+    if [cpu for cpu, _ in slices] != [code.CPU_TYPE_ARM64]:
+        raise ValueError("Expected a thin arm64 Simulator executable")
+    data = slices[0][1]
+    if {name for name, _ in code.build_platforms(data)} != {"IOSSIMULATOR"}:
+        raise ValueError("Executable is not built for the iOS Simulator")
+    offset, entries = code.superblob(data)
+    resources = app / "_CodeSignature" / "CodeResources"
+    special = {1: info_path.read_bytes(), 2: entries.get(code.CSSLOT_REQUIREMENTS),
+               3: resources.read_bytes() if resources.is_file() else None,
+               5: entries.get(code.CSSLOT_ENTITLEMENTS), 7: entries.get(code.CSSLOT_DER_ENTITLEMENTS)}
+    for directory in code.code_directories(entries):
+        if code.verify_code_directory(data, offset, directory, special, allow_adhoc=True) != app_id:
+            raise ValueError("Simulator CodeDirectory identifier mismatch")
+
+
+def write_bundle_tar(bundle, archive):
+    with tarfile.open(archive, "x", format=tarfile.PAX_FORMAT) as output:
+        output.add(bundle, arcname=bundle.name, recursive=True)
+
+
+def extract_bundle_tar(archive, destination):
+    destination.mkdir(parents=True, exist_ok=False)
+    with tarfile.open(archive) as source:
+        source.extractall(destination, filter="data")
+    return destination / "Parlor.app"
+
+
 def revision():
     source = {"sha": command("git", "rev-parse", "HEAD"), "tree": command("git", "rev-parse", "HEAD^{tree}")}
     if os.environ.get("GITHUB_SHA", source["sha"]) != source["sha"]:
@@ -64,7 +120,7 @@ def revision():
 
 def verify_package(directory, platform, source):
     receipt = json.loads((directory / "source.json").read_text())
-    file = directory / ("app.apk" if platform == "android" else "app.zip")
+    file = directory / ARCHIVES[platform]
     if receipt["source"] != source or receipt["platform"] != platform or receipt["archive"] != digest(file):
         raise ValueError("Package source or archive digest mismatch")
     return receipt
@@ -77,9 +133,10 @@ def record_package(platform, directory, source_package):
         shutil.copyfile(source_package, archive)
         installed = digest(archive)
     else:
-        archive = directory / "app.zip"
+        archive = directory / ARCHIVES[platform]
+        verify_simulator_bundle(source_package, APP_IDS[platform])
         installed = bundle_manifest(source_package)
-        command("ditto", "-c", "-k", "--keepParent", str(source_package), str(archive))
+        write_bundle_tar(source_package, archive)
     (directory / "source.json").write_text(json.dumps(
         {"source": revision(), "platform": platform, "archive": digest(archive), "installed": installed},
         indent=2,
@@ -95,9 +152,9 @@ def check_installed(platform, device, receipt, *, reference_bundle=None):
             raise ValueError("Expected one installed base APK")
         observed = command(*adb, "sha256sum", location.removeprefix("package:"), timeout=30).split()[0]
     else:
-        installed = command("xcrun", "simctl", "get_app_container", device, app_id, "app", timeout=120)
-        command("codesign", "--verify", "--strict", installed, timeout=60)
+        installed = x86sim(device, "get_app_container", app_id, "app", timeout=120)
         observed_bundle = Path(installed)
+        verify_simulator_bundle(observed_bundle, app_id)
         observed = bundle_manifest(observed_bundle)
         if observed != receipt["installed"]:
             detail = ""
@@ -124,16 +181,14 @@ def install(platform, device, work):
         command(*adb, "install", str(package / "app.apk"), stdin=subprocess.DEVNULL)
         observed = check_installed(platform, device, receipt)
     else:
-        extracted = work / "parlor-extracted"
-        command("ditto", "-x", "-k", str(package / "app.zip"), str(extracted))
-        app = extracted / "Parlor.app"
+        app = extract_bundle_tar(package / ARCHIVES[platform], work / "parlor-extracted")
         if bundle_manifest(app) != receipt["installed"]:
             raise ValueError("Extracted Simulator bundle digest mismatch")
-        command("codesign", "--verify", "--strict", str(app))
-        command("xcrun", "simctl", "install", device, str(app), timeout=180)
+        verify_simulator_bundle(app, app_id)
+        x86sim(device, "install", str(app), timeout=300)
         observed = check_installed(platform, device, receipt, reference_bundle=app)
     (work / "parlor-proof" / "installed.json").write_text(
-        json.dumps({**receipt, "observed": observed, "app_id": app_id, "controller_sha": UITA_SHA}, indent=2) + "\n"
+        json.dumps({**receipt, "observed": observed, "app_id": app_id, "controller_sha": UITA_SHA[platform]}, indent=2) + "\n"
     )
 
 

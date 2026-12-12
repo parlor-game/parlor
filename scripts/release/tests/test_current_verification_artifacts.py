@@ -15,13 +15,12 @@ import workflow_contract  # noqa: E402
 UPLOADS = {
     "desktop-android": "Upload verification reports, mappings, and unsigned AAB",
     "desktop-linux-arm64": "Upload Desktop verification descriptors",
-    "desktop-macos-x64": "Upload Desktop verification descriptors",
     "desktop-windows-x64": "Upload Desktop verification descriptors",
-    "ios-kmp": "Upload Apple runtime verification evidence",
-    "ios": "Upload Apple Swift verification evidence",
-    "ios-release-simulator": "Upload Apple release verification evidence",
-    "ios-release-device": "Upload IosArm64 release verification evidence",
-    "ios-release-x64": "Upload IosX64 release verification evidence",
+    "ios-kmp": "Upload Apple verification evidence",
+    "ios": "Upload Apple verification evidence",
+    "ios-release-simulator": "Upload Apple verification evidence",
+    "ios-release-device": "Upload Apple verification evidence",
+    "ios-release-x64": "Upload Apple verification evidence",
 }
 EXCLUSIONS = ["!remediation-runs/**", "!docs/archives/**"]
 
@@ -81,7 +80,7 @@ class CurrentVerificationArtifactTest(unittest.TestCase):
                 with self.subTest(job=job):
                     self.assertIn(screenshot, selected)
 
-    def test_six_current_uploads_end_with_exact_historical_exclusions(self) -> None:
+    def test_eight_current_uploads_end_with_exact_historical_exclusions(self) -> None:
         for job in UPLOADS:
             with self.subTest(job=job):
                 actual = paths(workflow(), job)
@@ -176,7 +175,7 @@ class CurrentVerificationArtifactTest(unittest.TestCase):
             "composeApp/build/reports/lint-repository-inputs-123.json",
             "build/ci-evidence/ios-ui-tests.xcresult/Info.plist",
             "build/ci-evidence/ios-readiness-control-tests.log",
-            "build/xcode-derived-data/Build/Products/Release-iphonesimulator/Parlor.app.dSYM/Contents/Info.plist",
+            "xtool/Parlor.app.dSYM/Contents/Info.plist",
         ]
         with TemporaryDirectory() as temporary:
             root = Path(temporary) / "checkout"

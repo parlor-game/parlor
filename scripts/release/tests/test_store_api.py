@@ -555,7 +555,7 @@ class AppleUploadTransportTest(unittest.TestCase):
         descriptor = artifact("ios")
         transport = {
             "schema_version": 1,
-            "transport": "xcrun-altool",
+            "transport": "app-store-connect-build-upload",
             "accepted": True,
             "upload_request_id": "request-1",
             "response_sha256": "5" * 64,
@@ -567,7 +567,7 @@ class AppleUploadTransportTest(unittest.TestCase):
         descriptor = artifact("ios")
         transport = {
             "schema_version": 1,
-            "transport": "xcrun-altool",
+            "transport": "app-store-connect-build-upload",
             "accepted": True,
             "upload_request_id": "request-1",
             "response_sha256": "5" * 64,
@@ -575,6 +575,141 @@ class AppleUploadTransportTest(unittest.TestCase):
         }
         with self.assertRaises(store_api.ReleaseError):
             store_api.validate_apple_upload_transport(self.write(transport), descriptor, "request-1")
+
+
+    def test_legacy_altool_receipt_is_rejected(self) -> None:
+        descriptor = artifact("ios")
+        transport = {
+            "schema_version": 1,
+            "transport": "xcrun-altool",
+            "accepted": True,
+            "upload_request_id": "request-1",
+            "response_sha256": "5" * 64,
+            "artifact_sha256": descriptor["sha256"],
+        }
+        with self.assertRaises(store_api.ReleaseError):
+            store_api.validate_apple_upload_transport(self.write(transport), descriptor, "request-1")
+
+
+def write_ipa(directory: Path, bundle_id: str = "me.parlor.ios", version: str = "1.0.0", build: str = "7") -> Path:
+    import plistlib
+    import zipfile
+
+    ipa = directory / "Parlor.ipa"
+    info = {"CFBundleIdentifier": bundle_id, "CFBundleShortVersionString": version, "CFBundleVersion": build}
+    with zipfile.ZipFile(ipa, "w") as archive:
+        archive.writestr("Payload/Parlor.app/Info.plist", plistlib.dumps(info))
+        archive.writestr("Payload/Parlor.app/Parlor", b"\xcf\xfa\xed\xfe" + b"\0" * 4096)
+    return ipa
+
+
+class AppleBuildUploadTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, self.directory)
+        self.ipa = write_ipa(self.directory)
+        self.size = self.ipa.stat().st_size
+
+    def args(self, **overrides: object) -> SimpleNamespace:
+        values = {
+            "ipa": str(self.ipa),
+            "app_id": "1234567890",
+            "marketing_version": "1.0.0",
+            "build_number": "7",
+            "raw_response": str(self.directory / "raw.json"),
+            "max_polls": 3,
+            "poll_seconds": 1,
+            "issuer_id": "",
+            "key_id": "",
+            "private_key": "",
+        }
+        values.update(overrides)
+        return SimpleNamespace(**values)
+
+    def operations(self, *ranges: tuple[int, int]) -> dict:
+        return {
+            "uploadOperations": [
+                {"method": "PUT", "url": f"https://upload.example.test/part{index}", "offset": offset,
+                 "length": length, "requestHeaders": [{"name": "Content-Type", "value": "application/octet-stream"}]}
+                for index, (offset, length) in enumerate(ranges)
+            ]
+        }
+
+    def test_ipa_identity_reads_the_single_top_level_application(self) -> None:
+        self.assertEqual(
+            store_api.ipa_identity(self.ipa),
+            {"bundle_id": "me.parlor.ios", "marketing_version": "1.0.0", "build_number": "7"},
+        )
+
+    def test_upload_plan_must_cover_the_ipa_exactly_over_https(self) -> None:
+        half = self.size // 2
+        plan = store_api.validated_upload_operations(self.operations((0, half), (half, self.size - half)), self.size)
+        self.assertEqual([item["offset"] for item in plan], [0, half])
+        for bad in (
+            self.operations((0, half)),
+            self.operations((0, half), (half + 1, self.size - half - 1)),
+            {"uploadOperations": []},
+            {"uploadOperations": [{"method": "PUT", "url": "http://upload.example.test/", "offset": 0,
+                                   "length": self.size}]},
+            {"uploadOperations": [{"method": "POST", "url": "https://upload.example.test/", "offset": 0,
+                                   "length": self.size}]},
+            {"uploadOperations": [{"method": "PUT", "url": "https://upload.example.test/", "offset": 0,
+                                   "length": self.size,
+                                   "requestHeaders": [{"name": "Authorization", "value": "x"}]}]},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(store_api.ReleaseError):
+                store_api.validated_upload_operations(bad, self.size)
+
+    def client(self, states: list[str]) -> mock.Mock:
+        client = mock.Mock(spec=store_api.AppleClient)
+        client.create_build_upload.return_value = {"type": "buildUploads", "id": "upload-1", "attributes": {}}
+        client.reserve_build_upload_file.return_value = {
+            "type": "buildUploadFiles",
+            "id": "file-1",
+            "attributes": self.operations((0, self.size)),
+        }
+        client.build_upload.side_effect = [
+            {"type": "buildUploads", "id": "upload-1", "attributes": {"state": {"state": state, "errors": []}}}
+            for state in states
+        ]
+        return client
+
+    def test_upload_sends_bytes_once_commits_and_binds_the_receipt_to_the_ipa(self) -> None:
+        client = self.client(["AWAITING_UPLOAD", "PROCESSING"])
+        sent = []
+        with mock.patch.object(store_api, "apple_client", return_value=client), \
+                mock.patch.object(store_api, "validate_apple_app"), \
+                mock.patch.object(store_api, "put_upload_part", side_effect=lambda op, data: sent.append(data)), \
+                mock.patch.object(store_api.time, "sleep"):
+            receipt = store_api.apple_upload_build_execute(self.args())
+        self.assertEqual(b"".join(sent), self.ipa.read_bytes())
+        client.create_build_upload.assert_called_once_with("1234567890", "1.0.0", "7")
+        client.assert_build_absent.assert_called_once_with("1234567890", "7")
+        client.commit_build_upload_file.assert_called_once_with("file-1", hashlib.md5(self.ipa.read_bytes()).hexdigest())
+        self.assertEqual(receipt["transport"], "app-store-connect-build-upload")
+        self.assertEqual(receipt["upload_request_id"], "upload-1")
+        self.assertEqual(receipt["artifact_sha256"], hashlib.sha256(self.ipa.read_bytes()).hexdigest())
+        raw = (self.directory / "raw.json").read_bytes()
+        self.assertEqual(receipt["response_sha256"], hashlib.sha256(raw).hexdigest())
+
+    def test_failed_or_unaccepted_upload_never_produces_a_receipt(self) -> None:
+        for states in (["FAILED"], ["AWAITING_UPLOAD"] * 3, ["UNKNOWN"]):
+            with self.subTest(states=states):
+                client = self.client(states)
+                with mock.patch.object(store_api, "apple_client", return_value=client), \
+                        mock.patch.object(store_api, "validate_apple_app"), \
+                        mock.patch.object(store_api, "put_upload_part"), \
+                        mock.patch.object(store_api.time, "sleep"), \
+                        self.assertRaises(store_api.ReleaseError):
+                    store_api.apple_upload_build_execute(self.args(raw_response=str(self.directory / f"{len(states)}{states[0]}.json")))
+
+    def test_ipa_identity_must_match_the_reviewed_candidate(self) -> None:
+        for overrides in ({"build_number": "8"}, {"marketing_version": "1.0.1"}):
+            with self.subTest(overrides=overrides), \
+                    mock.patch.object(store_api, "apple_client") as factory, \
+                    self.assertRaises(store_api.ReleaseError):
+                store_api.apple_upload_build_execute(self.args(**overrides))
+            factory.assert_not_called()
 
 
 class AppleStoreReadbackTest(unittest.TestCase):

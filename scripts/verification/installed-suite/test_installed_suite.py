@@ -75,7 +75,7 @@ class ReceiptTest(unittest.TestCase):
             native.write_bytes(b"replacement")
             self.assertNotEqual(original, bundle_manifest(bundle))
 
-    def test_ios_check_installed_verifies_codesign_and_reports_relative_path_diff(self):
+    def test_ios_check_installed_verifies_the_x86sim_container_and_reports_relative_path_diff(self):
         from packages import check_installed
 
         with TemporaryDirectory() as directory:
@@ -87,13 +87,62 @@ class ReceiptTest(unittest.TestCase):
                 (bundle / "Parlor").write_bytes(b"macho")
                 (bundle / "Info.plist").write_bytes(b"plist")
             receipt = {"installed": bundle_manifest(expected)}
-            with patch("packages.command", side_effect=[str(installed), ""]) as cmd:
-                self.assertEqual(receipt["installed"], check_installed("ios", "UDID", receipt, reference_bundle=expected))
-                self.assertIn(call("codesign", "--verify", "--strict", str(installed), timeout=60), cmd.call_args_list)
+            with patch("packages.command", return_value=str(installed)) as cmd, \
+                    patch("packages.verify_simulator_bundle") as verify:
+                self.assertEqual(receipt["installed"], check_installed("ios", "phone", receipt, reference_bundle=expected))
+                cmd.assert_called_once_with("x86sim", "--phone", "phone", "get_app_container", "me.parlor.ios.debug",
+                                            "app", timeout=120)
+                verify.assert_called_once_with(installed, "me.parlor.ios.debug")
             (installed / "Extra.plist").write_bytes(b"surprise")
-            with patch("packages.command", side_effect=[str(installed), ""]):
+            with patch("packages.command", return_value=str(installed)), patch("packages.verify_simulator_bundle"):
                 with self.assertRaisesRegex(ValueError, r"added=1 \[Extra\.plist\]"):
-                    check_installed("ios", "UDID", receipt, reference_bundle=expected)
+                    check_installed("ios", "phone", receipt, reference_bundle=expected)
+
+    def test_ios_package_round_trips_through_a_link_preserving_tar(self):
+        from packages import extract_bundle_tar, write_bundle_tar
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / "Parlor.app"
+            (bundle / "Frameworks").mkdir(parents=True)
+            (bundle / "Frameworks/binary").write_bytes(b"native")
+            (bundle / "current").symlink_to("Frameworks/binary")
+            write_bundle_tar(bundle, root / "app.tar")
+            extracted = extract_bundle_tar(root / "app.tar", root / "out")
+            self.assertEqual(bundle_manifest(bundle), bundle_manifest(extracted))
+            with self.assertRaises(FileExistsError):
+                write_bundle_tar(bundle, root / "app.tar")
+
+    def test_simulator_bundle_check_rejects_identity_architecture_and_unsigned_images(self):
+        import plistlib
+        import struct
+        from packages import verify_simulator_bundle
+
+        def image(cputype, platform, signed):
+            build = struct.pack("<IIIIII", 0x32, 24, platform, 16 << 16, 26 << 16, 0)
+            commands = build + (struct.pack("<IIII", 0x1D, 16, 4096, 0) if signed else b"")
+            header = struct.pack("<IiiIIIII", 0xFEEDFACF, cputype, 0, 2, len(commands) // 16 + 1 - (not signed),
+                                 len(commands), 0, 0)
+            return header + commands + bytes(64)
+
+        with TemporaryDirectory() as directory:
+            app = Path(directory) / "Parlor.app"
+            app.mkdir()
+            (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "other", "CFBundleExecutable": "Parlor"}))
+            (app / "Parlor").write_bytes(image(0x0100000C, 7, False))
+            with self.assertRaisesRegex(ValueError, "identifier"):
+                verify_simulator_bundle(app, "me.parlor.ios.debug")
+            (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "me.parlor.ios.debug",
+                                                             "CFBundleExecutable": "Parlor"}))
+            (app / "Parlor").write_bytes(image(0x01000007, 7, False))
+            with self.assertRaisesRegex(ValueError, "thin arm64"):
+                verify_simulator_bundle(app, "me.parlor.ios.debug")
+            (app / "Parlor").write_bytes(image(0x0100000C, 2, False))
+            with self.assertRaisesRegex(ValueError, "iOS Simulator"):
+                verify_simulator_bundle(app, "me.parlor.ios.debug")
+            (app / "Parlor").write_bytes(image(0x0100000C, 7, False))
+            with self.assertRaisesRegex(Exception, "not code signed"):
+                verify_simulator_bundle(app, "me.parlor.ios.debug")
 
 
 class JourneyTest(unittest.TestCase):
@@ -273,46 +322,43 @@ class JourneyTest(unittest.TestCase):
 
 
 class HostedPlanTest(unittest.TestCase):
-    def test_local_matrix_contains_two_disposable_hosted_jobs(self):
+    def test_local_matrix_contains_two_disposable_linux_hosted_jobs(self):
         for suite in (UX, SOCIAL):
-            rows = plan(suite, "all", "both")
-            self.assertEqual([("ubuntu-24.04", "android"), ("macos-15", "ios")],
+            rows = plan(suite, "all", "android")
+            self.assertEqual([("ubuntu-24.04", "android"), ("ubuntu-24.04", "ios")],
                              [(row["runner"], row["target"]) for row in rows])
             self.assertTrue(all(not row["distributed"] and row["seat"] == 1 for row in rows))
 
-    def test_preset_uses_two_isolated_four_seat_rosters(self):
+    def test_preset_uses_one_isolated_four_seat_android_roster(self):
         rows = plan(PRESETS, "mafia", "android")
-        self.assertEqual(8, len(rows))
-        self.assertEqual(2, sum(row["runner"] == "macos-15" for row in rows))
-        for host, layout in (("android", ["android", "ios", "android", "android"]),
-                             ("ios", ["ios", "android", "android", "android"])):
-            roster = [row for row in rows if row["host"] == host]
-            self.assertEqual([1, 2, 3, 4], [row["seat"] for row in roster])
-            self.assertEqual(layout, [row["target"] for row in roster])
-            for row in roster:
-                self.assertTrue(row["distributed"])
-                self.assertEqual(layout, json.loads(row["layout"]))
-                self.assertEqual(["ghamza", "word-impostor", "egyptian-dominoes"], json.loads(row["games"]))
+        self.assertEqual([1, 2, 3, 4], [row["seat"] for row in rows])
+        layout = ["android"] * 4
+        self.assertEqual(layout, [row["target"] for row in rows])
+        for row in rows:
+            self.assertEqual(("android", "ubuntu-24.04"), (row["host"], row["runner"]))
+            self.assertTrue(row["distributed"])
+            self.assertEqual(layout, json.loads(row["layout"]))
+            self.assertEqual(["ghamza", "word-impostor", "egyptian-dominoes"], json.loads(row["games"]))
 
-    def test_whodunit_and_all_reuse_a_six_seat_roster_in_each_direction(self):
+    def test_whodunit_and_all_reuse_a_six_seat_android_roster(self):
         for game in ("all", "whodunit"):
-            rows = plan(MULTIPLAYER, game, "both")
-            self.assertEqual(12, len(rows))
-            for host in ("android", "ios"):
-                roster = [row for row in rows if row["host"] == host]
-                self.assertEqual([1, 2, 3, 4, 5, 6], [row["seat"] for row in roster])
-                self.assertEqual(host, roster[0]["target"])
-                self.assertNotEqual(host, roster[1]["target"])
-                self.assertEqual(list(BY_ID) if game == "all" else [game], json.loads(roster[0]["games"]))
+            rows = plan(MULTIPLAYER, game, "android")
+            self.assertEqual([1, 2, 3, 4, 5, 6], [row["seat"] for row in rows])
+            self.assertTrue(all(row["target"] == row["host"] == "android" for row in rows))
+            self.assertEqual(list(BY_ID) if game == "all" else [game], json.loads(rows[0]["games"]))
 
-    def test_filters_game_and_direction_without_starting_idle_jobs(self):
-        rows = plan(MULTIPLAYER, "egyptian-dominoes", "ios")
-        self.assertEqual(4, len(rows))
-        self.assertTrue(all(row["host"] == "ios" for row in rows))
-        self.assertEqual(["ios", "android", "android", "android"], [row["target"] for row in rows])
+    def test_filters_game_without_starting_idle_jobs(self):
+        rows = plan(MULTIPLAYER, "egyptian-dominoes", "android")
+        self.assertEqual(["android"] * 4, [row["target"] for row in rows])
+
+    def test_ios_seats_are_never_scheduled_into_a_wire_mdns_roster(self):
+        # x86sim Bonjour never reaches the wire, so an iOS host or guest cannot join Android seats.
+        for host in ("ios", "both"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                plan(MULTIPLAYER, "all", host)
 
     def test_invalid_inputs_fail_before_writing_a_matrix(self):
-        for args in (("reset", "all", "both"), (UX, "'; exit 1", "both"), (PRESETS, "all", "macos")):
+        for args in (("reset", "all", "android"), (UX, "'; exit 1", "android"), (PRESETS, "all", "macos")):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 plan(*args)
 
@@ -395,6 +441,23 @@ class EvidenceTest(unittest.TestCase):
                 await_profile(work)
             profile.write_text('{"transport": "local"}')
             self.assertEqual(profile, await_profile(work))
+
+
+class ProcessTagTest(unittest.TestCase):
+    def test_restart_proof_reads_pid_or_the_x86sim_process_ids(self):
+        # ui-test-actions#131: the x86sim backend's app.status reports only process_ids.
+        for status, expected in (({"pid": 41, "process_ids": [44]}, 41), ({"running": True, "process_ids": [9, 7]}, 7),
+                                 ({"running": False, "process_ids": []}, None), ({"running": False}, None)):
+            ui = MagicMock()
+            ui.action.return_value = {"ok": True, "result": status}
+            with self.subTest(status=status):
+                self.assertEqual(expected, Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None).tag())
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
+                                 {"ok": True, "result": {"process_ids": [12]}}]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "ready"):
+            self.assertEqual((5, 12), device.restart())
 
 
 class ContentPackJourneyTest(unittest.TestCase):

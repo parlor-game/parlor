@@ -1,0 +1,185 @@
+name: Linux Apple toolchain setup
+description: Prepare an ubuntu-24.04 runner for Parlor Apple work (xtool, kotlin-linux-apple, x86sim) from pinned public releases and the private encrypted Apple input store.
+inputs:
+  compilers:
+    description: Install LLVM 20, Swift 6.4.3, xtool and the pinned ios-linux-qualification overlay sources
+    default: 'false'
+  actool:
+    description: Build the Linux asset catalog compiler (requires compilers)
+    default: 'false'
+  link-swap:
+    description: Add 12 GB of low-priority swap for jobs that run Kotlin/Native links
+    default: 'false'
+  simulator:
+    description: Install x86sim, stage XcodeSystemResources and fetch the iOS runtime
+    default: 'false'
+  age-identity:
+    description: APPLE_LINUX_AGE_IDENTITY secret
+    required: true
+  token:
+    description: GITHUB_TOKEN with packages read
+    required: true
+  gradle-cache-scope:
+    description: Apple target scope for the Gradle dependency cache (e.g. ios_arm64); empty uses the main cache read-only
+    default: ''
+outputs:
+  gradle-cache-key:
+    description: Primary key of the Apple Gradle dependency cache for this scope
+    value: ${{ steps.gradle_deps.outputs.cache-primary-key }}
+  gradle-cache-hit:
+    description: Whether the primary key was restored exactly
+    value: ${{ steps.gradle_deps.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Free runner disk and prepare work volumes
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android &
+        sudo install -d -m 700 -o "$(id -u)" -g "$(id -g)" /mnt/apple-linux /mnt/x86sim
+        # No step installs from packages.microsoft.com; its outage (403) failed run 48779824315 at apt update.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+        sudo apt-get -o Acquire::Retries=3 update -qq
+        sudo apt-get install -y --no-install-recommends squashfs-tools zstd zip unzip jq python3-yaml
+        wait
+        df -h / /mnt
+    # Kotlin/Native release links run LLVM inside the 10 GB Gradle daemon; on the 16 GB runner a
+    # release framework link exhausted memory and the runner agent was lost (lab run 48725854972).
+    # x86sim jobs need no swap since ios-linux/ios-on-linux#13 (fixed in v0.11.0-wave-l.1; extracts in-process).
+    - name: Add swap on the work volume for Kotlin/Native links
+      if: inputs.link-swap == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo fallocate -l 12G /mnt/parlor-link.swap
+        sudo chmod 600 /mnt/parlor-link.swap
+        sudo mkswap -q /mnt/parlor-link.swap
+        sudo swapon /mnt/parlor-link.swap
+        # Swap only absorbs link peaks; keep the compiler working set and page cache in RAM.
+        sudo sysctl -q -w vm.swappiness=1
+        free -m
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      if: inputs.compilers == 'true'
+      with:
+        repository: ios-linux/ios-linux-qualification
+        ref: 031a9dcba188cc091ea4c009563d288eedd0343f
+        path: .deps/qualification
+        persist-credentials: false
+    - name: Install LLVM 20, Swift 6.4.3 and xtool
+      if: inputs.compilers == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        bash .deps/qualification/scripts/setup/darwin-llvm.sh
+        sudo apt-get install -y --no-install-recommends clang-18 lld-18 lld llvm-18 python3-pil nasm libssl-dev libxml2-dev
+        GITHUB_WORKSPACE="$PWD/.deps/qualification" bash .deps/qualification/scripts/setup/swift-linux.sh
+        bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" xtool
+        echo "Q=$PWD/.deps/qualification" >> "$GITHUB_ENV"
+    - name: Restore Gradle dependencies (Apple scope, then trusted main)
+      if: inputs.compilers == 'true'
+      id: gradle_deps
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        # Apple klibs are not in main's Linux cache; each target scope keeps its own. Dependency
+        # verification stays strict, so a restored cache is re-verified on every use.
+        key: parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+        restore-keys: |
+          parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+    - name: Restore pinned Kotlin/Native release archives
+      if: inputs.compilers == 'true'
+      id: kn_archives
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/parlor-kotlin-native-archives
+        key: parlor-kn-archives-v1-${{ hashFiles('.deps/qualification/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256') }}
+    - name: Download and verify Kotlin/Native release archives
+      if: inputs.compilers == 'true'
+      shell: bash
+      env:
+        CACHE_HIT: ${{ steps.kn_archives.outputs.cache-hit }}
+      run: |
+        set -euo pipefail
+        dir="$HOME/.cache/parlor-kotlin-native-archives"
+        mkdir -p "$dir"
+        while read -r digest url; do
+          name=${url##*/}
+          if [[ $CACHE_HIT != true ]]; then
+            curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 --retry-max-time 900 "$url" -o "$dir/$name"
+          fi
+          printf '%s  %s\n' "$digest" "$dir/$name" | sha256sum -c -
+        done < "$Q/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256"
+        echo "KOTLIN_RELEASE_ARCHIVES=$dir" >> "$GITHUB_ENV"
+    - name: Save verified Kotlin/Native release archives
+      if: inputs.compilers == 'true' && steps.kn_archives.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/parlor-kotlin-native-archives
+        key: ${{ steps.kn_archives.outputs.cache-primary-key }}
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      if: inputs.actool == 'true'
+      with:
+        repository: ios-linux/x86sim
+        ref: e11e03e41dfecf069e951119f25bdf472d0e645f
+        sparse-checkout: tools/dev/actool
+        path: .deps/x86sim
+        persist-credentials: false
+    - name: Build Linux actool for asset catalogs
+      if: inputs.actool == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        pkg="$PWD/.deps/x86sim/tools/dev/actool"
+        swift build --package-path "$pkg" --only-use-versions-from-resolved-file -c release --product actool
+        bin=$(swift build --package-path "$pkg" -c release --show-bin-path)
+        tools="$RUNNER_TEMP/ios-linux-tools"
+        install -m 755 "$bin/actool" "$tools/actool-bin"
+        printf '#!/usr/bin/env bash\nif [[ -v IOS_ON_LINUX_HOST_LD_LIBRARY_PATH ]]; then export LD_LIBRARY_PATH="$IOS_ON_LINUX_HOST_LD_LIBRARY_PATH"; fi\nexec %q "$@"\n' \
+          "$tools/actool-bin" > "$tools/bin/actool"
+        chmod 755 "$tools/bin/actool"
+    - name: Install x86sim and simulator host packages
+      if: inputs.simulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers p7zip-full
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" x86sim
+        {
+          echo "X86SIM_DATA=/mnt/x86sim/data"
+          echo "X86SIM_CACHE=/mnt/x86sim/cache"
+          echo "X86SIM_APPLESIM=/mnt/x86sim/data/applesim"
+          echo "X86SIM_NO_AUTO_AOT=1"
+          echo "X86SIM_APP_AOT=0"
+          echo "A64_BOOTWATCH=0"
+          echo "A64_DROP=com.apple.PosterBoard"
+        } >> "$GITHUB_ENV"
+    - name: Receive encrypted Apple inputs
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        APPLE_LINUX_AGE_IDENTITY: ${{ inputs.age-identity }}
+      run: |
+        set -euo pipefail
+        bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
+        export PATH="$RUNNER_TEMP/apple-linux-tools/bin:$PATH"
+        bash scripts/apple-linux/receive-inputs.sh \
+          ghcr.io/parlor-game/parlor-apple-inputs:xcode-27.2-27b52-arm64 /mnt/apple-linux/inputs
+        echo "APPLE_INPUTS_DIR=/mnt/apple-linux/inputs" >> "$GITHUB_ENV"
+        echo "BUILD_ROOT=/mnt/apple-linux/build" >> "$GITHUB_ENV"
+    - name: Stage simulator support and fetch the iOS runtime
+      if: inputs.simulator == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        x86sim="$RUNNER_TEMP/ios-linux-tools/bin/x86sim"
+        "$x86sim" ctl xip applesim "$APPLE_INPUTS_DIR/XcodeSystemResources.pkg" --out "$X86SIM_APPLESIM"
+        for attempt in 1 2 3; do
+          if "$x86sim" runtime fetch 24B8117; then exit 0; fi
+          sleep $((attempt * 10))
+        done
+        exit 1

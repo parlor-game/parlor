@@ -28,6 +28,7 @@ APPLE_JOB_CYCLES = {
     "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
     "ios-release-x64": ("apple-aggregate",),
 }
+APPLE_LINUX_HOST = sys.platform.startswith("linux")
 APPLE_CYCLES = tuple(dict.fromkeys(cycle for cycles in APPLE_JOB_CYCLES.values() for cycle in cycles))
 
 
@@ -435,12 +436,15 @@ def verify_apple_cleanup(root: Path, claim_path: Path, task: dict, outcomes: dic
                     owned_claim.exists() or owned_claim.is_symlink()):
                 raise RuntimeError("Apple NOT_RUN receipt has a conflicting resource claim")
         elif value.get("result") == "PASS":
-            if (outcome.get("prepare") != "success" or
-                    value.get("workers_before_simulator", {}).get("result") != "PASS" or
+            # Apple lanes run only on ubuntu-24.04: x86sim deletes the owned device before
+            # the task-owned workers are stopped (its guest tasks carry no runner marker).
+            owns_device = (task.get("GITHUB_JOB"), cycle) in {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")}
+            if (not APPLE_LINUX_HOST or outcome.get("prepare") != "success" or
+                    value.get("order") != ["simulator", "workers"] or "workers_before_simulator" in value or
                     value.get("workers", {}).get("result") != "PASS" or
                     value.get("simulator", {}).get("result") not in {"PASS", "NOT_CREATED", "NOT_APPLICABLE"} or
-                    cycle != "apple-ui" and value.get("simulator", {}).get("result") != "NOT_APPLICABLE" or
-                    cycle == "apple-ui" and outcome.get("run") == "success" and
+                    not owns_device and value.get("simulator", {}).get("result") != "NOT_APPLICABLE" or
+                    owns_device and outcome.get("run") == "success" and
                     value.get("simulator", {}).get("result") != "PASS" or
                     owned_claim.is_symlink() or not owned_claim.is_file() or
                     owned_claim.stat().st_size > 1024 * 1024 or
@@ -465,7 +469,7 @@ def cleanup(root: Path, claim_path: Path, task: dict, upload: dict, preparation_
             raise RuntimeError("Invalid Android executable reader mode; retain outputs")
         job = task.get("GITHUB_JOB", "")
         if isinstance(job, str) and job.startswith("ios"):
-            apple_cycles(task)  # Includes explicit rejection of the separate ios-protection-probe lane.
+            apple_cycles(task)  # Rejects every ios* job outside the closed APPLE_JOB_CYCLES set.
         if preparation_outcome != "success":
             raise RuntimeError("Fresh ownership preparation did not succeed; preserve all pre-existing outputs")
         if claim_path.is_symlink() or not claim_path.is_file():

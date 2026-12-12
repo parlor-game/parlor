@@ -4,7 +4,8 @@ import json
 import os
 from pathlib import Path
 import re
-from subprocess import SubprocessError
+import subprocess
+from subprocess import CalledProcessError, SubprocessError
 import sys
 import time
 
@@ -12,8 +13,8 @@ from packages import command
 
 VIEWPORTS = ("small", "large")
 ANDROID = {"small": (750, 1334, 320), "large": (1080, 2400, 420)}
-# Ranked by portrait layout size on the Xcode 26.3 runtimes. The runtime
-# inventory can list older phones that are no longer supported by that runtime.
+# Ranked by portrait layout size. x86sim (ubuntu-24.04) creates a phone of the first model its
+# pinned iOS runtime accepts; a model the runtime no longer supports is refused and skipped.
 IOS = {
     "small": (
         ("iPhone SE (3rd generation)", 375, 667, 2),
@@ -37,8 +38,8 @@ IOS = {
         ("iPhone 14 Pro Max", 430, 932, 3),
     ),
 }
-UUID = r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
 NATIVE_ERRORS = (OSError, SubprocessError)
+REPOSITORY = Path(__file__).resolve().parents[3]
 
 
 def write_json(path, value):
@@ -87,50 +88,42 @@ def android_configure(device, viewport, output):
             android_reset(device, output)
 
 
-def select_iphone(device_types, runtimes, viewport):
-    iphones = {item["name"]: item["identifier"] for item in device_types
-               if item["identifier"].startswith("com.apple.CoreSimulator.SimDeviceType.iPhone-")}
-    eligible = [item for item in runtimes if item.get("isAvailable") is True
-                and item["version"] in ("26.3", "26.2") and ".iOS-" in item["identifier"]]
-    for runtime in sorted(eligible, key=lambda item: item["version"], reverse=True):
-        supported = {item["identifier"] for item in runtime.get("supportedDeviceTypes", [])}
-        for name, width, height, scale in IOS[viewport]:
-            if iphones.get(name) in supported:
-                return {
-                    "platform": "ios", "viewport": viewport, "model": name,
-                    "device_type": iphones[name], "runtime": runtime["identifier"],
-                    "points": [width, height], "pixels": [width * scale, height * scale],
-                }
-    raise RuntimeError(f"No supported {viewport} iPhone on the qualified iOS runtimes")
+def x86sim(*args, timeout=60):
+    return command("x86sim", *args, timeout=timeout)
 
 
-def simctl(*args, timeout=60):
-    return command("/usr/bin/xcrun", "simctl", *args, timeout=timeout)
-
-
-def simulator_devices():
-    return json.loads(simctl("list", "devices", "-j"))["devices"]
+def device_exists(name):
+    try:
+        x86sim("device", "path", name, timeout=30)
+    except CalledProcessError:
+        return False
+    return True
 
 
 def ios_create(viewport, work, output):
-    types = json.loads(simctl("list", "devicetypes", "-j"))["devicetypes"]
-    runtimes = json.loads(simctl("list", "runtimes", "-j"))["runtimes"]
-    profile = select_iphone(types, runtimes, viewport)
-    # Register the unique name before issuing create so always() can find
-    # the simulator even if simctl times out before returning its UUID.
-    name = f"Parlor visual {viewport} {os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
-    ownership = {"name": name, "runtime": profile["runtime"]}
-    write_json(work / "parlor-visual-simulator.json", ownership)
-    device = simctl("create", name, profile["device_type"], profile["runtime"], timeout=90)
-    if not re.fullmatch(UUID, device):
-        raise RuntimeError("Simulator creation did not return a UUID")
-    (work / "parlor-devices").write_text(device + "\n")
-    owned = [item for item in simulator_devices().get(profile["runtime"], [])
-             if item["udid"] == device and item["name"] == name
-             and item["deviceTypeIdentifier"] == profile["device_type"] and item["isAvailable"]]
-    if len(owned) != 1:
-        raise RuntimeError("Simulator creation did not pass native readback")
-    write_json(output / "viewport.json", {**profile, "udid": device})
+    runtime = os.environ["IOS_RUNTIME_BUILD"]
+    # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
+    name = f"pv-{viewport}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    if len(name) > 24 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+        raise RuntimeError("The owned x86sim phone name does not fit the x86sim folder slug")
+    # Claim the name before create so always() retires even a half-created phone.
+    write_json(work / "parlor-visual-simulator.json", {"name": name, "runtime": runtime})
+    (work / "parlor-devices").write_text(name + "\n")
+    for model, width, height, scale in IOS[viewport]:
+        try:
+            x86sim("device", "create", "--model", model, "--ios", runtime, name, timeout=180)
+        except CalledProcessError:
+            if device_exists(name):
+                raise RuntimeError("A refused x86sim model left a partial phone") from None
+            continue
+        if not device_exists(name):
+            raise RuntimeError("x86sim phone creation did not pass native readback")
+        write_json(output / "viewport.json", {
+            "platform": "ios", "viewport": viewport, "model": model, "runtime": runtime, "device": name,
+            "points": [width, height], "pixels": [width * scale, height * scale],
+        })
+        return
+    raise RuntimeError(f"No supported {viewport} iPhone on the pinned x86sim iOS runtime")
 
 
 def ios_cleanup(work, output):
@@ -138,42 +131,28 @@ def ios_cleanup(work, output):
     receipt = {"platform": "ios", "deleted": False, "devices": []}
     try:
         if ownership_path.is_file():
-            owner = json.loads(ownership_path.read_text())
-            device_file = work / "parlor-devices"
-            known = device_file.read_text().strip() if device_file.is_file() else None
-
-            def owned():
-                return {item["udid"]: item["state"]
-                        for item in simulator_devices().get(owner["runtime"], [])
-                        if item["name"] == owner["name"] or (known and item["udid"] == known)}
-
-            try:
-                candidates = owned()
-            except NATIVE_ERRORS:
-                if known is None:
-                    raise
-                candidates = {known: "Unknown"}
-            for device, state in candidates.items():
-                if not re.fullmatch(UUID, device):
-                    raise RuntimeError("Simulator inventory did not return a UUID")
-                record = {"udid": device, "shutdown": "already-shutdown", "delete": "failed"}
-                receipt["devices"].append(record)
-                if state != "Shutdown":
-                    try:
-                        simctl("shutdown", device, timeout=30)
-                        record["shutdown"] = "passed"
-                    except NATIVE_ERRORS:
-                        record["shutdown"] = "failed"
-                # Deletion is still attempted after a shutdown error.
-                for attempt in range(2):
-                    try:
-                        simctl("delete", device, timeout=30)
-                        record["delete"] = "passed"
+            name = json.loads(ownership_path.read_text())["name"]
+            record = {"device": name, "delete": "failed"}
+            receipt["devices"].append(record)
+            for attempt in range(2):
+                try:
+                    x86sim("device", "delete", name, "--stop", timeout=120)
+                    record["delete"] = "passed"
+                    break
+                except CalledProcessError as error:
+                    if error.returncode == 3 and not device_exists(name):
+                        # Only the phone's root-owned overlay work folder was left
+                        # (https://github.com/ios-linux/ios-on-linux/issues/16).
+                        subprocess.run([sys.executable, "-B", "-m", "scripts.ci.owned_x86sim_device",
+                                        "remove-overlay-workdir", name], cwd=REPOSITORY, check=True, timeout=180)
+                        record["delete"] = "passed-overlay-workdir-removed"
                         break
-                    except NATIVE_ERRORS:
-                        if attempt == 0:
-                            time.sleep(1)
-            receipt["deleted"] = not owned()
+                    if attempt == 0:
+                        time.sleep(1)
+                except NATIVE_ERRORS:
+                    if attempt == 0:
+                        time.sleep(1)
+            receipt["deleted"] = not device_exists(name)
         else:
             receipt["deleted"] = True
         if not receipt["deleted"]:

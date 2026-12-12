@@ -11,6 +11,7 @@ import zipfile
 
 from scripts.release import distribution_image as image
 from scripts.release import desktop_package as packages
+from scripts.release import macos_desktop_linux as macos
 
 
 class DistributionImageTest(unittest.TestCase):
@@ -112,9 +113,8 @@ class DistributionImageTest(unittest.TestCase):
             name = image.NATIVE_NAMES["macos-arm64"]
             (directory / name).write_bytes(b"compose-transformed-bytes")
             (directory / (name + ".sha256")).write_text("0" * 64)
-            with patch.object(image, "verified_skiko_jar", return_value=original), \
-                    patch.object(image, "run", side_effect=RuntimeError("invalid native signature")):
-                with self.assertRaisesRegex(RuntimeError, "invalid native signature"):
+            with patch.object(image, "verified_skiko_jar", return_value=original):
+                with self.assertRaisesRegex(RuntimeError, "differs from the pinned JAR"):
                     image.prepare_skiko(app, "macos-arm64")
             self.assertEqual((directory / name).read_bytes(), b"compose-transformed-bytes")
             self.assertEqual((directory / (name + ".sha256")).read_text(), "0" * 64)
@@ -164,68 +164,26 @@ class DistributionImageTest(unittest.TestCase):
 
 
 class NativeEquivalenceTest(unittest.TestCase):
-    @staticmethod
-    def native_tool(command, **kwargs):
-        path = Path(command[-1])
-        signature, _, payload = path.read_bytes().partition(b"|")
-        if "--display" in command:
-            if signature == b"UNSIGNED":
-                return f"{path}: code object is not signed at all\n"
-            return "CodeDirectory flags=0x0(none)" if signature == b"VENDOR" else "CodeDirectory flags=0x2(adhoc)"
-        if "--verify" in command and signature == b"INVALID":
-            raise RuntimeError("invalid native signature")
-        if "--remove-signature" in command:
-            path.write_bytes(b"UNSIGNED|" + payload)
-        if "--sign" in command:
-            path.write_bytes(b"ADHOC|" + payload)
-        return ""
-
-    def test_signature_only_transformation_is_proven_on_disposable_copies_and_inputs_are_preserved(self):
-        for platform, signature in (("macos-arm64", b"ADHOC"), ("macos-x64", b"UNSIGNED")):
+    def test_exact_pinned_bytes_are_preserved(self):
+        for platform in image.NATIVE_NAMES:
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as temporary:
                 native = Path(temporary) / "native.dylib"
                 original = b"VENDOR|reviewed-native-payload"
-                generated = signature + b"|reviewed-native-payload"
-                native.write_bytes(generated)
-                with patch.object(image, "run", side_effect=self.native_tool) as run:
-                    receipt = image.verify_compose_native(native, original, platform)
-                self.assertEqual(receipt["method"], "disposable-signature-roundtrip")
-                self.assertEqual(receipt["original_sha256"], hashlib.sha256(original).hexdigest())
-                self.assertEqual(native.read_bytes(), generated)
-                mutations = [Path(call.args[0][-1]) for call in run.call_args_list
-                             if "--remove-signature" in call.args[0] or "--sign" in call.args[0]]
-                self.assertTrue(mutations)
-                self.assertNotIn(native, mutations)
-                self.assertTrue(all(not path.exists() for path in mutations), "Verification copies must always be retired")
+                native.write_bytes(original)
+                receipt = image.verify_compose_native(native, original, platform)
+                self.assertEqual(receipt["method"], "exact-pinned-bytes")
+                self.assertEqual(native.read_bytes(), original)
 
-    def test_valid_vendor_bytes_are_preserved_without_any_codesign_mutation(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            native = Path(temporary) / "native.dylib"
-            original = b"VENDOR|reviewed-native-payload"
-            native.write_bytes(original)
-            with patch.object(image, "run") as run:
-                receipt = image.verify_compose_native(native, original, "macos-arm64")
-            self.assertEqual(receipt["method"], "exact-pinned-bytes")
-            run.assert_not_called()
-            self.assertEqual(native.read_bytes(), original)
-
-    def test_changed_code_invalid_signatures_foreign_signers_and_arm_unsigned_are_rejected_without_repair(self):
-        examples = [
-            ("macos-arm64", b"ADHOC|changed-code", "executable payload differs"),
-            ("macos-arm64", b"INVALID|reviewed-native-payload", "invalid native signature"),
-            ("macos-arm64", b"VENDOR|changed-vendor", "non-ad-hoc"),
-            ("macos-arm64", b"UNSIGNED|reviewed-native-payload", "Only Intel"),
-            ("windows-x64", b"ADHOC|reviewed-native-payload", "differs from the pinned JAR"),
-        ]
-        for platform, generated, error in examples:
-            with self.subTest(platform=platform, error=error), tempfile.TemporaryDirectory() as temporary:
-                native = Path(temporary) / "native.dylib"
-                native.write_bytes(generated)
-                with patch.object(image, "run", side_effect=self.native_tool) as run, self.assertRaisesRegex(RuntimeError, error):
-                    image.verify_compose_native(native, b"VENDOR|reviewed-native-payload", platform)
-                self.assertEqual(native.read_bytes(), generated)
-                scratch = [Path(call.args[0][-1]) for call in run.call_args_list if Path(call.args[0][-1]) != native]
-                self.assertTrue(all(not path.exists() for path in scratch), "Failure must retire disposable copies too")
+    def test_any_changed_native_is_rejected_without_repair_on_every_platform(self):
+        # The retired macOS codesign round-trip no longer exists: no packager may change JNI bytes.
+        for platform in image.NATIVE_NAMES:
+            for generated in (b"ADHOC|reviewed-native-payload", b"UNSIGNED|reviewed-native-payload", b"VENDOR|changed"):
+                with self.subTest(platform=platform, generated=generated), tempfile.TemporaryDirectory() as temporary:
+                    native = Path(temporary) / "native.dylib"
+                    native.write_bytes(generated)
+                    with self.assertRaisesRegex(RuntimeError, "differs from the pinned JAR"):
+                        image.verify_compose_native(native, b"VENDOR|reviewed-native-payload", platform)
+                    self.assertEqual(native.read_bytes(), generated)
 
 
 class DistributionMetadataTest(unittest.TestCase):
@@ -279,69 +237,51 @@ class DistributionMetadataTest(unittest.TestCase):
             self.assertEqual(len(commands), 1)
             self.assertEqual(commands[0][commands[0].index("--resource-dir") + 1], str(packages.LINUX_RESOURCES))
 
-    def test_mac_only_fresh_unsigned_intel_or_valid_adhoc_image_can_be_prepared(self):
+    def test_mac_packages_are_built_on_the_linux_runner(self):
+        for platform in ("macos-arm64", "macos-x64"):
+            with patch.object(packages.host, "system", return_value="Linux"), \
+                    patch.object(packages.host, "machine", return_value="x86_64"):
+                packages.check_host(platform)
+            with patch.object(packages.host, "system", return_value="Darwin"), \
+                    patch.object(packages.host, "machine", return_value="arm64"), \
+                    self.assertRaisesRegex(RuntimeError, "Wrong packaging host"):
+                packages.check_host(platform)
+
+    def test_mac_package_is_a_deterministic_zip_that_round_trips_modes_and_rejects_links(self):
         with tempfile.TemporaryDirectory() as temporary:
-            app = Path(temporary) / "Parlor.app"
-            (app / "Contents").mkdir(parents=True)
-            unsigned = f"{app}: code object is not signed at all\n"
-            with patch.object(packages, "run", return_value=unsigned) as run:
-                packages.require_mac_rehearsal_image(app, "macos-x64")
-                self.assertEqual(run.call_count, 1)
-                with self.assertRaisesRegex(RuntimeError, "fresh unsigned Intel"):
-                    packages.require_mac_rehearsal_image(app, "macos-arm64")
-                seal = app / "Contents/_CodeSignature"
-                seal.mkdir()
-                packages.require_mac_rehearsal_image(app, "macos-x64")
-                (seal / "CodeResources").write_bytes(b"must not be repaired")
-                with self.assertRaisesRegex(RuntimeError, "fresh unsigned Intel"):
-                    packages.require_mac_rehearsal_image(app, "macos-x64")
-                (seal / "CodeResources").unlink()
-                seal.rmdir()
-                seal.symlink_to(app / "missing-seal")
-                with self.assertRaisesRegex(RuntimeError, "fresh unsigned Intel"):
-                    packages.require_mac_rehearsal_image(app, "macos-x64")
-                seal.unlink()
-            for platform in ("macos-x64", "macos-arm64"):
-                with patch.object(packages, "run", side_effect=["CodeDirectory flags=0x10002(adhoc,runtime)", ""]) as run:
-                    packages.require_mac_rehearsal_image(app, platform)
-                    self.assertIn("--verify", run.call_args_list[1].args[0])
-                with patch.object(packages, "run", side_effect=["CodeDirectory flags=0x10000(runtime)", ""]):
-                    with self.assertRaisesRegex(RuntimeError, "not a signed release"):
-                        packages.require_mac_rehearsal_image(app, platform)
-                with patch.object(packages, "run", side_effect=["CodeDirectory flags=0x10002(adhoc,runtime)", RuntimeError("invalid seal")]):
-                    with self.assertRaisesRegex(RuntimeError, "invalid seal"):
-                        packages.require_mac_rehearsal_image(app, platform)
+            root = Path(temporary)
+            app, work = root / "Parlor.app", root / "work"
+            (app / "Contents/MacOS").mkdir(parents=True)
+            (app / "Contents/MacOS/Parlor").write_bytes(b"launcher")
+            (app / "Contents/MacOS/Parlor").chmod(0o755)
+            (app / "Contents/Info.plist").write_bytes(b"plist")
+            (app / "Contents/Info.plist").chmod(0o644)
+            work.mkdir()
+            with patch.object(packages, "image_path", return_value=app), patch.object(packages, "WORK", work), \
+                    patch.object(packages, "OUT", root):
+                first = packages.package("macos-arm64").read_bytes()
+                second = packages.package("macos-arm64")
+                self.assertEqual(first, second.read_bytes(), "Re-packaging must be byte-identical and replace atomically")
+                self.assertEqual(sorted(path.name for path in work.iterdir()), [second.name])
+                extracted = macos.extract_zip(second, root / "extracted")
+                image.require_same_image(app, extracted)
+                self.assertTrue((extracted / "Contents/MacOS/Parlor").stat().st_mode & 0o111)
+                self.assertFalse((extracted / "Contents/Info.plist").stat().st_mode & 0o111)
+                (app / "Contents/alias").symlink_to("Info.plist")
+                with self.assertRaisesRegex(RuntimeError, "Symbolic links"):
+                    packages.package("macos-arm64")
+                self.assertEqual(sorted(path.name for path in work.iterdir()), [second.name], "No partial archive survives")
 
-    def test_mac_packaging_always_retires_the_scoped_stage_and_applications_alias(self):
-        for fail in (False, True):
-            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                app, work = root / "Parlor.app", root / "work"
-                app.mkdir()
-                (app / "payload").write_text("synthetic-app")
-                work.mkdir()
-                stages = []
-
-                def native(command, **kwargs):
-                    if "-srcfolder" in command:
-                        stage = Path(command[command.index("-srcfolder") + 1])
-                        self.assertEqual((stage / "Parlor.app/payload").read_text(), "synthetic-app")
-                        self.assertTrue((stage / "Applications").is_symlink())
-                        stages.append(stage)
-                        if fail:
-                            raise RuntimeError("synthetic native packaging failure")
-                        Path(command[-1]).write_bytes(b"synthetic-dmg")
-
-                with patch.object(packages, "image_path", return_value=app), patch.object(packages, "WORK", work), \
-                        patch.object(packages, "OUT", root), patch.object(packages, "run", side_effect=native):
-                    if fail:
-                        with self.assertRaisesRegex(RuntimeError, "synthetic native packaging failure"):
-                            packages.package("macos-arm64")
-                    else:
-                        self.assertEqual(packages.package("macos-arm64").read_bytes(), b"synthetic-dmg")
-                self.assertEqual(len(stages), 1)
-                self.assertFalse(stages[0].exists())
-                self.assertEqual((app / "payload").read_text(), "synthetic-app")
+    def test_mac_archive_extraction_rejects_unsafe_entries(self):
+        for name, mode in (("Parlor.app/../escape", 0o644), ("Other.app/file", 0o644), ("Parlor.app/link", 0o120777)):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
+                archive = Path(temporary) / "fixture.zip"
+                with zipfile.ZipFile(archive, "w") as output:
+                    info = zipfile.ZipInfo(name)
+                    info.external_attr = mode << 16
+                    output.writestr(info, b"target")
+                with self.assertRaises(RuntimeError):
+                    macos.extract_zip(archive, Path(temporary) / "out")
 
     def test_mac_version_build_and_minimum_os_are_verified_not_rewritten(self):
         expected = {"CFBundleIdentifier": "me.parlor.desktop", "CFBundleShortVersionString": packages.version()["name"],

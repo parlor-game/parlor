@@ -8,139 +8,54 @@ viewport_tools="$(dirname "$0")/viewports.py"
 bundle=me.parlor.ios.debug
 apk_id=me.parlor.android.debug
 
-bounded_simctl() {
+# iOS is the arm64 Simulator app in an owned x86sim phone on ubuntu-24.04 (translated, no macOS host).
+ios_model="iPhone 17 Pro"
+
+bounded_x86sim() {
   local deadline="$1"
   shift
-  python3 - "${PARLOR_NATIVE_IOS_PROOF:-$proof}" "$deadline" "$@" <<'SIMCTL'
+  python3 - "$proof" "$deadline" "$@" <<'X86SIM'
 import json
 from pathlib import Path
 import subprocess
 import sys
 import time
 
-proof, seconds, operation, *args = sys.argv[1:]
+proof, seconds, *args = sys.argv[1:]
 started = time.monotonic()
 try:
-    result = subprocess.run(["/usr/bin/xcrun", "simctl", operation, *args],
-                            timeout=int(seconds), check=False)
+    result = subprocess.run(["x86sim", *args], timeout=int(seconds), check=False)
     status = result.returncode if result.returncode >= 0 else 128 - result.returncode
 except subprocess.TimeoutExpired:
     status = 124
+operation = next((arg for arg in args if not arg.startswith("-") and arg not in ("--phone",)), "x86sim")
 with (Path(proof) / "ios-provisioning.jsonl").open("a") as stream:
     stream.write(json.dumps({"operation": operation, "status": status,
                              "elapsed_seconds": round(time.monotonic() - started, 3)}) + "\n")
-print(f"CoreSimulator {operation} exited with {status}", file=sys.stderr)
+print(f"x86sim {operation} exited with {status}", file=sys.stderr)
 raise SystemExit(status)
-SIMCTL
-}
-
-list_distributed_ios_devices() {
-  local inventory
-  if inventory=$(bounded_simctl 60 list devices available -j); then
-    printf '%s\n' "$inventory"
-    return 0
-  else
-    [[ "$?" == 124 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${LAB_SEAT:-}" =~ ^[1-6]$ ]] || return 1
-  fi
-  # Inventory runs before this job claims a guest. Inside the disposable
-  # hosted VM, restart only the runner user's own CoreSimulator service.
-  python3 - "$PARLOR_NATIVE_IOS_PROOF" <<'RECOVER'
-import json
-import os
-from pathlib import Path
-import subprocess
-import sys
-
-record = {"result": "service-not-found"}
-for domain in ("gui", "user"):
-    label = f"{domain}/{os.getuid()}/com.apple.CoreSimulator.CoreSimulatorService"
-    try:
-        response = subprocess.run(["/bin/launchctl", "print", label], stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL, timeout=8, check=False)
-        if response.returncode != 0:
-            continue
-        response = subprocess.run(["/bin/launchctl", "kickstart", "-k", label], stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL, timeout=15, check=False)
-        record = {"domain": domain, "result": "started" if response.returncode == 0 else "launchd-rejected",
-                  "exit_code": response.returncode}
-        break
-    except subprocess.TimeoutExpired:
-        record = {"domain": domain, "result": "launchd-timeout"}
-        break
-(Path(sys.argv[1]) / "coresimulator-inventory-recovery.json").write_text(json.dumps(record) + "\n")
-RECOVER
-  if inventory=$(bounded_simctl 90 list devices available -j); then
-    printf '%s\n' "$inventory"
-    return 0
-  fi
-  sleep 5
-  bounded_simctl 120 list devices available -j
-}
-
-await_owned_springboard() {
-  local device="$1" deadline=$((SECONDS + 240))
-  local receipt="${2:-$proof/simulator-$device-services.txt}"
-  while (( SECONDS < deadline )); do
-    if bounded_simctl 15 spawn "$device" launchctl list com.apple.SpringBoard > "$receipt" 2>/dev/null &&
-       grep -Eq '^[[:space:]]*"PID"[[:space:]]*=[[:space:]]*[1-9][0-9]*;' "$receipt"; then
-      printf 'Boot confirmed by a live SpringBoard on the owned simulator.\n'
-      return 0
-    fi
-    sleep 3
-  done
-  printf 'The owned simulator did not expose a live SpringBoard within 240 seconds.\n' >&2
-  return 1
-}
-
-install_ios_controller() {
-  local asset=AXe-macOS-v2.1.1-universal.tar.gz
-  mkdir -p "$work/parlor-axe"
-  curl -fsSL --connect-timeout 15 --max-time 75 --retry 3 --retry-max-time 120 \
-    "https://github.com/cameroncooke/AXe/releases/download/v2.1.1/$asset" -o "$work/$asset"
-  printf '%s  %s\n' 8788838b1b32059d143cf06541b72fcaead85c16274457cdbff086510a5b17fa "$work/$asset" | shasum -a 256 -c -
-  tar -xzf "$work/$asset" -C "$work/parlor-axe"
-  find "$work/parlor-axe" -name axe -type f -print > "$work/parlor-axe-path"
-  [[ -x "$(cat "$work/parlor-axe-path")" ]]
+X86SIM
 }
 
 boot_ios() {
-  [[ "$(uname -m)" == arm64 ]]
-  xcodebuild -version > "$proof/xcode.txt"
-  grep -Fxq 'Xcode 26.3' "$proof/xcode.txt"
-  grep -Fxq 'Build version 17C529' "$proof/xcode.txt"
-  export PARLOR_NATIVE_IOS_PROOF="$proof"
-  # Exercise the archived inventory recovery before claiming a new device.
-  list_distributed_ios_devices > /dev/null
+  [[ "$(uname -sm)" == "Linux x86_64" ]]
+  # x86sim Bonjour is device-local (or brokered between x86sim phones), never wire mDNS, so an
+  # iOS seat cannot join the Android LAN roster; plan.py never schedules one.
+  [[ "$DISTRIBUTED" != true ]]
+  : "${IOS_RUNTIME_BUILD:?}"
   local device
   if [[ -n "$viewport" ]]; then
     python3 -B "$viewport_tools" ios-create "$viewport"
     device=$(cat "$devices")
   else
-    device=$(create_standard_ios)
+    # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
+    device="parlor-i-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+    [[ ${#device} -le 24 && "$device" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
+    # Record ownership before create so cleanup also retires a half-created phone.
     printf '%s\n' "$device" > "$devices"
+    bounded_x86sim 180 device create --model "$ios_model" --ios "$IOS_RUNTIME_BUILD" "$device"
   fi
-  bounded_simctl 240 bootstatus "$device" -b
-  await_owned_springboard "$device"
-  if [[ "$DISTRIBUTED" == true ]]; then
-    sudo -n scutil --set LocalHostName "parlor-$GITHUB_RUN_ID-$LAB_HOST-$LAB_SEAT"
-    sudo -n ifconfig feth80 create
-    sudo -n ifconfig feth81 create
-    sudo -n ifconfig feth80 peer feth81
-    sudo -n ifconfig feth80 inet "192.168.137.$((19 + LAB_SEAT))" netmask 255.255.255.0 up
-    sudo -n ifconfig feth81 up
-  fi
-  install_ios_controller
-}
-
-create_standard_ios() {
-  local runtime
-  runtime=$(bounded_simctl 60 list runtimes -j | python3 -c '
-import json, sys
-available = [r for r in json.load(sys.stdin)["runtimes"]
-             if r["isAvailable"] and r["version"] in ("26.3", "26.2") and ".iOS-" in r["identifier"]]
-print(max(available, key=lambda r: r["version"])["identifier"])
-')
-  bounded_simctl 90 create 'Parlor installed verification' com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime"
+  LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
 }
 
 boot_android_local() {
@@ -211,12 +126,11 @@ install() {
   if [[ "$TARGET" == android ]]; then
     adb -s "$device" shell am start -W -n "$apk_id/com.parlor.app.MainActivity" | tr -d '\r' | grep -Fx 'Status: ok'
   else
-    open -a Simulator --args -CurrentDeviceUDID "$device"
-    sleep 3
-    bounded_simctl 150 launch "$device" "$bundle" || {
-      bounded_simctl 30 terminate "$device" "$bundle" || true
+    touch "$proof/.launch-marker"
+    bounded_x86sim 150 --phone "$device" launch "$bundle" || {
+      bounded_x86sim 30 --phone "$device" terminate "$bundle" || true
       sleep 2
-      bounded_simctl 150 launch --terminate-running-process "$device" "$bundle"
+      bounded_x86sim 150 --phone "$device" launch --terminate-running-process "$bundle"
     }
   fi
 }
@@ -239,12 +153,15 @@ cleanup() {
     python3 -B "$viewport_tools" ios-cleanup "$viewport"
   elif [[ -s "$devices" ]]; then
     device=$(cat "$devices")
-    bounded_simctl 45 shutdown "$device" || true
-    if [[ "$DISTRIBUTED" == true ]]; then
-      sudo -n ifconfig feth80 destroy || true
-      sudo -n ifconfig feth81 destroy || true
+    local delete_status=0
+    bounded_x86sim 120 device delete "$device" --stop || delete_status=$?
+    if [[ $delete_status -eq 3 ]] && ! x86sim device path "$device" >/dev/null 2>&1; then
+      # The phone is gone; only its root-owned overlay work folder was left
+      # (https://github.com/ios-linux/ios-on-linux/issues/16).
+      (cd "$GITHUB_WORKSPACE" && python3 -B -m scripts.ci.owned_x86sim_device remove-overlay-workdir "$device")
+    elif [[ $delete_status -ne 0 ]]; then
+      return "$delete_status"
     fi
-    bounded_simctl 45 delete "$device"
   fi
 }
 

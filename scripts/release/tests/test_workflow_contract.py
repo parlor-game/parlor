@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-import ast
 import json
 import os
 import subprocess
 import re
 import textwrap
-from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import sys
 
@@ -19,73 +17,82 @@ import workflow_contract  # noqa: E402
 
 
 class WorkflowContractTest(unittest.TestCase):
-    def test_darwin_capability_requires_both_exact_free_hosts_and_native_receipt_control(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "darwin-host-capability")
-        workflow_contract.verify_verification_scopes(workflow)
+    def test_apple_linux_lanes_reject_runner_privilege_secret_dependency_and_upload_drift(self) -> None:
+        workflows = workflow_contract.ROOT / ".github/workflows"
+        inputs = (workflows / "apple-linux-inputs.yml").read_text()
+        verification = (workflows / "production-verification.yml").read_text()
+        workflow_contract.verify_apple_linux_workflow("apple-linux-inputs.yml", inputs)
+        workflow_contract.verify_validation(verification)
+        for original, replacement, message in (
+            ("runs-on: ubuntu-24.04", "runs-on: macos-15", "must run on ubuntu-24.04"),
+            ("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", "must run on ubuntu-24.04"),
+            ("  workflow_dispatch:\n", "  pull_request:\n", "reviewed pushes"),
+            ("  workflow_dispatch:\n", "  workflow_dispatch:\n  schedule:\n    - cron: '0 0 * * *'\n",
+             "reviewed pushes"),
+            ("permissions:\n  contents: read\n\n", "permissions:\n  contents: write\n\n", "exactly contents: read"),
+            ("      packages: read", "      packages: write", "may only read"),
+            ("      packages: read", "      id-token: write", "may only read"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}", "may only receive"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}", "secrets context"),
+        ):
+            mutated = inputs.replace(original, replacement, 1)
+            self.assertNotEqual(mutated, inputs, original)
+            with self.subTest(original=original, replacement=replacement), \
+                    self.assertRaisesRegex(RuntimeError, message):
+                workflow_contract.verify_apple_linux_workflow("apple-linux-inputs.yml", mutated)
+        flows = workflow_contract.validation_job(verification, "ios-ui-flows")
         for original, replacement in (
-            ("runs-on: ${{ matrix.runner }}", "runs-on: macos-latest"),
-            ("runner: macos-15-intel", "runner: macos-15-large"),
-            ("runner: macos-15\n", "runner: self-hosted\n"),
-            ("architecture: x86_64", "architecture: arm64"),
-            ("fail-fast: false", "fail-fast: true"),
-            ("timeout-minutes: 5", "timeout-minutes: 180"),
-            ("timeout-minutes: 2", "timeout-minutes: 1"),
-            ("${{ inputs.frozen_source_sha }}", "${{ github.sha }}"),
-            ("${{ inputs.verification_scope }}", "darwin-host-capability"),
-            ("-m scripts.ci.darwin_host_capability", "-c 'print(1)'"),
-            ("-m scripts.ci.darwin_host_capability", "-m scripts.ci.darwin_host_capability || true"),
-            ("if: always()", "if: success()"),
-            ("if-no-files-found: error", "if-no-files-found: warn"),
-            ("${{ runner.temp }}/parlor-darwin-capability-", "build/parlor-darwin-capability-"),
+            ("runs-on: ubuntu-24.04", "runs-on: macos-15"),
+            ("    needs: ios\n", "    needs: ios-kmp\n"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}"),
+            ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}"),
+            ("ref: bf589e022a304c62ffaff4effac2a841eefa084c", "ref: main"),
+            ("repository: ios-linux/ios-on-linux", "repository: someone-else/ios-on-linux"),
+            ("ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0", "ref: v5.4.0"),
+            ("uses: ./ui-client", "uses: ./other-client"),
+            ("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", "actions/setup-python@v5"),
             ("persist-credentials: false", "persist-credentials: true"),
+            ("          sudo rm -rf \"$X86SIM_APPLESIM\" /mnt/apple-linux \"$RUNNER_TEMP/agent/token\"", "          true"),
+            ("path: ${{ runner.temp }}/ui-evidence", "path: /mnt/apple-linux"),
+            ("path: ${{ runner.temp }}/ui-evidence", "path: ${{ runner.temp }}/agent/token"),
         ):
-            changed = workflow.replace(job, job.replace(original, replacement, 1), 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
+            mutated = verification.replace(flows, flows.replace(original, replacement, 1), 1)
+            self.assertNotEqual(mutated, verification, original)
+            with self.subTest(job="ios-ui-flows", original=original), self.assertRaises(RuntimeError):
+                workflow_contract.verify_common("production-verification.yml", mutated)
+                workflow_contract.verify_validation(mutated)
+        swift = workflow_contract.validation_job(verification, "ios")
+        leaking = verification.replace(swift, swift.replace("${{ runner.temp }}/apple-linux-export/simulator-app.tar",
+                                                            "${{ runner.temp }}/xcuitest-input", 1), 1)
+        self.assertNotEqual(leaking, verification)
+        with self.assertRaisesRegex(RuntimeError, "never XCTest products"):
+            workflow_contract.verify_validation(leaking)
 
-    def test_darwin_capability_cannot_run_in_full_or_disable_any_required_lane(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for original, replacement in (
-            ("default: full", "default: darwin-host-capability"),
-            (", darwin-host-capability]", "]"),
-            ("inputs.verification_scope == 'darwin-host-capability'", "inputs.verification_scope == 'full'"),
-            (" && inputs.verification_scope != 'darwin-host-capability'", ""),
+    def test_apple_linux_setup_action_keeps_pinned_sources_and_ciphertext_only_caches(self) -> None:
+        action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text()
+        workflow_contract.verify_apple_linux_setup_action(action)
+        for original, replacement, message in (
+            ("ref: 031a9dcba188cc091ea4c009563d288eedd0343f", "ref: main", "full commit SHA"),
+            ("repository: ios-linux/x86sim", "repository: elsewhere/x86sim", "outside ios-linux"),
+            ("persist-credentials: false", "persist-credentials: true", "persist"),
+            ("${{ inputs.age-identity }}", "${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "secret as an input"),
+            ("using: composite", "using: node20", "composite"),
         ):
-            changed = workflow.replace(original, replacement, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        for name in ("desktop-android", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64",
-                     "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release"):
-            job = workflow_contract.validation_job(workflow, name)
-            changed_job = re.sub(r"(?m)^    if: (.*)$", r"    if: \1 || inputs.verification_scope == 'darwin-host-capability'", job)
-            changed = workflow.replace(job, changed_job, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(job=name), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_only_explicit_protection_dispatch_has_separate_concurrency(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r"(?m)^[ \t]*concurrency:", workflow), ["concurrency:"])
-        block = workflow.split("\nconcurrency:\n", 1)[1].split("\npermissions:\n", 1)[0]
-        actual = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-        self.assertEqual(actual, [
-            "  group: production-verification-${{ github.event_name == 'workflow_dispatch' "
-            "&& inputs.verification_scope == 'ios-protection-probe' && 'protection' || 'qualification' }}-${{ github.ref }}",
-            "  cancel-in-progress: true",
-        ])
+            mutated = action.replace(original, replacement, 1)
+            self.assertNotEqual(mutated, action, original)
+            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, message):
+                workflow_contract.verify_apple_linux_setup_action(mutated)
 
     def test_windows_only_selection_cannot_skip_full_or_run_other_jobs(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
         workflow_contract.verify_verification_scopes(workflow)
         for original, replacement in (
             ("default: full", "default: windows-only"),
-            ("[full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only, ios-protection-probe, darwin-host-capability]",
-             "[full, native-preflight, native-evidence, native-process-probe, linux-process-probe, android-cleanup-only, ios-protection-probe, darwin-host-capability]"),
+            ("[full, windows-only, linux-process-probe, android-cleanup-only]",
+             "[full, linux-process-probe, android-cleanup-only]"),
+            ("[full, windows-only, linux-process-probe, android-cleanup-only]",
+             "[full, native-preflight, windows-only, linux-process-probe, android-cleanup-only]"),
             ("if: " + workflow_contract.WINDOWS_VERIFICATION_SCOPE, "if: " + workflow_contract.FULL_VERIFICATION_SCOPE),
-            ("if: " + workflow_contract.IOS_VERIFICATION_SCOPE, "if: true"),
             ("    if: " + workflow_contract.FULL_VERIFICATION_SCOPE + "\n",
              "    if: " + workflow_contract.WINDOWS_VERIFICATION_SCOPE + "\n"),
         ):
@@ -109,7 +116,6 @@ class WorkflowContractTest(unittest.TestCase):
             ("'^[0-9a-f]{40}$'", "'.*'"),
             ('$source -cne $env:GITHUB_WORKFLOW_SHA', '$false'),
             ('$source -cne $env:GITHUB_SHA', '$false'),
-            ('$env:PARLOR_WINDOWS_NATIVE_SELECTION -cnotin', '$env:PARLOR_WINDOWS_NATIVE_SELECTION -cin'),
             ('$LASTEXITCODE -ne 0 -or $head -cne $env:GITHUB_SHA', '$false'),
             ('$LASTEXITCODE -ne 0 -or $status', '$false'),
             ('fetch-depth: 1', 'fetch-depth: 1\n          sparse-checkout: scripts'),
@@ -169,77 +175,12 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("test_timeout_retires_term_resistant_descendant_inheriting_output", result.stderr)
         self.assertIn("OK", result.stderr)
 
-    def test_native_selection_is_closed_paired_default_and_cannot_be_duplicated(self) -> None:
-        workflow = (workflow_contract.ROOT / '.github/workflows/production-verification.yml').read_text(encoding='utf-8')
-        block = '      native_selection:\n' + workflow.split('      native_selection:\n', 1)[1].split('      frozen_source_sha:\n', 1)[0]
-        workflow_contract.verify_verification_scopes(workflow)
-        mutations = [block.replace('type: choice', 'type: string', 1),
-                     block.replace('default: paired', 'default: l08-only', 1),
-                     block.replace('[paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only]', '[paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only, l08]', 1),
-                     block.replace('[paired, l08-only, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only]', '[l08-only, paired, settings-sheet-only, os-recovery-only, protection-application-only, protection-host-only]', 1),
-                     block.replace(', os-recovery-only', '', 1),
-                     block.replace(', protection-application-only', '', 1),
-                     block.replace(', protection-host-only', '', 1),
-                     block.replace('default: paired', 'default: protection-host-only', 1),
-                     block + block, '']
-        for replacement in mutations:
-            changed = workflow.replace(block, replacement, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, 'verification scope'):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_native_selection_validation_execution_and_cleanup_use_identical_input(self) -> None:
-        workflow = (workflow_contract.ROOT / '.github/workflows/production-verification.yml').read_text(encoding='utf-8')
-        original = '          PARLOR_NATIVE_SELECTION: ${{ inputs.native_selection }}\n'
-        for name in ('Validate verification scope', 'Run focused native continuation',
-                     'Verify focused native cleanup and uploaded custody'):
-            block = workflow_contract.validation_step(workflow, name)
-            self.assertEqual(block.count(original), 1)
-            for replacement in ('', original.replace('inputs.native_selection', 'inputs.verification_scope'),
-                                original.replace('${{ inputs.native_selection }}', 'paired'), original + original):
-                changed = workflow.replace(block, block.replace(original, replacement, 1), 1)
-                self.assertNotEqual(changed, workflow)
-                with self.subTest(name=name, replacement=replacement), self.assertRaisesRegex(RuntimeError, 'verification scope'):
-                    workflow_contract.verify_verification_scopes(changed)
-        changed = workflow.replace('env:\n', 'env:\n' + original, 1)
-        with self.assertRaisesRegex(RuntimeError, 'verification scope'):
-            workflow_contract.verify_verification_scopes(changed)
-
-    def test_settings_os_and_protection_selections_require_the_explicit_shared_probe_hash_binding(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        block = workflow_contract.validation_step(workflow, "Run focused native continuation")
-        original = "          PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}\n"
-        self.assertEqual(block.count(original), 1)
-        for replacement in ("", original.replace("inputs.approved_probe_control_sha256", "inputs.approved_normal_control_sha256"),
-                            original + original):
-            changed = workflow.replace(block, block.replace(original, replacement, 1), 1)
-            self.assertNotEqual(workflow, changed)
-            with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        changed = workflow.replace("env:\n", "env:\n" + original, 1)
-        with self.assertRaisesRegex(RuntimeError, "verification scope"):
-            workflow_contract.verify_verification_scopes(changed)
-
-    def test_focused_native_modes_do_not_weaken_full_verification(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        workflow_contract.verify_verification_scopes(workflow)
-        for original, replacement in (
-            ("default: full", "default: native-preflight"),
-            ("options: [full, native-preflight, native-evidence, native-process-probe, windows-only, linux-process-probe, android-cleanup-only, ios-protection-probe, darwin-host-capability]", "options: [full, skip]"),
-            ("  desktop-linux-arm64:\n", "  unreviewed-eighth-job:\n    runs-on: ubuntu-latest\n  desktop-linux-arm64:\n"),
-            ("    if: " + workflow_contract.FULL_VERIFICATION_SCOPE, "    if: false"),
-            ("scripts/ci/native_continuation.py validate-scope", "true"),
-        ):
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(workflow.replace(original, replacement, 1))
-
     def test_linux_probe_cannot_run_full_work_or_other_hosts(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         workflow_contract.verify_verification_scopes(workflow)
         for original, replacement in (
             ("default: full", "default: linux-process-probe"),
             (workflow_contract.LINUX_VERIFICATION_SCOPE, workflow_contract.FULL_VERIFICATION_SCOPE),
-            (workflow_contract.IOS_VERIFICATION_SCOPE, "github.event_name != 'workflow_dispatch' || inputs.verification_scope != 'windows-only'"),
             ("'linux-process-probe' && 10 ||", "'linux-process-probe' && 90 ||"),
             ("      - name: Install pinned Android SDK packages\n        if: " + workflow_contract.ANDROID_RUNTIME_SCOPE,
              "      - name: Install pinned Android SDK packages\n        if: always()"),
@@ -318,7 +259,7 @@ class WorkflowContractTest(unittest.TestCase):
             self.assertNotEqual(changed, workflow)
             with self.subTest(original=original, replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
                 workflow_contract.verify_verification_scopes(changed)
-        for name in ("desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64", "ios", "ios-release-simulator"):
+        for name in ("desktop-linux-arm64", "desktop-windows-x64", "ios", "ios-release-simulator"):
             before, after = workflow.split("\n  " + name + ":\n", 1)
             changed = before + "\n  " + name + ":\n" + after.replace(
                 '["verification_hygiene.py", "cleanup"]', '["verification_hygiene.py", "cleanup"' + flag + ']', 1)
@@ -335,8 +276,6 @@ class WorkflowContractTest(unittest.TestCase):
             (", android-cleanup-only", ""),
             (workflow_contract.LINUX_VERIFICATION_SCOPE,
              workflow_contract.LINUX_VERIFICATION_SCOPE.replace(" || inputs.verification_scope == 'android-cleanup-only'", "")),
-            (workflow_contract.IOS_VERIFICATION_SCOPE,
-             workflow_contract.IOS_VERIFICATION_SCOPE.replace(" && inputs.verification_scope != 'android-cleanup-only'", "")),
             ("'android-cleanup-only' && 45 || 90", "'android-cleanup-only' && 10 || 90"),
             ("run: scripts/android/run_release_managed_device_smoke.sh", "run: ./gradlew productionCheck allTests"),
         ):
@@ -391,169 +330,9 @@ class WorkflowContractTest(unittest.TestCase):
             with self.subTest(anchor=anchor), self.assertRaisesRegex(RuntimeError, "verification scope"):
                 workflow_contract.verify_verification_scopes(changed)
 
-    def test_non_app_probe_requires_explicit_review_no_token_and_uploaded_custody(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        for original, replacement in (
-            ("run: /usr/bin/python3 -B scripts/ci/native_process_probe.py run", "run: /usr/bin/python3 -B scripts/ci/native_continuation.py run"),
-            ("PARLOR_APPROVED_PROBE_CONTROL_SHA256: ${{ inputs.approved_probe_control_sha256 }}", "UNREVIEWED: yes"),
-            ("PARLOR_PROBE_UPLOAD_OUTCOME: ${{ steps.process_probe_artifact.outcome }}", "PARLOR_PROBE_UPLOAD_OUTCOME: success"),
-            ("PARLOR_PROBE_ARTIFACT_ID: ${{ steps.process_probe_artifact.outputs.artifact-id }}", "PARLOR_PROBE_ARTIFACT_ID: 1"),
-            ("PARLOR_PROBE_ARTIFACT_DIGEST: ${{ steps.process_probe_artifact.outputs.artifact-digest }}", "PARLOR_PROBE_ARTIFACT_DIGEST: cached"),
-            ("if: " + workflow_contract.PROCESS_PROBE_SCOPE, "if: always()"),
-        ):
-            name = ("Verify process-probe cleanup and uploaded custody" if "PARLOR_PROBE_" in original else
-                    "Observe hosted native processes without an app build")
-            block = workflow_contract.validation_step(workflow, name)
-            self.assertIn(original, block)
-            changed = workflow.replace(block, block.replace(original, replacement, 1), 1)
-            self.assertNotEqual(workflow, changed)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        step = workflow_contract.validation_step(workflow, "Observe hosted native processes without an app build")
-        changed = workflow.replace(step, step.replace("        env:\n", "        env:\n          GH_TOKEN: ${{ github.token }}\n"), 1)
-        with self.assertRaisesRegex(RuntimeError, "verification scope"):
-            workflow_contract.verify_verification_scopes(changed)
-
-    def test_probe_cleanup_binding_timeout_and_artifact_paths_are_exact(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        for name, original, replacement in (
-            ("Verify process-probe cleanup and uploaded custody", "PARLOR_FROZEN_SOURCE_SHA", "UNBOUND_SOURCE"),
-            ("Verify process-probe cleanup and uploaded custody", "PARLOR_APPROVED_PROBE_CONTROL_SHA256", "UNREVIEWED"),
-            ("Verify process-probe cleanup and uploaded custody", "PARLOR_DISPATCH_SCOPE", "UNSCOPED"),
-            ("Verify process-probe cleanup and uploaded custody", "        env:\n", "        env:\n          GH_TOKEN: ${{ github.token }}\n"),
-            ("Upload bounded process-probe evidence", "id: process_probe_artifact", "id: unrelated"),
-            ("Upload bounded process-probe evidence", "/bundle/", "/resources/"),
-            ("Upload bounded process-probe evidence", "name: native-process-probe-", "name: unrelated-"),
-            ("Upload bounded process-probe evidence", "if-no-files-found: error", "if-no-files-found: warn"),
-            ("Upload process-probe cleanup receipt", "-cleanup.json", "-unknown.json"),
-            ("Upload process-probe cleanup receipt", "name: native-process-probe-cleanup-", "name: unrelated-"),
-        ):
-            block = workflow_contract.validation_step(workflow, name)
-            self.assertIn(original, block)
-            changed = workflow.replace(block, block.replace(original, replacement, 1), 1)
-            with self.subTest(name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_native_evidence_only_job_budget_and_all_other_scope_ceilings_are_exact(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        expression = ("${{ inputs.verification_scope == 'native-process-probe' && 10 || "
-                      "inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'settings-sheet-only' && 40 || "
-                      "inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'os-recovery-only' && 120 || "
-                      "inputs.verification_scope == 'native-evidence' && inputs.native_selection == 'protection-application-only' && 90 || "
-                      "inputs.verification_scope == 'native-evidence' && 240 || 120 }}")
-        ios = workflow_contract.validation_job(workflow, "ios")
-        self.assertEqual([expression], re.findall(r"(?m)^    timeout-minutes: (.*)$", ios))
-        workflow_contract.verify_verification_scopes(workflow)
-        for replacement in (
-            expression.replace("&& 10", "&& 30"),
-            expression.replace("&& 40", "&& 240"),
-            expression.replace("'settings-sheet-only'", "'l08-only'"),
-            expression.replace("'os-recovery-only'", "'l08-only'"),
-            expression.replace("'os-recovery-only' && 120", "'os-recovery-only' && 240"),
-            expression.replace("'protection-application-only' && 90", "'protection-application-only' && 240"),
-            expression.replace("'protection-application-only' && 90", "'protection-application-only' && 120"),
-            expression.replace("'protection-application-only'", "'paired'"),
-            expression.replace("&& 240", "&& 120"),
-            expression.replace("&& 240", "&& 241"),
-            expression.replace("|| 120", "|| 240"),
-            expression.replace("'native-evidence'", "'native-preflight'"),
-            expression.replace("'native-evidence'", "'full'"),
-            "${{ inputs.verification_scope == 'native-process-probe' && 10 || 120 }}",
-            "${{ inputs.native_timeout_minutes || 240 }}",
-        ):
-            changed = workflow.replace(expression, replacement, 1)
-            self.assertNotEqual(workflow, changed)  # No vacuous mutation witness after expression drift.
-            with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_actual_first_step_clock_producer_emits_exact_shared_kernel_and_run_source_token(self) -> None:
-        workflow = (workflow_contract.ROOT / '.github/workflows/production-verification.yml').read_text(encoding='utf-8')
-        block = workflow_contract.validation_step(workflow, 'Start focused native job clock')
-        body = block.split("<<'PY' >> \"$GITHUB_ENV\"\n", 1)[1].split('\n          PY', 1)[0]
-        tree = ast.parse(textwrap.dedent(body))
-        self.assertEqual(['json', 'os', 'time'], [node.names[0].name for node in tree.body if isinstance(node, ast.Import)])
-        # Compile only the actual Python heredoc with inert clock/environment/output;
-        # no workflow shell, real clock, runner, build, or GITHUB_ENV write executes.
-        tree.body = [node for node in tree.body if not isinstance(node, ast.Import)]
-        raw_clock = object()
-        for observed in (123456789012345, True, 0, -1, None, 1.0, '1000'):
-            output = Mock()
-            clock = SimpleNamespace(CLOCK_MONOTONIC_RAW=raw_clock, clock_gettime_ns=Mock(return_value=observed))
-            namespace = dict(json=json, time=clock, print=output, os=SimpleNamespace(environ=dict(
-                GITHUB_RUN_ID='201', GITHUB_RUN_ATTEMPT='3', GITHUB_JOB='ios', GITHUB_SHA='a' * 40)))
-            with self.subTest(observed=observed):
-                if type(observed) is int and observed > 0:
-                    exec(compile(tree, '<isolated-workflow-clock-producer>', 'exec'), namespace)
-                    output.assert_called_once()
-                    text = output.call_args.args[0]
-                    self.assertTrue(text.startswith('PARLOR_NATIVE_JOB_CLOCK='))
-                    self.assertEqual(dict(clock='CLOCK_MONOTONIC_RAW', start_ns=observed, run_id=201,
-                                          run_attempt=3, job='ios', head_sha='a' * 40),
-                                     json.loads(text.split('=', 1)[1]))
-                else:
-                    with self.assertRaisesRegex(RuntimeError, 'invalid-native-job-kernel-clock'):
-                        exec(compile(tree, '<isolated-workflow-clock-producer>', 'exec'), namespace)
-                    output.assert_not_called()
-                clock.clock_gettime_ns.assert_called_once_with(raw_clock)
-
-    def test_native_clock_step_rejects_unshared_clocks_extra_code_fields_and_context_weakening(self) -> None:
-        workflow = (workflow_contract.ROOT / '.github/workflows/production-verification.yml').read_text(encoding='utf-8')
-        name = 'Start focused native job clock'
-        block = workflow_contract.validation_step(workflow, name)
-        workflow_contract.verify_verification_scopes(workflow)
-        mutations = [
-            block.replace('time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)', 'time.monotonic_ns()', 1),
-            block.replace('time.CLOCK_MONOTONIC_RAW', 'time.CLOCK_MONOTONIC', 1),
-            block.replace('start_ns=value', 'start_ns=1', 1),
-            block.replace('run_id=int(os.environ["GITHUB_RUN_ID"])', 'run_id=1', 1),
-            block.replace('run_attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])', 'run_attempt=1', 1),
-            block.replace('job=os.environ["GITHUB_JOB"]', 'job="ios"', 1),
-            block.replace('head_sha=os.environ["GITHUB_SHA"]', 'head_sha="unbound"', 1),
-            block.replace("inputs.verification_scope == 'native-evidence'", "inputs.verification_scope != 'full'", 1),
-            block.replace('        shell: bash\n', '        shell: bash\n        continue-on-error: true\n', 1),
-            block.replace('        shell: bash\n', '        shell: bash\n        env:\n          UNREVIEWED: yes\n', 1),
-            # Preserve the entire old allowed heredoc then append executable code:
-            # an inclusion-only checker would incorrectly accept these variants.
-            block + '          printf unreviewed >> "$GITHUB_ENV"\n',
-            block + "          /usr/bin/python3 -B -c 'print(1)' >> \"$GITHUB_ENV\"\n",
-            block.replace('          PY\n', '          value = 0\n          PY\n', 1),
-        ]
-        for index, replacement in enumerate(mutations):
-            changed = workflow.replace(block, replacement, 1)
-            self.assertNotEqual(workflow, changed)
-            with self.subTest(mutation=index), self.assertRaisesRegex(RuntimeError, 'clock'):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_native_clock_cannot_be_restarted_later_or_moved_after_checkout(self) -> None:
-        workflow = (workflow_contract.ROOT / '.github/workflows/production-verification.yml').read_text(encoding='utf-8')
-        clock = '\n      - name: Start focused native job clock\n' + workflow_contract.validation_step(
-            workflow, 'Start focused native job clock')
-        checkout = '\n      - name: Check out source\n' + workflow_contract.validation_step(
-            workflow_contract.validation_job(workflow, 'ios'), 'Check out source')
-        moved = workflow.replace(clock, '\nSYNTHETIC_CLOCK_HOLE\n', 1).replace(checkout, checkout + clock, 1).replace(
-            '\nSYNTHETIC_CLOCK_HOLE\n', '', 1)
-        duplicated = workflow.replace(clock, clock + clock, 1)
-        for changed in (moved, duplicated):
-            self.assertNotEqual(workflow, changed)
-            with self.subTest(duplicate=changed == duplicated), self.assertRaisesRegex(RuntimeError, 'clock'):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_probe_cannot_precede_scope_validation_or_upload(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        for first, second in (
-            ("Validate verification scope", "Observe hosted native processes without an app build"),
-            ("Upload bounded process-probe evidence", "Verify process-probe cleanup and uploaded custody"),
-        ):
-            def complete_step(name):
-                return "\n      - name: " + name + "\n" + workflow_contract.validation_step(workflow, name)
-            a, b = complete_step(first), complete_step(second)
-            changed = workflow.replace(a, "SYNTHETIC_STEP_HOLE", 1).replace(b, a, 1).replace("SYNTHETIC_STEP_HOLE", b, 1)
-            with self.subTest(first=first), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
     def test_scoped_full_finalizers_reject_every_nonexact_predicate(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
-        original = "if: " + workflow_contract.FULL_VERIFICATION_FINALIZER
+        original = "if: always()"
         for job_id, cycles in (("ios-kmp", ("apple-aggregate",)), ("ios", ("apple-ui",)),
                                ("ios-release-simulator", ("apple-wrapper",)),
                                ("ios-release-device", ("apple-aggregate", "apple-static-analysis")),
@@ -562,20 +341,41 @@ class WorkflowContractTest(unittest.TestCase):
             for cycle in cycles:
                 name = f"Stop Gradle after {cycle} and retire owned Apple resources"
                 block = workflow_contract.validation_step(job, name)
-                for replacement in ("if: always()", "if: success()", "if: always() && false",
-                                    "if: always() && inputs.verification_scope == 'full'"):
+                for replacement in ("if: success()", "if: always() && false", "if: failure()",
+                                    "if: " + workflow_contract.FULL_VERIFICATION_FINALIZER):
                     changed = job.replace(block, block.replace(original, replacement), 1)
                     broken = workflow.replace(job, changed, 1)
                     self.assertNotEqual(broken, workflow)
                     with self.subTest(job=job_id, name=name, replacement=replacement), self.assertRaises(RuntimeError):
                         workflow_contract.verify_validation(broken)
 
-    def test_split_apple_jobs_preserve_full_lanes_and_only_two_opt_in_probes(self) -> None:
+    def test_retired_macos_diagnostics_cannot_return(self) -> None:
+        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
+        workflow_contract.verify_verification_scopes(workflow)
+        ios = workflow_contract.validation_job(workflow, "ios")
+        for original, replacement in (
+            ("\nenv:\n", "\nenv:\n  PARLOR_PROTECTION_SELECTION: paired\n"),
+            (ios, ios.replace("\n    env:\n", "\n    env:\n      PARLOR_PROTECTION_SELECTION: protection-host-only\n", 1)),
+            ("android-cleanup-only]\n", "android-cleanup-only, ios-protection-probe]\n"),
+            ("android-cleanup-only]\n", "android-cleanup-only, darwin-host-capability]\n"),
+            ("\n  desktop-windows-x64:\n", "\n  desktop-macos-x64:\n    runs-on: macos-15-intel\n  desktop-windows-x64:\n"),
+            ("android-cleanup-only]\n", "android-cleanup-only, native-preflight]\n"),
+            ("android-cleanup-only]\n", "android-cleanup-only, native-process-probe]\n"),
+            ("      frozen_source_sha:\n", "      native_selection:\n        type: string\n      frozen_source_sha:\n"),
+            ("      frozen_source_sha:\n", "      profile_release_native:\n        type: boolean\n      frozen_source_sha:\n"),
+            (ios, ios.replace("\n    steps:\n", "\n    steps:\n      - run: /usr/bin/python3 -B scripts/ci/native_continuation.py run\n", 1)),
+        ):
+            changed = workflow.replace(original, replacement, 1)
+            self.assertNotEqual(changed, workflow, original[:60])
+            with self.subTest(replacement=replacement[:80]), self.assertRaisesRegex(RuntimeError, "verification scope"):
+                workflow_contract.verify_verification_scopes(changed)
+
+    def test_split_apple_jobs_preserve_full_lanes_without_retired_macos_diagnostics(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         self.assertEqual(re.findall(r"(?m)^  ([a-z][a-z0-9-]+):$", workflow.split("\njobs:\n", 1)[1]), [
-            "desktop-android", "android-release", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64",
-            "ios-kmp", "ios", "ios-runtime", "ios-release-simulator", "ios-release-device", "ios-release-x64", "ios-release", "ios-protection-probe",
-            "darwin-host-capability"])
+            "desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
+            "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
+            "ios-release-x64", "ios-release"])
         workflow_contract.verify_validation(workflow)
         for original, replacement in (
             ("\n  ios-release-simulator:\n", "\n  unreviewed-release:\n"),
@@ -583,128 +383,134 @@ class WorkflowContractTest(unittest.TestCase):
             ("name: iOS simulator runtime and Swift host", "name: iOS tests, release frameworks, and Swift wrapper"),
             ("name: iOS release frameworks and Swift wrapper", "name: Optional release linkage"),
             ("\n  ios-release-simulator:\n    if: " + workflow_contract.FULL_VERIFICATION_SCOPE,
-             "\n  ios-release-simulator:\n    if: " + workflow_contract.PROTECTION_PROBE_SCOPE),
+             "\n  ios-release-simulator:\n    if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'windows-only'"),
             ("\n  ios-release-simulator:\n", "\n  ios-release-simulator:\n    needs: ios\n"),
             ("\n  ios:\n", "\n  ios:\n    strategy:\n      matrix:\n        arch: [arm64, x64]\n"),
+            ("    needs: [ios-kmp, ios]\n", "    needs: [ios-kmp, ios, ios-ui-flows]\n"),
         ):
             changed = workflow.replace(original, replacement, 1)
             self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
+            with self.subTest(original=original), self.assertRaises(RuntimeError):
+                workflow_contract.verify_validation(changed)
 
     def test_apple_release_has_exact_bounded_budget_for_serial_six_game_linkage(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-release-simulator")
-        header = job.split("\n    steps:\n", 1)[0]
-        self.assertEqual(re.findall(r"(?m)^    timeout-minutes: (.*)$", header), ["180"])
         workflow_contract.verify_validation(workflow)
-        for minutes in ("0", "120", "181", "360", "${{ inputs.unreviewed_timeout }}"):
-            changed_job = job.replace("timeout-minutes: 180", "timeout-minutes: " + minutes, 1)
-            changed = workflow.replace(job, changed_job, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(minutes=minutes), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_validation(changed)
+        for job_id, budget in (("ios-kmp", "150"), ("ios", "180"), ("ios-release-simulator", "180"),
+                               ("ios-release-device", "180"), ("ios-release-x64", "180")):
+            job = workflow_contract.validation_job(workflow, job_id)
+            header = job.split("\n    steps:\n", 1)[0]
+            self.assertEqual(re.findall(r"(?m)^    timeout-minutes: (.*)$", header), [budget])
+            for minutes in ("0", "120", "181", "360", "${{ inputs.unreviewed_timeout }}"):
+                changed = workflow.replace(job, job.replace("timeout-minutes: " + budget, "timeout-minutes: " + minutes, 1), 1)
+                self.assertNotEqual(changed, workflow)
+                with self.subTest(job=job_id, minutes=minutes), self.assertRaisesRegex(RuntimeError, "ubuntu-24.04 only"):
+                    workflow_contract.verify_validation(changed)
 
     def test_split_apple_aggregates_cannot_drop_static_analysis_or_duplicate_runtime(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for job_id, task, wrong_task in (
-            ("ios-kmp", "productionIosSimulatorRuntimeTests", "productionAppleCheck"),
-            ("ios-release-device", "productionAppleStaticAnalysis", ":composeApp:linkReleaseFrameworkIosArm64"),
+        for job_id, step, original in (
+            ("ios-kmp", "Run all KMP iOS simulator runtime tests in x86sim",
+             "bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee \"$log\""),
+            ("ios-release-device", "Run Apple static analysis for IosArm64 and shared Apple source sets",
+             "  detektIosArm64Test detektMetadataIosMain detektMetadataAppleMain detektMetadataNativeMain 2>&1 | tee \"$log\""),
+            ("ios-release-x64", "Link optimized IosX64 Release framework",
+             "bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee \"$log\""),
         ):
             job = workflow_contract.validation_job(workflow, job_id)
-            original = "./gradlew " + task + " --dependency-verification=strict --no-daemon --stacktrace --console=plain"
-            self.assertEqual(job.count(original), 1)
+            block = workflow_contract.validation_step(job, step)
+            self.assertEqual(block.count(original), 1)
             for replacement in (
-                original.replace(task, wrong_task), original.replace(task, task + " productionIosSimulatorRuntimeTests"),
-                original.replace("strict", "lenient"), original.replace(" --no-daemon", ""),
-                original.replace(task, "allTests"), "# " + original,
+                original.replace("detektIosX64Test", "").replace("detektMetadataNativeMain", "").replace(
+                    "--continue linkDebugTestIosSimulatorArm64", "--continue linkDebugTestIosSimulatorArm64 -x detekt"),
+                "# " + original, original + " || true", "true",
                 original + "\n          ./gradlew allTests --dependency-verification=strict",
+                original + "\n          ./gradlew productionAppleStaticAnalysis --dependency-verification=strict",
             ):
-                changed = workflow.replace(job, job.replace(original, replacement, 1), 1)
+                changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                with self.subTest(job=job_id, replacement=replacement), self.assertRaisesRegex(RuntimeError, "split Apple aggregate"):
+                with self.subTest(job=job_id, replacement=replacement), self.assertRaises(RuntimeError):
                     workflow_contract.verify_validation(changed)
+
+    def test_device_release_builds_require_the_linux_actool(self) -> None:
+        # Run 48961813048: the device Release app failed with 'Executable "actool" is not found'.
+        verification = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
+        device = workflow_contract.validation_job(verification, "ios-release-device")
+        self.assertEqual(device.count("          actool: 'true'\n"), 1)
+        with self.assertRaises(RuntimeError):
+            workflow_contract.verify_validation(verification.replace(device, device.replace("          actool: 'true'\n", "", 1), 1))
+        candidate = (workflow_contract.ROOT / ".github/workflows/testing-candidate.yml").read_text(encoding="utf-8")
+        workflow_contract.verify_candidate(candidate)
+        changed = candidate.replace("          actool: 'true'\n          gradle-cache-scope: candidate-ios_arm64\n",
+                                    "          gradle-cache-scope: candidate-ios_arm64\n", 1)
+        self.assertNotEqual(changed, candidate)
+        with self.assertRaisesRegex(RuntimeError, "actool"):
+            workflow_contract.verify_candidate(changed)
 
     def test_release_device_requires_analysis_and_its_own_custody(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
         device = workflow_contract.validation_job(workflow, "ios-release-device")
-        analysis = workflow_contract.validation_step(device, "Run complete Apple static analysis")
-        simulator = workflow_contract.validation_job(workflow, "ios-release-simulator")
-        wrapper = workflow_contract.validation_step(simulator, "Build unsigned Swift Release wrapper")
-        duplicate = wrapper.replace("          set -euo pipefail", "          set -euo pipefail\n          ./gradlew productionAppleStaticAnalysis")
+        name = "Run Apple static analysis for IosArm64 and shared Apple source sets"
+        analysis = workflow_contract.validation_step(device, name)
         for change, changed in (
-            ("missing step", workflow.replace("      - name: Run complete Apple static analysis\n" + analysis, "", 1)),
-            ("duplicated analysis", workflow.replace(wrapper, duplicate, 1)),
+            ("missing step", workflow.replace("      - name: " + name + "\n" + analysis, "", 1)),
             ("optional analysis", workflow.replace(analysis, analysis.replace("        shell: bash", "        continue-on-error: true\n        shell: bash"), 1)),
             ("wrong outcome", workflow.replace("steps.apple_static_analysis_run.outcome", "steps.apple_aggregate_run.outcome", 1)),
             ("missing reports", workflow.replace(device, device.replace("            **/build/reports/detekt/\n", "", 1), 1)),
+            ("unasserted tasks", workflow.replace(analysis, analysis.replace("assert-gradle-tasks-ran.sh", "true", 1), 1)),
         ):
             self.assertNotEqual(changed, workflow)
             with self.subTest(change=change), self.assertRaises(RuntimeError):
                 workflow_contract.verify_validation(changed)
 
-    def test_macos_diagnostic_control_suites_are_complete_fail_closed_and_before_runtime(self) -> None:
+    def test_retired_macos_readiness_harness_cannot_return_to_the_kmp_runtime(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         job = workflow_contract.validation_job(workflow, "ios-kmp")
-        original = workflow_contract.validation_step(job, "Run all KMP iOS simulator runtime tests")
+        original = workflow_contract.validation_step(job, "Run all KMP iOS simulator runtime tests in x86sim")
         workflow_contract.verify_validation(workflow)
-        commands = [line.strip() for line in original.splitlines() if line.strip().startswith('/usr/bin/python3 -B -m unittest')]
-        self.assertEqual(len(commands), 2)
-        for command in commands:
-            for replacement in ('# ' + command, command + ' || true', command.replace("'test_*.py'", "'test_l08_copy.py'"),
-                                command.replace('/usr/bin/python3 -B', 'python3'), ''):
-                changed = workflow.replace(original, original.replace(command, replacement, 1), 1)
-                with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, 'macOS diagnostic controls'):
-                    workflow_contract.verify_validation(changed)
-        for changed_step in (original.replace('set -euo pipefail', 'set -eu'),
-                             original.replace('          ' + commands[0] + '\n', '') + '\n          ' + commands[0]):
-            with self.subTest(step=changed_step), self.assertRaisesRegex(RuntimeError, 'macOS diagnostic controls'):
-                workflow_contract.verify_validation(workflow.replace(original, changed_step, 1))
-
-    def test_macos_diagnostic_temporary_scope_cannot_alias_escape_or_force_remove(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-kmp")
-        original = workflow_contract.validation_step(job, "Run all KMP iOS simulator runtime tests")
-        for old, new in (
-            ('test ! -L "$RUNNER_TEMP"', 'true'),
-            ('test "$(cd -- "$RUNNER_TEMP" && pwd -P)" = "$RUNNER_TEMP"', 'true'),
-            ('mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX"', 'mktemp -d'),
-            ('export TMPDIR="$native_control_tmp"', 'export TMPDIR=/tmp'),
-            ("trap 'retire_native_control_tmp' EXIT", 'trap true EXIT'),
-            ('rmdir -- "$native_control_tmp"', 'rm -rf -- "$native_control_tmp"'),
-            ('native_control_status=1', 'native_control_status=0'),
-            ('          retire_native_control_tmp\n', ''),
-            ('          )\n          ./gradlew ', '          ./gradlew '),
+        anchor = "          log=build/ci-evidence/gradle-kmp-test-link.log\n"
+        self.assertEqual(original.count(anchor), 1)
+        for injected in (
+            "/usr/bin/python3 -B -m unittest discover -s scripts/verification/ios-readiness -p 'test_*.py' -v",
+            "/usr/bin/python3 -B -m unittest discover -s remediation-runs/2026-09-08-continuation/protection-application-01 -p 'test_*.py'",
+            'native_control_tmp="$(mktemp -d "$RUNNER_TEMP/parlor-native-controls.XXXXXX")"',
+            "xcrun simctl list devices",
         ):
-            self.assertEqual(original.count(old), 1)
-            with self.subTest(mutation=new), self.assertRaisesRegex(RuntimeError, 'canonical private temporary'):
-                workflow_contract.verify_validation(workflow.replace(original, original.replace(old, new, 1), 1))
+            changed = workflow.replace(original, original.replace(anchor, "          " + injected + "\n" + anchor, 1), 1)
+            with self.subTest(injected=injected), self.assertRaisesRegex(RuntimeError, "retired macOS readiness harness"):
+                workflow_contract.verify_validation(changed)
+        dropped = workflow.replace(original, original.replace("gradle-apple.sh ios_simulator_arm64", "gradle-apple.sh unreviewed", 1), 1)
+        with self.assertRaises(RuntimeError):
+            workflow_contract.verify_validation(dropped)
 
     def test_each_apple_job_requires_its_own_exact_source_and_toolchain_guard_body(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for job_id in ("ios-kmp", "ios", "ios-release-simulator"):
+        for job_id in workflow_contract.LINUX_APPLE_LANES:
             job = workflow_contract.validation_job(workflow, job_id)
-            block = workflow_contract.validation_step(job, "Record Xcode toolchain and exact source")
+            block = workflow_contract.validation_step(job, "Record Linux Apple toolchain and exact source")
             for original, replacement in (
-                ("Xcode 26.3", "Xcode 26.4"), ("Build version 17C529", "Build version 17E000"),
-                (".toolchains.apple.developer_dir", ".toolchains.apple.unreviewed_dir"),
-                (".toolchains.apple.xcode_build", ".toolchains.apple.unreviewed_build"),
+                ('= "Linux x86_64"', '= "Linux aarch64"'), ("test \"$ImageOS\" = ubuntu24", "true"),
+                (".toolchains.apple_linux.executor", ".toolchains.apple_linux.unreviewed_executor"),
+                ("= x86sim-translated-linux-x86_64", "= native-arm64"),
+                (".toolchains.apple_linux.xcode_inputs_build", ".toolchains.apple_linux.unreviewed_build"),
                 (".toolchains.apple.minimum_ios_sdk_major", ".toolchains.apple.unreviewed_floor"),
-                ('test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"', '# test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"'),
-                ("xcrun --sdk iphonesimulator --show-sdk-version", "echo 26.2"),
                 ("git rev-parse HEAD", "echo cached-source"),
                 ('test -z "$(git status --porcelain)"', '# test -z "$(git status --porcelain)"'),
                 ("set -euo pipefail", "set +e"),
             ):
-                changed_job = job.replace(block, block.replace(original, replacement, 1), 1)
-                changed = workflow.replace(job, changed_job, 1)
+                changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                with self.subTest(job=job_id, original=original), self.assertRaisesRegex(RuntimeError, "source/toolchain"):
+                with self.subTest(job=job_id, original=original), self.assertRaisesRegex(RuntimeError, "host/SDK/source"):
+                    workflow_contract.verify_validation(changed)
+            plist = workflow_contract.validation_step(job, "Validate iOS plist and privacy manifest")
+            for original in ("iosApp/iosApp/Info.plist", "iosApp/iosApp/PrivacyInfo.xcprivacy"):
+                changed = workflow.replace(job, job.replace(plist, plist.replace(original, "/dev/null", 1), 1), 1)
+                with self.subTest(job=job_id, plist=original), self.assertRaisesRegex(RuntimeError, "plist guards"):
                     workflow_contract.verify_validation(changed)
 
     def test_each_apple_job_requires_its_own_checkout_jdk_and_common_cleanup_commands(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for job_id in ("ios-kmp", "ios", "ios-release-simulator"):
+        for job_id in workflow_contract.LINUX_APPLE_LANES:
             job = workflow_contract.validation_job(workflow, job_id)
             for name, original, replacement in (
                 ("Check out source", "persist-credentials: false", "persist-credentials: true"),
@@ -716,11 +522,13 @@ class WorkflowContractTest(unittest.TestCase):
                 ("Clean only attested verification outputs", '"verification_hygiene.py", "cleanup"', '"verification_hygiene.py", "stop", "apple-ui"'),
                 ("Clean only attested verification outputs", '"scripts/ci/verification_hygiene.py"', '"scripts/ci/unreviewed.py"'),
                 ("Clean only attested verification outputs", "import runpy, sys", "import runpy, sys\n          print('no cleanup')"),
+                ("Prepare the Linux Apple toolchain", "token: ${{ github.token }}", "token: ${{ github.token }}\n          debug: 'true'"),
+                ("Remove decrypted Apple inputs", "if: always()", "if: success()"),
             ):
                 block = workflow_contract.validation_step(job, name)
                 changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                with self.subTest(job=job_id, name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
+                with self.subTest(job=job_id, name=name, original=original), self.assertRaises(RuntimeError):
                     workflow_contract.verify_verification_scopes(changed)
 
     def test_each_apple_cleanup_binds_only_its_assigned_cycles(self) -> None:
@@ -750,357 +558,78 @@ class WorkflowContractTest(unittest.TestCase):
                 replacement = replacement.replace("apple-aggregate", cycle).replace("apple_aggregate", cycle.replace("-", "_"))
                 changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                with self.subTest(job=job_id, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
+                with self.subTest(job=job_id, original=original), self.assertRaises(RuntimeError):
                     workflow_contract.verify_verification_scopes(changed)
 
     def test_split_apple_evidence_names_reports_and_cleanup_paths_are_job_bound(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for job_id, kind in (("ios-kmp", "runtime"), ("ios", "Swift"), ("ios-release-simulator", "release")):
+        for job_id, lane in workflow_contract.LINUX_APPLE_LANES.items():
             job = workflow_contract.validation_job(workflow, job_id)
             for name, original, replacement in (
-                (f"Upload Apple {kind} verification evidence", f"name: ios-{kind.lower()}-verification", "name: ios-verification"),
-                (f"Upload Apple {kind} verification evidence", "id: verification_artifact", "id: cached_artifact"),
-                (f"Upload Apple {kind} verification evidence", "build/ci-evidence/", "build/cached-evidence/"),
-                (f"Upload Apple {kind} verification evidence", "-apple-*-ownership.json", "-apple-ui-ownership.json"),
+                ("Upload Apple verification evidence", "name: " + lane[1], "name: ios-verification"),
+                ("Upload Apple verification evidence", "id: verification_artifact", "id: cached_artifact"),
+                ("Upload Apple verification evidence", "build/ci-evidence/", "build/cached-evidence/"),
+                ("Upload Apple verification evidence", "-apple-*-ownership.json", "-apple-ui-ownership.json"),
+                ("Upload Apple verification evidence", "!docs/archives/**", "/mnt/apple-linux/"),
                 ("Upload verification cleanup receipt", "${{ github.job }}", "ios"),
                 ("Upload verification cleanup receipt", "-cleanup.json", "-ownership.json"),
             ):
                 block = workflow_contract.validation_step(job, name)
                 changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
                 self.assertNotEqual(changed, workflow)
-                error = "current verification artifact" if name.startswith("Upload Apple ") else "verification scope"
-                with self.subTest(job=job_id, name=name, original=original), self.assertRaisesRegex(RuntimeError, error):
-                    workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_probe_is_opt_in_and_excluded_from_every_full_job(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for original, replacement in (
-            ("default: full", "default: ios-protection-probe"),
-            (", ios-protection-probe,", ","),
-            ("    if: " + workflow_contract.PROTECTION_PROBE_SCOPE, "    if: " + workflow_contract.FULL_VERIFICATION_SCOPE),
-            (" && inputs.verification_scope != 'ios-protection-probe'", ""),
-        ):
-            changed = workflow.replace(original, replacement, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        for job_id in ("desktop-android", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64", "ios", "ios-release-simulator"):
-            job = workflow_contract.validation_job(workflow, job_id)
-            changed_job = re.sub(r"(?m)^    if: (.*)$", r"    if: \1 || inputs.verification_scope == 'ios-protection-probe'", job)
-            changed = workflow.replace(job, changed_job, 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(job=job_id), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_probe_requires_exact_reviewed_source_control_toolchain_and_jdk(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        for original, replacement in (
-            ("timeout-minutes: 20", "timeout-minutes: 120"),
-            ("runs-on: macos-15", "runs-on: macos-latest"),
-            ("/Applications/Xcode_26.3.app", "/Applications/Xcode.app"),
-            ("${{ inputs.verification_scope }}", "ios-protection-probe"),
-            ("${{ inputs.frozen_source_sha }}", "${{ github.sha }}"),
-            ("${{ inputs.approved_probe_control_sha256 }}", "${{ inputs.approved_l08_control_sha256 }}"),
-            ("    env:\n", "    env:\n      GH_TOKEN: ${{ github.token }}\n"),
-            ("fetch-depth: 0", "fetch-depth: 1"),
-            ("persist-credentials: false", "persist-credentials: true"),
-            ('java-version: "21"', 'java-version: "17"'),
-        ):
-            changed = workflow.replace(job, job.replace(original, replacement, 1), 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_probe_requires_only_the_standalone_commands_and_order(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        for original, replacement in (
-            ("run_probe.py run", "run_probe.py controls"),
-            ("run_probe.py cleanup", "run_probe.py run"),
-            ("run_probe.py assert-result", "run_probe.py controls"),
-            ("run_probe.py run", "run_probe.py run; ./gradlew allTests"),
-            ("run_probe.py run\n", "run_probe.py run\n          unreviewed-scalar-continuation\n"),
-            ("        id: protection_probe\n", "        id: protection_probe\n        continue-on-error: true\n"),
-            ("      - name: Run independently approved strict protection diagnostic\n",
-             "      - name: Unreviewed extra build\n        run: ./gradlew productionAppleCheck\n\n"
-             "      - name: Run independently approved strict protection diagnostic\n"),
-        ):
-            changed = workflow.replace(job, job.replace(original, replacement, 1), 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        for first, second in (
-            ("Upload strict protection diagnostic evidence", "Finalize strict protection diagnostic resources and custody"),
-            ("Upload strict protection diagnostic cleanup", "Assert diagnostic collection and cleanup outcomes"),
-        ):
-            a = "\n      - name: " + first + "\n" + workflow_contract.validation_step(job, first)
-            b = "\n      - name: " + second + "\n" + workflow_contract.validation_step(job, second)
-            changed_job = job.replace(a, "SYNTHETIC_STEP_HOLE", 1).replace(b, a, 1).replace("SYNTHETIC_STEP_HOLE", b, 1)
-            self.assertNotEqual(changed_job, job)
-            with self.subTest(first=first), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(workflow.replace(job, changed_job, 1))
-
-    def test_protection_selection_is_bound_once_without_step_or_global_override(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        original = "      PARLOR_PROTECTION_SELECTION: ${{ inputs.native_selection }}\n"
-        self.assertEqual(workflow.count(original), 1)
-        for replacement in ("", original + original,
-                            original.replace("inputs.native_selection", "inputs.verification_scope"),
-                            original.replace("${{ inputs.native_selection }}", "paired"),
-                            original.replace("${{ inputs.native_selection }}", "protection-host-only"),
-                            original.replace("PARLOR_PROTECTION_SELECTION", "PARLOR_NATIVE_SELECTION")):
-            changed = workflow.replace(job, job.replace(original, replacement, 1), 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-        changed = workflow.replace("\nenv:\n", "\nenv:\n  PARLOR_PROTECTION_SELECTION: paired\n", 1)
-        self.assertNotEqual(changed, workflow)
-        with self.assertRaisesRegex(RuntimeError, "verification scope"):
-            workflow_contract.verify_verification_scopes(changed)
-        for name in ("Run independently approved strict protection diagnostic",
-                     "Finalize strict protection diagnostic resources and custody",
-                     "Assert diagnostic collection and cleanup outcomes"):
-            block = workflow_contract.validation_step(job, name)
-            changed_block = block.replace("        shell: bash\n", "        shell: bash\n        env:\n"
-                                          "          PARLOR_PROTECTION_SELECTION: protection-host-only\n", 1)
-            changed = workflow.replace(job, job.replace(block, changed_block, 1), 1)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_routes_keep_closed_identical_cases_and_literal_commands(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        runner = "/usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-diagnostic-01/run_probe.py "
-        host_runner = "/usr/bin/python3 -B remediation-runs/2026-09-08-continuation/protection-host-image-01/run_host_probe.py "
-        scripts = []
-        for name, command in (("Run independently approved strict protection diagnostic", "run"),
-                              ("Finalize strict protection diagnostic resources and custody", "cleanup"),
-                              ("Assert diagnostic collection and cleanup outcomes", "assert-result")):
-            block = workflow_contract.validation_step(job, name)
-            script = block.split("        run: |\n", 1)[1].rstrip()
-            scripts.append(script.replace(runner + command, runner + "VERB").replace(host_runner + command, host_runner + "VERB"))
-            self.assertEqual(script.count(runner + command + "\n"), 1)
-            self.assertEqual(script.count(host_runner + command + "\n"), 1)
-            for original, replacement in (
-                ('case "$PARLOR_PROTECTION_SELECTION" in', 'case "paired" in'),
-                ('$PARLOR_PROTECTION_SELECTION', '${PARLOR_PROTECTION_SELECTION:-paired}'),
-                ('$PARLOR_PROTECTION_SELECTION', '${{ inputs.native_selection }}'),
-                ("            paired)\n", "            *)\n"),
-                ("            paired)\n", "            paired|l08-only)\n"),
-                ("            protection-host-only)\n", "            protection-host-only|protection-application-only)\n"),
-                ("            protection-host-only)\n", "            protection-application-only)\n"),
-                ("            protection-host-only)\n", "            protection-*)\n"),
-                ("              exit 64\n", "              exit 0\n"),
-                ("              exit 64\n", ""),
-                ("              exit 64\n", "              " + runner + command + "\n"),
-                ("          set -euo pipefail\n", "          set -euo pipefail\n          PARLOR_PROTECTION_SELECTION=paired\n"),
-                (runner + command, host_runner + command),
-                (host_runner + command, runner + command),
-                (host_runner + command, host_runner + "controls"),
-                (host_runner + command, host_runner + "$PARLOR_PROTECTION_SELECTION"),
-                (host_runner + command, '/usr/bin/python3 -B "$RUNNER_TEMP/run_host_probe.py" ' + command),
-                (host_runner + command, host_runner + command + " || true"),
-                ("          esac", "          esac\n          ./gradlew productionAppleCheck"),
-            ):
-                changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
-                self.assertNotEqual(changed, workflow)
-                with self.subTest(name=name, original=original, replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                    workflow_contract.verify_verification_scopes(changed)
-        self.assertEqual(scripts[0], scripts[1])
-        self.assertEqual(scripts[0], scripts[2])
-
-    def test_host_protection_routing_is_confined_to_the_separate_diagnostic_job(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        self.assertEqual(workflow.count("protection-host-only"), 4)  # one choice, three closed arms
-        self.assertEqual(workflow.count("PARLOR_PROTECTION_SELECTION:"), 1)
-        self.assertEqual(workflow.count("PARLOR_NATIVE_SELECTION:"), 3)
-        for job_id in ("desktop-android", "desktop-linux-arm64", "desktop-macos-x64", "desktop-windows-x64", "ios", "ios-release-simulator"):
-            with self.subTest(job=job_id):
-                block = workflow_contract.validation_job(workflow, job_id)
-                self.assertNotIn("protection-host-only", block)
-                self.assertNotIn("PARLOR_PROTECTION_SELECTION", block)
-        self.assertEqual(job.count("protection-host-image-01/run_host_probe.py"), 3)
-        self.assertEqual(job.count("protection-diagnostic-01/run_probe.py"), 3)
-
-    def test_protection_probe_finalizers_bind_actual_upload_run_and_cleanup_outcomes(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        for name in ("Upload strict protection diagnostic evidence", "Finalize strict protection diagnostic resources and custody",
-                     "Upload strict protection diagnostic cleanup", "Assert diagnostic collection and cleanup outcomes"):
-            block = workflow_contract.validation_step(job, name)
-            mutations = [("if: always()", "if: success()")]
-            mutations += [(value, "success") for value in re.findall(r"(?m)^          PARLOR_PROTECTION_[A-Z_]+: (.*)$", block)]
-            for original, replacement in mutations:
-                changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
-                self.assertNotEqual(changed, workflow)
-                with self.subTest(name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                    workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_assertion_rebinds_main_custody_instead_of_inheriting_cleanup_step_env(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        cleanup = workflow_contract.validation_step(job, "Finalize strict protection diagnostic resources and custody")
-        assertion = workflow_contract.validation_step(job, "Assert diagnostic collection and cleanup outcomes")
-        workflow_contract.verify_verification_scopes(workflow)
-        for field, value in (
-            ("PARLOR_PROTECTION_UPLOAD_OUTCOME", "${{ steps.protection_probe_artifact.outcome }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_ID", "${{ steps.protection_probe_artifact.outputs.artifact-id }}"),
-            ("PARLOR_PROTECTION_ARTIFACT_DIGEST", "${{ steps.protection_probe_artifact.outputs.artifact-digest }}"),
-        ):
-            line = f"          {field}: {value}\n"
-            self.assertEqual(cleanup.count(line), 1)
-            self.assertEqual(assertion.count(line), 1)
-            for replacement in ("", line.replace("protection_probe_artifact", "protection_probe_cleanup_artifact")):
-                changed_job = job.replace(assertion, assertion.replace(line, replacement, 1), 1)
-                changed = workflow.replace(job, changed_job, 1)
-                self.assertNotEqual(changed, workflow)
-                self.assertIn(line, workflow_contract.validation_step(changed_job, "Finalize strict protection diagnostic resources and custody"))
-                with self.subTest(field=field, replacement=replacement), self.assertRaisesRegex(RuntimeError, "verification scope"):
-                    workflow_contract.verify_verification_scopes(changed)
-
-    def test_protection_probe_artifacts_are_strict_compact_and_run_bound(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        job = workflow_contract.validation_job(workflow, "ios-protection-probe")
-        for name in ("Upload strict protection diagnostic evidence", "Upload strict protection diagnostic cleanup"):
-            block = workflow_contract.validation_step(job, name)
-            for original, replacement in (
-                ("if-no-files-found: error", "if-no-files-found: warn"),
-                ("${{ github.run_attempt }}", "1"),
-                ("${{ runner.temp }}/parlor-protection-probe-", "${{ github.workspace }}/"),
-                ("retention-days: 14", "retention-days: 1"),
-                ("        with:\n", "        with:\n          include-hidden-files: true\n"),
-            ):
-                changed = workflow.replace(job, job.replace(block, block.replace(original, replacement, 1), 1), 1)
-                self.assertNotEqual(changed, workflow)
-                with self.subTest(name=name, original=original), self.assertRaisesRegex(RuntimeError, "verification scope"):
+                with self.subTest(job=job_id, name=name, original=original), self.assertRaises(RuntimeError):
                     workflow_contract.verify_verification_scopes(changed)
 
     def test_repository_workflows_satisfy_release_contract(self) -> None:
         self.assertEqual(workflow_contract.main(), 0)
 
-    def test_input_investigation_registration_rejects_privilege_runner_trigger_retry_and_upload_drift(self) -> None:
-        workflow = (workflow_contract.WORKFLOWS / "ios-input-investigation.yml").read_text()
-        workflow_contract.verify_input_investigation(workflow)
-        for before, after in (
-            ("contents: read", "contents: write"),
-            ("runs-on: macos-15", "runs-on: macos-15-large"),
-            ("branches: [diagnostic/ios-input-probe-2026-10-29, diagnostic/xcode-worker-inventory-2026-10-29, diagnostic/ios-xcresult-review-2026-10-29, diagnostic/ios-original-host-runtime-2026-10-29, fix/input-diagnostic-integration-2026-10-29]", "branches: [main]"),
-            ("fix/input-diagnostic-integration-2026-10-29", "main"),
-            ("cancel-in-progress: false", "cancel-in-progress: true"),
-            ("actions/cache/restore@", "actions/cache/save@"),
-            ("--source \"$PARLOR_INPUT_SOURCE\"", "--source \"$PARLOR_INPUT_SOURCE\" --retry"),
-            ("/original/tests.xcresult", "/original/source/**"),
-            ("permissions:\n  contents: read", "permissions:\n  contents: read\n  id-token: write"),
-            ("if: github.ref != 'refs/heads/diagnostic/xcode-worker-inventory-2026-10-29'", "if: false"),
-            ("xcode_worker_inventory.py", "run_pin03.py"),
-            ("review_frozen_result.py", "run_pin03.py"),
-            ("actions: read", "actions: write"),
-            ("/settlement-lines.json", "/console/**"),
-            ("/public-settlement-*.png", "/decoded-attachments/**"),
-            ("/usr/bin/python3 -B -m unittest scripts.release.tests.test_apple_ci_hygiene -v", "true"),
-            ("9d4f369d2b1581f5c157b67cce3ff0fada49effa", "841a0b0623b508eae103f79ba7b4e5773e6a8b4d"),
-            ("SimRuntime.iOS-26-2", "SimRuntime.iOS-18-5"),
-            ("SimDeviceType.iPhone-17-Pro", "SimDeviceType.iPhone-16-Pro"),
-            ('--profile "$PARLOR_INPUT_PROFILE"', '--profile catalog'),
-        ):
-            changed = workflow.replace(before, after)
-            self.assertNotEqual(changed, workflow)
-            with self.subTest(before=before), self.assertRaises(RuntimeError):
-                workflow_contract.verify_input_investigation(changed)
-
-
-    def test_xcode_identity_guard_matches_the_exact_build_setting(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
-            encoding="utf-8"
-        )
-        self.assertEqual(workflow.count('key == "PRODUCT_BUNDLE_IDENTIFIER"'), 2)
-        broken = workflow.replace(
-            '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "PRODUCT_BUNDLE_IDENTIFIER") {print $2; exit}}',
-            '$1 ~ /PRODUCT_BUNDLE_IDENTIFIER$/ {print $2; exit}',
-        )
-        with self.assertRaisesRegex(RuntimeError, "Mac Catalyst"):
-            workflow_contract.verify_validation(broken)
-
-    def test_ios_app_launch_ui_test_cannot_be_replaced_with_a_build(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
-            encoding="utf-8"
-        )
-        broken = workflow.replace(
-            "test | tee build/ci-evidence/xcode-ui-test.log",
-            "build | tee build/ci-evidence/xcode-ui-test.log",
-            1,
-        )
-        with self.assertRaisesRegex(RuntimeError, "app-launch test"):
-            workflow_contract.verify_validation(broken)
-
-    def test_ios_app_launch_requires_owned_simulator_and_nonparallel_execution(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
-            encoding="utf-8"
-        )
-        mutations = (
-            ("create-simulator apple-ui", "list devices available --json"),
-            ("-parallel-testing-enabled NO", "-parallel-testing-enabled YES"),
-            ("-maximum-concurrent-test-simulator-destinations 1", "-maximum-concurrent-test-simulator-destinations 2"),
-            ("test ! -e build/ci-evidence/ios-ui-tests.xcresult", "true"),
-            ("-derivedDataPath build/xcode-derived-data", "-derivedDataPath /tmp/unowned"),
-        )
-        for original, replacement in mutations:
-            with self.subTest(original=original):
-                self.assertIn(original, workflow)
-                with self.assertRaisesRegex(RuntimeError, "owned iOS app-launch"):
-                    workflow_contract.verify_validation(workflow.replace(original, replacement, 1))
-
-    def test_ios_app_launch_requires_its_own_preparation_and_finalization(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
-            encoding="utf-8"
-        )
+    def test_swift_host_requires_owned_simulator_its_own_preparation_and_immediate_finalization(self) -> None:
+        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")
+        swift = workflow_contract.validation_job(workflow, "ios")
         for original, replacement in (
+            ("create-simulator apple-ui", "list devices available --json"),
             ("prepare apple-ui", "prepare apple-wrapper"),
             ("finish apple-ui", "finish apple-wrapper"),
             ("id: apple_ui_prepare", "id: another_prepare"),
             ("steps.apple_ui_prepare.outcome", "steps.apple_wrapper_prepare.outcome"),
             ("steps.apple_ui_run.outcome", "steps.apple_wrapper_run.outcome"),
         ):
-            with self.subTest(original=original):
-                with self.assertRaisesRegex(RuntimeError, "owned iOS app-launch"):
-                    workflow_contract.verify_validation(workflow.replace(original, replacement, 1))
-        finish = workflow_contract.validation_step(
-            workflow, "Stop Gradle after apple-ui and retire owned Apple resources"
-        )
+            changed = workflow.replace(swift, swift.replace(original, replacement, 1), 1)
+            self.assertNotEqual(changed, workflow)
+            with self.subTest(original=original), self.assertRaises(RuntimeError):
+                workflow_contract.verify_validation(changed)
+        finish = workflow_contract.validation_step(swift, "Stop Gradle after apple-ui and retire owned Apple resources")
         for condition in ("if: success()", "if: failure()", "# if removed"):
-            with self.subTest(condition=condition):
-                broken = workflow.replace(finish, finish.replace("if: always()", condition), 1)
-                with self.assertRaisesRegex(RuntimeError, "finalizer must always run"):
-                    workflow_contract.verify_validation(broken)
-
-    def test_ios_app_launch_cannot_delay_finalization_or_claim_ownership_after_launch(self) -> None:
-        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
-            encoding="utf-8"
-        )
+            broken = workflow.replace(finish, finish.replace("if: always()", condition), 1)
+            self.assertNotEqual(broken, workflow)
+            with self.subTest(condition=condition), self.assertRaisesRegex(RuntimeError, "guarded native lifecycle"):
+                workflow_contract.verify_validation(broken)
         finish_marker = "      - name: Stop Gradle after apple-ui and retire owned Apple resources\n"
         delayed = workflow.replace(finish_marker, "      - name: Another build\n        run: ./gradlew build\n\n" + finish_marker, 1)
-        with self.assertRaisesRegex(RuntimeError, "immediately after app-launch"):
+        with self.assertRaisesRegex(RuntimeError, "reviewed order"):
             workflow_contract.verify_validation(delayed)
         prepare_name = "Claim apple-ui native resource ownership"
-        prepare = f"      - name: {prepare_name}\n" + workflow_contract.validation_step(workflow, prepare_name)
+        prepare = f"      - name: {prepare_name}\n" + workflow_contract.validation_step(swift, prepare_name)
         misplaced = workflow.replace(prepare, "", 1).replace(finish_marker, prepare + "\n" + finish_marker, 1)
-        with self.assertRaisesRegex(RuntimeError, "ownership before launch"):
+        self.assertNotEqual(misplaced, workflow)
+        with self.assertRaisesRegex(RuntimeError, "reviewed order"):
             workflow_contract.verify_validation(misplaced)
 
     def test_android_and_ios_release_packages_must_verify_notice_bytes(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
             encoding="utf-8"
         )
-        for artifact in ("$aab", "$app"):
-            command = f'scripts/verification/third_party_notices.py --package "{artifact}" --json'
-            with self.subTest(artifact=artifact):
-                self.assertEqual(1, workflow.count(command))
-                with self.assertRaisesRegex(RuntimeError, "packaged-notice verification"):
-                    workflow_contract.verify_validation(workflow.replace(command, "removed-package-check", 1))
+        command = 'scripts/verification/third_party_notices.py --package "$aab" --json'
+        self.assertEqual(1, workflow.count(command))
+        with self.assertRaisesRegex(RuntimeError, "packaged-notice verification"):
+            workflow_contract.verify_validation(workflow.replace(command, "removed-package-check", 1))
+        # The unsigned iOS Release package is checked by the reviewed Linux Release wrapper script.
+        path = "scripts/apple-linux/build-ios-release-simulator.sh"
+        script = (workflow_contract.ROOT / path).read_text()
+        command = 'scripts/verification/third_party_notices.py --package "$app" --json'
+        self.assertEqual(1, script.count(command))
+        with self.assertRaisesRegex(RuntimeError, "complete reviewed Linux commands"):
+            workflow_contract.verify_linux_apple_script(path, script.replace(command, "removed-package-check", 1))
 
     def test_unsigned_android_inventory_is_required_and_tool_cleanup_is_scoped(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(
@@ -1118,7 +647,7 @@ class WorkflowContractTest(unittest.TestCase):
         for command in ('/usr/bin/python3 -B scripts/verification/ios_release_artifacts.py',
                         "&& steps.apple_wrapper_finish.outcome == 'success'",
                         '--source "$GITHUB_WORKSPACE" --json >build/ci-evidence/ios-release-artifact-inventory.json'):
-            with self.subTest(command=command), self.assertRaisesRegex(RuntimeError, "complete iOS artifact"):
+            with self.subTest(command=command), self.assertRaisesRegex(RuntimeError, "Complete unsigned iOS Release inspection"):
                 workflow_contract.verify_validation(workflow.replace(command, "removed-package-check", 1))
 
     def test_mobile_release_kit_android_signing_fallbacks_remain_bounded(self) -> None:
@@ -1501,13 +1030,12 @@ class WorkflowContractTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             workflow_contract.verify_production(workflow)
 
-    def test_ios_profile_refusal_cannot_delete_a_preexisting_profile(self) -> None:
-        script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
-        refusal = script.index('if [[ -e "$profile_destination" ]]')
-        install = script.index('install -m 600 "$PARLOR_APPLE_PROFILE_PATH" "$profile_destination"')
-        mark_owned = script.index("installed_profile=$profile_destination")
-        self.assertLess(refusal, install)
-        self.assertLess(install, mark_owned)
+    def test_ios_signing_key_is_created_exclusively_inside_a_private_directory(self) -> None:
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        self.assertIn("os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600", tool)
+        # The Linux signer embeds the profile in the copied app; nothing is installed into a shared
+        # per-user profile directory, so there is no preexisting profile to refuse or delete.
+        self.assertNotIn("Provisioning Profiles", tool)
 
     def test_ios_signing_cleanup_is_fail_closed(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
@@ -1516,34 +1044,44 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("trap 'cleanup $?' EXIT", script)
         self.assertNotIn("|| true", script)
 
-    def test_ios_build_phases_do_not_inherit_source_signing_secrets(self) -> None:
+    def test_ios_signing_subprocesses_do_not_inherit_source_signing_secrets(self) -> None:
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        sign = tool.index('run(["xtool", "sign"')
+        self.assertLess(tool.index('key.startswith(("PARLOR_APPLE_", "APP_STORE_CONNECT_", "API_KEY"))'), sign)
+        for token in (
+            'os.environ.pop("PARLOR_APPLE_CERTIFICATE_PASSWORD")',
+            'os.environ.pop("PARLOR_APPLE_CERTIFICATE_P12_PATH")',
+            'os.environ.pop("PARLOR_APPLE_PROFILE_PATH")',
+        ):
+            self.assertIn(token, tool)
         script = (workflow_contract.ROOT / "scripts/release/build_ios_candidate.sh").read_text(encoding="utf-8")
-        xcode = script.index("xcodebuild \\")
+        self.assertNotIn("xcodebuild", script)
         for token in (
             "unset PARLOR_APPLE_CERTIFICATE_PASSWORD",
             "unset PARLOR_APPLE_CERTIFICATE_P12_PATH",
             "unset PARLOR_APPLE_PROFILE_PATH",
         ):
-            self.assertLess(script.index(token), xcode)
+            self.assertIn(token, script)
 
     def test_ios_artifact_validator_enforces_pinned_store_toolchain(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/validate_ios_artifact.sh").read_text(encoding="utf-8")
+        self.assertIn('exec python3 "$repo_root/scripts/release/ios_candidate_linux.py" validate', script)
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
         for token in (
-            "DTXcodeBuild",
+            '"DTXcodeBuild": expected["xcode_build"]',
             "DTSDKName",
-            "MinimumOSVersion",
-            '"xcrun", "vtool", "-show-build"',
+            '"MinimumOSVersion": expected["deployment_target"]',
+            "LC_BUILD_VERSION",
             'platform != "IOS"',
             "macho_minimum_os_versions",
         ):
-            self.assertIn(token, script)
+            self.assertIn(token, tool)
 
     def test_all_release_temporary_directories_use_signal_safe_cleanup(self) -> None:
         for name in (
             "build_ios_candidate.sh",
             "upload_ios_candidate.sh",
             "validate_android_artifact.sh",
-            "validate_ios_artifact.sh",
             "validate_release_system.sh",
         ):
             with self.subTest(script=name):
@@ -1551,11 +1089,17 @@ class WorkflowContractTest(unittest.TestCase):
                 self.assertIn("trap 'cleanup $?' EXIT", script)
                 self.assertIn("trap 'exit 130' INT", script)
                 self.assertIn("trap 'exit 143' TERM", script)
+        # validate_ios_artifact.sh execs the Python validator, whose TemporaryDirectory work trees unwind
+        # through SIGTERM/SIGINT handlers that raise SystemExit.
+        tool = (workflow_contract.ROOT / "scripts/release/ios_candidate_linux.py").read_text(encoding="utf-8")
+        self.assertIn("signal.signal(signal.SIGTERM, terminate)", tool)
+        self.assertIn("signal.signal(signal.SIGINT, terminate)", tool)
 
-    def test_ios_upload_uses_scoped_key_directory_and_removes_raw_response(self) -> None:
+    def test_ios_upload_uses_the_build_upload_api_and_removes_raw_response(self) -> None:
         script = (workflow_contract.ROOT / "scripts/release/upload_ios_candidate.sh").read_text(encoding="utf-8")
-        self.assertIn('export API_PRIVATE_KEYS_DIR="$temporary_dir/private_keys"', script)
-        self.assertIn('rm -f "$raw_log"', script)
+        self.assertIn('store_api.py" apple-upload-build', script)
+        self.assertIn('rm -f "$raw_response"', script)
+        self.assertNotIn("altool", script)
         self.assertNotIn("export HOME=", script)
 
 

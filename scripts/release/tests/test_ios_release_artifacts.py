@@ -111,6 +111,9 @@ class ReleaseArtifactTest(unittest.TestCase):
         for value in (None, {}, dict(original, unexpected="extra")):
             with self.subTest(value=type(value).__name__), self.assertRaises(RuntimeError):
                 artifacts.verify_native_probe("Parlor", path, value)
+        with self.assertRaisesRegex(RuntimeError, r"Frameworks/ComposeApp.framework/ComposeApp platforms=1 minos=1 \[IOSSIMULATOR/17.0\]"):
+            artifacts.verify_native_probe("Frameworks/ComposeApp.framework/ComposeApp", path,
+                                          dict(original, build="platform IOSSIMULATOR\n minos 17.0\n"))
 
     def test_uuid_is_single_arm64_and_bound_to_actual_path(self):
         path = self.app / "Parlor"
@@ -312,8 +315,43 @@ class NativeCommandAndCliTest(unittest.TestCase):
             mock.call(["/usr/bin/xcrun", "dwarfdump", "--uuid", str(path)]),
         ], run.call_args_list)
 
-    def test_nonmac_native_probe_cannot_claim_execution(self):
-        with mock.patch.object(artifacts.sys, "platform", "linux"), mock.patch.object(artifacts, "bounded_command") as run:
+    def test_linux_native_probe_uses_fixed_llvm_tools_and_normalizes_build_versions(self):
+        path = Path("/synthetic/Parlor.app/Parlor")
+        headers = (b"Load command 9\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform iossim\n"
+                   b"    minos 16.0\n      sdk 26.2\n   ntools 0\nLoad command 10\n      cmd LC_SOURCE_VERSION\n"
+                   b"  cmdsize 16\n  version 0.0\n platform ios\n")
+        outputs = {"llvm-objdump": headers, "file": b"Mach-O 64-bit arm64 executable\n",
+                   "llvm-lipo": b"arm64\n", "llvm-dwarfdump": b"UUID: x (arm64) p\n"}
+        with mock.patch.object(artifacts.sys, "platform", "linux"), mock.patch.object(
+                artifacts, "bounded_command", side_effect=lambda command, **_: outputs[Path(command[0]).name]) as run:
+            result = artifacts.native_probe(path)
+        self.assertEqual(" platform IOSSIMULATOR\n    minos 16.0\n", result["build"])
+        self.assertEqual({"file", "archs", "build", "uuid"}, set(result))
+        self.assertEqual([
+            mock.call(["/usr/lib/llvm-20/bin/llvm-objdump", "--macho", "--private-headers", str(path)],
+                      limit=artifacts.MAX_TOOL_BYTES * 16),
+            mock.call(["/usr/bin/file", "-b", str(path)]),
+            mock.call(["/usr/lib/llvm-20/bin/llvm-lipo", "-archs", str(path)]),
+            mock.call(["/usr/lib/llvm-20/bin/llvm-dwarfdump", "--uuid", str(path)]),
+        ], run.call_args_list)
+
+    def test_llvm_device_or_unknown_platforms_cannot_pass_as_simulator(self):
+        for platform in (b"ios", b"macos", b"xros"):
+            build = artifacts.llvm_build_versions(b"      cmd LC_BUILD_VERSION\n platform %s\n    minos 16.0\n".decode()
+                                                  % platform.decode())
+            self.assertNotIn("IOSSIMULATOR", build)
+
+    def test_llvm_long_simulator_platform_names_are_recognized(self):
+        # LLVM 20 printed "platform iossimulator" for ComposeApp.framework in run 48964102629.
+        for spelling in ("iossim", "iossimulator"):
+            self.assertEqual(" platform IOSSIMULATOR\n    minos 16.0\n", artifacts.llvm_build_versions(
+                "      cmd LC_BUILD_VERSION\n platform %s\n    minos 16.0\n" % spelling))
+        for spelling in ("tvossimulator", "watchossimulator", "macCatalyst"):
+            self.assertNotIn("IOSSIMULATOR", artifacts.llvm_build_versions(
+                "      cmd LC_BUILD_VERSION\n platform %s\n    minos 16.0\n" % spelling))
+
+    def test_unsupported_host_native_probe_cannot_claim_execution(self):
+        with mock.patch.object(artifacts.sys, "platform", "win32"), mock.patch.object(artifacts, "bounded_command") as run:
             with self.assertRaisesRegex(RuntimeError, "requires macOS"):
                 artifacts.native_probe(Path("/fixture"))
             run.assert_not_called()

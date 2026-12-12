@@ -18,7 +18,7 @@ enable these disabled Store workflows or qualify mobile Store delivery.
 | Current version | marketing `1.0.0`, Android code `1`, iOS build `1` | These initial numeric values must be deliberately approved as unused, or reviewed and bumped, before the first candidate. |
 | Android signing | External keystore supported; no key is committed | Play App Signing enrollment and the upload-key fingerprint must be confirmed. |
 | Apple signing | Team is intentionally unset; no certificate/profile is committed | Team, certificate, profile, and app record must be supplied privately. |
-| Apple Store toolchain | Candidate/CI policy pins Xcode `26.3` build `17C529`, physical iOS SDK major `26` or newer, and deployment target `16.0` | Confirm the hosted `macos-15` image still contains that exact path/build before each candidate; a toolchain change requires review. |
+| Apple Store toolchain | Candidates build on `ubuntu-24.04` with the pinned `xtool`/`kotlin-linux-apple` against the age-encrypted Xcode `27.2` (`27B52`) SDK inputs (`config/release-policy.json`), physical iOS SDK major `26` or newer, deployment target `16.0`; `scripts/release/ios_candidate_linux.py` signs and validates the IPA | The Linux signing path is rehearsed with a throwaway identity on every verification but has not run with real credentials or been accepted by App Store Connect; the first real candidate is that evidence. A toolchain change requires review. |
 | Existing Store automation | None existed before this release system | Store API access and environments must be configured. |
 | Google external track | Not discoverable from the repository | Set the exact existing closed or open track; do not invent one. |
 | GitHub protection | The repository is public; branch-scoped environments, artifact attestations, secret scanning, push protection, and an active ruleset are configured. The ruleset requires pull requests, every required production-verification check, resolved conversations, and blocks deletion/force-push. | Select and add a second trusted reviewer, then raise the active ruleset from zero to one approval with last-pusher separation before enabling Store workflows. |
@@ -172,7 +172,7 @@ On a rerun, the workflow searches the same workflow run for the latest trusted
 platform state. If only the artifact descriptor exists, it downloads the exact
 recorded artifact ID, verifies the GitHub archive digest, extracted byte size
 and SHA-256, and verifies the GitHub attestation before continuing. For Apple,
-an accepted `altool` upload transport receipt is checkpointed before waiting
+an accepted App Store Connect `buildUploads` transport receipt is checkpointed before waiting
 for App Store processing, so a processing timeout does not upload another IPA.
 
 If a binary exists without a trusted descriptor, the workflow refuses to
@@ -352,19 +352,17 @@ the old evidence expires.
 Configure `main`, `testing`, and `release` independently:
 
 - require pull requests and at least the organization's approved reviewer count;
-- require all six mandatory **Production verification** check groups and require branches to be up to date.
+- require all five mandatory **Production verification** check groups and require branches to be up to date.
   The check names in `.github/workflows/production-verification.yml` are:
   - `Common, desktop, and Android release`;
   - `Desktop strict verification (Linux arm64)`;
-  - `Desktop and Kotlin Native strict verification (macOS x64)`;
   - `Desktop, Kotlin Native, and Android resources strict verification (Windows x64)`;
   - `iOS simulator runtime and Swift host`; and
   - `iOS release frameworks and Swift wrapper`.
-  The opt-in `iOS strict protection diagnostic` is not a mandatory full check.
-  The explicit `darwin-host-capability` is supplemental, never a replacement for full qualification;
-  it verifies actual native process identity/tracking/token-bound cleanup on both
-  standard free macOS host architectures before a new benchmark. It runs no
-  application or build and cannot qualify the required Release join.
+  The former `Desktop and Kotlin Native strict verification (macOS x64)` check,
+  the opt-in `iOS strict protection diagnostic` and `darwin-host-capability` were
+  removed with the macOS runners on 2026-12-11; remove the macOS x64 check from
+  branch protection. See `RELEASE_GATES.md` for the coverage this loses.
   The original Android required check joins four isolated Android lanes.
   The common and package lane runs the strict Gradle gates and inspects the
   unsigned AAB, separate managed-device lanes run the API 35 Release and API 34
@@ -375,12 +373,16 @@ Configure `main`, `testing`, and `release` independently:
   The unchanged Release check is a fail-closed join of three isolated Release lanes
   (`ios-release-simulator`, `ios-release-device`, `ios-release-x64`); each must
   succeed at the same source with retained evidence and successful cleanup.
-  These standard free macOS workers preserve every Release architecture without
-  changing the required check name or requiring new protection settings.
-  The unchanged runtime check similarly joins both ARM64 runtime lanes
-  (`ios-kmp` and `ios`). Neither KMP tests nor the complete native Swift suite
-  may be skipped or replaced by Intel evidence; source, retained artifacts and
-  successful cleanup must match the triggering checkout.
+  These standard `ubuntu-24.04` workers (xtool + kotlin-linux-apple) preserve
+  every Release architecture without changing the required check name or
+  requiring new protection settings.
+  The unchanged runtime check similarly joins both x86sim runtime lanes
+  (`ios-kmp` and `ios`), which execute arm64 Simulator binaries under translation
+  on Linux x86_64 and are labelled `x86sim-translated-linux-x86_64`, never native
+  ARM64. Neither KMP tests nor the complete Swift XCUITest suite may be skipped,
+  filtered or relabelled; source, retained artifacts and successful cleanup must
+  match the triggering checkout. The non-gating `ios-ui-flows` lane is not a
+  required check.
   An authorized owner must update external branch-protection settings for these
   two Apple check names; this source contract does not prove those settings were
   changed. Include newly added mandatory full jobs when updating protection;
