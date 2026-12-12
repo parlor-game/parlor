@@ -9,27 +9,18 @@ import unittest
 from unittest.mock import MagicMock, call, patch
 
 from plan import VISUAL, plan
-from viewports import android_configure, android_reset, ios_cleanup, ios_create, select_iphone
+from viewports import IOS, android_configure, android_reset, ios_cleanup, ios_create
 from visual_review import (SCREEN_NAMES, VARIANTS, capture_screen, capture_variant, lobby_view, validate_screen,
                            visual_review)
 
 SE3 = "iPhone SE (3rd generation)"
-MINI = "iPhone 13 mini"
 E16 = "iPhone 16e"
 MAX17 = "iPhone 17 Pro Max"
-MAX16 = "iPhone 16 Pro Max"
-UDID = "D682F91E-8C3D-4DA6-891F-9DE23765B5ED"
-OTHER = "C5AD16B3-421B-400E-96EF-CA41956D8EF2"
+ENV = {"GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2", "IOS_RUNTIME_BUILD": "24B8117"}
 
 
-def iphone(name):
-    return {"name": name, "identifier": "com.apple.CoreSimulator.SimDeviceType."
-            + name.replace(" ", "-").replace("(", "").replace(")", "")}
-
-
-def runtime(version, *names, available=True):
-    return {"version": version, "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-" + version.replace(".", "-"),
-            "isAvailable": available, "supportedDeviceTypes": [iphone(name) for name in names]}
+def refused(*args, **kwargs):
+    raise subprocess.CalledProcessError(1, "x86sim")
 
 
 class ViewportPlanTest(unittest.TestCase):
@@ -37,7 +28,7 @@ class ViewportPlanTest(unittest.TestCase):
         rows = plan(VISUAL, "mafia", "android")
         self.assertEqual([
             ("android", "ubuntu-24.04", "small"), ("android", "ubuntu-24.04", "large"),
-            ("ios", "macos-15", "small"), ("ios", "macos-15", "large"),
+            ("ios", "ubuntu-24.04", "small"), ("ios", "ubuntu-24.04", "large"),
         ], [(row["target"], row["runner"], row["viewport"]) for row in rows])
         for row in rows:
             self.assertFalse(row["distributed"])
@@ -47,10 +38,10 @@ class ViewportPlanTest(unittest.TestCase):
     def test_matrix_entry_point_exports_four_unique_rows(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "output"
-            with patch.dict(os.environ, {"SUITE": VISUAL, "GAME": "all", "HOST_PLATFORM": "both",
+            with patch.dict(os.environ, {"SUITE": VISUAL, "GAME": "all", "HOST_PLATFORM": "android",
                                          "GITHUB_OUTPUT": str(output)}):
                 subprocess.run(["python3", "-B", str(Path(__file__).with_name("plan.py"))], check=True)
-            self.assertEqual({"include": plan(VISUAL, "all", "both")},
+            self.assertEqual({"include": plan(VISUAL, "all", "android")},
                              json.loads(output.read_text().removeprefix("matrix=")))
 
 
@@ -138,104 +129,88 @@ printf '%s\n' "$*" >> "$RUNNER_TEMP/commands"
 
 
 class SimulatorViewportTest(unittest.TestCase):
-    def test_runtime_intersection_selects_the_smallest_and_largest_supported_phones(self):
-        types = [iphone(name) for name in (MAX16, E16, MINI, MAX17, SE3)]
-        supported = [runtime("26.3", MAX17, SE3, available=False),
-                     runtime("26.2", MAX16, E16, MINI),
-                     runtime("18.5", MAX17, SE3)]
-        self.assertEqual("iPhone 13 mini", select_iphone(types, supported, "small")["model"])
-        self.assertEqual([1320, 2868], select_iphone(types, supported, "large")["pixels"])
-        supported[0]["isAvailable"] = True
-        self.assertEqual([375, 667], select_iphone(types, supported, "small")["points"])
-        self.assertEqual(MAX17, select_iphone(types, supported, "large")["model"])
+    def test_ranked_profiles_keep_the_smallest_and_largest_phones_first(self):
+        self.assertEqual((SE3, 375, 667, 2), IOS["small"][0])
+        self.assertEqual((MAX17, 440, 956, 3), IOS["large"][0])
 
-    def test_compact_falls_back_to_16e_and_missing_large_fails(self):
-        types = [iphone(E16), iphone(SE3)]
-        runtimes = [runtime("26.2", E16, MAX17)]
-        self.assertEqual(E16, select_iphone(types, runtimes, "small")["model"])
-        with self.assertRaisesRegex(RuntimeError, "No supported large iPhone"):
-            select_iphone(types, runtimes, "large")
-
-    def test_create_claims_before_native_command_and_checks_created_type(self):
-        phone = iphone(SE3)
-        ios = runtime("26.2", SE3)
-        name = "Parlor visual small 101-2"
+    def test_create_claims_before_x86sim_and_falls_back_past_refused_models(self):
+        name = "parlor-visual-small-101-2"
         with TemporaryDirectory() as directory:
             work = Path(directory)
+            calls = []
 
             def run(*args, **kwargs):
-                if args == ("list", "devicetypes", "-j"):
-                    return json.dumps({"devicetypes": [phone]})
-                if args == ("list", "runtimes", "-j"):
-                    return json.dumps({"runtimes": [ios]})
-                if args[0] == "create":
-                    self.assertEqual((name, phone["identifier"], ios["identifier"]), args[1:])
-                    self.assertEqual({"name": name, "runtime": ios["identifier"]},
+                calls.append(args)
+                if args[:2] == ("device", "create"):
+                    self.assertEqual({"name": name, "runtime": "24B8117"},
                                      json.loads((work / "parlor-visual-simulator.json").read_text()))
-                    return UDID
-                self.assertEqual(("list", "devices", "-j"), args)
-                return json.dumps({"devices": {ios["identifier"]: [
-                    {"udid": UDID, "name": name, "isAvailable": True, "deviceTypeIdentifier": phone["identifier"]}
-                ]}})
+                    self.assertEqual(name, (work / "parlor-devices").read_text().strip())
+                    if args[3] != E16:
+                        raise subprocess.CalledProcessError(1, "x86sim")
+                    self.assertEqual(("--ios", "24B8117", name), args[4:])
+                    created.append(name)
+                    return ""
+                self.assertEqual(("device", "path", name), args)
+                if not created:
+                    raise subprocess.CalledProcessError(1, "x86sim")
+                return f"/mnt/x86sim/var/device-a64-{name}"
 
-            with patch.dict(os.environ, {"GITHUB_RUN_ID": "101", "GITHUB_RUN_ATTEMPT": "2"}), \
-                    patch("viewports.simctl", side_effect=run):
+            created = []
+            with patch.dict(os.environ, ENV), patch("viewports.x86sim", side_effect=run):
                 ios_create("small", work, work)
-            self.assertEqual(UDID, (work / "parlor-devices").read_text().strip())
-            self.assertEqual(SE3, json.loads((work / "viewport.json").read_text())["model"])
+            receipt = json.loads((work / "viewport.json").read_text())
+            self.assertEqual((E16, [390, 844], [1170, 2532], name),
+                             (receipt["model"], receipt["points"], receipt["pixels"], receipt["device"]))
+            models = [call_args[3] for call_args in calls if call_args[:2] == ("device", "create")]
+            self.assertEqual([entry[0] for entry in IOS["small"]][:models.index(E16) + 1], models)
 
-    def test_cleanup_recovers_owned_name_after_create_timeout_and_leaves_other_devices(self):
-        ios = runtime("26.2", MAX17)["identifier"]
-        owned_name = "Parlor visual large 101-2"
+    def test_create_fails_when_no_model_is_accepted_or_a_refusal_leaves_a_phone(self):
         with TemporaryDirectory() as directory:
             work = Path(directory)
-            (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": owned_name, "runtime": ios}))
-            other = {"name": "Unowned iPhone", "udid": OTHER, "state": "Booted"}
-            owned = {"name": owned_name, "udid": UDID, "state": "Booted"}
-            with patch("viewports.simulator_devices", side_effect=[{ios: [other, owned]}, {ios: [other]}]), \
-                    patch("viewports.simctl", side_effect=[subprocess.TimeoutExpired("simctl", 30), ""]) as simctl:
+            with patch.dict(os.environ, ENV), patch("viewports.x86sim", side_effect=refused):
+                with self.assertRaisesRegex(RuntimeError, "No supported large iPhone"):
+                    ios_create("large", work, work)
+            self.assertFalse((work / "viewport.json").exists())
+
+            def partial(*args, **kwargs):
+                if args[:2] == ("device", "create"):
+                    raise subprocess.CalledProcessError(1, "x86sim")
+                return "/mnt/x86sim/var/device-a64-partial"
+
+            with patch.dict(os.environ, ENV), patch("viewports.x86sim", side_effect=partial):
+                with self.assertRaisesRegex(RuntimeError, "partial phone"):
+                    ios_create("large", work, work)
+
+    def test_cleanup_deletes_the_claimed_phone_and_requires_its_absence(self):
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "owned", "runtime": "24B8117"}))
+            with patch("viewports.x86sim", side_effect=["", subprocess.CalledProcessError(1, "x86sim")]) as tool:
                 ios_cleanup(work, work)
-            self.assertEqual([call("shutdown", UDID, timeout=30), call("delete", UDID, timeout=30)], simctl.call_args_list)
-            self.assertEqual({"platform": "ios", "deleted": True,
-                              "devices": [{"udid": UDID, "shutdown": "failed", "delete": "passed"}]},
+            self.assertEqual([call("device", "delete", "owned", "--stop", timeout=120),
+                              call("device", "path", "owned", timeout=30)], tool.call_args_list)
+            self.assertEqual({"platform": "ios", "deleted": True, "devices": [{"device": "owned", "delete": "passed"}]},
                              json.loads((work / "cleanup.json").read_text()))
 
-    def test_cleanup_retries_delete_and_requires_inventory_absence(self):
-        ios = runtime("26.2", MAX17)["identifier"]
+    def test_cleanup_retries_delete_and_reports_a_surviving_phone(self):
         with TemporaryDirectory() as directory:
             work = Path(directory)
-            (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "Claimed simulator", "runtime": ios}))
-            (work / "parlor-devices").write_text(UDID)
-            inventory = {ios: [{"name": "Renamed simulator", "udid": UDID, "state": "Shutdown"}]}
-            failure = subprocess.CalledProcessError(1, "simctl")
-            with patch("viewports.simulator_devices", return_value=inventory), patch("viewports.time.sleep"), \
-                    patch("viewports.simctl", side_effect=[failure, failure]) as simctl:
+            (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "owned", "runtime": "24B8117"}))
+            failure = subprocess.CalledProcessError(1, "x86sim")
+            with patch("viewports.time.sleep"), \
+                    patch("viewports.x86sim", side_effect=[failure, failure, "/still/here"]) as tool:
                 with self.assertRaisesRegex(RuntimeError, "still present"):
                     ios_cleanup(work, work)
-            self.assertEqual([call("delete", UDID, timeout=30)] * 2, simctl.call_args_list)
+            self.assertEqual([call("device", "delete", "owned", "--stop", timeout=120)] * 2,
+                             tool.call_args_list[:2])
             self.assertFalse(json.loads((work / "cleanup.json").read_text())["deleted"])
 
-    def test_cleanup_records_inventory_failure(self):
+    def test_cleanup_without_a_claim_has_nothing_to_retire(self):
         with TemporaryDirectory() as directory:
             work = Path(directory)
-            (work / "parlor-visual-simulator.json").write_text(json.dumps(
-                {"name": "Claimed simulator", "runtime": runtime("26.2", SE3)["identifier"]}))
-            with patch("viewports.simulator_devices", side_effect=subprocess.TimeoutExpired("simctl", 60)):
-                with self.assertRaises(subprocess.TimeoutExpired):
-                    ios_cleanup(work, work)
-            self.assertFalse(json.loads((work / "cleanup.json").read_text())["deleted"])
-
-    def test_cleanup_uses_known_uuid_even_if_the_initial_inventory_fails(self):
-        with TemporaryDirectory() as directory:
-            work = Path(directory)
-            ios = runtime("26.2", SE3)["identifier"]
-            (work / "parlor-visual-simulator.json").write_text(json.dumps(
-                {"name": "Claimed simulator", "runtime": ios}))
-            (work / "parlor-devices").write_text(UDID)
-            with patch("viewports.simulator_devices", side_effect=[subprocess.TimeoutExpired("simctl", 60), {ios: []}]), \
-                    patch("viewports.simctl") as simctl:
+            with patch("viewports.x86sim") as tool:
                 ios_cleanup(work, work)
-            self.assertEqual([call("shutdown", UDID, timeout=30), call("delete", UDID, timeout=30)], simctl.call_args_list)
+            tool.assert_not_called()
             self.assertTrue(json.loads((work / "cleanup.json").read_text())["deleted"])
 
 

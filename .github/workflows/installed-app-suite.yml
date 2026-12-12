@@ -16,10 +16,11 @@ on:
         default: all
         required: true
       host_platform:
-        description: Host direction for the six-games-multiplayer suite
+        # x86sim Bonjour never reaches the wire, so iOS cannot join an Android LAN roster.
+        description: Host direction for the distributed suites (Android-only on Linux runners)
         type: choice
-        options: [both, android, ios]
-        default: both
+        options: [android]
+        default: android
         required: true
 
 permissions:
@@ -55,12 +56,15 @@ jobs:
           - target: android
             runner: ubuntu-24.04
           - target: ios
-            runner: macos-15
+            runner: ubuntu-24.04
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: ${{ matrix.target == 'ios' && 150 || 75 }}
+    permissions:
+      contents: read
+      actions: read
+      packages: read
     env:
       TARGET: ${{ matrix.target }}
-      DEVELOPER_DIR: ${{ matrix.target == 'ios' && '/Applications/Xcode_26.3.app/Contents/Developer' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -70,6 +74,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Restore verified Gradle dependencies
+        if: matrix.target == 'android'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
@@ -78,6 +83,18 @@ jobs:
           key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
             parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      # Pinned xtool, kotlin-linux-apple, LLVM 20 and Swift; the private Xcode SDK inputs arrive
+      # age-encrypted from GHCR and are deleted before any upload.
+      - name: Prepare the Linux Apple toolchain
+        if: matrix.target == 'ios'
+        uses: ./.github/actions/linux-apple-setup
+        with:
+          compilers: 'true'
+          link-swap: 'true'
+          actool: 'true'
+          gradle-cache-scope: app-ios_simulator_arm64
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
       - name: Build the exact debug package and record its digest
         env:
           GRADLE_OPTS: >-
@@ -86,6 +103,9 @@ jobs:
             -Dorg.gradle.parallel=false
             -Dorg.gradle.workers.max=2
         run: bash scripts/verification/installed-suite/build.sh
+      - name: Remove decrypted Apple inputs before upload
+        if: always() && matrix.target == 'ios'
+        run: sudo rm -rf /mnt/apple-linux
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: installed-package-${{ matrix.target }}-${{ github.run_attempt }}
@@ -100,7 +120,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.distributed && 145 || (matrix.viewport && 110 || 60) }}
+    # x86sim boots a translated arm64 phone (up to ~16 minutes) before the iOS session starts.
+    timeout-minutes: ${{ matrix.distributed && 145 || (matrix.viewport && (matrix.target == 'ios' && 170 || 110) || (matrix.target == 'ios' && 120 || 60)) }}
+    permissions:
+      contents: read
+      actions: read
+      packages: read
     env:
       TARGET: ${{ matrix.target }}
       SUITE: ${{ inputs.suite }}
@@ -110,7 +135,7 @@ jobs:
       LAB_LAYOUT: ${{ matrix.layout }}
       LAB_GAMES: ${{ matrix.games }}
       LAB_VIEWPORT: ${{ matrix.viewport }}
-      DEVELOPER_DIR: ${{ matrix.target == 'ios' && '/Applications/Xcode_26.3.app/Contents/Developer' || '' }}
+      IOS_RUNTIME_BUILD: 24B8117
       LAN_UI_DIR: ${{ github.workspace }}/ui-client
       PYTHONPATH: ${{ github.workspace }}/ui-client
     steps:
@@ -120,8 +145,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: 7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d # v4.5.2
+          # Android keeps v4.5.2; iOS needs v5.4.1's x86sim backend.
+          ref: ${{ matrix.target == 'ios' && 'fe84ef4268aaa4ed4c915bd8e0c0cfef1002964c' || '7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d' }}
           path: ui-client
+          persist-credentials: false
+      - name: Check out the pinned ios-on-linux x86sim CI scripts
+        if: matrix.target == 'ios'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ios-linux/ios-on-linux
+          ref: bf589e022a304c62ffaff4effac2a841eefa084c
+          path: .deps/ios-on-linux
+          sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -130,6 +165,16 @@ jobs:
         with:
           name: installed-package-${{ matrix.target }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/parlor-package
+      - name: Prepare x86sim
+        if: matrix.target == 'ios'
+        uses: ./.github/actions/linux-apple-setup
+        with:
+          simulator: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+      - name: Remove decrypted Apple inputs after staging
+        if: matrix.target == 'ios'
+        run: sudo rm -rf /mnt/apple-linux
       - name: Start the isolated LAN rendezvous
         if: matrix.distributed
         run: bash scripts/verification/installed-suite/distributed_lan.sh identity
@@ -154,32 +199,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libpulse0 libxcb-cursor0 zbar-tools
           printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Prepare the QR decoder on macOS
-        if: matrix.target == 'ios' && matrix.distributed && matrix.seat == 1
-        timeout-minutes: 7
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install zbar
-      - name: Boot one owned emulator or Simulator
-        timeout-minutes: 15
+      - name: Boot one owned emulator or x86sim phone
+        timeout-minutes: ${{ matrix.target == 'ios' && 25 || 15 }}
         run: bash scripts/verification/installed-suite/device.sh boot
       - name: Verify the installed bytes against the exact producer receipt
-        timeout-minutes: 8
+        timeout-minutes: ${{ matrix.target == 'ios' && 15 || 8 }}
         run: bash scripts/verification/installed-suite/device.sh install
-      - name: Build the native share sheet observer
-        if: matrix.target == 'ios' && inputs.suite == 'social-features'
-        id: share-observer
-        timeout-minutes: 8
-        run: |
-          set -euo pipefail
-          output="$RUNNER_TEMP/parlor-share-observer"
-          xcodebuild build-for-testing \
-            -project "$LAN_UI_DIR/ios_xctest/UitaXCTestRunner.xcodeproj" \
-            -scheme UitaRunnerUITests -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$output" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-          shopt -s nullglob
-          runs=("$output"/Build/Products/*.xctestrun)
-          [[ "${#runs[@]}" == 1 ]]
-          printf 'run=%s\n' "${runs[0]}" >> "$GITHUB_OUTPUT"
       - name: Attach the guest to the isolated LAN and probe directed paths
         if: matrix.distributed
         timeout-minutes: 18
@@ -203,20 +228,45 @@ jobs:
           nohup "$observer" -B -u scripts/verification/installed-suite/run.py \
             > "$RUNNER_TEMP/parlor-observer.log" 2>&1 </dev/null &
           printf '%s\n' "$!" > "$RUNNER_TEMP/parlor-observer.pid"
-      - name: Serve only the owned device on loopback
+      - name: Serve only the owned emulator on loopback
+        if: matrix.target == 'android'
         uses: ./ui-client
         with:
-          target: ${{ matrix.target }}
+          target: android
           device: ${{ steps.session.outputs.device }}
           transport: local
           token-sha256: ${{ steps.session.outputs.digest }}
-          app-ids: ${{ matrix.target == 'android' && 'me.parlor.android.debug' || 'me.parlor.ios.debug' }}
+          app-ids: me.parlor.android.debug
           app-installs: ${{ steps.session.outputs.installs }}
-          ios-axe-path: ${{ steps.session.outputs.axe }}
-          ios-xctest-run: ${{ steps.share-observer.outputs.run }}
           device-isolation: '1'
           startup-timeout-seconds: '90'
           duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '35') }}
+      - name: Serve only the owned x86sim phone on loopback
+        if: matrix.target == 'ios'
+        uses: ./ui-client
+        env:
+          LP_NUM_THREADS: '1'
+        with:
+          target: ios
+          ios-backend: x86sim
+          device: ${{ steps.session.outputs.device }}
+          transport: local
+          token-sha256: ${{ steps.session.outputs.digest }}
+          app-ids: me.parlor.ios.debug
+          app-installs: ${{ steps.session.outputs.installs }}
+          startup-timeout-seconds: '600'
+          duration-minutes: ${{ matrix.viewport && '120' || '70' }}
+          launch: |
+            x86sim --phone "$UI_TEST_DEVICE" launch me.parlor.ios.debug
+          ready: |
+            x86sim --phone "$UI_TEST_DEVICE" app-state me.parlor.ios.debug --json | grep -Eq '"running" *: *true'
+      - name: Require no Parlor crash in x86sim
+        if: always() && matrix.target == 'ios'
+        run: |
+          set -euo pipefail
+          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+            --since "$RUNNER_TEMP/parlor-proof/.launch-marker" --bundle-id me.parlor.ios.debug \
+            --out "$RUNNER_TEMP/parlor-proof/public" --fail-on-app-crash
       - name: Require the installed assertions
         run: |
           set -euo pipefail
@@ -234,6 +284,10 @@ jobs:
             bash scripts/verification/installed-suite/distributed_lan.sh cleanup
           fi
           bash scripts/verification/installed-suite/device.sh cleanup
+      # Decrypted Apple simulator support never reaches an artifact.
+      - name: Remove Apple simulator support
+        if: always() && matrix.target == 'ios'
+        run: sudo rm -rf "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}" /mnt/apple-linux
       - name: Retain installed receipts and public evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

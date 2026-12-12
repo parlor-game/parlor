@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import sys
 import time
 import traceback
@@ -39,7 +40,7 @@ def font_size(platform, device, size):
         if float(observed) != float(wanted):
             raise ValueError("Android font scale readback mismatch")
     else:
-        settings = ("xcrun", "simctl", "ui", device, "content_size")
+        settings = ("x86sim", "--phone", device, "ui", "content_size")
         command(*settings, wanted, timeout=15)
         observed = command(*settings, timeout=15).split()[-1]
         if observed != wanted:
@@ -62,8 +63,21 @@ def await_profile(work):
     raise TimeoutError("Local UI controller did not start")
 
 
+def reset_ios(native_device, app_id, work):
+    """The x86sim backend has no app.reset; reinstall the receipt-checked bundle for the same fresh state."""
+    try:
+        command("x86sim", "--phone", native_device, "terminate", app_id, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        pass  # Not running is the expected state; uninstall below is checked.
+    command("x86sim", "--phone", native_device, "uninstall", app_id, timeout=120)
+    command("x86sim", "--phone", native_device, "install", str(work / "parlor-extracted" / "Parlor.app"), timeout=300)
+
+
 def prepare(device, native_device, receipt):
-    device.action("app.reset", id=device.app_id)
+    if device.platform == "ios":
+        reset_ios(native_device, device.app_id, Path(os.environ["RUNNER_TEMP"]))
+    else:
+        device.action("app.reset", id=device.app_id)
     check_installed(device.platform, native_device, receipt)
     device.action("app.launch", id=device.app_id)
     device.ready()
@@ -183,8 +197,6 @@ def initialize(work):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         print("digest=" + hashlib.sha256(token.encode()).hexdigest(), file=output)
         print("device=" + (work / "parlor-devices").read_text().strip(), file=output)
-        if os.environ["TARGET"] == "ios":
-            print("axe=" + (work / "parlor-axe-path").read_text().strip(), file=output)
     artifact = work / ("parlor-package/app.apk" if os.environ["TARGET"] == "android" else
                        "parlor-extracted/Parlor.app")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
@@ -216,30 +228,9 @@ def _ios_process_diagnostic(device):
         pid = None
     if pid is not None:
         return f"ios_pid={pid}"
-    reports = sorted(
-        (Path.home() / "Library/Logs/DiagnosticReports").glob("Parlor*.ips"),
-        key=lambda path: path.stat().st_mtime,
-        reverse=True,
-    )
-    if not reports:
-        return "ios_pid=None (no Parlor*.ips crash report)"
-    try:
-        raw = reports[0].read_text(encoding="utf-8", errors="replace").splitlines()
-        payload = json.loads("\n".join(raw[1:])) if len(raw) > 1 else {}
-        exc = (payload.get("exception") or {}).get("type") or "unknown"
-        sig = (payload.get("exception") or {}).get("signal") or ""
-        term = (payload.get("termination") or {}).get("indicator") or ""
-        fault = payload.get("faultingThread")
-        threads = payload.get("threads") or []
-        frames = []
-        if isinstance(fault, int) and 0 <= fault < len(threads):
-            for frame in (threads[fault].get("frames") or [])[:4]:
-                sym = frame.get("symbol")
-                if isinstance(sym, str) and sym:
-                    frames.append(sym[:48])
-        return f"ios_pid=None crash={exc}/{sig} term={term} frames={frames}"
-    except Exception:
-        return f"ios_pid=None report={reports[0].name}"
+    # x86sim keeps crash reports in the phone's data folder; the workflow collects only this run's
+    # Parlor reports (collect-x86sim-crashes.sh) after the session, so none is parsed here.
+    return "ios_pid=None (see the collected x86sim crash reports)"
 
 
 def observe(work):
@@ -250,7 +241,7 @@ def observe(work):
     native_device = (work / "parlor-devices").read_text().strip()
     proof = work / "parlor-proof"
     report = {"status": "failed", "suite": suite, "platform": platform, "seat": number,
-              "controller_sha": UITA_SHA, "source": revision(), "journeys": [], "captures": []}
+              "controller_sha": UITA_SHA[platform], "source": revision(), "journeys": [], "captures": []}
     if suite == PRESETS:
         report["games_without_preset_controls"] = list(UNSUPPORTED_PRESETS)
     layout = json.loads(os.environ["LAB_LAYOUT"])
@@ -258,7 +249,7 @@ def observe(work):
               for seat, guest in enumerate(layout[1:], 2)] if number == 1 else []
     ui = None
     try:
-        if command("git", "-C", os.environ["LAN_UI_DIR"], "rev-parse", "HEAD") != UITA_SHA:
+        if command("git", "-C", os.environ["LAN_UI_DIR"], "rev-parse", "HEAD") != UITA_SHA[platform]:
             raise ValueError("Unexpected UI Test Actions revision")
         receipt = json.loads((proof / "installed.json").read_text())
         ui = LiveUI.open(await_profile(work), work / "parlor-session.token", timeout=38)
