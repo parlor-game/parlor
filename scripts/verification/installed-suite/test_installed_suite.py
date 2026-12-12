@@ -484,6 +484,15 @@ class WaitDiagnosticsTest(unittest.TestCase):
         with patch.object(device, "find", side_effect=lambda *a, **k: next(moving)), patch.object(device, "scroll"), \
                 patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
             self.assertEqual(600, device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["bounds"]["y"])
+        # Run 49030378594: eight bottom-clipped matches in a row whose y never repeats (or is unknown).
+        for ys in ((700, 690, 705, 695, 700), (None, None, None, None, None)):
+            frames = iter([{**card, "bounds": None if y is None else {**card["bounds"], "y": y}} for y in ys])
+            with self.subTest(ys=ys), patch.object(device, "find", side_effect=lambda *a, **k: next(frames)), \
+                    patch.object(device, "_edge_clip_side", return_value="bottom"), patch.object(device, "scroll") as scroll, \
+                    patch.object(device, "_offscreen", return_value=False), \
+                    patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+                self.assertEqual("r1", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+                self.assertEqual(2, scroll.call_count)
 
     def test_failed_wait_reports_the_step_trace(self):
         ui = MagicMock()

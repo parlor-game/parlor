@@ -248,11 +248,14 @@ class Device:
                 prev_sig = None
                 prev_y = None
                 stale = 0
+                aligned_streak = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
                     clip = self._edge_clip_side(node) if node and enabled else None
                     if len(trace) < 32:
-                        trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}")
+                        y = (self._node_bounds(node) or {}).get("y") if node and clip else None
+                        trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}"
+                                     f"{'@' + str(int(y)) if isinstance(y, (int, float)) else ''}")
                     if node and clip is None:
                         return node
                     if node and enabled:
@@ -274,11 +277,13 @@ class Device:
                         # Also accept an edge-clipped target at max scroll when scrolling
                         # toward that edge (bottom during down, top during up).
                         aligned = (direction == "down" and clip == "bottom") or (direction == "up" and clip == "top")
-                        # A target clipped toward the scroll direction that kept its y through a swipe
-                        # sits at the end of the content (e.g. the last catalog cards on a short iPhone),
-                        # even when dynamic labels such as the status-bar clock change the signature.
-                        at_end = (aligned and node_y is not None and prev_y is not None
-                                  and abs(node_y - prev_y) <= 2)
+                        # A target that stays clipped toward the scroll direction through swipes sits at
+                        # the end of the content (e.g. the last catalog cards on a short iPhone): it kept
+                        # its y, or three swipes in a row could not bring it into the safe band. Dynamic
+                        # labels such as the status-bar clock keep the signature check from seeing that.
+                        aligned_streak = aligned_streak + 1 if aligned else 0
+                        at_end = aligned and ((node_y is not None and prev_y is not None
+                                               and abs(node_y - prev_y) <= 2) or aligned_streak >= 3)
                         if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
                             return node
                         prev_sig = sig
@@ -287,6 +292,7 @@ class Device:
                         prev_sig = None
                         prev_y = None
                         stale = 0
+                        aligned_streak = 0
                     self.scroll(direction)
                 node = self.find(pattern, enabled)
                 clip = self._edge_clip_side(node) if node and enabled else None
