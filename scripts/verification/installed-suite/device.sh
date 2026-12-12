@@ -48,7 +48,9 @@ boot_ios() {
     python3 -B "$viewport_tools" ios-create "$viewport"
     device=$(cat "$devices")
   else
-    device="parlor-installed-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+    # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
+    device="parlor-i-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+    [[ ${#device} -le 24 && "$device" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
     # Record ownership before create so cleanup also retires a half-created phone.
     printf '%s\n' "$device" > "$devices"
     bounded_x86sim 180 device create --model "$ios_model" --ios "$IOS_RUNTIME_BUILD" "$device"
@@ -151,7 +153,15 @@ cleanup() {
     python3 -B "$viewport_tools" ios-cleanup "$viewport"
   elif [[ -s "$devices" ]]; then
     device=$(cat "$devices")
-    bounded_x86sim 120 device delete "$device" --stop
+    local delete_status=0
+    bounded_x86sim 120 device delete "$device" --stop || delete_status=$?
+    if [[ $delete_status -eq 3 ]] && ! x86sim device path "$device" >/dev/null 2>&1; then
+      # The phone is gone; only its root-owned overlay work folder was left
+      # (https://github.com/ios-linux/ios-on-linux/issues/16).
+      (cd "$GITHUB_WORKSPACE" && python3 -B -m scripts.ci.owned_x86sim_device remove-overlay-workdir "$device")
+    elif [[ $delete_status -ne 0 ]]; then
+      return "$delete_status"
+    fi
   fi
 }
 

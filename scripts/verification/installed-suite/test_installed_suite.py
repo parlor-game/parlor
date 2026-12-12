@@ -443,6 +443,23 @@ class EvidenceTest(unittest.TestCase):
             self.assertEqual(profile, await_profile(work))
 
 
+class ProcessTagTest(unittest.TestCase):
+    def test_restart_proof_reads_pid_or_the_x86sim_process_ids(self):
+        # ui-test-actions#131: the x86sim backend's app.status reports only process_ids.
+        for status, expected in (({"pid": 41, "process_ids": [44]}, 41), ({"running": True, "process_ids": [9, 7]}, 7),
+                                 ({"running": False, "process_ids": []}, None), ({"running": False}, None)):
+            ui = MagicMock()
+            ui.action.return_value = {"ok": True, "result": status}
+            with self.subTest(status=status):
+                self.assertEqual(expected, Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None).tag())
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
+                                 {"ok": True, "result": {"process_ids": [12]}}]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "ready"):
+            self.assertEqual((5, 12), device.restart())
+
+
 class ContentPackJourneyTest(unittest.TestCase):
     def test_wait_scrolls_past_starting_offset_to_reach_controls_above(self):
         device = Device(MagicMock(), "android", "me.parlor.android.debug", "TestSeat1", None)

@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+import re
+import subprocess
 from subprocess import CalledProcessError, SubprocessError
 import sys
 import time
@@ -37,6 +39,7 @@ IOS = {
     ),
 }
 NATIVE_ERRORS = (OSError, SubprocessError)
+REPOSITORY = Path(__file__).resolve().parents[3]
 
 
 def write_json(path, value):
@@ -99,7 +102,10 @@ def device_exists(name):
 
 def ios_create(viewport, work, output):
     runtime = os.environ["IOS_RUNTIME_BUILD"]
-    name = f"parlor-visual-{viewport}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
+    name = f"pv-{viewport}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    if len(name) > 24 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+        raise RuntimeError("The owned x86sim phone name does not fit the x86sim folder slug")
     # Claim the name before create so always() retires even a half-created phone.
     write_json(work / "parlor-visual-simulator.json", {"name": name, "runtime": runtime})
     (work / "parlor-devices").write_text(name + "\n")
@@ -133,6 +139,16 @@ def ios_cleanup(work, output):
                     x86sim("device", "delete", name, "--stop", timeout=120)
                     record["delete"] = "passed"
                     break
+                except CalledProcessError as error:
+                    if error.returncode == 3 and not device_exists(name):
+                        # Only the phone's root-owned overlay work folder was left
+                        # (https://github.com/ios-linux/ios-on-linux/issues/16).
+                        subprocess.run([sys.executable, "-B", "-m", "scripts.ci.owned_x86sim_device",
+                                        "remove-overlay-workdir", name], cwd=REPOSITORY, check=True, timeout=180)
+                        record["delete"] = "passed-overlay-workdir-removed"
+                        break
+                    if attempt == 0:
+                        time.sleep(1)
                 except NATIVE_ERRORS:
                     if attempt == 0:
                         time.sleep(1)

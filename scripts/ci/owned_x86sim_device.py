@@ -18,6 +18,10 @@ from scripts.ci.verification_hygiene import timestamp, write_new
 MAX_DEVICES = 64
 MAX_RECORD = 1024 * 1024
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+# x86sim names a phone's folder device-a64-<slug>, the slug cut to 24 characters to keep the
+# phone's Unix socket paths short (tools/launcher/core/src/devlife.rs). Owned names fit
+# within it, so their folder identity is exact and never a collision-suffixed variant.
+MAX_SLUG = 24
 MODEL = "iPhone 17 Pro"
 
 
@@ -42,7 +46,11 @@ def device_name(claim: dict) -> str:
     nonce = claim.get("nonce")
     if not isinstance(nonce, str) or not re.fullmatch(r"[0-9a-f]{32}", nonce):
         raise RuntimeError("Invalid cycle nonce for an owned x86sim device")
-    return "parlor-ci-" + nonce[:20]
+    return "parlor-ci-" + nonce[:MAX_SLUG - len("parlor-ci-")]
+
+
+def x86sim_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:MAX_SLUG].strip("-")
 
 
 def phones(inventory: dict) -> list[dict]:
@@ -57,13 +65,54 @@ def phones(inventory: dict) -> list[dict]:
             raise RuntimeError("Invalid x86sim device record")
         name, identifier = item.get("name"), item.get("id")
         if (not isinstance(name, str) or not NAME.fullmatch(name) or
-                not isinstance(identifier, str) or identifier != "device-a64-" + name):
+                not isinstance(identifier, str) or identifier != "device-a64-" + x86sim_slug(name)):
             raise RuntimeError("Unexpected x86sim device identity")
         if name in seen:
             raise RuntimeError("Duplicate x86sim device name")
         seen.add(name)
         result.append(item)
     return result
+
+
+# On hosted runners Darling runs unprivileged, so `device delete` cannot remove the root-owned
+# private/work folder overlayfs leaves in the prefix's work folder and exits 3 even though the
+# phone is gone. Remove exactly that folder, and nothing else, until the upstream fix ships.
+OVERLAY_WORKDIR_ISSUE = "https://github.com/ios-linux/ios-on-linux/issues/16"
+
+
+def overlay_workdir(name: str) -> Path:
+    if not isinstance(name, str) or len(name) > MAX_SLUG or not NAME.fullmatch(name) or x86sim_slug(name) != name:
+        raise RuntimeError("Only an exact owned x86sim device name owns an overlay work folder")
+    cache = os.environ.get("X86SIM_CACHE", "")
+    root = Path(cache)
+    if not cache or not root.is_absolute() or root.is_symlink() or not root.is_dir() or root.resolve() != root:
+        raise RuntimeError("Missing or redirected x86sim cache folder")
+    return root / f"a64prefix-{name}.workdir"
+
+
+def left_only_overlay_workdir(name: str, output: str) -> bool:
+    """Whether a `device delete --json` report left nothing but this phone's overlay work folder."""
+    try:
+        report = json.loads(output)
+    except ValueError:
+        return False
+    left = report.get("left") if isinstance(report, dict) else None
+    workdir = str(overlay_workdir(name))
+    return (isinstance(left, list) and 0 < len(left) <= 4 and report.get("phone") == name and
+            all(isinstance(entry, str) and len(entry) <= 4096 and entry.startswith(workdir + " ") for entry in left))
+
+
+def remove_overlay_workdir(name: str, run=subprocess.run) -> str:
+    workdir = overlay_workdir(name)
+    if not workdir.exists() and not workdir.is_symlink():
+        return "absent"
+    if workdir.is_symlink() or not workdir.is_dir():
+        raise RuntimeError("Redirected x86sim overlay work folder")
+    result = run(["sudo", "-n", "rm", "-rf", "--one-file-system", "--", str(workdir)], stdin=subprocess.DEVNULL,
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
+    if result.returncode != 0 or workdir.exists() or workdir.is_symlink():
+        raise RuntimeError("The owned x86sim overlay work folder remains")
+    return "removed"
 
 
 class X86simBackend:
@@ -131,7 +180,7 @@ def create(prefix: Path, claim: dict, backend, runtime_build: str) -> str:
     return name
 
 
-def cleanup(prefix: Path, claim: dict, backend) -> dict:
+def cleanup(prefix: Path, claim: dict, backend, run=subprocess.run) -> dict:
     plan_path, result_path = paths(prefix)
     adopted_path = adoption_path(prefix)
     if not plan_path.exists() and not plan_path.is_symlink():
@@ -155,10 +204,28 @@ def cleanup(prefix: Path, claim: dict, backend) -> dict:
         # Persist the independently verified identity before the first stop/delete.
         write_new(adopted_path, {"task": claim["task"], "cycle": claim["cycle"], "nonce": claim["nonce"],
                                  "udid": device["id"], "adopted_at": timestamp()})
-    code, _ = backend.run("device", "delete", plan["name"], "--stop", "--json", timeout=300)
+    code, output = backend.run("device", "delete", plan["name"], "--stop", "--json", timeout=300)
     if owned(plan, phones(backend.inventory())) is not None:
         raise RuntimeError("Owned x86sim device remains after delete")
-    if code != 0:
+    actions = [{"command": "delete --stop", "exit_code": code}]
+    if code == 3 and left_only_overlay_workdir(plan["name"], output):
+        actions.append({"command": "remove overlay work folder", "issue": OVERLAY_WORKDIR_ISSUE,
+                        "result": remove_overlay_workdir(plan["name"], run)})
+    elif code != 0:
         raise RuntimeError("x86sim device deletion returned failure; inspect retained journal")
-    return {"result": "PASS", "name": plan["name"], "actions": [{"command": "delete --stop", "exit_code": code}],
+    return {"result": "PASS", "name": plan["name"], "actions": actions,
             "recovered_from_intent": result is None or result.get("udid") is None}
+
+
+def main(argv: list[str]) -> int:
+    """`remove-overlay-workdir NAME` for the installed-app suite, only after its phone is gone."""
+    if len(argv) != 2 or argv[0] != "remove-overlay-workdir":
+        raise SystemExit("usage: owned_x86sim_device remove-overlay-workdir NAME")
+    print(json.dumps({"device": argv[1], "overlay_workdir": remove_overlay_workdir(argv[1]),
+                      "issue": OVERLAY_WORKDIR_ISSUE}))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(main(sys.argv[1:]))

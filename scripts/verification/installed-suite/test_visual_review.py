@@ -134,7 +134,7 @@ class SimulatorViewportTest(unittest.TestCase):
         self.assertEqual((MAX17, 440, 956, 3), IOS["large"][0])
 
     def test_create_claims_before_x86sim_and_falls_back_past_refused_models(self):
-        name = "parlor-visual-small-101-2"
+        name = "pv-small-101-2"
         with TemporaryDirectory() as directory:
             work = Path(directory)
             calls = []
@@ -191,6 +191,28 @@ class SimulatorViewportTest(unittest.TestCase):
                               call("device", "path", "owned", timeout=30)], tool.call_args_list)
             self.assertEqual({"platform": "ios", "deleted": True, "devices": [{"device": "owned", "delete": "passed"}]},
                              json.loads((work / "cleanup.json").read_text()))
+
+    def test_cleanup_removes_only_the_left_overlay_work_folder_after_the_phone_is_gone(self):
+        # https://github.com/ios-linux/ios-on-linux/issues/16: delete exits 3 when only that folder is left.
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "owned", "runtime": "24B8117"}))
+            gone = subprocess.CalledProcessError(2, "x86sim")
+            with patch("viewports.x86sim", side_effect=[subprocess.CalledProcessError(3, "x86sim"), gone, gone]), \
+                    patch("viewports.subprocess.run") as remove:
+                ios_cleanup(work, work)
+            self.assertEqual(["-B", "-m", "scripts.ci.owned_x86sim_device", "remove-overlay-workdir", "owned"],
+                             remove.call_args.args[0][1:])
+            self.assertEqual({"platform": "ios", "deleted": True,
+                              "devices": [{"device": "owned", "delete": "passed-overlay-workdir-removed"}]},
+                             json.loads((work / "cleanup.json").read_text()))
+            with patch("viewports.time.sleep"), patch("viewports.subprocess.run") as remove, \
+                    patch("viewports.x86sim", side_effect=[subprocess.CalledProcessError(3, "x86sim"), "/still/here",
+                                                           subprocess.CalledProcessError(3, "x86sim"), "/still/here",
+                                                           "/still/here"]):
+                with self.assertRaisesRegex(RuntimeError, "still present"):
+                    ios_cleanup(work, work)
+            remove.assert_not_called()
 
     def test_cleanup_retries_delete_and_reports_a_surviving_phone(self):
         with TemporaryDirectory() as directory:
