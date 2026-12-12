@@ -3,8 +3,8 @@
 ## December 12, 2026 — Unified `ios-linux/darwinkit` toolchain and UI Test Actions v5.4.3
 
 - **One toolchain source.** Apple CI now pins [`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit)
-  v1.0.0 (`fb0139331ddc445354c83acf3c77540c8d7c6fa7`): one `darwinkit-1.0.0-x86_64.AppImage`
-  (SHA-256 `6fc6c09b…6131`, also checked against the release's `SHA256SUMS`) serves `xtool` and `x86sim`. The
+  v1.0.2 (`0ec46852677a5ac97bcea29424cc52d1e6654cc5`): one `darwinkit-1.0.2-x86_64.AppImage`
+  (SHA-256 `822af60b…3c02`, also checked against the release's `SHA256SUMS`) serves `xtool` and `x86sim`. The
   Kotlin/Native overlay (`integrations/kotlin-linux-apple`), the option-a bridge, the setup scripts, the JUnit
   check, `actool` and the x86sim CI scripts come from the same commit. The archived split repositories
   (`ios-on-linux`, `x86sim`, `xtool`, `ios-linux-qualification`) are gone from workflows and scripts, and the
@@ -13,15 +13,16 @@
   the `sudo` `/usr/bin/plutil` and `/usr/libexec/PlistBuddy` symlinks (the localized-metadata phase now takes the
   plist tools from `PATH`), and the lowest-PID restart fallback. UI Test Actions v5.4.3 reports x86sim's main
   `pid` ([ui-test-actions#131](https://github.com/ui-test-actions/ui-test-actions/issues/131)), and both platforms
-  pin that release.
-- **Kept, re-filed on darwinkit:** darwinkit v1.0.0 ships the wave-l.3 launcher unchanged. The device-delete
-  overlay-workdir cleanup stays for [darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2), and
-  distributed rosters stay Android-only for [darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1)
-  (no wire mDNS). darwinkit's option-a bundle check still reads the split releases' `XTOOL_REF`/`SIM_REF`, so the
-  installer sets both to the one darwinkit pin until
-  [darwinkit#4](https://github.com/ios-linux/darwinkit/issues/4) is fixed. The Kotlin/Native compile → `./gradlew --stop` → `--no-daemon` link memory split and the
-  link-only swap stay. `kotlin-linux-apple`'s SDK version check is now opt-in, so CI pins it to the
-  policy's Xcode inputs version (27.2) through `EXPECTED_SDK_VERSION`.
+  pin that release. darwinkit v1.0.1/v1.0.2 fixed the issues filed during this migration, so these went too:
+  the device-delete overlay-workdir cleanup ([darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2):
+  `device delete --stop` must now exit 0) and the `XTOOL_REF`/`SIM_REF` bridge
+  ([darwinkit#4](https://github.com/ios-linux/darwinkit/issues/4): option-a records `DARWINKIT_REF`).
+- **Kept:** distributed rosters stay Android-only. darwinkit's opt-in wire mDNS bridge
+  ([darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1)) works on the runner host's default-route
+  network, and the roster's overlay joins only Android TAP devices, so an iOS seat needs a host overlay endpoint
+  first. The Kotlin/Native compile → `./gradlew --stop` → `--no-daemon` link memory split and its link-only swap
+  stay (Kotlin/Native link memory, not the x86sim boot spike). `kotlin-linux-apple`'s SDK version check is
+  opt-in, so CI pins it to the policy's Xcode inputs version (27.2) through `EXPECTED_SDK_VERSION`.
 
 ## December 12, 2026 — All Apple CI moved to Linux runners (PR #381)
 

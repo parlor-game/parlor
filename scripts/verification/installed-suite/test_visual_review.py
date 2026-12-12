@@ -192,27 +192,24 @@ class SimulatorViewportTest(unittest.TestCase):
             self.assertEqual({"platform": "ios", "deleted": True, "devices": [{"device": "owned", "delete": "passed"}]},
                              json.loads((work / "cleanup.json").read_text()))
 
-    def test_cleanup_removes_only_the_left_overlay_work_folder_after_the_phone_is_gone(self):
-        # https://github.com/ios-linux/darwinkit/issues/2: delete exits 3 when only that folder is left.
+    def test_cleanup_fails_when_delete_fails_even_if_the_phone_is_gone(self):
+        # darwinkit v1.0.1 fixed ios-linux/darwinkit#2: delete --stop removes the overlay work folder and exits 0,
+        # so an exit 3 with the phone gone is no longer cleaned up locally.
         with TemporaryDirectory() as directory:
             work = Path(directory)
             (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "owned", "runtime": "24B8117"}))
             gone = subprocess.CalledProcessError(2, "x86sim")
-            with patch("viewports.x86sim", side_effect=[subprocess.CalledProcessError(3, "x86sim"), gone, gone]), \
-                    patch("viewports.subprocess.run") as remove:
-                ios_cleanup(work, work)
-            self.assertEqual(["-B", "-m", "scripts.ci.owned_x86sim_device", "remove-overlay-workdir", "owned"],
-                             remove.call_args.args[0][1:])
-            self.assertEqual({"platform": "ios", "deleted": True,
-                              "devices": [{"device": "owned", "delete": "passed-overlay-workdir-removed"}]},
+            with patch("viewports.time.sleep"), patch("viewports.x86sim", side_effect=[
+                    subprocess.CalledProcessError(3, "x86sim"), subprocess.CalledProcessError(3, "x86sim"), gone]):
+                with self.assertRaisesRegex(RuntimeError, "delete --stop failed"):
+                    ios_cleanup(work, work)
+            self.assertEqual({"platform": "ios", "deleted": True, "devices": [{"device": "owned", "delete": "failed"}]},
                              json.loads((work / "cleanup.json").read_text()))
-            with patch("viewports.time.sleep"), patch("viewports.subprocess.run") as remove, \
-                    patch("viewports.x86sim", side_effect=[subprocess.CalledProcessError(3, "x86sim"), "/still/here",
-                                                           subprocess.CalledProcessError(3, "x86sim"), "/still/here",
-                                                           "/still/here"]):
+            with patch("viewports.time.sleep"), \
+                    patch("viewports.x86sim", side_effect=[subprocess.CalledProcessError(3, "x86sim"),
+                                                           subprocess.CalledProcessError(3, "x86sim"), "/still/here"]):
                 with self.assertRaisesRegex(RuntimeError, "still present"):
                     ios_cleanup(work, work)
-            remove.assert_not_called()
 
     def test_cleanup_retries_delete_and_reports_a_surviving_phone(self):
         with TemporaryDirectory() as directory:

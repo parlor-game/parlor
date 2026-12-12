@@ -63,7 +63,7 @@ runs:
       if: inputs.compilers == 'true'
       with:
         repository: ios-linux/darwinkit
-        ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0
+        ref: 0ec46852677a5ac97bcea29424cc52d1e6654cc5 # v1.0.2
         path: .deps/darwinkit
         # Kotlin/Native overlay, the option-a Parlor bridge, setup scripts, JUnit check and actool sources.
         sparse-checkout: |

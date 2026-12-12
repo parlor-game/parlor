@@ -74,47 +74,6 @@ def phones(inventory: dict) -> list[dict]:
     return result
 
 
-# On hosted runners Darling runs unprivileged, so `device delete` cannot remove the root-owned
-# private/work folder overlayfs leaves in the prefix's work folder and exits 3 even though the
-# phone is gone. Remove exactly that folder, and nothing else, until the upstream fix ships.
-OVERLAY_WORKDIR_ISSUE = "https://github.com/ios-linux/darwinkit/issues/2"
-
-
-def overlay_workdir(name: str) -> Path:
-    if not isinstance(name, str) or len(name) > MAX_SLUG or not NAME.fullmatch(name) or x86sim_slug(name) != name:
-        raise RuntimeError("Only an exact owned x86sim device name owns an overlay work folder")
-    cache = os.environ.get("X86SIM_CACHE", "")
-    root = Path(cache)
-    if not cache or not root.is_absolute() or root.is_symlink() or not root.is_dir() or root.resolve() != root:
-        raise RuntimeError("Missing or redirected x86sim cache folder")
-    return root / f"a64prefix-{name}.workdir"
-
-
-def left_only_overlay_workdir(name: str, output: str) -> bool:
-    """Whether a `device delete --json` report left nothing but this phone's overlay work folder."""
-    try:
-        report = json.loads(output)
-    except ValueError:
-        return False
-    left = report.get("left") if isinstance(report, dict) else None
-    workdir = str(overlay_workdir(name))
-    return (isinstance(left, list) and 0 < len(left) <= 4 and report.get("phone") == name and
-            all(isinstance(entry, str) and len(entry) <= 4096 and entry.startswith(workdir + " ") for entry in left))
-
-
-def remove_overlay_workdir(name: str, run=subprocess.run) -> str:
-    workdir = overlay_workdir(name)
-    if not workdir.exists() and not workdir.is_symlink():
-        return "absent"
-    if workdir.is_symlink() or not workdir.is_dir():
-        raise RuntimeError("Redirected x86sim overlay work folder")
-    result = run(["sudo", "-n", "rm", "-rf", "--one-file-system", "--", str(workdir)], stdin=subprocess.DEVNULL,
-                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
-    if result.returncode != 0 or workdir.exists() or workdir.is_symlink():
-        raise RuntimeError("The owned x86sim overlay work folder remains")
-    return "removed"
-
-
 class X86simBackend:
     def __init__(self, executable: Path | None = None):
         if executable is None:
@@ -180,7 +139,7 @@ def create(prefix: Path, claim: dict, backend, runtime_build: str) -> str:
     return name
 
 
-def cleanup(prefix: Path, claim: dict, backend, run=subprocess.run) -> dict:
+def cleanup(prefix: Path, claim: dict, backend) -> dict:
     plan_path, result_path = paths(prefix)
     adopted_path = adoption_path(prefix)
     if not plan_path.exists() and not plan_path.is_symlink():
@@ -204,28 +163,13 @@ def cleanup(prefix: Path, claim: dict, backend, run=subprocess.run) -> dict:
         # Persist the independently verified identity before the first stop/delete.
         write_new(adopted_path, {"task": claim["task"], "cycle": claim["cycle"], "nonce": claim["nonce"],
                                  "udid": device["id"], "adopted_at": timestamp()})
-    code, output = backend.run("device", "delete", plan["name"], "--stop", "--json", timeout=300)
+    # Since darwinkit v1.0.1 `delete --stop` also removes the prefix's overlay work folder on hosted
+    # runners and exits 0; any other exit status is a failed cleanup.
+    code, _ = backend.run("device", "delete", plan["name"], "--stop", "--json", timeout=300)
     if owned(plan, phones(backend.inventory())) is not None:
         raise RuntimeError("Owned x86sim device remains after delete")
     actions = [{"command": "delete --stop", "exit_code": code}]
-    if code == 3 and left_only_overlay_workdir(plan["name"], output):
-        actions.append({"command": "remove overlay work folder", "issue": OVERLAY_WORKDIR_ISSUE,
-                        "result": remove_overlay_workdir(plan["name"], run)})
-    elif code != 0:
+    if code != 0:
         raise RuntimeError("x86sim device deletion returned failure; inspect retained journal")
     return {"result": "PASS", "name": plan["name"], "actions": actions,
             "recovered_from_intent": result is None or result.get("udid") is None}
-
-
-def main(argv: list[str]) -> int:
-    """`remove-overlay-workdir NAME` for the installed-app suite, only after its phone is gone."""
-    if len(argv) != 2 or argv[0] != "remove-overlay-workdir":
-        raise SystemExit("usage: owned_x86sim_device remove-overlay-workdir NAME")
-    print(json.dumps({"device": argv[1], "overlay_workdir": remove_overlay_workdir(argv[1]),
-                      "issue": OVERLAY_WORKDIR_ISSUE}))
-    return 0
-
-
-if __name__ == "__main__":
-    import sys
-    raise SystemExit(main(sys.argv[1:]))

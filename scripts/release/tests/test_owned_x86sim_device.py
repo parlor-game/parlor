@@ -98,59 +98,18 @@ class OwnedX86simDeviceTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "nonce"):
             owned.device_name({"nonce": "../x"})
 
-    def test_exit_3_with_only_the_overlay_work_folder_left_removes_exactly_that_folder(self) -> None:
-        # ios-linux/darwinkit#2 (was ios-on-linux#16): run 48920759307 job 150463671436 exited 3 with only this folder left.
+    def test_a_delete_that_leaves_the_overlay_work_folder_is_a_failed_cleanup(self) -> None:
+        # darwinkit v1.0.1 fixed ios-linux/darwinkit#2: `delete --stop` removes the overlay work folder and
+        # exits 0, so the old exit-3 report (run 48920759307 job 150463671436) no longer passes cleanup.
         with TemporaryDirectory() as directory:
-            cache = Path(directory).resolve() / "cache"
-            workdir = cache / f"a64prefix-{NAME}.workdir"
-            (workdir / "private/work").mkdir(parents=True)
-            (cache / "a64prefix-other.workdir").mkdir()
-            left = [f"{workdir} holds a root-owned folder (overlayfs's work dir) and the installed Darling predates"]
-            calls = []
-
-            def sudo(argv, **kwargs):
-                calls.append(argv)
-                subprocess.run(["rm", "-rf", "--", argv[-1]], check=True)
-                return subprocess.CompletedProcess(argv, 0)
-
-            with patch.dict(os.environ, {"X86SIM_CACHE": str(cache)}):
-                prefix = Path(directory) / "p-apple-aggregate"
-                backend = FakeX86sim(delete_code=3, delete_output=json.dumps({"schema": 1, "phone": NAME, "left": left}))
-                owned.create(prefix, CLAIM, backend, "24B8117")
-                receipt = owned.cleanup(prefix, CLAIM, backend, run=sudo)
-                self.assertEqual(receipt["result"], "PASS")
-                self.assertEqual(receipt["actions"][-1]["result"], "removed")
-                self.assertEqual(receipt["actions"][-1]["issue"], owned.OVERLAY_WORKDIR_ISSUE)
-                self.assertEqual(calls, [["sudo", "-n", "rm", "-rf", "--one-file-system", "--", str(workdir)]])
-                self.assertFalse(workdir.exists())
-                self.assertTrue((cache / "a64prefix-other.workdir").is_dir())
-                for output in ("{}", "not json", json.dumps({"phone": NAME, "left": ["/elsewhere holds"]}),
-                               json.dumps({"phone": "other", "left": left}),
-                               json.dumps({"phone": NAME, "left": left + ["something else was left"]})):
-                    with self.subTest(output=output):
-                        prefix = Path(directory) / ("q" + str(len(calls)) + str(abs(hash(output))))
-                        backend = FakeX86sim(delete_code=3, delete_output=output)
-                        owned.create(prefix, CLAIM, backend, "24B8117")
-                        with self.assertRaisesRegex(RuntimeError, "deletion returned failure"):
-                            owned.cleanup(prefix, CLAIM, backend, run=sudo)
-                self.assertEqual(len(calls), 1)
-
-    def test_overlay_work_folder_removal_refuses_redirection_and_foreign_names(self) -> None:
-        with TemporaryDirectory() as directory:
-            cache = Path(directory).resolve() / "cache"
-            cache.mkdir()
-            refuse = lambda *args, **kwargs: self.fail("no privileged removal")  # noqa: E731
-            with patch.dict(os.environ, {"X86SIM_CACHE": str(cache)}):
-                self.assertEqual(owned.remove_overlay_workdir(NAME, run=refuse), "absent")
-                (cache / f"a64prefix-{NAME}.workdir").symlink_to("/")
-                with self.assertRaisesRegex(RuntimeError, "Redirected"):
-                    owned.remove_overlay_workdir(NAME, run=refuse)
-                for name in ("../x", "parlor-installed-48920759307-1", "UPPER", "a--b"):
-                    with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "exact owned"):
-                        owned.remove_overlay_workdir(name, run=refuse)
-            for value in ("", "relative/cache"):
-                with patch.dict(os.environ, {"X86SIM_CACHE": value}), self.assertRaisesRegex(RuntimeError, "cache"):
-                    owned.remove_overlay_workdir(NAME, run=refuse)
+            left = [f"/cache/a64prefix-{NAME}.workdir holds a root-owned folder (overlayfs's work dir)"]
+            prefix = Path(directory) / "p-apple-aggregate"
+            backend = FakeX86sim(delete_code=3, delete_output=json.dumps({"schema": 1, "phone": NAME, "left": left}))
+            owned.create(prefix, CLAIM, backend, "24B8117")
+            with patch("subprocess.run", side_effect=AssertionError("no privileged removal")):
+                with self.assertRaisesRegex(RuntimeError, "deletion returned failure"):
+                    owned.cleanup(prefix, CLAIM, backend)
+            self.assertFalse(hasattr(owned, "remove_overlay_workdir"))
 
     def test_owned_name_fits_the_x86sim_slug_and_long_names_map_to_its_truncated_folder(self) -> None:
         # x86sim cuts the device-a64-<slug> folder to 24 characters (run 48920803629 job 150459483965).

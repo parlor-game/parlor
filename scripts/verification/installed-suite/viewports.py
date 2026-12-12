@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 from subprocess import CalledProcessError, SubprocessError
 import sys
 import time
@@ -39,7 +38,6 @@ IOS = {
     ),
 }
 NATIVE_ERRORS = (OSError, SubprocessError)
-REPOSITORY = Path(__file__).resolve().parents[3]
 
 
 def write_json(path, value):
@@ -139,20 +137,13 @@ def ios_cleanup(work, output):
                     x86sim("device", "delete", name, "--stop", timeout=120)
                     record["delete"] = "passed"
                     break
-                except CalledProcessError as error:
-                    if error.returncode == 3 and not device_exists(name):
-                        # Only the phone's root-owned overlay work folder was left
-                        # (https://github.com/ios-linux/darwinkit/issues/2).
-                        subprocess.run([sys.executable, "-B", "-m", "scripts.ci.owned_x86sim_device",
-                                        "remove-overlay-workdir", name], cwd=REPOSITORY, check=True, timeout=180)
-                        record["delete"] = "passed-overlay-workdir-removed"
-                        break
-                    if attempt == 0:
-                        time.sleep(1)
                 except NATIVE_ERRORS:
                     if attempt == 0:
                         time.sleep(1)
             receipt["deleted"] = not device_exists(name)
+            if record["delete"] != "passed" and receipt["deleted"]:
+                # darwinkit's delete --stop exits 0 once the phone and its overlay work folder are gone.
+                raise RuntimeError("x86sim device delete --stop failed for the owned visual-review simulator")
         else:
             receipt["deleted"] = True
         if not receipt["deleted"]:

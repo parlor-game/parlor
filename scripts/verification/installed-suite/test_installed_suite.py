@@ -351,8 +351,8 @@ class HostedPlanTest(unittest.TestCase):
         rows = plan(MULTIPLAYER, "egyptian-dominoes", "android")
         self.assertEqual(["android"] * 4, [row["target"] for row in rows])
 
-    def test_ios_seats_are_never_scheduled_into_a_wire_mdns_roster(self):
-        # x86sim Bonjour never reaches the wire, so an iOS host or guest cannot join Android seats.
+    def test_ios_seats_are_never_scheduled_into_an_android_overlay_roster(self):
+        # The roster's overlay has no endpoint for an x86sim seat, so an iOS host or guest cannot join Android seats.
         for host in ("ios", "both"):
             with self.subTest(host=host), self.assertRaises(ValueError):
                 plan(MULTIPLAYER, "all", host)

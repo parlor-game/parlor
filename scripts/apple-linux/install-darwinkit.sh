@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the pinned public ios-linux/darwinkit AppImage (x86sim engine + xtool in one image) into DEST
 # and put `xtool` and/or `x86sim` commands on PATH. The image must match both the pinned SHA-256 and
-# the release's SHA256SUMS. Mirrors ios-linux/darwinkit actions/setup-toolchain@v1.0.0 without a
+# the release's SHA256SUMS. Mirrors ios-linux/darwinkit actions/setup-toolchain@v1.0.2 without a
 # third-party Action: both commands run the AppImage's AppRun, which leaves LD_LIBRARY_PATH alone, so
 # host git/curl need no wrappers.
 # Usage: install-darwinkit.sh DEST [xtool] [x86sim]
@@ -9,10 +9,10 @@ set -euo pipefail
 dest=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
-version=1.0.0
+version=1.0.2
 release=https://github.com/ios-linux/darwinkit/releases/download/v$version
 name=darwinkit-$version-x86_64.AppImage
-sha=6fc6c09bea136e83e173c6b023022d83d59daad218a48d52130853ddb22e6131
+sha=822af60b1feae23c4eef6790b6ab3fb21340e7d84bc36cb6eb88c4fd447c3c02
 dir=$dest/darwinkit
 
 want_xtool=0 want_x86sim=0
@@ -66,11 +66,9 @@ if [[ -n ${GITHUB_PATH:-} ]]; then
   printf '%s\n' "$dest/bin" >> "$GITHUB_PATH"
 fi
 if [[ -n ${GITHUB_ENV:-} ]]; then
-  # DARWINKIT_REF is the receipt pin kotlin-apple-env.sh folds into XTOOL_INPUT_DIGEST; this file stays its only source.
+  # DARWINKIT_REF is the single receipt pin: kotlin-apple-env.sh folds it into XTOOL_INPUT_DIGEST and
+  # darwinkit's option-a check_bundle.py records it for xtool and x86sim; this file stays its only source.
   printf 'DARWINKIT_REF=%s#sha256=%s\nDARWINKIT_APPIMAGE_DIR=%s\n' "$release/$name" "$sha" "$dir" >> "$GITHUB_ENV"
-  # darwinkit's option-a check_bundle.py still reads the two per-AppImage pins of the split releases
-  # (https://github.com/ios-linux/darwinkit/issues/4); both tools come from this one image.
-  printf 'XTOOL_REF=%s#sha256=%s\nSIM_REF=%s#sha256=%s\n' "$release/$name" "$sha" "$release/$name" "$sha" >> "$GITHUB_ENV"
   ((want_xtool)) && printf 'XTOOL_BIN=%s\n' "$dest/bin/xtool" >> "$GITHUB_ENV"
   if ((want_x86sim)); then
     # collect-x86sim-crashes.sh skips reports byte-identical to fixtures shipped in this tree.

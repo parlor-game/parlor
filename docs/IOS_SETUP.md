@@ -202,7 +202,7 @@ build prints a warning and skips iOS targets on hosts without either.
 ### On Linux CI (no Mac)
 
 Every Apple CI job runs on `ubuntu-24.04` with the pinned
-[`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) v1.0.0 toolchain:
+[`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) v1.0.2 toolchain:
 one AppImage serves `xtool` and `x86sim`, and `kotlin-linux-apple` comes from the
 same commit. The age-encrypted Xcode
 SDK inputs are decrypted only by `./.github/actions/linux-apple-setup`, so these
