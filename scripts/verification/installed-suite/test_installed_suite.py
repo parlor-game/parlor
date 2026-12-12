@@ -805,6 +805,22 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         pattern = device.press.call_args.args[0]
         self.assertTrue(matching([{"label": "Open the Mafia game."}], pattern))
 
+    def test_catalog_taps_a_still_visible_card_once_more_when_setup_does_not_open(self):
+        from lobbies import catalog
+
+        device = MagicMock()
+        device.wait.side_effect = [AssertionError("no setup"), None]
+        device.find.return_value = {"label": "Open Last Light", "pinned_ref": "r1"}
+        catalog(device, BY_ID["last-light"])
+        self.assertEqual(2, device.press.call_count)
+        self.assertEqual([call("GAME SETUP", timeout=10), call("GAME SETUP")], device.wait.call_args_list)
+        device = MagicMock()
+        device.wait.side_effect = [AssertionError("no setup")]
+        device.find.return_value = None
+        with self.assertRaisesRegex(AssertionError, "no setup"):
+            catalog(device, BY_ID["last-light"])
+        self.assertEqual(1, device.press.call_count)
+
     def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
         calls = []
 
