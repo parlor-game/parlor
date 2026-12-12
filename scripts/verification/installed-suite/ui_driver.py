@@ -198,6 +198,21 @@ class Device:
             pass
         return seen
 
+    def _tree_counts(self, pattern):
+        """Privacy-safe counts about the current tree for a failed wait: how many nodes, whether the
+        snapshot was truncated or left interactive nodes offscreen, and how many nodes match the
+        pattern at all versus actionably (labels themselves may be private and are never included)."""
+        try:
+            snapshot = self.tree()
+            nodes = snapshot.get("nodes") or []
+            matches = matching(nodes, pattern)
+            offscreen = snapshot.get("offscreen") or {}
+            return (f"tree=nodes:{len(nodes)},truncated:{bool(snapshot.get('truncated'))},"
+                    f"offscreen:{dict(sorted((str(k), int(v)) for k, v in offscreen.items()))},"
+                    f"matches:{len(matches)},actionable:{sum(1 for node in matches if actionable(node))}")
+        except Exception as error:  # noqa: BLE001 - diagnostics must never mask the assertion
+            return f"tree=unavailable:{type(error).__name__}"
+
     def _scroll_signature(self):
         nodes = self.tree().get("nodes") or []
         if nodes and any(n.get("id") and not n.get("bounds") for n in nodes):
@@ -277,7 +292,7 @@ class Device:
                 return node
             time.sleep(0.25)
         end_seen = self._public_visible_sample()
-        parts = []
+        parts = [self._tree_counts(pattern)]
         last_click = getattr(self, "_last_click", None)
         if last_click:
             parts.append(f"last_click={last_click}")

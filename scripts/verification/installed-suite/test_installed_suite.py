@@ -467,6 +467,21 @@ class ProcessTagTest(unittest.TestCase):
             device.restart()
 
 
+class WaitDiagnosticsTest(unittest.TestCase):
+    def test_failed_wait_reports_only_counts_for_private_labels(self):
+        device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        snapshot = {"nodes": [{"label": "Word Impostor, 3–12 players", "states": ["occluded"], "pinned_ref": "r1"},
+                              {"label": "Game library"}], "truncated": True, "offscreen": {"below": 4}}
+        with patch.object(device, "tree", return_value=snapshot), patch("ui_driver.time.sleep"):
+            with self.assertRaises(AssertionError) as raised:
+                device.wait(r"Word\ Impostor", timeout=0)
+        message = str(raised.exception)
+        self.assertIn("tree=nodes:2,truncated:True,offscreen:{'below': 4},matches:1,actionable:0", message)
+        self.assertNotIn("Word Impostor", message.split("(", 1)[1])
+        with patch.object(device, "tree", side_effect=RuntimeError("gone")):
+            self.assertEqual("tree=unavailable:RuntimeError", device._tree_counts("x"))
+
+
 class ContentPackJourneyTest(unittest.TestCase):
     def test_wait_scrolls_past_starting_offset_to_reach_controls_above(self):
         device = Device(MagicMock(), "android", "me.parlor.android.debug", "TestSeat1", None)
