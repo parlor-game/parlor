@@ -26,7 +26,9 @@ original paths; historical results do not certify a newer checkout.
 - Version name/build number live in `config/parlor-version.xcconfig` (Xcode +
   Gradle). Do not hardcode versions in Gradle or Info.plist.
 - iOS: no CocoaPods. Open `iosApp/iosApp.xcodeproj` or the `.run/iOS App`
-  configuration. Store-qualified Xcode is 26.3 / 17C529; deployment target 16.
+  configuration (local Mac). CI and Store candidates build on `ubuntu-24.04`
+  with the pinned `xtool`/`kotlin-linux-apple`/x86sim against Xcode 27.2
+  (27B52) SDK inputs; deployment target 16.
 - Debug Android/iOS IDs use a `.debug` suffix so they can sit beside Store
   installs. `com.parlor.app` is pinned by `verifyApplicationIdentities` and is
   a known Store-identity collision; do not “fix” or ship it, and do not
@@ -44,7 +46,7 @@ Focused work uses a module `desktopTest`, not `productionCheck`:
 ./gradlew productionDesktopCheck          # every module desktopTest + desktop compile
 ./gradlew productionCheck                 # host-independent release gates; not Apple, not allTests
 ./gradlew allTests --dependency-verification=strict
-./gradlew productionAppleCheck --dependency-verification=strict          # macOS; linkage ≠ runtime
+./gradlew productionAppleCheck --dependency-verification=strict          # local Mac; linkage ≠ runtime
 ./gradlew productionIosSimulatorRuntimeTests --dependency-verification=strict
 ./gradlew productionAndroidSigningCheck --no-configuration-cache         # real credentials
 ./gradlew staticAnalysis
@@ -53,8 +55,9 @@ Focused work uses a module `desktopTest`, not `productionCheck`:
 `allTests` is an explicit root aggregate — Gradle abbreviation used to bind
 whatever module task the caller happened to select. `productionCheck` already
 runs desktop/Android tests, Detekt, lint/R8/unsigned AAB, shell-dispatch, and
-`scripts/release/validate_release_system.sh`. CI adds `allTests` on Linux and
-the Apple tasks on macOS.
+`scripts/release/validate_release_system.sh`. CI adds `allTests` and the Apple
+tasks, all on `ubuntu-24.04` (no macOS runner; Apple runtime evidence is
+`x86sim-translated-linux-x86_64`, see `CLAUDE.md` and `docs/RELEASE_GATES.md`).
 
 ## Module boundaries
 

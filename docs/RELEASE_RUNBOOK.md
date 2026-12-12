@@ -42,9 +42,16 @@ On Linux or macOS with JDK 21 and Android SDK 36:
 ./gradlew productionAndroidSigningCheck --no-daemon --no-configuration-cache --stacktrace --console=plain
 ```
 
-On macOS with the release Xcode toolchain pinned in
-`config/release-policy.json` (currently Xcode `26.3` build `17C529`, with a
-physical iOS SDK major of at least `26`; deployment remains iOS `16.0`):
+Apple qualification has no Mac. The full verification's `ubuntu-24.04` Apple
+jobs run it with the pinned `xtool`, `kotlin-linux-apple` and `x86sim` against
+the Xcode SDK inputs pinned in `config/release-policy.json` (currently Xcode
+`27.2` build `27B52`, a physical iOS SDK major of at least `26`; deployment
+remains iOS `16.0`): the three-architecture Release links and static analysis,
+the KMP runtime tests and the XCUITest suite in x86sim, and the unsigned arm64
+Simulator Release wrapper. See `docs/RELEASE_GATES.md` and
+`docs/IOS_SETUP.md#on-linux-ci-no-mac`.
+
+The equivalent local Mac commands remain useful for development:
 
 ```bash
 ./gradlew productionAppleCheck --no-daemon --stacktrace --console=plain
@@ -150,12 +157,18 @@ Complete `docs/PRIVACY_AND_COMPLIANCE.md` and
 
 ### iOS
 
-1. The same candidate dispatch uses `testing-ios` to create one signed Release
-   archive/IPA with an ephemeral keychain and protected profile. It refuses a
-   runner whose Xcode build or physical SDK differs from the reviewed policy.
+1. The same candidate dispatch uses `testing-ios` on `ubuntu-24.04` to build
+   the unsigned device Release app with the pinned `xtool`, then
+   `scripts/release/ios_candidate_linux.py sign` creates one signed
+   xcarchive-shaped archive and IPA from the protected certificate and profile in
+   a 0700 temporary directory. It refuses SDK inputs whose Xcode build or
+   physical SDK differs from the reviewed policy. This path has only been
+   rehearsed with a throwaway identity; the first real candidate is its first
+   real-credential evidence.
 2. It validates the archive and IPA Bundle ID, version/build, Team/certificate,
    profile, entitlements, nested signatures, arm64, privacy manifest, and exact
-   bytes before uploading once to App Store Connect.
+   bytes before uploading once to App Store Connect through its `buildUploads`
+   API.
 3. Record the processed App Store Connect build ID and internal TestFlight
    group readback. Re-run install, startup, LAN multiplayer,
    background/rejoin, and provider-traffic inspection from that TestFlight build.

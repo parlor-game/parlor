@@ -62,7 +62,8 @@ build, or an unverified repository override.
 # Host-independent automated release gates
 ./gradlew productionCheck allTests --dependency-verification=strict
 
-# Apple static analysis and release framework linkage (macOS)
+# Apple static analysis and release framework linkage (local Mac; CI runs the
+# same tasks on ubuntu-24.04 through scripts/apple-linux/gradle-apple.sh)
 ./gradlew productionAppleCheck --dependency-verification=strict
 
 # Protected signing gate; requires real release credentials
@@ -84,7 +85,16 @@ upload or cache decrypted Apple inputs or XCTest products. The Mac-host-only
 coverage this gave up is listed in `docs/RELEASE_GATES.md`. File toolchain,
 SDK, xtool, kotlin-linux-apple or x86sim defects on
 `ios-linux/ios-on-linux`, and UI-automation defects on
-`ui-test-actions/ui-test-actions`, rather than working around them silently.
+`ui-test-actions/ui-test-actions`, rather than working around them silently;
+a necessary workaround stays narrowly scoped and links its issue.
+
+The iOS App Store candidate (`scripts/release/ios_candidate_linux.py`) and the
+macOS Desktop apps (`scripts/release/macos_desktop_linux.py`, zipped `.app`,
+`rcodesign`) are also built and signed on Linux. Verification only rehearses
+them with throwaway identities; real signing, notarization and Store upload
+stay behind the protected environments and explicit authorization. Darwin-only
+diagnostics and the Xcode readiness harness were removed; do not reintroduce
+macOS runners, `xcodebuild`/`xcrun` steps or `continue-on-error` to get green.
 
 ## Architecture invariants
 

@@ -1,4 +1,36 @@
-# Project status — December 3, 2026
+# Project status — December 12, 2026
+
+## December 12, 2026 — All Apple CI moved to Linux runners (PR #381)
+
+- **No macOS runner remains.** Every Apple job runs on `ubuntu-24.04`. It uses the pinned
+  [`ios-linux/ios-on-linux`](https://github.com/ios-linux/ios-on-linux) toolchain (`xtool`,
+  `kotlin-linux-apple`, x86sim `v0.11.0-wave-l.3`) and age-encrypted Xcode 27.2 (`27B52`) SDK inputs.
+  Only `./.github/actions/linux-apple-setup` decrypts those inputs, with the `APPLE_LINUX_AGE_IDENTITY` secret.
+  Runtime evidence is labelled `x86sim-translated-linux-x86_64`. It is never native ARM64.
+- **Production verification:** the KMP `iosSimulatorArm64` runtime tests and the original XCUITest suite run in
+  cycle-owned x86sim devices. The three-architecture Release links and Apple static analysis follow the
+  compile + Detekt → `./gradlew --stop` → `--no-daemon --max-workers=1` link memory split.
+  The unsigned arm64 Simulator wrapper is built by `xtool`. The required check names are unchanged.
+- **Release paths on Linux, live operations gated off:** the iOS App Store candidate is signed and validated by
+  `scripts/release/ios_candidate_linux.py`, and every verification rehearses it with a throwaway identity.
+  The macOS desktop apps are assembled, signed (`rcodesign`) and re-verified by
+  `scripts/release/macos_desktop_linux.py` and shipped as zipped `.app`s. Neither path has run with real
+  credentials.
+- **Installed-app suite:** the iOS lane builds, installs and drives the Debug app in x86sim through
+  UI Test Actions v5.4.1. Distributed rosters are Android-only because x86sim has no wire mDNS
+  ([ios-on-linux#17](https://github.com/ios-linux/ios-on-linux/issues/17)).
+- **Removed:** the Mac-host-only jobs (`desktop-macos-x64`, `ios-protection-probe`, `darwin-host-capability`, the
+  macOS labs), the Darwin diagnostics and the Xcode/XCUITest readiness harness. The coverage this gave up
+  (macOS Desktop host compatibility, native Apple-silicon execution, Xcode-built products, macOS launcher and
+  Gatekeeper checks, DMGs, Android↔iOS LAN interoperability) is listed in
+  [`RELEASE_GATES.md`](RELEASE_GATES.md#coverage-removed-with-the-macos-runners-2026-12-11).
+- **Upstream defects filed during the move:**
+  [ios-on-linux#16](https://github.com/ios-linux/ios-on-linux/issues/16) (device delete exits 3 and leaves the overlay workdir),
+  [#17](https://github.com/ios-linux/ios-on-linux/issues/17) (no wire mDNS), and
+  [ui-test-actions#131](https://github.com/ui-test-actions/ui-test-actions/issues/131) (x86sim `app.status` has no `pid`).
+  Each issue has a narrowly scoped workaround that links to it.
+- The Windows distribution rehearsal's packaged crypto/native probe also fails on `main`
+  ([run 48919968241](https://github.com/parlor-game/parlor/actions/runs/48919968241)). That failure predates this move.
 
 ## December 3, 2026 — Production CI optimization, Parlor v2 UI redesign, and hosted installed-app verification
 

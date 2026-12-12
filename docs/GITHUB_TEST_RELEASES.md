@@ -10,8 +10,8 @@ Store workflows and production signing/acceptance gates remain unchanged.
 | Platform | Download | Signing and installation |
 |---|---|---|
 | Android 8+ | `Parlor-Test-<version>-b<build>-android.apk` | Release-hardened, non-debuggable `me.parlor.android.test`, named **Parlor Test**; disposable test-key signature because Android cannot install an unsigned APK |
-| macOS 11+, Apple Silicon | `…-macos-arm64.dmg` | Ad-hoc signed app; **no Developer ID or notarization** |
-| macOS 11+, Intel | `…-macos-x64.dmg` | Ad-hoc signed app; **no Developer ID or notarization** |
+| macOS 11+, Apple Silicon | `…-macos-arm64.zip` | Zipped `Parlor.app` assembled and ad-hoc signed on Linux; **no Developer ID or notarization**; never launched on a Mac in CI |
+| macOS 11+, Intel | `…-macos-x64.zip` | Zipped `Parlor.app` assembled and ad-hoc signed on Linux; **no Developer ID or notarization**; never launched on a Mac in CI |
 | Windows x64 | `…-windows-x64.msi` | Unsigned installer; unknown-publisher/SmartScreen warnings are expected |
 | Linux x64, Debian/Ubuntu | `…-linux-x64.deb` | No publisher signature; checksum and GitHub provenance verified |
 
@@ -30,7 +30,7 @@ results. Attestations prove build provenance, **not trusted publisher signing**.
    The test app coexists with Store and local Debug. Each build has a different
    disposable key: **uninstall an older Parlor Test before changing test builds**.
    This removes that test app's saved sessions; it does not remove Store/Debug data.
-3. macOS: choose the correct CPU download, open the DMG and copy Parlor to
+3. macOS: choose the correct CPU download, unzip it and move Parlor to
    Applications. If blocked, only after checking provenance/hash, use
    **System Settings → Privacy & Security → Open Anyway** for this app. Do not
    disable Gatekeeper globally. Managed devices may disallow unsigned software.

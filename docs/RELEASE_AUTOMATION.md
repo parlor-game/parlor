@@ -18,7 +18,7 @@ enable these disabled Store workflows or qualify mobile Store delivery.
 | Current version | marketing `1.0.0`, Android code `1`, iOS build `1` | These initial numeric values must be deliberately approved as unused, or reviewed and bumped, before the first candidate. |
 | Android signing | External keystore supported; no key is committed | Play App Signing enrollment and the upload-key fingerprint must be confirmed. |
 | Apple signing | Team is intentionally unset; no certificate/profile is committed | Team, certificate, profile, and app record must be supplied privately. |
-| Apple Store toolchain | Candidate/CI policy pins Xcode `26.3` build `17C529`, physical iOS SDK major `26` or newer, and deployment target `16.0` | Confirm the hosted `macos-15` image still contains that exact path/build before each candidate; a toolchain change requires review. |
+| Apple Store toolchain | Candidates build on `ubuntu-24.04` with the pinned `xtool`/`kotlin-linux-apple` against the age-encrypted Xcode `27.2` (`27B52`) SDK inputs (`config/release-policy.json`), physical iOS SDK major `26` or newer, deployment target `16.0`; `scripts/release/ios_candidate_linux.py` signs and validates the IPA | The Linux signing path is rehearsed with a throwaway identity on every verification but has not run with real credentials or been accepted by App Store Connect; the first real candidate is that evidence. A toolchain change requires review. |
 | Existing Store automation | None existed before this release system | Store API access and environments must be configured. |
 | Google external track | Not discoverable from the repository | Set the exact existing closed or open track; do not invent one. |
 | GitHub protection | The repository is public; branch-scoped environments, artifact attestations, secret scanning, push protection, and an active ruleset are configured. The ruleset requires pull requests, every required production-verification check, resolved conversations, and blocks deletion/force-push. | Select and add a second trusted reviewer, then raise the active ruleset from zero to one approval with last-pusher separation before enabling Store workflows. |
@@ -172,7 +172,7 @@ On a rerun, the workflow searches the same workflow run for the latest trusted
 platform state. If only the artifact descriptor exists, it downloads the exact
 recorded artifact ID, verifies the GitHub archive digest, extracted byte size
 and SHA-256, and verifies the GitHub attestation before continuing. For Apple,
-an accepted `altool` upload transport receipt is checkpointed before waiting
+an accepted App Store Connect `buildUploads` transport receipt is checkpointed before waiting
 for App Store processing, so a processing timeout does not upload another IPA.
 
 If a binary exists without a trusted descriptor, the workflow refuses to
