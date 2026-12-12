@@ -5,9 +5,9 @@
 # then exports the environment that `.option-a/gradle-bridge` and xtool need.
 #
 # TARGET: ios_simulator_arm64 | ios_arm64 | ios_x64
-# Env: Q (pinned ios-linux-qualification checkout), APPLE_INPUTS_DIR, BUILD_ROOT, XTOOL_REF, SIM_REF
+# Env: DARWINKIT (pinned ios-linux/darwinkit checkout), APPLE_INPUTS_DIR, BUILD_ROOT, DARWINKIT_REF
 [[ ${GITHUB_ACTIONS:-} == true && $(uname -sm) == 'Linux x86_64' ]]
-: "${Q:?}" "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${XTOOL_REF:?}" "${SIM_REF:?}"
+: "${DARWINKIT:?}" "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${DARWINKIT_REF:?}"
 
 XTOOL_KONAN_TARGET=$1
 case "$XTOOL_KONAN_TARGET" in
@@ -18,8 +18,8 @@ case "$XTOOL_KONAN_TARGET" in
 esac
 export XTOOL_KONAN_TARGET
 
-export KOTLIN_LINUX_APPLE="$Q/integrations/kotlin-linux-apple"
-OPTION_A="$Q/integrations/option-a"
+export KOTLIN_LINUX_APPLE="$DARWINKIT/integrations/kotlin-linux-apple"
+OPTION_A="$DARWINKIT/qualification/integrations/option-a"
 export APP=parlor KOTLIN_VERSION=2.4.10 IOS_MIN=16.0
 export SOURCE_REPOSITORY=${GITHUB_REPOSITORY:-parlor-game/parlor}
 grep -Fx 'KOTLIN_VERSION=2.4.10' "$OPTION_A/parlor/pin.env" >/dev/null
@@ -42,6 +42,9 @@ if [[ ! -e $sdk_stamp ]]; then
 fi
 SDK_XCODE_BUILD=$(jq -er '.xcode_build' "$APPLE_INPUTS_DIR/manifest.json")
 export SDK_XCODE_BUILD
+# darwinkit's kotlin-linux-apple sdk.py accepts any well-formed SDK version unless this pins it.
+EXPECTED_SDK_VERSION=$(jq -er '.toolchains.apple_linux.xcode_inputs_version' config/release-policy.json)
+export EXPECTED_SDK_VERSION
 
 apple_bundle="$XDG_CONFIG_HOME/swiftpm/swift-sdks/darwin.artifactbundle"
 export LD64_LLD="$apple_bundle/toolset/bin/orig/ld64.lld"
@@ -54,7 +57,7 @@ apple_sdk=$(jq -er --arg triple "$apple_sdk_triple" '.targetTriples[$triple].sdk
 SDKROOT=$(realpath -e "$apple_bundle/$apple_sdk")
 [[ $SDKROOT == "$BUILD_ROOT/"* ]]
 export SDKROOT
-XTOOL_INPUT_DIGEST=$( { jq -r .sdk_sha256 "$APPLE_INPUTS_DIR/manifest.json"; printf '%s\n' "$XTOOL_REF" "$SIM_REF"; \
+XTOOL_INPUT_DIGEST=$( { jq -r .sdk_sha256 "$APPLE_INPUTS_DIR/manifest.json"; printf '%s\n' "$DARWINKIT_REF"; \
   sha256sum "$LLVM_HOME/bin/clang"; } | sha256sum | cut -d' ' -f1)
 export XTOOL_INPUT_DIGEST
 

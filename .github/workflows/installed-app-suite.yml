@@ -145,17 +145,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ui-test-actions/ui-test-actions
-          # Android keeps v4.5.2; iOS needs v5.4.1's x86sim backend.
-          ref: ${{ matrix.target == 'ios' && 'fe84ef4268aaa4ed4c915bd8e0c0cfef1002964c' || '7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d' }}
+          # v5.4.3: x86sim app.status reports the main pid (ui-test-actions#131).
+          ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88
           path: ui-client
           persist-credentials: false
-      - name: Check out the pinned ios-on-linux x86sim CI scripts
+      - name: Check out the pinned darwinkit x86sim CI scripts
         if: matrix.target == 'ios'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: ios-linux/ios-on-linux
-          ref: bf589e022a304c62ffaff4effac2a841eefa084c
-          path: .deps/ios-on-linux
+          repository: ios-linux/darwinkit
+          ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0
+          path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -264,7 +264,7 @@ jobs:
         if: always() && matrix.target == 'ios'
         run: |
           set -euo pipefail
-          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+          bash .deps/darwinkit-skills/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
             --since "$RUNNER_TEMP/parlor-proof/.launch-marker" --bundle-id me.parlor.ios.debug \
             --out "$RUNNER_TEMP/parlor-proof/public" --fail-on-app-crash
       - name: Require the installed assertions

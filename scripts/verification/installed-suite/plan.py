@@ -12,7 +12,7 @@ PLATFORMS = {"android": "ubuntu-24.04", "ios": "ubuntu-24.04"}
 # x86sim's mDNSResponder stand-in answers Bonjour only on the device itself or through its own
 # broker; it neither sends nor receives wire mDNS, so an x86sim seat can neither discover nor be
 # discovered by the Android seats' P2pKit NSD
-# (https://github.com/ios-linux/ios-on-linux/issues/17). Distributed rosters are therefore
+# (https://github.com/ios-linux/darwinkit/issues/1). Distributed rosters are therefore
 # Android-only; the lost Android-iOS interoperability is a documented release gate.
 DISTRIBUTED_PLATFORMS = ("android",)
 PRESET_GAMES = ("ghamza", "word-impostor", "egyptian-dominoes")

@@ -77,7 +77,7 @@ def phones(inventory: dict) -> list[dict]:
 # On hosted runners Darling runs unprivileged, so `device delete` cannot remove the root-owned
 # private/work folder overlayfs leaves in the prefix's work folder and exits 3 even though the
 # phone is gone. Remove exactly that folder, and nothing else, until the upstream fix ships.
-OVERLAY_WORKDIR_ISSUE = "https://github.com/ios-linux/ios-on-linux/issues/16"
+OVERLAY_WORKDIR_ISSUE = "https://github.com/ios-linux/darwinkit/issues/2"
 
 
 def overlay_workdir(name: str) -> Path:
@@ -121,7 +121,7 @@ class X86simBackend:
             temp = os.environ.get("RUNNER_TEMP", "")
             if not temp or not Path(temp).is_absolute():
                 raise RuntimeError("Owned x86sim devices require the runner temporary directory")
-            executable = Path(temp) / "ios-linux-tools" / "bin" / "x86sim"
+            executable = Path(temp) / "darwinkit-tools" / "bin" / "x86sim"
         if executable.is_symlink() or not executable.is_file() or not os.access(executable, os.X_OK):
             raise RuntimeError("Missing pinned x86sim launcher")
         self.executable = str(executable)

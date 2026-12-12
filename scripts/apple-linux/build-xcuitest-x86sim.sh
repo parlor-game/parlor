@@ -8,14 +8,14 @@
 #                 (Swift Build skips the Kotlin embed phase, so its app has no ComposeApp.framework)
 #   OUT           empty directory; receives Products/ and Platforms (symlink to the SDK platforms)
 #   EVIDENCE      directory for logs and checksums
-# Env: APPLE_INPUTS_DIR, BUILD_ROOT (from linux-apple-setup), Q (pinned qualification checkout)
-# Adapted from ios-linux/ios-linux-qualification scripts/qualification/x86sim-xcuitest-build.sh (MIT).
+# Env: APPLE_INPUTS_DIR, BUILD_ROOT, DARWINKIT (pinned ios-linux/darwinkit checkout; from linux-apple-setup)
+# Adapted from ios-linux/darwinkit qualification/scripts/qualification/x86sim-xcuitest-build.sh (MIT).
 set -euo pipefail
 framework_tar=$1
 xtool_app=$2
 out=$3
 evidence=$4
-: "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${Q:?}"
+: "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${DARWINKIT:?}"
 [[ $(uname -sm) == 'Linux x86_64' ]]
 mkdir -p "$evidence" "$BUILD_ROOT/Xcode.app"
 mkdir -m 700 "$out"
@@ -48,23 +48,19 @@ for framework in XCTest XCTestCore XCUIAutomation; do
 done | tee "$evidence/xctest-frameworks.txt"
 
 # Swift Build runs script phases in a bubblewrap user namespace.
-bash "$Q/scripts/setup/x86sim-userns.sh"
+bash "$DARWINKIT/qualification/scripts/setup/x86sim-userns.sh"
 command -v bwrap >/dev/null || sudo apt-get install -y --no-install-recommends bubblewrap
 bwrap --unshare-user --ro-bind / / -- /usr/bin/true
 
 x86sim dev setup swiftbuild 2>&1 | tail -n 40 | tee "$evidence/swiftbuild-setup.log"
 dev_bin="$HOME/.local/share/x86sim-dev/bin"
 ls -1 "$dev_bin" > "$evidence/dev-bin.txt" 2>&1 || true
-# iosApp's "Copy Localized App Metadata" phase calls /usr/bin/plutil and /usr/libexec/PlistBuddy by
-# absolute path; on this disposable runner link them to x86sim's own plist tools in its dev bin dir.
-for tool in /usr/bin/plutil /usr/libexec/PlistBuddy; do
-  native="$dev_bin/$(basename "$tool")"
-  test -x "$native"
-  if [[ ! -e "$tool" ]]; then
-    sudo ln -s "$native" "$tool"
-    printf '%s -> %s\n' "$tool" "$native" >> "$evidence/absolute-tool-shims.txt"
-  fi
+# iosApp's "Copy Localized App Metadata" phase takes plutil and PlistBuddy from PATH before the macOS
+# absolute paths, so x86sim's own plist tools serve it here without touching /usr.
+for tool in plutil PlistBuddy; do
+  test -x "$dev_bin/$tool"
 done
+export PATH="$dev_bin:$PATH"
 
 # The Xcode project's FRAMEWORK_SEARCH_PATHS: composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME),
 # where SDK_NAME carries the SDK version (iphonesimulator27.2), as embedAndSignAppleFrameworkForXcode writes it.

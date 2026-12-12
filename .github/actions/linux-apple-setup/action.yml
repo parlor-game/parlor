@@ -1,8 +1,8 @@
 name: Linux Apple toolchain setup
-description: Prepare an ubuntu-24.04 runner for Parlor Apple work (xtool, kotlin-linux-apple, x86sim) from pinned public releases and the private encrypted Apple input store.
+description: Prepare an ubuntu-24.04 runner for Parlor Apple work (ios-linux/darwinkit xtool + x86sim, kotlin-linux-apple) from pinned public releases and the private encrypted Apple input store.
 inputs:
   compilers:
-    description: Install LLVM 20, Swift 6.4.3, xtool and the pinned ios-linux-qualification overlay sources
+    description: Install LLVM 20, Swift 6.4.3, darwinkit's xtool and the pinned darwinkit Kotlin/option-a sources
     default: 'false'
   actool:
     description: Build the Linux asset catalog compiler (requires compilers)
@@ -11,7 +11,7 @@ inputs:
     description: Add 12 GB of low-priority swap for jobs that run Kotlin/Native links
     default: 'false'
   simulator:
-    description: Install x86sim, stage XcodeSystemResources and fetch the iOS runtime
+    description: Install darwinkit's x86sim, stage XcodeSystemResources and fetch the iOS runtime
     default: 'false'
   age-identity:
     description: APPLE_LINUX_AGE_IDENTITY secret
@@ -46,7 +46,7 @@ runs:
         df -h / /mnt
     # Kotlin/Native release links run LLVM inside the 10 GB Gradle daemon; on the 16 GB runner a
     # release framework link exhausted memory and the runner agent was lost (lab run 48725854972).
-    # x86sim jobs need no swap since ios-linux/ios-on-linux#13 (fixed in v0.11.0-wave-l.1; extracts in-process).
+    # x86sim jobs take no swap: darwinkit's simulator extracts its XPC frameworks in-process.
     - name: Add swap on the work volume for Kotlin/Native links
       if: inputs.link-swap == 'true'
       shell: bash
@@ -62,20 +62,29 @@ runs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       if: inputs.compilers == 'true'
       with:
-        repository: ios-linux/ios-linux-qualification
-        ref: 031a9dcba188cc091ea4c009563d288eedd0343f
-        path: .deps/qualification
+        repository: ios-linux/darwinkit
+        ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0
+        path: .deps/darwinkit
+        # Kotlin/Native overlay, the option-a Parlor bridge, setup scripts, JUnit check and actool sources.
+        sparse-checkout: |
+          integrations/kotlin-linux-apple
+          qualification/integrations/option-a
+          qualification/manifests
+          qualification/scripts/setup
+          qualification/scripts/qualification
+          engine/tools/dev/actool
         persist-credentials: false
     - name: Install LLVM 20, Swift 6.4.3 and xtool
       if: inputs.compilers == 'true'
       shell: bash
       run: |
         set -euo pipefail
-        bash .deps/qualification/scripts/setup/darwin-llvm.sh
+        dk="$PWD/.deps/darwinkit"
+        bash "$dk/qualification/scripts/setup/darwin-llvm.sh"
         sudo apt-get install -y --no-install-recommends clang-18 lld-18 lld llvm-18 python3-pil nasm libssl-dev libxml2-dev
-        GITHUB_WORKSPACE="$PWD/.deps/qualification" bash .deps/qualification/scripts/setup/swift-linux.sh
-        bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" xtool
-        echo "Q=$PWD/.deps/qualification" >> "$GITHUB_ENV"
+        GITHUB_WORKSPACE="$dk/qualification" bash "$dk/qualification/scripts/setup/swift-linux.sh"
+        bash scripts/apple-linux/install-darwinkit.sh "$RUNNER_TEMP/darwinkit-tools" xtool
+        echo "DARWINKIT=$dk" >> "$GITHUB_ENV"
     - name: Restore Gradle dependencies (Apple scope, then trusted main)
       if: inputs.compilers == 'true'
       id: gradle_deps
@@ -96,7 +105,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/parlor-kotlin-native-archives
-        key: parlor-kn-archives-v1-${{ hashFiles('.deps/qualification/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256') }}
+        key: parlor-kn-archives-v1-${{ hashFiles('.deps/darwinkit/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256') }}
     - name: Download and verify Kotlin/Native release archives
       if: inputs.compilers == 'true'
       shell: bash
@@ -112,7 +121,7 @@ runs:
             curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 --retry-max-time 900 "$url" -o "$dir/$name"
           fi
           printf '%s  %s\n' "$digest" "$dir/$name" | sha256sum -c -
-        done < "$Q/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256"
+        done < "$DARWINKIT/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256"
         echo "KOTLIN_RELEASE_ARCHIVES=$dir" >> "$GITHUB_ENV"
     - name: Save verified Kotlin/Native release archives
       if: inputs.compilers == 'true' && steps.kn_archives.outputs.cache-hit != 'true'
@@ -120,27 +129,15 @@ runs:
       with:
         path: ~/.cache/parlor-kotlin-native-archives
         key: ${{ steps.kn_archives.outputs.cache-primary-key }}
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      if: inputs.actool == 'true'
-      with:
-        repository: ios-linux/x86sim
-        ref: e11e03e41dfecf069e951119f25bdf472d0e645f
-        sparse-checkout: tools/dev/actool
-        path: .deps/x86sim
-        persist-credentials: false
     - name: Build Linux actool for asset catalogs
       if: inputs.actool == 'true'
       shell: bash
       run: |
         set -euo pipefail
-        pkg="$PWD/.deps/x86sim/tools/dev/actool"
+        pkg="$DARWINKIT/engine/tools/dev/actool"
         swift build --package-path "$pkg" --only-use-versions-from-resolved-file -c release --product actool
         bin=$(swift build --package-path "$pkg" -c release --show-bin-path)
-        tools="$RUNNER_TEMP/ios-linux-tools"
-        install -m 755 "$bin/actool" "$tools/actool-bin"
-        printf '#!/usr/bin/env bash\nif [[ -v IOS_ON_LINUX_HOST_LD_LIBRARY_PATH ]]; then export LD_LIBRARY_PATH="$IOS_ON_LINUX_HOST_LD_LIBRARY_PATH"; fi\nexec %q "$@"\n' \
-          "$tools/actool-bin" > "$tools/bin/actool"
-        chmod 755 "$tools/bin/actool"
+        install -m 755 "$bin/actool" "$RUNNER_TEMP/darwinkit-tools/bin/actool"
     - name: Install x86sim and simulator host packages
       if: inputs.simulator == 'true'
       shell: bash
@@ -148,7 +145,7 @@ runs:
         set -euo pipefail
         sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers p7zip-full
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-        bash scripts/apple-linux/install-ios-linux-tools.sh "$RUNNER_TEMP/ios-linux-tools" x86sim
+        bash scripts/apple-linux/install-darwinkit.sh "$RUNNER_TEMP/darwinkit-tools" x86sim
         {
           echo "X86SIM_DATA=/mnt/x86sim/data"
           echo "X86SIM_CACHE=/mnt/x86sim/cache"
@@ -176,7 +173,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        x86sim="$RUNNER_TEMP/ios-linux-tools/bin/x86sim"
+        x86sim="$RUNNER_TEMP/darwinkit-tools/bin/x86sim"
         "$x86sim" ctl xip applesim "$APPLE_INPUTS_DIR/XcodeSystemResources.pkg" --out "$X86SIM_APPLESIM"
         for attempt in 1 2 3; do
           if "$x86sim" runtime fetch 24B8117; then exit 0; fi

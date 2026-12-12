@@ -444,20 +444,27 @@ class EvidenceTest(unittest.TestCase):
 
 
 class ProcessTagTest(unittest.TestCase):
-    def test_restart_proof_reads_pid_or_the_x86sim_process_ids(self):
-        # ui-test-actions#131: the x86sim backend's app.status reports only process_ids.
-        for status, expected in (({"pid": 41, "process_ids": [44]}, 41), ({"running": True, "process_ids": [9, 7]}, 7),
-                                 ({"running": False, "process_ids": []}, None), ({"running": False}, None)):
+    def test_restart_proof_reads_only_the_native_pid(self):
+        # ui-test-actions v5.4.3 (#131): x86sim's app.status reports pid next to process_ids; a status
+        # without pid is never inferred from process_ids.
+        for status, expected in (({"pid": 41, "process_ids": [41, 44]}, 41), ({"pid": None, "process_ids": []}, None),
+                                 ({"running": True, "process_ids": [9, 7]}, None), ({"running": False}, None)):
             ui = MagicMock()
             ui.action.return_value = {"ok": True, "result": status}
             with self.subTest(status=status):
                 self.assertEqual(expected, Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None).tag())
         ui = MagicMock()
-        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
-                                 {"ok": True, "result": {"process_ids": [12]}}]
+        ui.action.side_effect = [{"ok": True, "result": {"pid": 5, "process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
+                                 {"ok": True, "result": {"pid": 12, "process_ids": [12]}}]
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         with patch.object(device, "ready"):
             self.assertEqual((5, 12), device.restart())
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {}},
+                                 {"ok": True, "result": {"process_ids": [12]}}]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "ready"), self.assertRaisesRegex(AssertionError, "expected a new app process"):
+            device.restart()
 
 
 class ContentPackJourneyTest(unittest.TestCase):

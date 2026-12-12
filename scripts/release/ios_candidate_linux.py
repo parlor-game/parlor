@@ -436,7 +436,7 @@ def verify_bundle(bundle: Path, work: Path, expected_signer: str, report: dict[s
         fail(f"{bundle.name} resource seal has no files2 dictionary")
     # rcodesign records nested code either Apple-style (a cdhash keyed by the nested bundle, or by its
     # main executable) or flat: SHA-256 seals of the nested executable and its CodeResources envelope,
-    # which bind the same final CodeDirectory. ios-linux-qualification's verify-xtool-ipa.py accepts both.
+    # which bind the same final CodeDirectory. darwinkit's qualification verify-xtool-ipa.py accepts both.
     code_keys = {name: name for name in nested_results}
     code_keys.update({name + "/" + nested_results[name].path.name: name for name in nested_results
                       if (bundle / name).is_dir()})

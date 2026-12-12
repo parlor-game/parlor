@@ -19,7 +19,7 @@ from scripts.ci import verification_hygiene as hygiene
 
 UID = getattr(os, "getuid", lambda: 501)()
 TRACKING = "github_01234567-89ab-cdef-0123-456789abcdef"
-APPLICATION = apple.LINUX_X86SIM_ROOT / "0.11.0-3-gbf589e0"
+APPLICATION = apple.LINUX_X86SIM_ROOT / "1.0.0"
 WORKER = str(APPLICATION / apple.LINUX_WORKER_PATHS[1])
 TASK = {"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_JOB": "ios"}
 

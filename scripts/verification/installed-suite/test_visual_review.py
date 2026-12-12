@@ -193,7 +193,7 @@ class SimulatorViewportTest(unittest.TestCase):
                              json.loads((work / "cleanup.json").read_text()))
 
     def test_cleanup_removes_only_the_left_overlay_work_folder_after_the_phone_is_gone(self):
-        # https://github.com/ios-linux/ios-on-linux/issues/16: delete exits 3 when only that folder is left.
+        # https://github.com/ios-linux/darwinkit/issues/2: delete exits 3 when only that folder is left.
         with TemporaryDirectory() as directory:
             work = Path(directory)
             (work / "parlor-visual-simulator.json").write_text(json.dumps({"name": "owned", "runtime": "24B8117"}))

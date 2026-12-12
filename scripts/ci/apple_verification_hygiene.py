@@ -23,7 +23,7 @@ from scripts.ci import verification_hygiene as common
 from scripts.ci.linux_worker_identity import MAX_PROCESSES, LinuxWorkerBackend
 
 CYCLES = common.APPLE_CYCLES
-# x86sim's self-unpacked application on the hosted Ubuntu runner. Exact executables only;
+# darwinkit x86sim's self-unpacked application on the hosted Ubuntu runner. Exact executables only;
 # all five were inventoried with the runner marker in run 48735930504.
 LINUX_X86SIM_ROOT = Path("/mnt/x86sim/data/app")
 LINUX_WORKER_PATHS = (
@@ -66,7 +66,8 @@ def owns_simulator(task: dict, cycle: str) -> bool:
 def linux_configuration(root: Path) -> dict:
     policy = x86sim_device.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
     version = policy["x86sim_version"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[0-9a-f]{7,40}", version):
+    # darwinkit's x86sim unpacks itself under its release version (1.0.0) or a git-describe build (1.0.0-3-gabc1234).
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+-g[0-9a-f]{7,40})?", version):
         raise RuntimeError("Invalid pinned x86sim version")
     application = (LINUX_X86SIM_ROOT / version).resolve(strict=True)
     if application != LINUX_X86SIM_ROOT / version or not application.is_dir():

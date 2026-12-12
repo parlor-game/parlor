@@ -25,7 +25,7 @@ EXPECTED = {
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
-INSTALLED_APP_SUITE_SHA256 = "bff2ff7d1bab94ceaad6853231b6c796e8987d14b3b3482c092a63db241cd6e9"
+INSTALLED_APP_SUITE_SHA256 = "87a0aa1cafec8f0609bb5c7f23b91a8d4a4d4c991fc63faae3e7bc888e56159a"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 # Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). The operational input-staging
@@ -40,8 +40,10 @@ APPLE_LINUX_EXTRA_ACTIONS = {
     "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
 }
 APPLE_LINUX_LOCAL_ACTIONS = {"./.github/actions/linux-apple-setup", "./ui-client"}
-# Sources checked out at exact commits; only the owner's ios-linux and ui-test-actions organizations.
-APPLE_LINUX_CHECKOUT_OWNERS = ("ios-linux/", "ui-test-actions/")
+# Sources checked out at exact commits: only the unified ios-linux/darwinkit and ui-test-actions.
+APPLE_LINUX_CHECKOUT_REPOSITORIES = ("ios-linux/darwinkit", "ui-test-actions/ui-test-actions")
+# The split repositories darwinkit replaced; nothing may pin, check out, download or link them again.
+ARCHIVED_IOS_LINUX = re.compile(r"ios-linux/(?:ios-on-linux|x86sim|xtool|ios-linux-qualification)\b")
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 ALLOWED_ACTIONS = {
     "actions/checkout",
@@ -162,11 +164,18 @@ def verify_apple_linux_checkouts(name: str, text: str, indent: int) -> None:
         repository = re.search(r"^\s+repository:\s*(\S+)\s*$", step, re.MULTILINE)
         if repository is None:
             continue
-        if not repository.group(1).startswith(APPLE_LINUX_CHECKOUT_OWNERS):
-            fail(f"{name}: checkout of {repository.group(1)!r} is outside ios-linux/* and ui-test-actions/*")
+        if repository.group(1) not in APPLE_LINUX_CHECKOUT_REPOSITORIES:
+            fail(f"{name}: checkout of {repository.group(1)!r} is outside ios-linux/darwinkit and ui-test-actions")
         ref = re.search(r"^\s+ref:\s*([0-9a-f]{40})(?:\s+#.*)?$", step, re.MULTILINE)
         if ref is None:
             fail(f"{name}: checkout of {repository.group(1)} is not pinned to a full commit SHA")
+
+
+def verify_no_archived_ios_linux(texts: dict[str, str]) -> None:
+    """darwinkit is the only ios-linux toolchain source; the archived split repositories stay out."""
+    for name, text in texts.items():
+        if ARCHIVED_IOS_LINUX.search(text):
+            fail(f"{name}: references an archived ios-linux repository; use ios-linux/darwinkit")
 
 
 def verify_apple_linux_workflow(name: str, text: str) -> None:
@@ -717,7 +726,7 @@ LINUX_APPLE_SCRIPT_LINES = {
     # Required lines, in order, of the reviewed scripts the Apple lanes delegate to.
     "scripts/apple-linux/build-ios-device-release.sh": (
         'source "$here/kotlin-apple-env.sh" ios_arm64',
-        'python3 -B "$here/release-spec.py" "$Q/integrations/option-a/parlor/xtool.yml" xtool.yml',
+        'python3 -B "$here/release-spec.py" "$DARWINKIT/qualification/integrations/option-a/parlor/xtool.yml" xtool.yml',
         "xtool dev build --configuration release --triple arm64-apple-ios \\",
         'test -x "$app/Parlor"',
         "test -d xtool/Parlor.app.dSYM",
@@ -735,14 +744,14 @@ LINUX_APPLE_SCRIPT_LINES = {
         '  --timeout 5100 --out "$input/results" --junit "$evidence/xcuitest.xml" 2>&1 | tee "$evidence/xcuitest.log" || rc=$?',
         '  --since "$evidence/.launch-marker" --bundle-id "$bundle_id" --out "$evidence" --fail-on-app-crash',
         'test "$rc" -eq 0',
-        'python3 -B "$Q/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"',
+        'python3 -B "$DARWINKIT/qualification/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"',
     ),
     "scripts/apple-linux/build-ios-release-simulator.sh": (
         'bash "$here/gradle-apple.sh" ios_simulator_arm64 :composeApp:compileKotlinIosSimulatorArm64 \\',
         '  detektIosSimulatorArm64Main detektIosSimulatorArm64Test 2>&1 | tee "$log"',
         './gradlew --stop',
         'trap restore_overlay EXIT',
-        'python3 -B "$here/release-spec.py" "$Q/integrations/option-a/parlor/xtool.yml" xtool.yml',
+        'python3 -B "$here/release-spec.py" "$DARWINKIT/qualification/integrations/option-a/parlor/xtool.yml" xtool.yml',
         'xtool dev build --configuration release --triple arm64-apple-ios-simulator \\',
         'test -x "$app/Parlor"',
         'python3 -B "$here/plist-lint.py" "$app/Info.plist"',
@@ -793,7 +802,7 @@ def verify_linux_apple_jobs(text: str) -> None:
             f"Claim {cycle} native resource ownership", run, f"Stop Gradle after {cycle} and retire owned Apple resources")]
         expected_steps = ["Check out source"]
         if job_id == "ios":
-            expected_steps.append("Check out the pinned ios-on-linux x86sim CI scripts")
+            expected_steps.append("Check out the pinned darwinkit x86sim CI scripts")
         expected_steps += ["Set up JDK 21", "Prepare the Linux Apple toolchain", "Claim fresh verification output ownership",
                            "Record Linux Apple toolchain and exact source", "Validate iOS plist and privacy manifest",
                            *cycle_steps]
@@ -1945,6 +1954,9 @@ def main() -> int:
     for name in APPLE_LINUX_WORKFLOWS:
         verify_apple_linux_workflow(name, files[name])
     verify_apple_linux_setup_action(APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8"))
+    verify_no_archived_ios_linux({**files, "linux-apple-setup/action.yml": APPLE_LINUX_SETUP_ACTION.read_text(
+        encoding="utf-8"), **{f"scripts/apple-linux/{path.name}": path.read_text(encoding="utf-8")
+                              for path in sorted((ROOT / "scripts/apple-linux").iterdir()) if path.is_file()}})
     print("release workflow contract: PASS")
     return 0
 

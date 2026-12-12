@@ -211,7 +211,7 @@ class RuntimeIsolationWorkflowTest(unittest.TestCase):
             (run, run.replace('--junit', '--skip-testing iosAppUITests/SettingsUITests --junit')),
             ('test "$rc" -eq 0', "true"),
             ("--fail-on-app-crash", ""),
-            ('python3 -B "$Q/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"', ""),
+            ('python3 -B "$DARWINKIT/qualification/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"', ""),
             ('== me.parlor.ios ]]', '== me.parlor.ios.debug ]]'),
             ("set -euo pipefail", "set -uo pipefail"),
             ('bash "$here/boot-x86sim.sh" "$device" "$evidence"', 'bash "$here/boot-x86sim.sh" "$device" "$evidence" || true'),

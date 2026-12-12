@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Package the Xcode inputs that ios-on-linux (xtool, kotlin-linux-apple, x86sim) need on Linux.
+# Package the Xcode inputs that ios-linux/darwinkit (xtool, kotlin-linux-apple, x86sim) needs on Linux.
 # Ran once on the retired GitHub-hosted xcode-27 image to create the current store; kept as the
 # exact record of its contents. CI no longer runs it (zero macOS runners). Output: DEST/{xcode-sdk-input.tar.zst,
 # XcodeSystemResources.pkg, sdk.sha256, package.sha256, manifest.json}.
-# Adapted from ios-linux/ios-linux-qualification scripts/qualification/stage-xcode-linux-input.sh (MIT).
+# Adapted from ios-linux/darwinkit qualification/scripts/qualification/stage-xcode-linux-input.sh (MIT).
 set -euo pipefail
 
 out=$1
