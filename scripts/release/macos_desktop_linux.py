@@ -205,8 +205,17 @@ def swap_skiko(directory: Path, platform: str) -> dict:
     host_jars = list(directory.glob("skiko-awt-runtime-*.jar"))
     require(len(host_jars) == 1 and host_jars[0].name.startswith(f"skiko-awt-runtime-linux-x64-{skiko}"),
             "Expected exactly the reviewed Linux Skiko runtime JAR in the source image")
-    require(not any(path.suffix in {".so", ".dylib", ".dll", ".jnilib"} for path in directory.iterdir()),
-            "The source image already contains extracted native code")
+    # Compose's Linux createDistributable unpacks the host JNI library (and its checksum) beside the
+    # JAR. Only that exact pair may be present; it is dropped with the Linux runtime JAR it came from.
+    host_native = NATIVE_NAMES["linux-x64"]
+    extracted = {path.name for path in directory.iterdir()
+                 if path.suffix in {".so", ".dylib", ".dll", ".jnilib"} or path.name.endswith(".so.sha256")}
+    require(extracted <= {host_native, host_native + ".sha256"},
+            "The source image contains unreviewed native code")
+    for name in sorted(extracted):
+        path = directory / name
+        require(path.is_file() and not path.is_symlink(), "Host native code is redirected")
+        path.unlink()
     source = verified_skiko_jar(platform)
     host_name = host_jars[0].name
     target_name = host_name.replace("linux-x64", platform, 1)

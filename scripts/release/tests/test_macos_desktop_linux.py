@@ -14,6 +14,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -222,6 +223,44 @@ class MacosDesktopVerifierTest(unittest.TestCase):
                 macos.fetch({**record, **change}, self.root / f"bad-{message}.bin")
             self.assertFalse((self.root / f"bad-{message}.bin").exists())
             self.assertFalse((self.root / f"bad-{message}.bin.part").exists())
+
+    def skiko_payload(self) -> tuple[Path, Path, str]:
+        version = macos.json.loads((macos.ROOT / "config/third-party-notices.json").read_text())["upstream_versions"]["skiko"]
+        jar = self.root / "skiko-awt-runtime-macos-arm64.jar"
+        with macos.zipfile.ZipFile(jar, "w") as archive:
+            archive.writestr("libskiko-macos-arm64.dylib", b"mac jni")
+            archive.writestr("libskiko-macos-arm64.dylib.sha256", hashlib.sha256(b"mac jni").hexdigest())
+        app = self.root / "app"
+        app.mkdir()
+        host = f"skiko-awt-runtime-linux-x64-{version}-0123.jar"
+        (app / host).write_bytes(b"linux jar")
+        (app / "Parlor.cfg").write_text(f"[Application]\napp.classpath=$APPDIR/{host}\n", encoding="utf-8")
+        return jar, app, host
+
+    def test_skiko_swap_drops_only_the_compose_extracted_linux_library(self) -> None:
+        jar, app, host = self.skiko_payload()
+        (app / "libskiko-linux-x64.so").write_bytes(b"linux jni")
+        (app / "libskiko-linux-x64.so.sha256").write_text("00", encoding="ascii")
+        with unittest.mock.patch.object(macos, "verified_skiko_jar", return_value=jar):
+            macos.swap_skiko(app, "macos-arm64")
+        names = sorted(path.name for path in app.iterdir())
+        self.assertEqual(names, ["Parlor.cfg", "libskiko-macos-arm64.dylib", host.replace("linux-x64", "macos-arm64")])
+        self.assertEqual((app / "libskiko-macos-arm64.dylib").read_bytes(), b"mac jni")
+        self.assertIn(host.replace("linux-x64", "macos-arm64"), (app / "Parlor.cfg").read_text(encoding="utf-8"))
+
+    def test_skiko_swap_rejects_unreviewed_or_redirected_native_code(self) -> None:
+        for name, link in (("libother.so", False), ("libskiko-linux-x64.so", True)):
+            with self.subTest(name=name):
+                shutil.rmtree(self.root / "app", ignore_errors=True)
+                jar, app, _host = self.skiko_payload()
+                if link:
+                    (self.root / "elsewhere.so").write_bytes(b"x")
+                    (app / name).symlink_to(self.root / "elsewhere.so")
+                else:
+                    (app / name).write_bytes(b"x")
+                with unittest.mock.patch.object(macos, "verified_skiko_jar", return_value=jar), \
+                        self.assertRaisesRegex(RuntimeError, "unreviewed native code|redirected"):
+                    macos.swap_skiko(app, "macos-arm64")
 
 
 if __name__ == "__main__":
