@@ -108,18 +108,27 @@ def macho(identity: Identity, identifier: str, *, filetype: int, info: bytes | N
     return code + superblob.ljust(SIGNATURE_SPACE, b"\0")
 
 
-def seal(bundle: Path, executable: str, nested: dict[str, bytes]) -> bytes:
+def seal(bundle: Path, executable: str, nested: dict[str, bytes], nested_mode: str = "bundle") -> bytes:
+    """nested_mode: "bundle"/"executable" record a cdhash keyed by the nested bundle or its executable;
+    "flat" seals every nested file with SHA-256, as rcodesign may do; "flat-without-envelope" omits the
+    nested CodeResources from that flat seal."""
     files2: dict = {}
     for path in sorted(bundle.rglob("*")):
         relative = path.relative_to(bundle).as_posix()
         if path.is_dir() or relative in {executable, "Info.plist"} or relative.startswith("_CodeSignature/"):
             continue
-        if any(relative == name or relative.startswith(name + "/") for name in nested):
+        if not nested_mode.startswith("flat") and any(relative == name or relative.startswith(name + "/")
+                                                      for name in nested):
+            continue
+        if nested_mode == "flat-without-envelope" and relative.endswith("/_CodeSignature/CodeResources"):
             continue
         data = path.read_bytes()
         files2[relative] = {"hash": hashlib.sha1(data).digest(), "hash2": hashlib.sha256(data).digest()}
     for name, value in nested.items():
-        files2[name] = {"cdhash": value, "requirement": "anchor apple generic"}
+        if nested_mode == "bundle":
+            files2[name] = {"cdhash": value, "requirement": "anchor apple generic"}
+        elif nested_mode == "executable":
+            files2[name + "/" + Path(name).stem] = {"cdhash": value, "requirement": "anchor apple generic"}
     resources = plistlib.dumps({"files": {}, "files2": files2, "rules": {}, "rules2": {}})
     (bundle / "_CodeSignature").mkdir()
     (bundle / "_CodeSignature/CodeResources").write_bytes(resources)
@@ -161,7 +170,7 @@ def profile(identity: Identity, *, devices: bool = False, get_task_allow: bool =
 
 def build_app(root: Path, identity: Identity, *, entitlements: dict | None = None, info_overrides: dict | None = None,
               framework_overrides: dict | None = None, profile_bytes: bytes | None = None,
-              case_text: str = "{}\n") -> Path:
+              case_text: str = "{}\n", nested_mode: str = "bundle") -> Path:
     app = root / "Parlor.app"
     app.mkdir(parents=True)
     info_values = {
@@ -183,7 +192,7 @@ def build_app(root: Path, identity: Identity, *, entitlements: dict | None = Non
     (app / "compose-resources").mkdir()
     (app / "compose-resources/case.json").write_text(case_text)
     nested = {"Frameworks/ComposeApp.framework": signed_framework(identity, app, **(framework_overrides or {}))}
-    resources = seal(app, "Parlor", nested)
+    resources = seal(app, "Parlor", nested, nested_mode)
     values = entitlements if entitlements is not None else {
         "application-identifier": f"{TEAM}.{BUNDLE}",
         "com.apple.developer.team-identifier": TEAM,
@@ -259,6 +268,29 @@ class IosCandidateValidatorTest(unittest.TestCase):
                 self.work = Path(tempfile.mkdtemp())
                 self.addCleanup(shutil.rmtree, self.work)
                 self.assert_rejected(build_app(self.work / "src", self.identity), message, mutate=mutate)
+
+    def test_rcodesign_nested_seal_forms_are_accepted(self) -> None:
+        # The xtool/rcodesign device rehearsal in run 48965944583 did not use the bundle-keyed cdhash form.
+        for mode in ("executable", "flat"):
+            with self.subTest(mode=mode):
+                self.work = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, self.work)
+                archive, ipa = self.package(build_app(self.work / "src", self.identity, nested_mode=mode))
+                self.assertEqual(self.validate(archive, ipa)["embedded_framework_count"], 1)
+
+    def test_flat_nested_seals_must_cover_the_final_nested_code(self) -> None:
+        cases = (
+            ("sealed resource hash mismatch: Frameworks/ComposeApp.framework/ComposeApp", "flat",
+             self.resign_framework),
+            ("not sealed by its parent: missing=Frameworks/ComposeApp.framework entries=", "flat-without-envelope",
+             None),
+        )
+        for message, mode, mutate in cases:
+            with self.subTest(message=message):
+                self.work = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, self.work)
+                self.assert_rejected(build_app(self.work / "src", self.identity, nested_mode=mode), message,
+                                     mutate=mutate)
 
     def resign_framework(self, app: Path) -> None:
         # A validly re-signed framework whose new CodeDirectory the parent seal does not record.

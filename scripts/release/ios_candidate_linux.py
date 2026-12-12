@@ -434,15 +434,22 @@ def verify_bundle(bundle: Path, work: Path, expected_signer: str, report: dict[s
     files2 = seal.get("files2") if isinstance(seal, dict) else None
     if not isinstance(files2, dict):
         fail(f"{bundle.name} resource seal has no files2 dictionary")
-    sealed_nested = set()
+    # rcodesign records nested code either Apple-style (a cdhash keyed by the nested bundle, or by its
+    # main executable) or flat: SHA-256 seals of the nested executable and its CodeResources envelope,
+    # which bind the same final CodeDirectory. ios-linux-qualification's verify-xtool-ipa.py accepts both.
+    code_keys = {name: name for name in nested_results}
+    code_keys.update({name + "/" + nested_results[name].path.name: name for name in nested_results
+                      if (bundle / name).is_dir()})
+    sealed_nested, file_sealed = set(), set()
     for relative, entry in files2.items():
         if not isinstance(entry, dict):
             fail(f"{bundle.name} resource seal uses a legacy SHA-1-only entry")
         if "cdhash" in entry:
-            nested = nested_results.get(relative)
+            owner = code_keys.get(relative)
+            nested = nested_results.get(owner) if owner is not None else None
             if nested is None or entry["cdhash"] not in nested.cdhashes:
                 fail(f"{bundle.name} resource seal does not match nested code {relative}")
-            sealed_nested.add(relative)
+            sealed_nested.add(owner)
             continue
         if "symlink" in entry:
             fail(f"{bundle.name} resource seal contains a symbolic link")
@@ -454,8 +461,17 @@ def verify_bundle(bundle: Path, work: Path, expected_signer: str, report: dict[s
         hash2 = entry.get("hash2")
         if not isinstance(hash2, bytes) or hashlib.sha256(target.read_bytes()).digest() != hash2:
             fail(f"{bundle.name} sealed resource hash mismatch: {relative}")
+        file_sealed.add(relative)
+    for name in set(nested_results) - sealed_nested:
+        executable_key = name + "/" + nested_results[name].path.name
+        flat = {executable_key, name + "/_CodeSignature/CodeResources"} if (bundle / name).is_dir() else {name}
+        if flat <= file_sealed:
+            sealed_nested.add(name)
     if sealed_nested != set(nested_results):
-        fail(f"{bundle.name} nested code is not sealed by its parent")
+        missing = sorted(set(nested_results) - sealed_nested)
+        under = sorted(key for key in files2 if any(key == name or key.startswith(name + "/") for name in missing))
+        fail(f"{bundle.name} nested code is not sealed by its parent: missing={','.join(missing)[:200]} "
+             f"entries={','.join(under[:6])[:300]} ({len(under)} total)")
     nested_prefixes = tuple(name + "/" for name in nested_results)
     for candidate in sorted(bundle.rglob("*")):
         relative = candidate.relative_to(bundle).as_posix()
