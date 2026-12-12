@@ -494,6 +494,21 @@ class WaitDiagnosticsTest(unittest.TestCase):
                 self.assertEqual("r1", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
                 self.assertEqual(2, scroll.call_count)
 
+    def test_end_of_content_target_is_re_read_after_the_swipe_settles(self):
+        # Run 49036260349: the tap on the card right after the last swipe did not open it on x86sim.
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        card = {"label": "Open Word Impostor", "pinned_ref": "r1", "bounds": {"x": 205, "y": 513, "width": 181, "height": 156}}
+        settled = {**card, "pinned_ref": "r2"}
+        clock = iter(range(100))
+        frames = [{**card, "bounds": {**card["bounds"], "y": y}} for y in (513, 513, 524, 509)] + [settled]
+        with patch.object(device, "find", side_effect=frames), patch.object(device, "scroll"), \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)), \
+                patch("ui_driver.time.sleep") as sleep:
+            self.assertEqual("r2", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+        sleep.assert_any_call(0.6)
+
     def test_failed_wait_reports_the_step_trace(self):
         ui = MagicMock()
         ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}

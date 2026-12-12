@@ -255,7 +255,7 @@ class Device:
                     if len(trace) < 32:
                         y = (self._node_bounds(node) or {}).get("y") if node and clip else None
                         trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}"
-                                     f"{'@' + str(int(y)) if isinstance(y, (int, float)) else ''}")
+                                     f"{'/' + str(int(y)) if isinstance(y, (int, float)) else ''}")
                     if node and clip is None:
                         return node
                     if node and enabled:
@@ -285,7 +285,12 @@ class Device:
                         at_end = aligned and ((node_y is not None and prev_y is not None
                                                and abs(node_y - prev_y) <= 2) or aligned_streak >= 3)
                         if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
-                            return node
+                            if fixed_bar:
+                                return node
+                            # The swipe just ended at the content edge (iOS bounces there): let it settle
+                            # so the tap opens the target instead of stopping the scroll, then re-read it.
+                            time.sleep(0.6)
+                            return self.find(pattern, enabled) or node
                         prev_sig = sig
                         prev_y = node_y
                     else:
