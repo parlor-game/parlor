@@ -99,7 +99,7 @@ class OwnedX86simDeviceTest(unittest.TestCase):
             owned.device_name({"nonce": "../x"})
 
     def test_exit_3_with_only_the_overlay_work_folder_left_removes_exactly_that_folder(self) -> None:
-        # ios-linux/ios-on-linux#16: run 48920759307 job 150463671436 exited 3 with only this folder left.
+        # ios-linux/darwinkit#2 (was ios-on-linux#16): run 48920759307 job 150463671436 exited 3 with only this folder left.
         with TemporaryDirectory() as directory:
             cache = Path(directory).resolve() / "cache"
             workdir = cache / f"a64prefix-{NAME}.workdir"

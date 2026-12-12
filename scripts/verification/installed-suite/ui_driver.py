@@ -360,13 +360,9 @@ class Device:
             self.action("keyboard.dismiss")
 
     def tag(self):
-        status = self.action("app.status", id=self.app_id)
-        if status.get("pid"):
-            return status["pid"]
-        # The x86sim backend reports only process_ids
-        # (https://github.com/ui-test-actions/ui-test-actions/issues/131).
-        processes = status.get("process_ids") or []
-        return min(processes) if processes else None
+        # Every backend, x86sim included since ui-test-actions v5.4.3, reports the app's main process
+        # ID as pid (null while stopped).
+        return self.action("app.status", id=self.app_id).get("pid")
 
     def ready(self):
         from agent import ClientError

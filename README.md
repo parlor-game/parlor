@@ -44,7 +44,7 @@ Historical plans, audits, and handoff checkpoints are indexed under
 
 - JDK 21
 - Android SDK 36 (`minSdk = 26`, `targetSdk = 36`)
-- Apple builds run on Linux (`ubuntu-24.04`) with the pinned `xtool`, `kotlin-linux-apple` and `x86sim` against policy-pinned Xcode 27.2 (`27B52`) SDK inputs; minimum deployment target iOS 16. A local Mac with Xcode remains a supported development host
+- Apple builds run on Linux (`ubuntu-24.04`) with the pinned [`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) toolchain (`xtool`, `x86sim`, `kotlin-linux-apple`) against policy-pinned Xcode 27.2 (`27B52`) SDK inputs; minimum deployment target iOS 16. A local Mac with Xcode remains a supported development host
 - P2pKit 0.7.0-rc3 from Maven Central
 
 The checked-in Gradle 8.13 wrapper is the build entry point.

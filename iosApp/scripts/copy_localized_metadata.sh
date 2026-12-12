@@ -16,12 +16,15 @@ esac
 # localized file exactly once, without editing tracked localization sources.
 # Only Debug's CFBundleDisplayName is locale-invariant development branding;
 # Store names and every localized privacy purpose string remain unchanged.
+# Prefer the tools on PATH (Linux CI puts x86sim's plist tools there); macOS falls back to its own.
+plutil=$(command -v plutil || echo /usr/bin/plutil)
+plistbuddy=$(command -v PlistBuddy || echo /usr/libexec/PlistBuddy)
 for locale in en ar; do
     source="$SRCROOT/iosApp/$locale.lproj/InfoPlist.strings"
     destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$locale.lproj/InfoPlist.strings"
     mkdir -p "$(dirname "$destination")"
-    /usr/bin/plutil -convert binary1 -o "$destination" "$source"
+    "$plutil" -convert binary1 -o "$destination" "$source"
     if [ "$CONFIGURATION" = Debug ]; then
-        /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_DISPLAY_NAME" "$destination"
+        "$plistbuddy" -c "Set :CFBundleDisplayName $APP_DISPLAY_NAME" "$destination"
     fi
 done

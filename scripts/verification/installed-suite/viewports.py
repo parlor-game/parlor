@@ -142,7 +142,7 @@ def ios_cleanup(work, output):
                 except CalledProcessError as error:
                     if error.returncode == 3 and not device_exists(name):
                         # Only the phone's root-owned overlay work folder was left
-                        # (https://github.com/ios-linux/ios-on-linux/issues/16).
+                        # (https://github.com/ios-linux/darwinkit/issues/2).
                         subprocess.run([sys.executable, "-B", "-m", "scripts.ci.owned_x86sim_device",
                                         "remove-overlay-workdir", name], cwd=REPOSITORY, check=True, timeout=180)
                         record["delete"] = "passed-overlay-workdir-removed"

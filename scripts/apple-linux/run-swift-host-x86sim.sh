@@ -4,13 +4,13 @@
 # and run the complete XCUITest suite in the cycle-owned x86sim device. Replaces
 # `xcodebuild -scheme iosApp -configuration Debug -sdk iphonesimulator test` on macOS.
 # Usage: run-swift-host-x86sim.sh DEVICE EVIDENCE_DIR
-# Env: RUNNER_TEMP, Q, APPLE_INPUTS_DIR, BUILD_ROOT (linux-apple-setup); the pinned ios-on-linux
-# CI scripts checked out at .deps/ios-on-linux.
+# Env: RUNNER_TEMP, DARWINKIT, APPLE_INPUTS_DIR, BUILD_ROOT (linux-apple-setup); the pinned darwinkit
+# x86sim CI scripts checked out at .deps/darwinkit-skills.
 # Exports the inspected simulator app (no XCTest material) to $RUNNER_TEMP/apple-linux-export.
 set -euo pipefail
 device=${1:?device}
 evidence=${2:?evidence dir}
-: "${RUNNER_TEMP:?}" "${Q:?}"
+: "${RUNNER_TEMP:?}" "${DARWINKIT:?}"
 here=$(cd "$(dirname "$0")" && pwd)
 bundle_id=me.parlor.ios.debug
 mkdir -p "$evidence"
@@ -56,7 +56,7 @@ timeout 5400 x86sim test "$device" --xctestrun "$plan" --platform "$input/Platfo
   --timeout 5100 --out "$input/results" --junit "$evidence/xcuitest.xml" 2>&1 | tee "$evidence/xcuitest.log" || rc=$?
 printf 'xcuitest_exit=%s\n' "$rc" | tee "$evidence/xcuitest-exit.txt"
 cp "$input/results/results.json" "$evidence/results.json" 2>/dev/null || true
-bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+bash .deps/darwinkit-skills/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
   --since "$evidence/.launch-marker" --bundle-id "$bundle_id" --out "$evidence" --fail-on-app-crash
 test "$rc" -eq 0
-python3 -B "$Q/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"
+python3 -B "$DARWINKIT/qualification/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"

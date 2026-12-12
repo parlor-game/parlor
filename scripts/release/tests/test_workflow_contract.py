@@ -46,9 +46,10 @@ class WorkflowContractTest(unittest.TestCase):
             ("    needs: ios\n", "    needs: ios-kmp\n"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}"),
-            ("ref: bf589e022a304c62ffaff4effac2a841eefa084c", "ref: main"),
-            ("repository: ios-linux/ios-on-linux", "repository: someone-else/ios-on-linux"),
-            ("ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0", "ref: v5.4.0"),
+            ("ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0", "ref: main"),
+            ("repository: ios-linux/darwinkit", "repository: someone-else/darwinkit"),
+            ("repository: ios-linux/darwinkit", "repository: ios-linux/darwinkit-fork"),
+            ("ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88 # v5.4.3", "ref: v5.4.3"),
             ("uses: ./ui-client", "uses: ./other-client"),
             ("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", "actions/setup-python@v5"),
             ("persist-credentials: false", "persist-credentials: true"),
@@ -72,8 +73,9 @@ class WorkflowContractTest(unittest.TestCase):
         action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text()
         workflow_contract.verify_apple_linux_setup_action(action)
         for original, replacement, message in (
-            ("ref: 031a9dcba188cc091ea4c009563d288eedd0343f", "ref: main", "full commit SHA"),
-            ("repository: ios-linux/x86sim", "repository: elsewhere/x86sim", "outside ios-linux"),
+            ("ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0", "ref: main", "full commit SHA"),
+            ("repository: ios-linux/darwinkit", "repository: elsewhere/darwinkit", "outside ios-linux/darwinkit"),
+            ("repository: ios-linux/darwinkit", "repository: ios-linux/x86sim", "outside ios-linux/darwinkit"),
             ("persist-credentials: false", "persist-credentials: true", "persist"),
             ("${{ inputs.age-identity }}", "${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "secret as an input"),
             ("using: composite", "using: node20", "composite"),
@@ -82,6 +84,14 @@ class WorkflowContractTest(unittest.TestCase):
             self.assertNotEqual(mutated, action, original)
             with self.subTest(original=original), self.assertRaisesRegex(RuntimeError, message):
                 workflow_contract.verify_apple_linux_setup_action(mutated)
+
+    def test_archived_split_ios_linux_repositories_cannot_return(self) -> None:
+        workflow_contract.verify_no_archived_ios_linux({"ok.yml": "repository: ios-linux/darwinkit\n"})
+        for archived in ("ios-on-linux", "x86sim", "xtool", "ios-linux-qualification"):
+            for text in (f"repository: ios-linux/{archived}\n",
+                         f"https://github.com/ios-linux/{archived}/releases/download/v1/tool.AppImage\n"):
+                with self.subTest(text=text), self.assertRaisesRegex(RuntimeError, "archived ios-linux repository"):
+                    workflow_contract.verify_no_archived_ios_linux({"scripts/apple-linux/install.sh": text})
 
     def test_windows_only_selection_cannot_skip_full_or_run_other_jobs(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")

@@ -157,7 +157,7 @@ cleanup() {
     bounded_x86sim 120 device delete "$device" --stop || delete_status=$?
     if [[ $delete_status -eq 3 ]] && ! x86sim device path "$device" >/dev/null 2>&1; then
       # The phone is gone; only its root-owned overlay work folder was left
-      # (https://github.com/ios-linux/ios-on-linux/issues/16).
+      # (https://github.com/ios-linux/darwinkit/issues/2).
       (cd "$GITHUB_WORKSPACE" && python3 -B -m scripts.ci.owned_x86sim_device remove-overlay-workdir "$device")
     elif [[ $delete_status -ne 0 ]]; then
       return "$delete_status"

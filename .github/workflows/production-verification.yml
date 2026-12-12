@@ -707,7 +707,7 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
       # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
       - name: Prepare the Linux Apple toolchain
         id: setup
@@ -873,12 +873,12 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check out the pinned ios-on-linux x86sim CI scripts
+      - name: Check out the pinned darwinkit x86sim CI scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ios-linux/ios-on-linux
-          ref: bf589e022a304c62ffaff4effac2a841eefa084c
-          path: .deps/ios-on-linux
+          repository: ios-linux/darwinkit
+          ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0
+          path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
 
@@ -890,7 +890,7 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
       # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
       - name: Prepare the Linux Apple toolchain
         id: setup
@@ -1084,20 +1084,20 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check out ui-test-actions v5.4.0 (x86sim backend)
+      - name: Check out ui-test-actions v5.4.3 (x86sim backend)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: b8b822b82a2c56141732539e2fa6f61472815ff6 # v5.4.0
+          ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88 # v5.4.3
           path: ui-client
           persist-credentials: false
 
-      - name: Check out the pinned ios-on-linux x86sim CI scripts
+      - name: Check out the pinned darwinkit x86sim CI scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ios-linux/ios-on-linux
-          ref: bf589e022a304c62ffaff4effac2a841eefa084c
-          path: .deps/ios-on-linux
+          repository: ios-linux/darwinkit
+          ref: fb0139331ddc445354c83acf3c77540c8d7c6fa7 # v1.0.0
+          path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
 
@@ -1196,7 +1196,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/ui-evidence"
           cat "$out/agent.log" || true
-          bash .deps/ios-on-linux/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
+          bash .deps/darwinkit-skills/skills/ios-build-and-run-on-linux/scripts/collect-x86sim-crashes.sh \
             --since "$out/.launch-marker" --bundle-id "$BUNDLE_ID" --out "$out" --fail-on-app-crash
           test "$(cat "$RUNNER_TEMP/agent/exit" 2>/dev/null)" = 0
           jq -e '.status == "passed"' "$out/result.json"
@@ -1248,7 +1248,7 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
       # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
       - name: Prepare the Linux Apple toolchain
         id: setup
@@ -1421,7 +1421,7 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
       # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
       - name: Prepare the Linux Apple toolchain
         id: setup
@@ -1625,7 +1625,7 @@ jobs:
           check-latest: false
           problem-matcher: true
 
-      # Pinned xtool, kotlin-linux-apple, LLVM 20, Swift and (when needed) x86sim; the private
+      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
       # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
       - name: Prepare the Linux Apple toolchain
         id: setup
@@ -1679,7 +1679,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Link-only on Linux: x86sim executes arm64 simulator binaries only (ios-linux/ios-on-linux#9).
+          # Link-only on Linux: x86sim executes arm64 simulator binaries only.
           log=build/ci-evidence/gradle-compile.log
           bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee "$log"
           bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!compileKotlinIosX64' detektIosX64Main detektIosX64Test
