@@ -38,7 +38,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - id: plan
@@ -66,7 +66,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -106,7 +106,7 @@ jobs:
       - name: Remove decrypted Apple inputs before upload
         if: always() && matrix.target == 'ios'
         run: sudo rm -rf /mnt/apple-linux
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: installed-package-${{ matrix.target }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/parlor-package
@@ -139,10 +139,10 @@ jobs:
       LAN_UI_DIR: ${{ github.workspace }}/ui-client
       PYTHONPATH: ${{ github.workspace }}/ui-client
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ui-test-actions/ui-test-actions
           # Android keeps v4.5.2; iOS needs v5.4.1's x86sim backend.
@@ -151,17 +151,17 @@ jobs:
           persist-credentials: false
       - name: Check out the pinned ios-on-linux x86sim CI scripts
         if: matrix.target == 'ios'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ios-linux/ios-on-linux
           ref: bf589e022a304c62ffaff4effac2a841eefa084c
           path: .deps/ios-on-linux
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: installed-package-${{ matrix.target }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/parlor-package
@@ -178,7 +178,7 @@ jobs:
       - name: Start the isolated LAN rendezvous
         if: matrix.distributed
         run: bash scripts/verification/installed-suite/distributed_lan.sh identity
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: matrix.distributed
         with:
           name: parlor-lan-${{ matrix.host }}-${{ matrix.seat }}-${{ github.run_attempt }}
@@ -290,7 +290,7 @@ jobs:
         run: sudo rm -rf "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}" /mnt/apple-linux
       - name: Retain installed receipts and public evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: installed-proof-${{ matrix.host }}-${{ matrix.viewport || matrix.seat }}-${{ github.run_attempt }}
           path: |
@@ -304,7 +304,7 @@ jobs:
           retention-days: 7
       - name: Retain the visual review matrix and viewport receipts
         if: always() && inputs.suite == 'visual-review'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: installed-visual-${{ matrix.target }}-${{ matrix.viewport }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/parlor-visual/
