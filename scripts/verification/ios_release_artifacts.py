@@ -130,8 +130,12 @@ def bounded_command(arguments: list[str], *, cwd: Path | None = None,
 
 LINUX_LLVM = "/usr/lib/llvm-20/bin/"
 # llvm-objdump prints MachOObjectFile::getBuildPlatform names; vtool prints the PLATFORM_ names.
-LLVM_PLATFORMS = {"ios": "IOS", "iossim": "IOSSIMULATOR", "macos": "MACOS", "tvos": "TVOS", "tvossim": "TVOSSIMULATOR",
-                  "watchos": "WATCHOS", "watchossim": "WATCHOSSIMULATOR", "maccatalyst": "MACCATALYST"}
+# llvm-objdump spells simulator platforms both ways across releases; the pinned LLVM 20 prints
+# "iossimulator" for Kotlin frameworks (run 48964102629, job 150600210404).
+LLVM_PLATFORMS = {"ios": "IOS", "iossim": "IOSSIMULATOR", "iossimulator": "IOSSIMULATOR", "macos": "MACOS",
+                  "tvos": "TVOS", "tvossim": "TVOSSIMULATOR", "tvossimulator": "TVOSSIMULATOR",
+                  "watchos": "WATCHOS", "watchossim": "WATCHOSSIMULATOR", "watchossimulator": "WATCHOSSIMULATOR",
+                  "maccatalyst": "MACCATALYST", "macCatalyst": "MACCATALYST"}
 
 
 def llvm_build_versions(headers: str) -> str:

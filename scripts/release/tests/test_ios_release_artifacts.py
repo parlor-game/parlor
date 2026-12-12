@@ -341,6 +341,15 @@ class NativeCommandAndCliTest(unittest.TestCase):
                                                   % platform.decode())
             self.assertNotIn("IOSSIMULATOR", build)
 
+    def test_llvm_long_simulator_platform_names_are_recognized(self):
+        # LLVM 20 printed "platform iossimulator" for ComposeApp.framework in run 48964102629.
+        for spelling in ("iossim", "iossimulator"):
+            self.assertEqual(" platform IOSSIMULATOR\n    minos 16.0\n", artifacts.llvm_build_versions(
+                "      cmd LC_BUILD_VERSION\n platform %s\n    minos 16.0\n" % spelling))
+        for spelling in ("tvossimulator", "watchossimulator", "macCatalyst"):
+            self.assertNotIn("IOSSIMULATOR", artifacts.llvm_build_versions(
+                "      cmd LC_BUILD_VERSION\n platform %s\n    minos 16.0\n" % spelling))
+
     def test_unsupported_host_native_probe_cannot_claim_execution(self):
         with mock.patch.object(artifacts.sys, "platform", "win32"), mock.patch.object(artifacts, "bounded_command") as run:
             with self.assertRaisesRegex(RuntimeError, "requires macOS"):
