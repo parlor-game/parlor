@@ -468,6 +468,32 @@ class ProcessTagTest(unittest.TestCase):
 
 
 class WaitDiagnosticsTest(unittest.TestCase):
+    def test_bottom_clipped_target_that_stops_moving_is_the_end_of_the_content(self):
+        # Run 49027270400: at maximum scroll on an iPhone 17 Pro the Word Impostor card stayed below the
+        # 60% safe band while the status-bar clock kept changing the scroll signature.
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        card = {"label": "Open Word Impostor", "pinned_ref": "r1", "bounds": {"x": 16, "y": 640, "width": 370, "height": 96}}
+        clock = iter(range(100))
+        with patch.object(device, "find", return_value=card), patch.object(device, "scroll") as scroll, \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+            self.assertEqual("r1", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+        self.assertEqual(1, scroll.call_count)
+        moving = iter([{**card, "bounds": {**card["bounds"], "y": y}} for y in (800, 700, 600, 600)])
+        with patch.object(device, "find", side_effect=lambda *a, **k: next(moving)), patch.object(device, "scroll"), \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+            self.assertEqual(600, device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["bounds"]["y"])
+
+    def test_failed_wait_reports_the_step_trace(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "find", return_value=None), patch.object(device, "scroll"), \
+                patch.object(device, "tree", return_value={"nodes": []}), patch("ui_driver.time.sleep"):
+            with self.assertRaisesRegex(AssertionError, r"steps=d0,d0,u0,u0,u0,u0"):
+                device.wait("Open Word Impostor", scroll=2, timeout=0)
+
     def test_failed_wait_reports_only_counts_for_private_labels(self):
         device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "TestSeat1", None)
         snapshot = {"nodes": [{"label": "Word Impostor, 3–12 players", "states": ["occluded"], "pinned_ref": "r1"},

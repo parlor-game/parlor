@@ -232,6 +232,7 @@ class Device:
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
         down_seen = []
+        trace = []  # bounded, privacy-safe: direction, whether the pattern matched, and its clip side
         if scroll > 0:
             # Brief in-place grace poll so async disk writes / route transitions settle
             # before scrolling away from the current viewport.
@@ -250,6 +251,8 @@ class Device:
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
                     clip = self._edge_clip_side(node) if node and enabled else None
+                    if len(trace) < 32:
+                        trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}")
                     if node and clip is None:
                         return node
                     if node and enabled:
@@ -271,7 +274,12 @@ class Device:
                         # Also accept an edge-clipped target at max scroll when scrolling
                         # toward that edge (bottom during down, top during up).
                         aligned = (direction == "down" and clip == "bottom") or (direction == "up" and clip == "top")
-                        if (fixed_bar or (stale >= 2 and aligned)) and not self._offscreen(node):
+                        # A target clipped toward the scroll direction that kept its y through a swipe
+                        # sits at the end of the content (e.g. the last catalog cards on a short iPhone),
+                        # even when dynamic labels such as the status-bar clock change the signature.
+                        at_end = (aligned and node_y is not None and prev_y is not None
+                                  and abs(node_y - prev_y) <= 2)
+                        if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
                             return node
                         prev_sig = sig
                         prev_y = node_y
@@ -293,6 +301,8 @@ class Device:
             time.sleep(0.25)
         end_seen = self._public_visible_sample()
         parts = [self._tree_counts(pattern)]
+        if trace:
+            parts.append("steps=" + ",".join(trace))
         last_click = getattr(self, "_last_click", None)
         if last_click:
             parts.append(f"last_click={last_click}")
