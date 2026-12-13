@@ -100,7 +100,11 @@ def probe(image: Path, platform: str) -> None:
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("GH_DIST_") and key not in {"GH_TOKEN", "GITHUB_TOKEN", "JDK_JAVA_OPTIONS"}}
         env["JAVA_TOOL_OPTIONS"] = f'-Duser.home="{temporary}" -Djava.io.tmpdir="{temporary}"'
+        receipt = Path(temporary) / "probe-ok.txt"
+        env["PARLOR_DISTRIBUTION_PROBE_OUTPUT"] = str(receipt)
         text = run([str(launcher(image, platform)), "--verify-distribution"], timeout=60, env=env)
+        if receipt.is_file() and not receipt.is_symlink():
+            text = text + "\n" + receipt.read_text(encoding="utf-8")
         require("PARLOR_DISTRIBUTION_SMOKE_OK" in text, "Packaged crypto/native runtime probe did not complete")
 
 

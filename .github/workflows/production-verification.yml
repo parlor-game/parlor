@@ -44,6 +44,9 @@ jobs:
     name: Android verification (${{ matrix.lane }})
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.verification_scope == 'linux-process-probe' && 10 || inputs.verification_scope == 'android-cleanup-only' && 45 || 90 }}
+    permissions:
+      contents: read
+      packages: read
 
     strategy:
       fail-fast: false
@@ -82,6 +85,23 @@ jobs:
           key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
             parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      - name: Restore managed-device UTP dependencies
+        if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation')
+        id: utp_dependency_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      - name: Hydrate Gradle dependencies from GHCR OCI cache
+        if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && (((matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation') && steps.utp_dependency_cache.outputs.cache-hit != 'true') || (matrix.lane != 'managed-release' && matrix.lane != 'managed-navigation' && steps.dependency_cache.outputs.cache-hit != 'true'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARLOR_CACHE_SCOPE: ${{ (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation') && 'android-utp' || 'linux-x64' }}
+        run: bash scripts/ci/gradle_oci_cache.sh restore "$PARLOR_CACHE_SCOPE"
       - name: Validate Linux process-probe source and controls
         if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'linux-process-probe'
         env:
@@ -360,6 +380,14 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: ${{ steps.dependency_cache.outputs.cache-primary-key }}
+      - name: Save managed-device UTP dependencies from trusted main only
+        if: success() && matrix.lane == 'managed-release' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.utp_dependency_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.utp_dependency_cache.outputs.cache-primary-key }}
   android-release:
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
     name: Common, desktop, and Android release
@@ -416,6 +444,9 @@ jobs:
     name: Desktop strict verification (Linux arm64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Check out source
@@ -443,6 +474,11 @@ jobs:
           key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
             parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      - name: Hydrate Gradle dependencies from GHCR OCI cache
+        if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && steps.dependency_cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/gradle_oci_cache.sh restore linux-arm64
       - name: Claim fresh verification output ownership
         id: verification_ownership
         shell: python
@@ -1102,7 +1138,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0
         with:
           python-version: '3.12'
 
@@ -1792,3 +1828,56 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: ${{ runner.temp }}/parlor-apple-release-${{ github.run_id }}-${{ github.run_attempt }}.json
+
+  seed-gradle-deps:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Seed GHCR Gradle dependency cache
+    needs: [desktop-android, desktop-linux-arm64, ios-kmp, ios, ios-release-simulator, ios-release-device, ios-release-x64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: linux-x64
+            cache_prefix: parlor-deps-v2-Linux-X64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+          - scope: android-utp
+            cache_prefix: parlor-utp-deps-v1-Linux-X64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+          - scope: linux-arm64
+            cache_prefix: parlor-deps-v2-Linux-ARM64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+          - scope: tests-ios_simulator_arm64
+            cache_prefix: parlor-apple-deps-v1-tests-ios_simulator_arm64
+          - scope: app-ios_simulator_arm64
+            cache_prefix: parlor-apple-deps-v1-app-ios_simulator_arm64
+          - scope: release-ios_simulator_arm64
+            cache_prefix: parlor-apple-deps-v1-release-ios_simulator_arm64
+          - scope: release-ios_arm64
+            cache_prefix: parlor-apple-deps-v1-release-ios_arm64
+          - scope: release-ios_x64
+            cache_prefix: parlor-apple-deps-v1-release-ios_x64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Restore verified Gradle dependencies for OCI seed
+        id: seed_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ matrix.cache_prefix }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ matrix.cache_prefix }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+
+      - name: Publish verified Gradle dependencies to GHCR OCI cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARLOR_CACHE_SCOPE: ${{ matrix.scope }}
+        run: bash scripts/ci/gradle_oci_cache.sh publish "$PARLOR_CACHE_SCOPE"

@@ -23,7 +23,7 @@ class ReleaseDocumentationTest(unittest.TestCase):
             "ios-release",
         )
         self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64",
-                                        "ios-ui-flows"))
+                                        "ios-ui-flows", "seed-gradle-deps"))
         names_by_id = dict(zip(job_ids, job_names))
 
         documentation = (root / "docs/RELEASE_AUTOMATION.md").read_text(encoding="utf-8")

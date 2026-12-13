@@ -263,7 +263,7 @@ def link_runtime(tools: dict[str, Path], bundle: Path, platform: str) -> dict:
     modules = sorted(path.name[:-len(".jmod")] for path in jmods.glob("*.jmod"))
     require(len(modules) >= 50 and "java.base" in modules, "Pinned macOS JDK has no complete jmods directory")
     tool_output([str(tools["host"] / "bin/jlink"), "--module-path", str(jmods), "--add-modules", ",".join(modules),
-                 *LINK_OPTIONS, "--output", str(home)])
+                 "--release-info", str(tools["target"] / "release"), *LINK_OPTIONS, "--output", str(home)])
     release = read_release(home)
     require(release.get("OS_NAME") == "Darwin" and release.get("OS_ARCH") == ARCHITECTURES[platform][1],
             "Linked runtime targets the wrong platform")

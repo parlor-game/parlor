@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2/"
 MAVEN_CENTRAL = "https://repo.maven.apache.org/maven2/"
 MAVEN_CENTRAL_ALTERNATE = "https://repo1.maven.org/maven2/"
+MAVEN_CENTRAL_GOOGLE_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
 GOOGLE_INDEXES = ("master-index.xml", "androidx/navigation3/group-index.xml")
 CENTRAL_CACHE = "maven-versions/repo1.maven.org/"
 INVENTORY = "config/android-lint-accepted-warnings.txt"
@@ -29,7 +30,11 @@ CATALOG_UPDATE = re.compile(
 def fetch(url):
     # Central can still return 429 after the first short wait. Keep the
     # repository's serial queue paused and allow one longer same-origin wait.
-    delays = (5, 30) if url.startswith((MAVEN_CENTRAL, MAVEN_CENTRAL_ALTERNATE)) else (5,)
+    delays = (
+        (5, 30)
+        if url.startswith((MAVEN_CENTRAL, MAVEN_CENTRAL_ALTERNATE, MAVEN_CENTRAL_GOOGLE_MIRROR))
+        else (5,)
+    )
     for delay in delays:
         try:
             return fetch_once(url)
@@ -59,14 +64,30 @@ def fetch_index(url, download):
         return url, download(url)
     except urllib.error.HTTPError as error:
         print(f"Official lint index HTTP {error.code}: {url}", file=sys.stderr)
-        if error.code != 404 or error.geturl() != url or not url.startswith(MAVEN_CENTRAL):
+        if error.code not in (404, 429) or error.geturl() != url or not url.startswith(MAVEN_CENTRAL):
             raise
+        code = error.code
         error.close()
-    # Both canonical HTTPS endpoints serve the same Central repository. Keep
-    # the coordinate and its validation identical when one edge returns 404.
-    alternate = MAVEN_CENTRAL_ALTERNATE + url[len(MAVEN_CENTRAL):]
-    print(f"Trying the alternate Central endpoint: {alternate}", file=sys.stderr)
-    return alternate, download(alternate)
+    relative = url[len(MAVEN_CENTRAL):]
+    # Canonical Central endpoints and Google's Maven Central mirror serve the same
+    # coordinates; keep validation identical when one edge returns 404 or 429.
+    candidates = (
+        (MAVEN_CENTRAL_GOOGLE_MIRROR + relative,)
+        if code == 429
+        else (MAVEN_CENTRAL_ALTERNATE + relative, MAVEN_CENTRAL_GOOGLE_MIRROR + relative)
+    )
+    last_error = None
+    for alternate in candidates:
+        print(f"Trying the alternate Central endpoint: {alternate}", file=sys.stderr)
+        try:
+            return alternate, download(alternate)
+        except urllib.error.HTTPError as error:
+            print(f"Official lint index HTTP {error.code}: {alternate}", file=sys.stderr)
+            if error.code not in (404, 429) or error.geturl() != alternate:
+                raise
+            last_error = error
+            error.close()
+    raise last_error
 
 
 def document(raw):
