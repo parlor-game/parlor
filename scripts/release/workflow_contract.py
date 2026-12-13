@@ -25,7 +25,7 @@ EXPECTED = {
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
-INSTALLED_APP_SUITE_SHA256 = "ad27cda856307c97ac424b8932ec2fc68598eaaa6c43be5917a9c9ba3c88f03a"
+INSTALLED_APP_SUITE_SHA256 = "d24a74f798d9cf1490f70f6238d7de075e9a76ea2c281e17cc4b2e9469408ea6"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 # Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). The operational input-staging
@@ -36,8 +36,8 @@ APPLE_LINUX_SETUP_ACTION = ROOT / ".github" / "actions" / "linux-apple-setup" / 
 APPLE_LINUX_RUNNER = "ubuntu-24.04"
 APPLE_LINUX_SECRET = "APPLE_LINUX_AGE_IDENTITY"
 APPLE_LINUX_EXTRA_ACTIONS = {
-    "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
-    "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+    "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+    "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
 }
 APPLE_LINUX_LOCAL_ACTIONS = {"./.github/actions/linux-apple-setup", "./ui-client"}
 # Sources checked out at exact commits: only the unified ios-linux/darwinkit and ui-test-actions.
@@ -84,6 +84,7 @@ VERIFICATION_JOBS = {
     "ios-release-device": "iOS Release device arm64",
     "ios-release-x64": "iOS Release simulator x64",
     "ios-release": "iOS release frameworks and Swift wrapper",
+    "seed-gradle-deps": "Seed GHCR Gradle dependency cache",
 }
 
 
@@ -118,8 +119,8 @@ def verify_action_pins(name: str, text: str) -> None:
         android_receipt_download = (name == "production-verification.yml" and
                                     reference == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333")
         installed_lab_action = (name == "installed-app-suite.yml" and reference in {
-            "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
-            "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+            "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
         })
         apple_linux_action = (name in APPLE_LINUX_WORKFLOWS | {"production-verification.yml"} and
                               reference in APPLE_LINUX_EXTRA_ACTIONS)
@@ -548,12 +549,17 @@ def verify_linux_process_probe(job: str) -> None:
              "Upload Linux process-probe cleanup receipt")
     admission = "Validate Android cleanup source and controls"
     prerequisite = "Install Linux process-probe emulator package"
-    expected = ["Check out source", "Set up JDK 21", "Reclaim unused standard Linux runner toolchains", "Restore reviewed Gradle dependencies", probe[0], admission, prerequisite, "Claim fresh verification output ownership",
+    expected = ["Check out source", "Set up JDK 21", "Reclaim unused standard Linux runner toolchains",
+                "Restore reviewed Gradle dependencies", "Restore managed-device UTP dependencies",
+                "Hydrate Gradle dependencies from GHCR OCI cache", probe[0], admission, prerequisite,
+                "Claim fresh verification output ownership",
                 full[0], full[1], full[2], final[0], full[3], final[1],
                 "Build Android Debug app and instrumentation APKs for restart",
                 "Verify Android saved-session removal across process restart", full[4], *final[2:],
                 "Bind Android lane reports and cleanup to source", "Upload Android lane certificate", *probe[1:]]
-    if (re.findall(r"(?m)^      - name: (.*)$", job) != expected + ["Save dependencies from trusted main only"] or
+    if (re.findall(r"(?m)^      - name: (.*)$", job) != expected + [
+            "Save dependencies from trusted main only",
+            "Save managed-device UTP dependencies from trusted main only"] or
             re.findall(r"(?m)^    runs-on: (.*)$", job) != ["ubuntu-24.04"] or
             re.findall(r"(?m)^    timeout-minutes: (.*)$", job) != [
                 "${{ inputs.verification_scope == 'linux-process-probe' && 10 || inputs.verification_scope == 'android-cleanup-only' && 45 || 90 }}"]):
@@ -1015,8 +1021,8 @@ def verify_free_ci_dependency_cache(text: str) -> None:
             '            ~/.gradle/caches/modules-2\n'
             '            ~/.gradle/wrapper/dists\n'
             '          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}')
-    if (text.count('uses: actions/cache/restore@') != len(lanes) or
-            text.count('uses: actions/cache/save@') != len(lanes) + len(LINUX_APPLE_LANES)):
+    if (text.count('uses: actions/cache/restore@') != len(lanes) + 2 or
+            text.count('uses: actions/cache/save@') != len(lanes) + len(LINUX_APPLE_LANES) + 1):
         fail("verification scope requires only reviewed dependency caches in ordinary build lanes")
     for lane in lanes:
         body = validation_job(text, lane)
@@ -1027,6 +1033,61 @@ def verify_free_ci_dependency_cache(text: str) -> None:
         if not (body.index('- name: Set up JDK 21\n') < body.index('- name: Restore reviewed Gradle dependencies\n') <
                 body.index('- name: Claim fresh verification output ownership\n') < body.index('- name: Save dependencies from trusted main only\n')):
             fail("verification scope dependency cache must not restore owned build outputs")
+        if lane in {"desktop-android", "desktop-linux-arm64"}:
+            hydrate = validation_step(body, "Hydrate Gradle dependencies from GHCR OCI cache")
+            if ("gradle_oci_cache.sh restore " not in hydrate or "publish" in hydrate
+                    or "GH_TOKEN: ${{ github.token }}" not in hydrate):
+                fail("verification scope OCI dependency hydration must stay read-only")
+            if not (body.index('- name: Restore reviewed Gradle dependencies\n')
+                    < body.index('- name: Hydrate Gradle dependencies from GHCR OCI cache\n')
+                    < body.index('- name: Claim fresh verification output ownership\n')):
+                fail("verification scope OCI dependency hydration must precede output ownership")
+    android_body = validation_job(text, "desktop-android")
+    utp_restore = validation_step(android_body, "Restore managed-device UTP dependencies")
+    utp_save = validation_step(android_body, "Save managed-device UTP dependencies from trusted main only")
+    utp_prefix = ("parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-"
+                  "${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-")
+    expected_utp_restore = (
+        "        if: (" + FULL_VERIFICATION_SCOPE + ") && (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation')\n"
+        "        id: utp_dependency_cache\n"
+        "        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+        "        with:\n"
+        "          path: |\n"
+        "            ~/.gradle/caches/modules-2\n"
+        "            ~/.gradle/wrapper/dists\n"
+        "          key: " + utp_prefix + "${{ hashFiles('**/*.gradle.kts') }}\n"
+        "          restore-keys: |\n"
+        "            " + utp_prefix
+    )
+    expected_utp_save = (
+        "        if: success() && matrix.lane == 'managed-release' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.utp_dependency_cache.outputs.cache-hit != 'true'\n"
+        "        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+        "        with:\n"
+        "          path: |\n"
+        "            ~/.gradle/caches/modules-2\n"
+        "            ~/.gradle/wrapper/dists\n"
+        "          key: ${{ steps.utp_dependency_cache.outputs.cache-primary-key }}"
+    )
+    if utp_restore.strip("\n") != expected_utp_restore or utp_save.strip("\n") != expected_utp_save:
+        fail("verification scope UTP dependency-only cache must be read-only except protected main pushes")
+    seed = validation_job(text, "seed-gradle-deps")
+    seed_header = seed.split("\n    steps:\n", 1)[0]
+    if (re.findall(r"(?m)^    (if|runs-on|timeout-minutes): (.*)$", seed_header) != [
+            ("if", "github.event_name == 'push' && github.ref == 'refs/heads/main'"),
+            ("runs-on", "ubuntu-24.04"),
+            ("timeout-minutes", "15")] or
+            re.findall(r"(?m)^      (contents|packages): (.*)$", seed_header) != [("contents", "read"), ("packages", "write")] or
+            "secrets." in seed or
+            re.findall(r"(?m)^      - name: (.*)$", seed) != [
+                "Check out source",
+                "Restore verified Gradle dependencies for OCI seed",
+                "Publish verified Gradle dependencies to GHCR OCI cache"]):
+        fail("GHCR OCI dependency seeding must be restricted to trusted main pushes with no secrets")
+    seed_restore = validation_step(seed, "Restore verified Gradle dependencies for OCI seed")
+    if ("            ~/.gradle/caches/modules-2\n            ~/.gradle/wrapper/dists\n" not in seed_restore or
+            "gradle_oci_cache.sh publish \"$PARLOR_CACHE_SCOPE\"" not in validation_step(
+                seed, "Publish verified Gradle dependencies to GHCR OCI cache")):
+        fail("GHCR OCI dependency seeding must publish only verified Gradle dependency caches")
 
 
 def verify_android_split(text: str) -> None:

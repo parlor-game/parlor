@@ -99,6 +99,13 @@ runs:
         restore-keys: |
           parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
           parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+    - name: Hydrate Gradle dependencies from GHCR OCI cache
+      if: inputs.compilers == 'true' && steps.gradle_deps.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PARLOR_CACHE_SCOPE: ${{ inputs.gradle-cache-scope || 'linux-x64' }}
+      run: bash scripts/ci/gradle_oci_cache.sh restore "$PARLOR_CACHE_SCOPE"
     - name: Restore pinned Kotlin/Native release archives
       if: inputs.compilers == 'true'
       id: kn_archives

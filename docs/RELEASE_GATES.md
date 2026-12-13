@@ -77,11 +77,13 @@ unit test.
 
 ## CI policy
 
-`.github/workflows/production-verification.yml` configures 12 job definitions.
+`.github/workflows/production-verification.yml` configures 13 job definitions.
 The Android matrix runs four independent producers for full verification.
 Its join, the Apple Release join, and the Apple runtime join retain the original
 required check names. All eleven gating producers and the three joins must
-qualify; the twelfth job, `ios-ui-flows`, is a non-gating x86sim UI-flow lane.
+qualify; `ios-ui-flows` is a non-gating x86sim UI-flow lane, and
+`seed-gradle-deps` runs on trusted `main` pushes only (with zero secrets) to
+publish verified Gradle dependency caches to GHCR.
 The five required check groups cover these full producers and joins:
 
 - Linux x64: strict dependency verification, the root `productionCheck` and

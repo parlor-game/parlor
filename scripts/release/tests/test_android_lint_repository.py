@@ -197,17 +197,40 @@ class AndroidLintRepositoryTest(unittest.TestCase):
                              "com.example:later than 1.0.0\n")
             central_calls = []
             first = subject.MAVEN_CENTRAL + CENTRAL_PATH
+            mirror = subject.MAVEN_CENTRAL_GOOGLE_MIRROR + CENTRAL_PATH
 
             def download(url):
-                if url.startswith(subject.MAVEN_CENTRAL):
+                if url.startswith((subject.MAVEN_CENTRAL, subject.MAVEN_CENTRAL_GOOGLE_MIRROR)):
                     central_calls.append(url)
                     raise subject.urllib.error.HTTPError(url, 429, "Too Many Requests", None, None)
                 return URL_RESPONSES[url]
 
             with self.assertRaises(subject.urllib.error.HTTPError):
                 subject.prepare(root, download)
-            self.assertEqual([first], central_calls)
+            self.assertEqual([first, mirror], central_calls)
             self.assertFalse((root / "composeApp/build").exists())
+
+    def test_central_429_uses_and_records_the_google_central_mirror(self):
+        primary = subject.MAVEN_CENTRAL + CENTRAL_PATH
+        mirror = subject.MAVEN_CENTRAL_GOOGLE_MIRROR + CENTRAL_PATH
+        limited = subject.urllib.error.HTTPError(primary, 429, "Too Many Requests", None, None)
+        with tempfile.TemporaryDirectory() as name:
+            root = self.fixture(Path(name))
+            calls = []
+
+            def download(url):
+                calls.append(url)
+                if url == primary:
+                    raise limited
+                if url == mirror:
+                    return CENTRAL
+                return URL_RESPONSES[url]
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = subject.prepare(root, download)
+            self.assertCountEqual([*URL_RESPONSES, mirror], calls)
+            self.assertLess(calls.index(primary), calls.index(mirror))
+            self.assertEqual(mirror, result["inputs"][-1]["url"])
 
     def test_central_404_uses_and_records_the_canonical_alternate(self):
         primary = subject.MAVEN_CENTRAL + CENTRAL_PATH
@@ -234,6 +257,7 @@ class AndroidLintRepositoryTest(unittest.TestCase):
     def test_lint_inputs_stay_invalid_when_the_alternate_is_missing_or_wrong(self):
         primary = subject.MAVEN_CENTRAL + CENTRAL_PATH
         alternate = subject.MAVEN_CENTRAL_ALTERNATE + CENTRAL_PATH
+        mirror = subject.MAVEN_CENTRAL_GOOGLE_MIRROR + CENTRAL_PATH
         for alternate_response in (None, MASTER):
             with tempfile.TemporaryDirectory() as name:
                 root = self.fixture(Path(name))
@@ -241,7 +265,7 @@ class AndroidLintRepositoryTest(unittest.TestCase):
                 def download(url):
                     if url == alternate and alternate_response is not None:
                         return alternate_response
-                    if url in (primary, alternate):
+                    if url in (primary, alternate, mirror):
                         raise subject.urllib.error.HTTPError(url, 404, "Not Found", None, None)
                     return URL_RESPONSES[url]
 

@@ -51,7 +51,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("repository: ios-linux/darwinkit", "repository: ios-linux/darwinkit-fork"),
             ("ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88 # v5.4.3", "ref: v5.4.3"),
             ("uses: ./ui-client", "uses: ./other-client"),
-            ("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", "actions/setup-python@v5"),
+            ("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0", "actions/setup-python@v5"),
             ("persist-credentials: false", "persist-credentials: true"),
             ("          sudo rm -rf \"$X86SIM_APPLESIM\" /mnt/apple-linux \"$RUNNER_TEMP/agent/token\"", "          true"),
             ("path: ${{ runner.temp }}/ui-evidence", "path: /mnt/apple-linux"),
@@ -385,7 +385,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^  ([a-z][a-z0-9-]+):$", workflow.split("\njobs:\n", 1)[1]), [
             "desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
             "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
-            "ios-release-x64", "ios-release"])
+            "ios-release-x64", "ios-release", "seed-gradle-deps"])
         workflow_contract.verify_validation(workflow)
         for original, replacement in (
             ("\n  ios-release-simulator:\n", "\n  unreviewed-release:\n"),
@@ -888,10 +888,24 @@ class WorkflowContractTest(unittest.TestCase):
                 workflow_contract.verify_installed_app_suite(text.replace(original, replacement, 1))
 
     def test_installed_app_extra_action_pins_are_scoped_to_the_lab(self) -> None:
-        uses = "- uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+        uses = "- uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0"
         workflow_contract.verify_action_pins("installed-app-suite.yml", uses)
         with self.assertRaisesRegex(RuntimeError, "outside the reviewed allowlist"):
             workflow_contract.verify_action_pins("production-promotion.yml", uses)
+
+    def test_gradle_oci_seed_job_is_restricted_to_trusted_main_with_no_secrets(self) -> None:
+        workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
+        seed = workflow_contract.validation_job(workflow, "seed-gradle-deps")
+        for original, replacement in (
+            ("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", "if: always()"),
+            ("runs-on: ubuntu-24.04", "runs-on: macos-15"),
+            ("GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}"),
+            ("~/.gradle/wrapper/dists", "~/.gradle/caches/build-cache-1"),
+        ):
+            mutated = workflow.replace(seed, seed.replace(original, replacement, 1), 1)
+            self.assertNotEqual(mutated, workflow, original)
+            with self.subTest(original=original), self.assertRaises(RuntimeError):
+                workflow_contract.verify_validation(mutated)
 
     def test_installed_visual_review_rejects_viewport_and_evidence_contract_changes(self) -> None:
         text = (workflow_contract.WORKFLOWS / "installed-app-suite.yml").read_text()

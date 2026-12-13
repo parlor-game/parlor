@@ -16,6 +16,9 @@ pluginManagement {
     repositories {
         google()
         gradlePluginPortal()
+        // Google's Maven Central mirror avoids Maven Central HTTP 429 rate-limiting on hosted CI runners;
+        // every resolved artifact is still verified by gradle/verification-metadata.xml.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }
@@ -23,6 +26,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
     }

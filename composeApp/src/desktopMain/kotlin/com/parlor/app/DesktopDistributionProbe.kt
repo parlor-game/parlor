@@ -1,6 +1,7 @@
 package com.parlor.app
 
 import org.jetbrains.skia.Surface
+import java.io.File
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -21,6 +22,10 @@ internal fun verifyDesktopDistribution() {
     // The EC provider is loaded dynamically, so jdeps alone cannot prove it is bundled.
     check(KeyPairGenerator.getInstance("EC").generateKeyPair().public.encoded.isNotEmpty())
     Surface.makeRasterN32Premul(2, 2).use { surface -> check(surface.width == 2) }
+    // Windows GUI jpackage launchers (/SUBSYSTEM:WINDOWS) detach stdout; also write to an opt-in temp receipt when requested.
+    System.getenv("PARLOR_DISTRIBUTION_PROBE_OUTPUT")
+        ?.takeIf(String::isNotBlank)
+        ?.let { path -> File(path).writeText("PARLOR_DISTRIBUTION_SMOKE_OK\n") }
     println("PARLOR_DISTRIBUTION_SMOKE_OK")
 }
 
