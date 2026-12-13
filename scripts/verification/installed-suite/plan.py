@@ -9,11 +9,11 @@ from viewports import VIEWPORTS
 
 # iOS runs as the arm64 Simulator app in x86sim, translated on ubuntu-24.04 (no macOS runner).
 PLATFORMS = {"android": "ubuntu-24.04", "ios": "ubuntu-24.04"}
-# x86sim's mDNSResponder stand-in answers Bonjour only on the device itself or through its own
-# broker; it neither sends nor receives wire mDNS, so an x86sim seat can neither discover nor be
-# discovered by the Android seats' P2pKit NSD
-# (https://github.com/ios-linux/ios-on-linux/issues/17). Distributed rosters are therefore
-# Android-only; the lost Android-iOS interoperability is a documented release gate.
+# Since darwinkit v1.0.1 (https://github.com/ios-linux/darwinkit/issues/1) an x86sim phone's Bonjour
+# can reach wire mDNS (X86SIM_MDNS_WIRE), but only on its runner host's default-route network. The
+# distributed roster's private Ethernet overlay joins Android TAP devices across runners and has no
+# host endpoint an x86sim seat could use, so distributed rosters stay Android-only and mixed
+# Android-iOS LAN play remains a documented physical-device release gate.
 DISTRIBUTED_PLATFORMS = ("android",)
 PRESET_GAMES = ("ghamza", "word-impostor", "egyptian-dominoes")
 UX = "ux-and-single-device"

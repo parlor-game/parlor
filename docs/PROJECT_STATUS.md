@@ -1,10 +1,35 @@
 # Project status — December 12, 2026
 
+## December 12, 2026 — Unified `ios-linux/darwinkit` toolchain and UI Test Actions v5.4.3
+
+- **One toolchain source.** Apple CI now pins [`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit)
+  v1.0.2 (`0ec46852677a5ac97bcea29424cc52d1e6654cc5`): one `darwinkit-1.0.2-x86_64.AppImage`
+  (SHA-256 `822af60b…3c02`, also checked against the release's `SHA256SUMS`) serves `xtool` and `x86sim`. The
+  Kotlin/Native overlay (`integrations/kotlin-linux-apple`), the option-a bridge, the setup scripts, the JUnit
+  check, `actool` and the x86sim CI scripts come from the same commit. The archived split repositories
+  (`ios-on-linux`, `x86sim`, `xtool`, `ios-linux-qualification`) are gone from workflows and scripts, and the
+  workflow contract rejects them.
+- **Workarounds removed:** the second AppImage, the `LD_LIBRARY_PATH` / `libnghttp2` git, curl and actool wrappers,
+  and the lowest-PID restart fallback. The XCUITest build keeps `/usr/bin/plutil` and `/usr/libexec/PlistBuddy`
+  linked straight to darwinkit x86sim's native plist tools: the Xcode project's metadata phase calls them by
+  absolute path, and without them Swift Build's `-showBuildSettings` reported a placeholder Xcode 27.0 SDK. UI Test Actions v5.4.3 reports x86sim's main
+  `pid` ([ui-test-actions#131](https://github.com/ui-test-actions/ui-test-actions/issues/131)), and both platforms
+  pin that release. darwinkit v1.0.1/v1.0.2 fixed the issues filed during this migration, so these went too:
+  the device-delete overlay-workdir cleanup ([darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2):
+  `device delete --stop` must now exit 0) and the `XTOOL_REF`/`SIM_REF` bridge
+  ([darwinkit#4](https://github.com/ios-linux/darwinkit/issues/4): option-a records `DARWINKIT_REF`).
+- **Kept:** distributed rosters stay Android-only. darwinkit's opt-in wire mDNS bridge
+  ([darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1)) works on the runner host's default-route
+  network, and the roster's overlay joins only Android TAP devices, so an iOS seat needs a host overlay endpoint
+  first. The Kotlin/Native compile → `./gradlew --stop` → `--no-daemon` link memory split and its link-only swap
+  stay (Kotlin/Native link memory, not the x86sim boot spike). `kotlin-linux-apple`'s SDK version check is
+  opt-in, so CI pins it to the policy's Xcode inputs version (27.2) through `EXPECTED_SDK_VERSION`.
+
 ## December 12, 2026 — All Apple CI moved to Linux runners (PR #381)
 
-- **No macOS runner remains.** Every Apple job runs on `ubuntu-24.04`. It uses the pinned
-  [`ios-linux/ios-on-linux`](https://github.com/ios-linux/ios-on-linux) toolchain (`xtool`,
-  `kotlin-linux-apple`, x86sim `v0.11.0-wave-l.3`) and age-encrypted Xcode 27.2 (`27B52`) SDK inputs.
+- **No macOS runner remains.** Every Apple job runs on `ubuntu-24.04`. It used the then-pinned
+  ios-on-linux toolchain (`xtool`, `kotlin-linux-apple`, x86sim `v0.11.0-wave-l.3`; replaced by
+  `ios-linux/darwinkit` above) and age-encrypted Xcode 27.2 (`27B52`) SDK inputs.
   Only `./.github/actions/linux-apple-setup` decrypts those inputs, with the `APPLE_LINUX_AGE_IDENTITY` secret.
   Runtime evidence is labelled `x86sim-translated-linux-x86_64`. It is never native ARM64.
 - **Production verification:** the KMP `iosSimulatorArm64` runtime tests and the original XCUITest suite run in
@@ -18,15 +43,16 @@
   credentials.
 - **Installed-app suite:** the iOS lane builds, installs and drives the Debug app in x86sim through
   UI Test Actions v5.4.1. Distributed rosters are Android-only because x86sim has no wire mDNS
-  ([ios-on-linux#17](https://github.com/ios-linux/ios-on-linux/issues/17)).
+  ([darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1), first filed as ios-on-linux#17).
 - **Removed:** the Mac-host-only jobs (`desktop-macos-x64`, `ios-protection-probe`, `darwin-host-capability`, the
   macOS labs), the Darwin diagnostics and the Xcode/XCUITest readiness harness. The coverage this gave up
   (macOS Desktop host compatibility, native Apple-silicon execution, Xcode-built products, macOS launcher and
   Gatekeeper checks, DMGs, Android↔iOS LAN interoperability) is listed in
   [`RELEASE_GATES.md`](RELEASE_GATES.md#coverage-removed-with-the-macos-runners-2026-12-11).
 - **Upstream defects filed during the move:**
-  [ios-on-linux#16](https://github.com/ios-linux/ios-on-linux/issues/16) (device delete exits 3 and leaves the overlay workdir),
-  [#17](https://github.com/ios-linux/ios-on-linux/issues/17) (no wire mDNS), and
+  ios-on-linux#16 (device delete exits 3 and leaves the overlay workdir; now
+  [darwinkit#2](https://github.com/ios-linux/darwinkit/issues/2)), ios-on-linux#17 (no wire mDNS; now
+  [darwinkit#1](https://github.com/ios-linux/darwinkit/issues/1)), and
   [ui-test-actions#131](https://github.com/ui-test-actions/ui-test-actions/issues/131) (x86sim `app.status` has no `pid`).
   Each issue has a narrowly scoped workaround that links to it.
 - The Windows distribution rehearsal's packaged crypto/native probe also fails on `main`

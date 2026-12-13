@@ -40,7 +40,15 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
         host.press(choice, scroll=8)
     host.wait("Restore default rules", scroll=5)
     host.press("Save these rules", scroll=8)
-    host.wait("Delete saved rules", scroll=8)
+    try:
+        host.wait("Delete saved rules", scroll=8)
+    except AssertionError:
+        # Saving rules is idempotent and disables "Save these rules" once persisted; retry once in
+        # place only if the button is still enabled (e.g. a lost tap under x86sim, run 49094979413).
+        if not host.find("Save these rules", enabled=True):
+            raise
+        host.press("Save these rules")
+        host.wait("Delete saved rules", scroll=8)
     before, after = host.restart()
     open_host(host, game)
     host.wait("Delete saved rules", scroll=8)
@@ -52,7 +60,15 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
 
 def delete_preset(host):
     host.press("Delete saved rules", scroll=5)
-    host.absent_until_stable("Load saved rules|Delete saved rules")
+    try:
+        host.absent_until_stable("Load saved rules|Delete saved rules")
+    except AssertionError:
+        # Deleting saved rules is idempotent and removes both controls once persisted; retry once
+        # in place only if "Delete saved rules" is still enabled on screen.
+        if not host.find("Delete saved rules", enabled=True):
+            raise
+        host.press("Delete saved rules")
+        host.absent_until_stable("Load saved rules|Delete saved rules")
 
 
 def standalone(devices, game, report, *, preset=False, reset_guests=None):
@@ -342,6 +358,26 @@ def public_nodes(device, game, language):
     return [{key: value for key, value in node.items() if key in safe} for node in nodes]
 
 
+def catalog_failure(device, output, game):
+    """When a game card does not open, keep what the tap left on screen (its PNG and the visible nodes'
+    labels and bounds), never when a private label, a room code or an invitation link is visible."""
+    try:
+        nodes = device.tree()["nodes"]
+        texts = [text for node in nodes for text in labels(node)]
+        if not nodes or matching(nodes, rf"{PRIVATE}|.*parlor://.*") or any(re.fullmatch(ROOM_CODE, text) for text in texts):
+            return
+        capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=False, timeout_ms=8000)
+        target = output / device.platform / "catalog-failure" / game.id
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "home.png").write_bytes(capture["png"])
+        safe = {"label", "role", "bounds", "enabled", "visible", "states"}
+        (target / "home.json").write_text(json.dumps(
+            [{key: value for key, value in node.items() if key in safe} for node in nodes],
+            ensure_ascii=False, indent=2) + "\n")
+    except Exception:  # noqa: BLE001 - the evidence never masks the catalog assertion
+        return
+
+
 def visual(device, output, report):
     for language, theme, size in itertools.product(("en", "ar"), ("light", "dark"), ("default", "large")):
         font = device.font(size)
@@ -350,7 +386,11 @@ def visual(device, output, report):
         device.restart()
         set_visual(device, language, theme)
         for game in GAMES:
-            catalog(device, game, language)
+            try:
+                catalog(device, game, language)
+            except AssertionError:
+                catalog_failure(device, output, game)
+                raise
             public_nodes(device, game, language)
             capture = None
             for attempt in range(2):

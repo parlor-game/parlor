@@ -20,7 +20,7 @@ restore_overlay() {
 trap restore_overlay EXIT
 # shellcheck source=scripts/apple-linux/kotlin-apple-env.sh
 source "$here/kotlin-apple-env.sh" ios_arm64
-python3 -B "$here/release-spec.py" "$Q/integrations/option-a/parlor/xtool.yml" xtool.yml
+python3 -B "$here/release-spec.py" "$DARWINKIT/qualification/integrations/option-a/parlor/xtool.yml" xtool.yml
 cp xtool.yml "$evidence/xtool-release-device.yml"
 rm -rf xtool/Parlor.app xtool/Parlor.app.dSYM
 xtool dev build --configuration release --triple arm64-apple-ios \

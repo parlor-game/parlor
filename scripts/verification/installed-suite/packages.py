@@ -12,9 +12,9 @@ import sys
 import tarfile
 
 APP_IDS = {"android": "me.parlor.android.debug", "ios": "me.parlor.ios.debug"}
-UITA_SHA = {"android": "7c4cbb734494ebc7a11e1c4a0af9861dc84cd14d",
-            # v5.4.1: the x86sim backend (app.wait_ready, ios-backend: x86sim).
-            "ios": "fe84ef4268aaa4ed4c915bd8e0c0cfef1002964c"}
+# v5.4.3 on both platforms: the x86sim backend (ios-backend: x86sim) and its app.status pid.
+UITA_SHA = {"android": "dd95dbc3753afdef667c9d6ca12ef0b45ba66c88",
+            "ios": "dd95dbc3753afdef667c9d6ca12ef0b45ba66c88"}
 RELEASE_TOOLS = Path(__file__).resolve().parents[2] / "release"
 ARCHIVES = {"android": "app.apk", "ios": "app.tar"}
 

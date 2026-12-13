@@ -198,6 +198,40 @@ class Device:
             pass
         return seen
 
+    def _tree_counts(self, pattern):
+        """Privacy-safe counts about the current tree for a failed wait: how many nodes, whether the
+        snapshot was truncated or left interactive nodes offscreen, and how many nodes match the
+        pattern at all versus actionably (labels themselves may be private and are never included)."""
+        try:
+            snapshot = self.tree()
+            nodes = snapshot.get("nodes") or []
+            matches = matching(nodes, pattern)
+            offscreen = snapshot.get("offscreen") or {}
+            return (f"tree=nodes:{len(nodes)},truncated:{bool(snapshot.get('truncated'))},"
+                    f"offscreen:{dict(sorted((str(k), int(v)) for k, v in offscreen.items()))},"
+                    f"matches:{len(matches)},actionable:{sum(1 for node in matches if actionable(node))}")
+        except Exception as error:  # noqa: BLE001 - diagnostics must never mask the assertion
+            return f"tree=unavailable:{type(error).__name__}"
+
+    def _settled(self, pattern, enabled, node, *, reads=8, interval=0.5):
+        """The target once the content stops moving. A swipe that ends at the content edge bounces on iOS,
+        slowly under x86sim's translation; a tap during the bounce only stops it (run 49058852244's
+        catalog card had moved 61 points by the time of the failure). Wait until two reads agree on the
+        target's bounds (at most `reads` reads), then return the latest one."""
+        previous = self._node_bounds(node)
+        latest = node
+        for _ in range(reads):
+            time.sleep(interval)
+            current = self.find(pattern, enabled)
+            if not current:
+                continue
+            latest = current
+            bounds = self._node_bounds(current)
+            if bounds is None or bounds == previous:  # unknown bounds cannot be compared
+                return current
+            previous = bounds
+        return latest
+
     def _scroll_signature(self):
         nodes = self.tree().get("nodes") or []
         if nodes and any(n.get("id") and not n.get("bounds") for n in nodes):
@@ -217,6 +251,7 @@ class Device:
     def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
         deadline = time.monotonic() + timeout
         down_seen = []
+        trace = []  # bounded, privacy-safe: direction, whether the pattern matched, and its clip side
         if scroll > 0:
             # Brief in-place grace poll so async disk writes / route transitions settle
             # before scrolling away from the current viewport.
@@ -228,20 +263,41 @@ class Device:
                     break
                 if attempt < 2 and time.monotonic() < deadline:
                     time.sleep(0.2)
+            scrolled = False
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 prev_sig = None
                 prev_y = None
                 stale = 0
+                aligned_streak = 0
                 for _ in range(steps):
                     node = self.find(pattern, enabled)
                     clip = self._edge_clip_side(node) if node and enabled else None
+                    if len(trace) < 32:
+                        y = (self._node_bounds(node) or {}).get("y") if node and clip else None
+                        trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}"
+                                     f"{'/' + str(int(y)) if isinstance(y, (int, float)) else ''}")
                     if node and clip is None:
-                        return node
+                        if scrolled and enabled and self.platform == "ios":
+                            settled = self._settled(pattern, enabled, node)
+                            clip = self._edge_clip_side(settled)
+                            if clip is None:
+                                return settled
+                            node = settled
+                        else:
+                            return node
                     if node and enabled:
                         # If a target is clipped at the TOP while scrolling DOWN, break
                         # immediately into the UP pass instead of tapping behind the status bar.
                         if direction == "down" and clip == "top":
                             break
+                        # If a target is clipped at the BOTTOM while scrolling UP (e.g. a tall card at
+                        # large text size jumped past the middle band on an UP swipe, run 49099051898),
+                        # another UP swipe pushes it offscreen below. Settle and accept it if its top
+                        # stays well above any bottom bar.
+                        if direction == "up" and clip == "bottom" and not self._offscreen(node):
+                            bounds = self._node_bounds(node)
+                            if bounds and bounds.get("y", 0) < int(self._viewport()["height"] * 0.72):
+                                return self._settled(pattern, enabled, node) if self.platform == "ios" else node
                         sig = self._scroll_signature()
                         node_y = (self._node_bounds(node) or {}).get("y")
                         stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0
@@ -256,18 +312,31 @@ class Device:
                         # Also accept an edge-clipped target at max scroll when scrolling
                         # toward that edge (bottom during down, top during up).
                         aligned = (direction == "down" and clip == "bottom") or (direction == "up" and clip == "top")
-                        if (fixed_bar or (stale >= 2 and aligned)) and not self._offscreen(node):
-                            return node
+                        # A target that stays clipped toward the scroll direction through swipes sits at
+                        # the end of the content (e.g. the last catalog cards on a short iPhone): it kept
+                        # its y, or three swipes in a row could not bring it into the safe band. Dynamic
+                        # labels such as the status-bar clock keep the signature check from seeing that.
+                        aligned_streak = aligned_streak + 1 if aligned else 0
+                        at_end = aligned and ((node_y is not None and prev_y is not None
+                                               and abs(node_y - prev_y) <= 2) or aligned_streak >= 3)
+                        if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
+                            if fixed_bar:
+                                return node
+                            return self._settled(pattern, enabled, node)
                         prev_sig = sig
                         prev_y = node_y
                     else:
                         prev_sig = None
                         prev_y = None
                         stale = 0
+                        aligned_streak = 0
                     self.scroll(direction)
+                    scrolled = True
                 node = self.find(pattern, enabled)
                 clip = self._edge_clip_side(node) if node and enabled else None
                 if node and (clip is None or (direction == "up" and clip == "top" and not self._offscreen(node))):
+                    if scrolled and enabled and self.platform == "ios":
+                        return self._settled(pattern, enabled, node)
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
@@ -277,7 +346,9 @@ class Device:
                 return node
             time.sleep(0.25)
         end_seen = self._public_visible_sample()
-        parts = []
+        parts = [self._tree_counts(pattern)]
+        if trace:
+            parts.append("steps=" + ",".join(trace))
         last_click = getattr(self, "_last_click", None)
         if last_click:
             parts.append(f"last_click={last_click}")
@@ -303,8 +374,10 @@ class Device:
                 self.click_node(node)
                 return
             except Exception as error:
+                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
+                # the snapshot and the click, run 49051118578), so finding the target again is safe.
                 if (attempt == 0 and type(error).__name__ == "ClientError"
-                        and getattr(error, "code", None) == "element_not_actionable"):
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
                     if kwargs.get("scroll", 0) > 0:
                         self.scroll("down")
                     time.sleep(0.35)
@@ -340,14 +413,21 @@ class Device:
                 self.click_node(node)
                 break
             except Exception as error:
+                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
+                # the snapshot and the click, run 49051118578), so finding the target again is safe.
                 if (attempt == 0 and type(error).__name__ == "ClientError"
-                        and getattr(error, "code", None) == "element_not_actionable"):
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
                     if scroll > 0:
                         self.scroll("down")
                     time.sleep(0.35)
                     continue
                 raise
-        self.action("text.insert", text=text, replace=clear, settle=self._settle())
+        if self.platform == "ios" and clear:
+            # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
+            # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
+            self.action("text.replace", text=text, settle=self._settle())
+        else:
+            self.action("text.insert", text=text, replace=clear, settle=self._settle())
         if self.platform == "ios":
             time.sleep(0.35)
             if not self.maybe("Allow Paste"):
@@ -360,13 +440,9 @@ class Device:
             self.action("keyboard.dismiss")
 
     def tag(self):
-        status = self.action("app.status", id=self.app_id)
-        if status.get("pid"):
-            return status["pid"]
-        # The x86sim backend reports only process_ids
-        # (https://github.com/ui-test-actions/ui-test-actions/issues/131).
-        processes = status.get("process_ids") or []
-        return min(processes) if processes else None
+        # Every backend, x86sim included since ui-test-actions v5.4.3, reports the app's main process
+        # ID as pid (null while stopped).
+        return self.action("app.status", id=self.app_id).get("pid")
 
     def ready(self):
         from agent import ClientError
@@ -385,7 +461,19 @@ class Device:
 
     def restart(self):
         before = self.tag()
-        self.action("app.restart", id=self.app_id)
+        # x86sim's restart terminates, relaunches and waits for readiness within one budget of at most
+        # 60 s (the controller contract's limit); after a content-size change the translated terminate
+        # can need most of it. Leave readiness to ready() below, which has its own 60 s.
+        options = {"wait_ready": False, "timeout_ms": 60000} if self.platform == "ios" else {}
+        try:
+            self.action("app.restart", id=self.app_id, **options)
+        except Exception as error:
+            # An x86sim relaunch right after a content-size change outlasted the controller's gateway
+            # timeout (HTTP 504 backend_failed, run 49048707782). The restart is not sent again: the
+            # app must become ready and report a new main pid, as for any other restart.
+            if (self.platform != "ios" or type(error).__name__ != "ClientError"
+                    or getattr(error, "code", None) != "backend_failed"):
+                raise
         self.ready()
         after = self.tag()
         if not before or not after or before == after:
@@ -398,7 +486,9 @@ class Device:
 
     def absent_until_stable(self, pattern):
         count = 0
-        deadline = time.monotonic() + 8
+        # Three fresh accessibility reads on translated x86sim can take ~7-8 s on their own;
+        # allow a bounded 25 s window on iOS while keeping the exact 3-consecutive-absent check.
+        deadline = time.monotonic() + (25 if self.platform == "ios" else 8)
         while time.monotonic() < deadline:
             count = count + 1 if not self.find(pattern) else 0
             if count == 3:

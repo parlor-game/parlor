@@ -51,8 +51,21 @@ BY_ID = {game.id: game for game in GAMES}
 
 def catalog(device, game, language="en"):
     title = re.escape(game.title if language == "en" else game.arabic)
-    device.press(rf"{title}|(?:Open(?: the)?|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?", scroll=9)
-    device.wait("GAME SETUP" if language == "en" else "إعداد اللعبة")
+    card = rf"{title}|(?:Open(?: the)?|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?"
+    setup = "GAME SETUP" if language == "en" else "إعداد اللعبة"
+    device.press(card, scroll=9)
+    try:
+        device.wait(setup, timeout=10)
+    except AssertionError:
+        # Opening a game is idempotent navigation. A tap that lands while the catalog is still
+        # decelerating only stops the scroll (x86sim runs 49036260349 and 49038859813); tap the card
+        # once more, but only while the catalog card is still on screen, never on another screen. Tap it
+        # where it is: another swipe at the end of the catalog leaves the content overscrolled again, and
+        # that tap only releases the overscroll (Arabic Word Impostor, run 49061500715).
+        if not device.find(card, enabled=True):
+            raise
+        device.press(card)
+        device.wait(setup)
 
 
 def wait_network(device, pattern, *, rationale=None, timeout=45):

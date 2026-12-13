@@ -95,9 +95,10 @@ The five required check groups cover these full producers and joins:
 - Windows x64: the real host-selected Desktop graph, tests, Kotlin Native
   distribution download, and Android resource processing through Windows
   `aapt2`.
-- Every Apple lane runs on `ubuntu-24.04` with no macOS runner: pinned `xtool`,
-  `kotlin-linux-apple`, LLVM 20 and Swift build the app and frameworks, and the
-  pinned `x86sim` executes arm64 iOS Simulator binaries under translation. The
+- Every Apple lane runs on `ubuntu-24.04` with no macOS runner: the pinned
+  `ios-linux/darwinkit` v1.0.2 toolchain (`xtool` and `kotlin-linux-apple`),
+  LLVM 20 and Swift build the app and frameworks, and darwinkit's `x86sim`
+  executes arm64 iOS Simulator binaries under translation. The
   executor is labelled honestly as `x86sim-translated-linux-x86_64`
   (`config/release-policy.json`); nothing in CI claims native ARM64 or a real
   Apple host. The private Xcode `27.2` (`27B52`) SDK inputs arrive from an
@@ -222,10 +223,12 @@ ported, and no Linux job replaces their evidence:
   never executed (no macOS host); Gatekeeper `spctl` assessment is replaced by
   notarization acceptance and the stapled ticket (`rcodesign`); the distribution
   is a zipped `.app`, not a DMG.
-- Android-to-iOS LAN interoperability in the installed-app suite. x86sim's
-  Bonjour is device-local (no wire multicast), so the iOS installed-app lane runs
-  only the single-device UX, social and visual rows; distributed rosters use
-  Android hosts and peers only. Mixed Android/iOS LAN play remains a physical-
+- Android-to-iOS LAN interoperability in the installed-app suite. darwinkit's
+  x86sim bridges Bonjour to wire mDNS only on its runner host's default-route
+  network (`X86SIM_MDNS_WIRE`, darwinkit#1), while the distributed roster's
+  private Ethernet overlay joins only Android TAP devices, so the iOS
+  installed-app lane runs only the single-device UX, social and visual rows;
+  distributed rosters use Android hosts and peers only. Mixed Android/iOS LAN play remains a physical-
   device gate (`P2P_MANUAL_TEST.md`).
 
 Any release claim that depends on this coverage needs separate physical-Mac

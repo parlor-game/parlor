@@ -41,8 +41,10 @@ def font_size(platform, device, size):
             raise ValueError("Android font scale readback mismatch")
     else:
         settings = ("x86sim", "--phone", device, "ui", "content_size")
-        command(*settings, wanted, timeout=15)
-        observed = command(*settings, timeout=15).split()[-1]
+        # The change re-lays out every app in the translated phone: switching to an accessibility
+        # size outlasted 15 s on ubuntu-24.04 (run 49043856834), so allow a bounded 90 s.
+        command(*settings, wanted, timeout=90)
+        observed = command(*settings, timeout=90).split()[-1]
         if observed != wanted:
             raise ValueError("Simulator content size readback mismatch")
     return observed
@@ -216,7 +218,9 @@ def sanitize_failure(error):
         if SUITE_DIR in frame_path.parents or frame_path.parent == SUITE_DIR:
             location = f"{frame_path.name}:{frame.lineno} in {frame.name}"
             break
-    raw = " ".join(str(error).split())
+    message = getattr(error, "message", None)
+    raw_text = f"{error}: {message}" if isinstance(message, str) and message and message not in str(error) else str(error)
+    raw = " ".join(raw_text.split())
     detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:480]
     return {"failure_type": type(error).__name__, "failure_location": location, "failure_detail": detail}
 

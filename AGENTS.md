@@ -27,8 +27,15 @@ original paths; historical results do not certify a newer checkout.
   Gradle). Do not hardcode versions in Gradle or Info.plist.
 - iOS: no CocoaPods. Open `iosApp/iosApp.xcodeproj` or the `.run/iOS App`
   configuration (local Mac). CI and Store candidates build on `ubuntu-24.04`
-  with the pinned `xtool`/`kotlin-linux-apple`/x86sim against Xcode 27.2
+  with the pinned `ios-linux/darwinkit` (`xtool`/x86sim/`kotlin-linux-apple`) against Xcode 27.2
   (27B52) SDK inputs; deployment target 16.
+- Issue routing: the split `ios-linux/ios-on-linux`, `ios-linux/x86sim`,
+  `ios-linux/xtool` and `ios-linux/ios-linux-qualification` repositories are
+  archived; never pin or file on them. File Darwin/iOS/macOS SDK, Swift/Xcode/KMP
+  build, packaging, signing or simulator defects on `ios-linux/darwinkit`, and
+  UI-automation defects on `ui-test-actions/ui-test-actions`, even when a
+  narrowly scoped workaround (linking its issue) is applied. Never file on
+  third-party upstream repositories.
 - Debug Android/iOS IDs use a `.debug` suffix so they can sit beside Store
   installs. `com.parlor.app` is pinned by `verifyApplicationIdentities` and is
   a known Store-identity collision; do not “fix” or ship it, and do not

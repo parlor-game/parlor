@@ -351,8 +351,8 @@ class HostedPlanTest(unittest.TestCase):
         rows = plan(MULTIPLAYER, "egyptian-dominoes", "android")
         self.assertEqual(["android"] * 4, [row["target"] for row in rows])
 
-    def test_ios_seats_are_never_scheduled_into_a_wire_mdns_roster(self):
-        # x86sim Bonjour never reaches the wire, so an iOS host or guest cannot join Android seats.
+    def test_ios_seats_are_never_scheduled_into_an_android_overlay_roster(self):
+        # The roster's overlay has no endpoint for an x86sim seat, so an iOS host or guest cannot join Android seats.
         for host in ("ios", "both"):
             with self.subTest(host=host), self.assertRaises(ValueError):
                 plan(MULTIPLAYER, "all", host)
@@ -444,20 +444,155 @@ class EvidenceTest(unittest.TestCase):
 
 
 class ProcessTagTest(unittest.TestCase):
-    def test_restart_proof_reads_pid_or_the_x86sim_process_ids(self):
-        # ui-test-actions#131: the x86sim backend's app.status reports only process_ids.
-        for status, expected in (({"pid": 41, "process_ids": [44]}, 41), ({"running": True, "process_ids": [9, 7]}, 7),
-                                 ({"running": False, "process_ids": []}, None), ({"running": False}, None)):
+    def test_restart_proof_reads_only_the_native_pid(self):
+        # ui-test-actions v5.4.3 (#131): x86sim's app.status reports pid next to process_ids; a status
+        # without pid is never inferred from process_ids.
+        for status, expected in (({"pid": 41, "process_ids": [41, 44]}, 41), ({"pid": None, "process_ids": []}, None),
+                                 ({"running": True, "process_ids": [9, 7]}, None), ({"running": False}, None)):
             ui = MagicMock()
             ui.action.return_value = {"ok": True, "result": status}
             with self.subTest(status=status):
                 self.assertEqual(expected, Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None).tag())
         ui = MagicMock()
-        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
-                                 {"ok": True, "result": {"process_ids": [12]}}]
+        ui.action.side_effect = [{"ok": True, "result": {"pid": 5, "process_ids": [5]}}, {"ok": True, "result": {"pid": 5}},
+                                 {"ok": True, "result": {"pid": 12, "process_ids": [12]}}]
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         with patch.object(device, "ready"):
             self.assertEqual((5, 12), device.restart())
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"process_ids": [5]}}, {"ok": True, "result": {}},
+                                 {"ok": True, "result": {"process_ids": [12]}}]
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "ready"), self.assertRaisesRegex(AssertionError, "expected a new app process"):
+            device.restart()
+
+
+class WaitDiagnosticsTest(unittest.TestCase):
+    def test_bottom_clipped_target_that_stops_moving_is_the_end_of_the_content(self):
+        # Run 49027270400: at maximum scroll on an iPhone 17 Pro the Word Impostor card stayed below the
+        # 60% safe band while the status-bar clock kept changing the scroll signature.
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        card = {"label": "Open Word Impostor", "pinned_ref": "r1", "bounds": {"x": 16, "y": 640, "width": 370, "height": 96}}
+        clock = iter(range(100))
+        with patch.object(device, "find", return_value=card), patch.object(device, "scroll") as scroll, \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+            self.assertEqual("r1", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+        self.assertEqual(1, scroll.call_count)
+        moving = iter([{**card, "bounds": {**card["bounds"], "y": y}} for y in (800, 700, 600, 600)])
+        with patch.object(device, "find", side_effect=lambda *a, **k: next(moving)), patch.object(device, "scroll"), \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+            self.assertEqual(600, device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["bounds"]["y"])
+        # Run 49030378594: eight bottom-clipped matches in a row whose y never repeats (or is unknown).
+        for ys in ((700, 690, 705, 695, 700), (None, None, None, None, None)):
+            frames = iter([{**card, "bounds": None if y is None else {**card["bounds"], "y": y}} for y in ys + ys[-1:]])
+            with self.subTest(ys=ys), patch.object(device, "find", side_effect=lambda *a, **k: next(frames)), \
+                    patch.object(device, "_edge_clip_side", return_value="bottom"), patch.object(device, "scroll") as scroll, \
+                    patch.object(device, "_offscreen", return_value=False), \
+                    patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)):
+                self.assertEqual("r1", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+                self.assertEqual(2, scroll.call_count)
+
+    def test_end_of_content_target_is_re_read_after_the_swipe_settles(self):
+        # Run 49036260349: the tap on the card right after the last swipe did not open it on x86sim.
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        card = {"label": "Open Word Impostor", "pinned_ref": "r1", "bounds": {"x": 205, "y": 513, "width": 181, "height": 156}}
+        settled = {**card, "pinned_ref": "r2"}
+        clock = iter(range(100))
+        moved = {**settled, "bounds": {**card["bounds"], "y": 474}}
+        rested = {**settled, "pinned_ref": "r3", "bounds": {**card["bounds"], "y": 458}}
+        frames = [{**card, "bounds": {**card["bounds"], "y": y}} for y in (513, 513, 524, 509)] + [moved, rested, rested]
+        with patch.object(device, "find", side_effect=frames), patch.object(device, "scroll"), \
+                patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)), \
+                patch("ui_driver.time.sleep") as sleep:
+            self.assertEqual("r3", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+        sleep.assert_any_call(0.5)
+        # A target that never stops moving is returned after the bounded number of reads.
+        drifting = iter([{**card, "bounds": {**card["bounds"], "y": 400 + step}} for step in range(20)])
+        with patch.object(device, "find", side_effect=lambda *a, **k: next(drifting)), patch("ui_driver.time.sleep"):
+            self.assertEqual(407, device._settled("Open Word Impostor", True, card, reads=8)["bounds"]["y"])
+
+    def test_failed_wait_reports_the_step_trace(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        with patch.object(device, "find", return_value=None), patch.object(device, "scroll"), \
+                patch.object(device, "tree", return_value={"nodes": []}), patch("ui_driver.time.sleep"):
+            with self.assertRaisesRegex(AssertionError, r"steps=d0,d0,u0,u0,u0,u0"):
+                device.wait("Open Word Impostor", scroll=2, timeout=0)
+
+    def test_failed_wait_reports_only_counts_for_private_labels(self):
+        device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        snapshot = {"nodes": [{"label": "Word Impostor, 3–12 players", "states": ["occluded"], "pinned_ref": "r1"},
+                              {"label": "Game library"}], "truncated": True, "offscreen": {"below": 4}}
+        with patch.object(device, "tree", return_value=snapshot), patch("ui_driver.time.sleep"):
+            with self.assertRaises(AssertionError) as raised:
+                device.wait(r"Word\ Impostor", timeout=0)
+        message = str(raised.exception)
+        self.assertIn("tree=nodes:2,truncated:True,offscreen:{'below': 4},matches:1,actionable:0", message)
+        self.assertNotIn("Word Impostor", message.split("(", 1)[1])
+        with patch.object(device, "tree", side_effect=RuntimeError("gone")):
+            self.assertEqual("tree=unavailable:RuntimeError", device._tree_counts("x"))
+
+
+class RestartGatewayTimeoutTest(unittest.TestCase):
+    def test_a_late_ios_restart_still_needs_a_new_pid_and_is_not_sent_twice(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        for platform, code, pids, outcome in (("ios", "backend_failed", (5, 9), (5, 9)),
+                                              ("ios", "backend_failed", (5, 5), "expected a new app process"),
+                                              ("ios", "invalid_arguments", (5, 9), "invalid_arguments"),
+                                              ("android", "backend_failed", (5, 9), "backend_failed")):
+            device = Device(MagicMock(), platform, "app", "TestSeat1", None)
+            sent = []
+
+            def action(name, **params):
+                sent.append(name)
+                raise ClientError(code)
+
+            with self.subTest(platform=platform, code=code, pids=pids), patch.object(device, "tag", side_effect=list(pids)), \
+                    patch.object(device, "action", side_effect=action), patch.object(device, "ready"):
+                if isinstance(outcome, tuple):
+                    self.assertEqual(outcome, device.restart())
+                else:
+                    with self.assertRaisesRegex(Exception, outcome):
+                        device.restart()
+                self.assertEqual(["app.restart"], sent)
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}}, {"ok": True, "result": {"pid": 9}}]
+        for platform, options in (("ios", {"id": "app", "wait_ready": False, "timeout_ms": 60000}), ("android", {"id": "app"})):
+            ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}},
+                                     {"ok": True, "result": {"pid": 9}}]
+            device = Device(ui, platform, "app", "TestSeat1", None)
+            with self.subTest(platform=platform), patch.object(device, "ready"):
+                self.assertEqual((5, 9), device.restart())
+                self.assertEqual(call("app.restart", options), ui.action.call_args_list[-2])
+
+
+class StaleSnapshotPressTest(unittest.TestCase):
+    def test_a_click_refused_for_a_stale_snapshot_is_found_and_tried_once_more(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        device = Device(MagicMock(), "ios", "app", "TestSeat1", None)
+        nodes = [{"label": "Open Word Impostor", "pinned_ref": "r1"}, {"label": "Open Word Impostor", "pinned_ref": "r2"}]
+        with patch.object(device, "wait", side_effect=nodes), patch.object(device, "_node_bounds", return_value=None), \
+                patch.object(device, "click_node", side_effect=[ClientError("stale_snapshot"), None]) as click, \
+                patch.object(device, "scroll"), patch("ui_driver.time.sleep"):
+            device.press("Open Word Impostor", scroll=9)
+        self.assertEqual(["r1", "r2"], [c.args[0]["pinned_ref"] for c in click.call_args_list])
+        with patch.object(device, "wait", side_effect=nodes), patch.object(device, "_node_bounds", return_value=None), \
+                patch.object(device, "click_node", side_effect=ClientError("stale_snapshot")), \
+                patch.object(device, "scroll"), patch("ui_driver.time.sleep"), self.assertRaisesRegex(ClientError, "stale"):
+            device.press("Open Word Impostor", scroll=9)
 
 
 class ContentPackJourneyTest(unittest.TestCase):
@@ -481,7 +616,9 @@ class ContentPackJourneyTest(unittest.TestCase):
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         clipped = {"label": "I'm Done", "pinned_ref": "r1", "bounds": {"x": 20, "y": 635, "width": 335, "height": 48}}
         centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 335, "height": 48}}
-        with patch.object(device, "find", side_effect=[clipped, clipped, centered]), patch.object(device, "scroll") as scroll:
+        with patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=[clipped, clipped, centered, centered]), \
+                patch.object(device, "scroll") as scroll:
             node = device.wait("I'm Done", enabled=True, scroll=4, timeout=1)
         self.assertEqual("r2", node["pinned_ref"])
         scroll.assert_called_once_with("down")
@@ -492,7 +629,8 @@ class ContentPackJourneyTest(unittest.TestCase):
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         top_clipped = {"label": "Save these rules", "pinned_ref": "r1", "bounds": {"x": 20, "y": 18, "width": 353, "height": 52}}
         safe_mid = {"label": "Save these rules", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 353, "height": 52}}
-        with patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid]), \
+        with patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid, safe_mid]), \
                 patch.object(device, "scroll") as scroll:
             node = device.wait("Save these rules", enabled=True, scroll=4, timeout=1)
         self.assertEqual("r2", node["pinned_ref"])
@@ -733,6 +871,54 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         pattern = device.press.call_args.args[0]
         self.assertTrue(matching([{"label": "Open the Mafia game."}], pattern))
 
+    def test_catalog_taps_a_still_visible_card_once_more_when_setup_does_not_open(self):
+        from lobbies import catalog
+
+        device = MagicMock()
+        device.wait.side_effect = [AssertionError("no setup"), None]
+        device.find.return_value = {"label": "Open Last Light", "pinned_ref": "r1"}
+        catalog(device, BY_ID["last-light"])
+        self.assertEqual(2, device.press.call_count)
+        self.assertEqual({}, device.press.call_args_list[1].kwargs)  # the retry never swipes again
+        self.assertEqual([call("GAME SETUP", timeout=10), call("GAME SETUP")], device.wait.call_args_list)
+        device = MagicMock()
+        device.wait.side_effect = [AssertionError("no setup")]
+        device.find.return_value = None
+        with self.assertRaisesRegex(AssertionError, "no setup"):
+            catalog(device, BY_ID["last-light"])
+        self.assertEqual(1, device.press.call_count)
+
+    def test_a_failed_catalog_tap_keeps_only_the_public_home_catalog(self):
+        from scenarios import catalog_failure
+
+        home = [{"label": "Game library", "bounds": {"x": 0, "y": 0, "width": 10, "height": 10}, "pinned_ref": "r"},
+                {"label": "Open Word Impostor", "role": "button", "bounds": {"x": 205, "y": 499, "width": 181, "height": 156}},
+                {"label": "Ghamza"}]
+        for nodes, kept in ((home, True), (home + [{"label": "K7PQ2M"}], False), (home + [{"label": "Your secret word"}], False),
+                            ([], False), ([{"label": "Open Egyptian Dominoes"}, {"label": "Open the game library."}], True)):
+            with self.subTest(kept=kept, nodes=len(nodes)), TemporaryDirectory() as directory:
+                device = MagicMock(platform="ios")
+                device.tree.return_value = {"nodes": nodes}
+                device.ui.screenshot.return_value = {"png": b"png"}
+                catalog_failure(device, Path(directory), BY_ID["word-impostor"])
+                target = Path(directory) / "ios/catalog-failure/word-impostor"
+                self.assertEqual(kept, (target / "home.png").is_file())
+                if kept:
+                    saved = json.loads((target / "home.json").read_text())
+                    self.assertNotIn("pinned_ref", saved[0])
+                    if nodes is home:
+                        self.assertEqual({"x": 205, "y": 499, "width": 181, "height": 156}, saved[1]["bounds"])
+
+    def test_ios_content_size_waits_up_to_90_seconds_and_checks_the_readback(self):
+        import run
+
+        with patch("run.command", side_effect=["", "content size: accessibility-extra-large"]) as command:
+            self.assertEqual("accessibility-extra-large", run.font_size("ios", "phone", "large"))
+        self.assertEqual([call("x86sim", "--phone", "phone", "ui", "content_size", "accessibility-extra-large", timeout=90),
+                          call("x86sim", "--phone", "phone", "ui", "content_size", timeout=90)], command.call_args_list)
+        with patch("run.command", side_effect=["", "large"]), self.assertRaisesRegex(ValueError, "readback"):
+            run.font_size("ios", "phone", "large")
+
     def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
         calls = []
 
@@ -876,3 +1062,123 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             node = device.wait(r"Open settings\.", enabled=True, scroll=4)
         self.assertEqual("@e2-s1", node["pinned_ref"])
         self.assertEqual(1, len(swipes))
+
+    def test_ios_field_clear_uses_text_replace_and_keeps_android_text_insert(self):
+        def run_field(platform, clear):
+            calls = []
+
+            class FakeUI:
+                def action(self, name, params):
+                    calls.append((name, params))
+                    if name == "tree.snapshot":
+                        return {"ok": True, "result": {"nodes": [
+                            {"pinned_ref": "f1", "label": "Your name", "bounds": {"x": 20, "y": 200, "width": 300, "height": 48}},
+                        ]}}
+                    if name == "device.info":
+                        return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                    return {"ok": True, "result": {}}
+
+            with patch("ui_driver.time.sleep"):
+                device = Device(FakeUI(), platform, f"me.parlor.{platform}.debug", "Seat1", MagicMock())
+                device.field("Your name", "TestSeat1", clear=clear)
+            return calls
+
+        ios_clear = run_field("ios", True)
+        self.assertIn(("text.replace", {"text": "TestSeat1", "settle": "off"}), ios_clear)
+        self.assertNotIn("text.insert", [name for name, _ in ios_clear])
+
+        ios_append = run_field("ios", False)
+        self.assertIn(("text.insert", {"text": "TestSeat1", "replace": False, "settle": "off"}), ios_append)
+
+        android_clear = run_field("android", True)
+        self.assertIn(("text.insert", {"text": "TestSeat1", "replace": True, "settle": "fast"}), android_clear)
+
+    def test_sanitize_failure_includes_and_redacts_client_error_message(self):
+        from run import sanitize_failure
+
+        class FakeClientError(Exception):
+            def __init__(self, text, message):
+                super().__init__(text)
+                self.message = message
+
+        try:
+            raise FakeClientError("HTTP 400 (invalid_arguments)", "x86Sim rejected ABCDEF parlor://join?c=ABCDEF")
+        except FakeClientError as error:
+            failure = sanitize_failure(error)
+        self.assertIn("HTTP 400 (invalid_arguments)", failure["failure_detail"])
+        self.assertIn("x86Sim rejected", failure["failure_detail"])
+        self.assertNotIn("ABCDEF", failure["failure_detail"])
+        self.assertNotIn("parlor://", failure["failure_detail"])
+
+    def test_ios_scrolled_in_band_target_waits_until_bounds_stop_moving(self):
+        reads = iter([
+            # Grace polls (3) + first loop iteration before swipe: absent
+            [], [], [], [],
+            # After swipe: target enters the safe band at y=280 while still decelerating
+            [{"pinned_ref": "r1", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 280, "width": 346, "height": 52}}],
+            # First settle read: still moving (y=310)
+            [{"pinned_ref": "r2", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 310, "width": 346, "height": 52}}],
+            # Second settle read: stopped (y=310)
+            [{"pinned_ref": "r3", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 310, "width": 346, "height": 52}}],
+        ])
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+                if name == "tree.snapshot":
+                    return {"ok": True, "result": {"nodes": next(reads)}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait("Save these rules", enabled=True, scroll=4)
+        self.assertEqual("r3", node["pinned_ref"])
+        self.assertEqual(310, node["bounds"]["y"])
+
+    def test_up_scroll_accepts_tall_bottom_clipped_card_instead_of_pushing_it_offscreen(self):
+        swipes = []
+        state = {"y": 13, "reads": 0}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    state["y"] = 433
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    state["reads"] += 1
+                    return {"ok": True, "result": {"nodes": [
+                        {"pinned_ref": f"r{state['reads']}", "label": "Last Light", "role": "button",
+                         "bounds": {"x": 20, "y": state["y"], "width": 360, "height": 300}},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait("Last Light", enabled=True, scroll=4)
+        self.assertEqual(433, node["bounds"]["y"])
+        self.assertEqual(1, len(swipes))
+
+    def test_ios_absent_until_stable_allows_slow_x86sim_reads_with_three_consecutive_checks(self):
+        clock = {"now": 0.0}
+        reads = iter([{"label": "Delete saved rules"}, None, None, None])
+
+        def monotonic():
+            return clock["now"]
+
+        def fake_find(_pattern, enabled=False):
+            clock["now"] += 3.0  # 4 reads = 12 s > old 8 s limit, well within 25 s iOS bound
+            return next(reads)
+
+        device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+        with patch("ui_driver.time.monotonic", side_effect=monotonic), \
+                patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=fake_find) as find_mock:
+            device.absent_until_stable("Load saved rules|Delete saved rules")
+        self.assertEqual(4, find_mock.call_count)
