@@ -821,6 +821,26 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             catalog(device, BY_ID["last-light"])
         self.assertEqual(1, device.press.call_count)
 
+    def test_a_failed_catalog_tap_keeps_only_the_public_home_catalog(self):
+        from scenarios import catalog_failure
+
+        home = [{"label": "Game library", "bounds": {"x": 0, "y": 0, "width": 10, "height": 10}, "pinned_ref": "r"},
+                {"label": "Open Word Impostor", "role": "button", "bounds": {"x": 205, "y": 499, "width": 181, "height": 156}},
+                {"label": "Ghamza"}]
+        for nodes, kept in ((home, True), (home + [{"label": "K7PQ2M"}], False), (home + [{"label": "Your secret word"}], False),
+                            ([{"label": "GAME SETUP"}], False)):
+            with self.subTest(kept=kept, nodes=len(nodes)), TemporaryDirectory() as directory:
+                device = MagicMock(platform="ios")
+                device.tree.return_value = {"nodes": nodes}
+                device.ui.screenshot.return_value = {"png": b"png"}
+                catalog_failure(device, Path(directory), BY_ID["word-impostor"])
+                target = Path(directory) / "ios/catalog-failure/word-impostor"
+                self.assertEqual(kept, (target / "home.png").is_file())
+                if kept:
+                    saved = json.loads((target / "home.json").read_text())
+                    self.assertEqual({"x": 205, "y": 499, "width": 181, "height": 156}, saved[1]["bounds"])
+                    self.assertNotIn("pinned_ref", saved[0])
+
     def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
         calls = []
 

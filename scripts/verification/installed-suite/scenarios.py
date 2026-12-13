@@ -342,6 +342,30 @@ def public_nodes(device, game, language):
     return [{key: value for key, value in node.items() if key in safe} for node in nodes]
 
 
+HOME_MARKERS = r"Game library|All games|Party room"
+
+
+def catalog_failure(device, output, game):
+    """When a game card does not open, keep the public home catalog the tap left behind (its PNG and the
+    visible nodes' labels and bounds), and only when the English home catalog is what is on screen."""
+    try:
+        nodes = device.tree()["nodes"]
+        texts = [text for node in nodes for text in labels(node)]
+        if (not matching(nodes, HOME_MARKERS) or matching(nodes, rf"{PRIVATE}|.*parlor://.*")
+                or any(re.fullmatch(ROOM_CODE, text) for text in texts)):
+            return
+        capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=False, timeout_ms=8000)
+        target = output / device.platform / "catalog-failure" / game.id
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "home.png").write_bytes(capture["png"])
+        safe = {"label", "role", "bounds", "enabled", "visible", "states"}
+        (target / "home.json").write_text(json.dumps(
+            [{key: value for key, value in node.items() if key in safe} for node in nodes],
+            ensure_ascii=False, indent=2) + "\n")
+    except Exception:  # noqa: BLE001 - the evidence never masks the catalog assertion
+        return
+
+
 def visual(device, output, report):
     for language, theme, size in itertools.product(("en", "ar"), ("light", "dark"), ("default", "large")):
         font = device.font(size)
@@ -350,7 +374,11 @@ def visual(device, output, report):
         device.restart()
         set_visual(device, language, theme)
         for game in GAMES:
-            catalog(device, game, language)
+            try:
+                catalog(device, game, language)
+            except AssertionError:
+                catalog_failure(device, output, game)
+                raise
             public_nodes(device, game, language)
             capture = None
             for attempt in range(2):
