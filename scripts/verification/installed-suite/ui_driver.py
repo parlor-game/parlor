@@ -213,6 +213,25 @@ class Device:
         except Exception as error:  # noqa: BLE001 - diagnostics must never mask the assertion
             return f"tree=unavailable:{type(error).__name__}"
 
+    def _settled(self, pattern, enabled, node, *, reads=8, interval=0.5):
+        """The target once the content stops moving. A swipe that ends at the content edge bounces on iOS,
+        slowly under x86sim's translation; a tap during the bounce only stops it (run 49058852244's
+        catalog card had moved 61 points by the time of the failure). Wait until two reads agree on the
+        target's bounds (at most `reads` reads), then return the latest one."""
+        previous = self._node_bounds(node)
+        latest = node
+        for _ in range(reads):
+            time.sleep(interval)
+            current = self.find(pattern, enabled)
+            if not current:
+                continue
+            latest = current
+            bounds = self._node_bounds(current)
+            if bounds is None or bounds == previous:  # unknown bounds cannot be compared
+                return current
+            previous = bounds
+        return latest
+
     def _scroll_signature(self):
         nodes = self.tree().get("nodes") or []
         if nodes and any(n.get("id") and not n.get("bounds") for n in nodes):
@@ -287,10 +306,7 @@ class Device:
                         if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
                             if fixed_bar:
                                 return node
-                            # The swipe just ended at the content edge (iOS bounces there): let it settle
-                            # so the tap opens the target instead of stopping the scroll, then re-read it.
-                            time.sleep(0.6)
-                            return self.find(pattern, enabled) or node
+                            return self._settled(pattern, enabled, node)
                         prev_sig = sig
                         prev_y = node_y
                     else:

@@ -486,7 +486,7 @@ class WaitDiagnosticsTest(unittest.TestCase):
             self.assertEqual(600, device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["bounds"]["y"])
         # Run 49030378594: eight bottom-clipped matches in a row whose y never repeats (or is unknown).
         for ys in ((700, 690, 705, 695, 700), (None, None, None, None, None)):
-            frames = iter([{**card, "bounds": None if y is None else {**card["bounds"], "y": y}} for y in ys])
+            frames = iter([{**card, "bounds": None if y is None else {**card["bounds"], "y": y}} for y in ys + ys[-1:]])
             with self.subTest(ys=ys), patch.object(device, "find", side_effect=lambda *a, **k: next(frames)), \
                     patch.object(device, "_edge_clip_side", return_value="bottom"), patch.object(device, "scroll") as scroll, \
                     patch.object(device, "_offscreen", return_value=False), \
@@ -502,12 +502,18 @@ class WaitDiagnosticsTest(unittest.TestCase):
         card = {"label": "Open Word Impostor", "pinned_ref": "r1", "bounds": {"x": 205, "y": 513, "width": 181, "height": 156}}
         settled = {**card, "pinned_ref": "r2"}
         clock = iter(range(100))
-        frames = [{**card, "bounds": {**card["bounds"], "y": y}} for y in (513, 513, 524, 509)] + [settled]
+        moved = {**settled, "bounds": {**card["bounds"], "y": 474}}
+        rested = {**settled, "pinned_ref": "r3", "bounds": {**card["bounds"], "y": 458}}
+        frames = [{**card, "bounds": {**card["bounds"], "y": y}} for y in (513, 513, 524, 509)] + [moved, rested, rested]
         with patch.object(device, "find", side_effect=frames), patch.object(device, "scroll"), \
                 patch.object(device, "_scroll_signature", side_effect=lambda: next(clock)), \
                 patch("ui_driver.time.sleep") as sleep:
-            self.assertEqual("r2", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
-        sleep.assert_any_call(0.6)
+            self.assertEqual("r3", device.wait("Open Word Impostor", enabled=True, scroll=9, timeout=1)["pinned_ref"])
+        sleep.assert_any_call(0.5)
+        # A target that never stops moving is returned after the bounded number of reads.
+        drifting = iter([{**card, "bounds": {**card["bounds"], "y": 400 + step}} for step in range(20)])
+        with patch.object(device, "find", side_effect=lambda *a, **k: next(drifting)), patch("ui_driver.time.sleep"):
+            self.assertEqual(407, device._settled("Open Word Impostor", True, card, reads=8)["bounds"]["y"])
 
     def test_failed_wait_reports_the_step_trace(self):
         ui = MagicMock()
