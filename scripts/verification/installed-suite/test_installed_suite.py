@@ -616,7 +616,9 @@ class ContentPackJourneyTest(unittest.TestCase):
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         clipped = {"label": "I'm Done", "pinned_ref": "r1", "bounds": {"x": 20, "y": 635, "width": 335, "height": 48}}
         centered = {"label": "I'm Done", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 335, "height": 48}}
-        with patch.object(device, "find", side_effect=[clipped, clipped, centered]), patch.object(device, "scroll") as scroll:
+        with patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=[clipped, clipped, centered, centered]), \
+                patch.object(device, "scroll") as scroll:
             node = device.wait("I'm Done", enabled=True, scroll=4, timeout=1)
         self.assertEqual("r2", node["pinned_ref"])
         scroll.assert_called_once_with("down")
@@ -627,7 +629,8 @@ class ContentPackJourneyTest(unittest.TestCase):
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
         top_clipped = {"label": "Save these rules", "pinned_ref": "r1", "bounds": {"x": 20, "y": 18, "width": 353, "height": 52}}
         safe_mid = {"label": "Save these rules", "pinned_ref": "r2", "bounds": {"x": 20, "y": 320, "width": 353, "height": 52}}
-        with patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid]), \
+        with patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=[top_clipped, top_clipped, top_clipped, top_clipped, safe_mid, safe_mid]), \
                 patch.object(device, "scroll") as scroll:
             node = device.wait("Save these rules", enabled=True, scroll=4, timeout=1)
         self.assertEqual("r2", node["pinned_ref"])
@@ -1106,3 +1109,32 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertIn("x86Sim rejected", failure["failure_detail"])
         self.assertNotIn("ABCDEF", failure["failure_detail"])
         self.assertNotIn("parlor://", failure["failure_detail"])
+
+    def test_ios_scrolled_in_band_target_waits_until_bounds_stop_moving(self):
+        reads = iter([
+            # Grace polls (3) + first loop iteration before swipe: absent
+            [], [], [], [],
+            # After swipe: target enters the safe band at y=280 while still decelerating
+            [{"pinned_ref": "r1", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 280, "width": 346, "height": 52}}],
+            # First settle read: still moving (y=310)
+            [{"pinned_ref": "r2", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 310, "width": 346, "height": 52}}],
+            # Second settle read: stopped (y=310)
+            [{"pinned_ref": "r3", "label": "Save these rules", "role": "button",
+              "bounds": {"x": 28, "y": 310, "width": 346, "height": 52}}],
+        ])
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+                if name == "tree.snapshot":
+                    return {"ok": True, "result": {"nodes": next(reads)}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait("Save these rules", enabled=True, scroll=4)
+        self.assertEqual("r3", node["pinned_ref"])
+        self.assertEqual(310, node["bounds"]["y"])

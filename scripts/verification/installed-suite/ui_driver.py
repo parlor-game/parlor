@@ -263,6 +263,7 @@ class Device:
                     break
                 if attempt < 2 and time.monotonic() < deadline:
                     time.sleep(0.2)
+            scrolled = False
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
                 prev_sig = None
                 prev_y = None
@@ -276,7 +277,14 @@ class Device:
                         trace.append(f"{direction[0]}{'1' if node else '0'}{clip[0] if clip else ''}"
                                      f"{'/' + str(int(y)) if isinstance(y, (int, float)) else ''}")
                     if node and clip is None:
-                        return node
+                        if scrolled and enabled and self.platform == "ios":
+                            settled = self._settled(pattern, enabled, node)
+                            clip = self._edge_clip_side(settled)
+                            if clip is None:
+                                return settled
+                            node = settled
+                        else:
+                            return node
                     if node and enabled:
                         # If a target is clipped at the TOP while scrolling DOWN, break
                         # immediately into the UP pass instead of tapping behind the status bar.
@@ -315,9 +323,12 @@ class Device:
                         stale = 0
                         aligned_streak = 0
                     self.scroll(direction)
+                    scrolled = True
                 node = self.find(pattern, enabled)
                 clip = self._edge_clip_side(node) if node and enabled else None
                 if node and (clip is None or (direction == "up" and clip == "top" and not self._offscreen(node))):
+                    if scrolled and enabled and self.platform == "ios":
+                        return self._settled(pattern, enabled, node)
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
