@@ -339,8 +339,10 @@ class Device:
                 self.click_node(node)
                 return
             except Exception as error:
+                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
+                # the snapshot and the click, run 49051118578), so finding the target again is safe.
                 if (attempt == 0 and type(error).__name__ == "ClientError"
-                        and getattr(error, "code", None) == "element_not_actionable"):
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
                     if kwargs.get("scroll", 0) > 0:
                         self.scroll("down")
                     time.sleep(0.35)
@@ -376,8 +378,10 @@ class Device:
                 self.click_node(node)
                 break
             except Exception as error:
+                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
+                # the snapshot and the click, run 49051118578), so finding the target again is safe.
                 if (attempt == 0 and type(error).__name__ == "ClientError"
-                        and getattr(error, "code", None) == "element_not_actionable"):
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
                     if scroll > 0:
                         self.scroll("down")
                     time.sleep(0.35)

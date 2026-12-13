@@ -560,6 +560,26 @@ class RestartGatewayTimeoutTest(unittest.TestCase):
                 self.assertEqual(["app.restart"], sent)
 
 
+class StaleSnapshotPressTest(unittest.TestCase):
+    def test_a_click_refused_for_a_stale_snapshot_is_found_and_tried_once_more(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        device = Device(MagicMock(), "ios", "app", "TestSeat1", None)
+        nodes = [{"label": "Open Word Impostor", "pinned_ref": "r1"}, {"label": "Open Word Impostor", "pinned_ref": "r2"}]
+        with patch.object(device, "wait", side_effect=nodes), patch.object(device, "_node_bounds", return_value=None), \
+                patch.object(device, "click_node", side_effect=[ClientError("stale_snapshot"), None]) as click, \
+                patch.object(device, "scroll"), patch("ui_driver.time.sleep"):
+            device.press("Open Word Impostor", scroll=9)
+        self.assertEqual(["r1", "r2"], [c.args[0]["pinned_ref"] for c in click.call_args_list])
+        with patch.object(device, "wait", side_effect=nodes), patch.object(device, "_node_bounds", return_value=None), \
+                patch.object(device, "click_node", side_effect=ClientError("stale_snapshot")), \
+                patch.object(device, "scroll"), patch("ui_driver.time.sleep"), self.assertRaisesRegex(ClientError, "stale"):
+            device.press("Open Word Impostor", scroll=9)
+
+
 class ContentPackJourneyTest(unittest.TestCase):
     def test_wait_scrolls_past_starting_offset_to_reach_controls_above(self):
         device = Device(MagicMock(), "android", "me.parlor.android.debug", "TestSeat1", None)
