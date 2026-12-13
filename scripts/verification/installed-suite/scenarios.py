@@ -60,7 +60,15 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
 
 def delete_preset(host):
     host.press("Delete saved rules", scroll=5)
-    host.absent_until_stable("Load saved rules|Delete saved rules")
+    try:
+        host.absent_until_stable("Load saved rules|Delete saved rules")
+    except AssertionError:
+        # Deleting saved rules is idempotent and removes both controls once persisted; retry once
+        # in place only if "Delete saved rules" is still enabled on screen.
+        if not host.find("Delete saved rules", enabled=True):
+            raise
+        host.press("Delete saved rules")
+        host.absent_until_stable("Load saved rules|Delete saved rules")
 
 
 def standalone(devices, game, report, *, preset=False, reset_guests=None):

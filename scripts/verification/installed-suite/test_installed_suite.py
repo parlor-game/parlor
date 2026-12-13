@@ -1164,3 +1164,21 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             node = device.wait("Last Light", enabled=True, scroll=4)
         self.assertEqual(433, node["bounds"]["y"])
         self.assertEqual(1, len(swipes))
+
+    def test_ios_absent_until_stable_allows_slow_x86sim_reads_with_three_consecutive_checks(self):
+        clock = {"now": 0.0}
+        reads = iter([{"label": "Delete saved rules"}, None, None, None])
+
+        def monotonic():
+            return clock["now"]
+
+        def fake_find(_pattern, enabled=False):
+            clock["now"] += 3.0  # 4 reads = 12 s > old 8 s limit, well within 25 s iOS bound
+            return next(reads)
+
+        device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+        with patch("ui_driver.time.monotonic", side_effect=monotonic), \
+                patch("ui_driver.time.sleep"), \
+                patch.object(device, "find", side_effect=fake_find) as find_mock:
+            device.absent_until_stable("Load saved rules|Delete saved rules")
+        self.assertEqual(4, find_mock.call_count)

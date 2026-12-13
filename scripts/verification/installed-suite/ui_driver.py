@@ -486,7 +486,9 @@ class Device:
 
     def absent_until_stable(self, pattern):
         count = 0
-        deadline = time.monotonic() + 8
+        # Three fresh accessibility reads on translated x86sim can take ~7-8 s on their own;
+        # allow a bounded 25 s window on iOS while keeping the exact 3-consecutive-absent check.
+        deadline = time.monotonic() + (25 if self.platform == "ios" else 8)
         while time.monotonic() < deadline:
             count = count + 1 if not self.find(pattern) else 0
             if count == 3:
