@@ -558,6 +558,15 @@ class RestartGatewayTimeoutTest(unittest.TestCase):
                     with self.assertRaisesRegex(Exception, outcome):
                         device.restart()
                 self.assertEqual(["app.restart"], sent)
+        ui = MagicMock()
+        ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}}, {"ok": True, "result": {"pid": 9}}]
+        for platform, options in (("ios", {"id": "app", "timeout_ms": 180000}), ("android", {"id": "app"})):
+            ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}},
+                                     {"ok": True, "result": {"pid": 9}}]
+            device = Device(ui, platform, "app", "TestSeat1", None)
+            with self.subTest(platform=platform), patch.object(device, "ready"):
+                self.assertEqual((5, 9), device.restart())
+                self.assertEqual(call("app.restart", options), ui.action.call_args_list[-2])
 
 
 class StaleSnapshotPressTest(unittest.TestCase):

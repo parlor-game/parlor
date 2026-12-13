@@ -421,8 +421,11 @@ class Device:
 
     def restart(self):
         before = self.tag()
+        # x86sim's restart terminates, relaunches and waits for readiness within one budget (60 s by
+        # default); after a content-size change the translated terminate alone can need most of that.
+        options = {"timeout_ms": 180000} if self.platform == "ios" else {}
         try:
-            self.action("app.restart", id=self.app_id)
+            self.action("app.restart", id=self.app_id, **options)
         except Exception as error:
             # An x86sim relaunch right after a content-size change outlasted the controller's gateway
             # timeout (HTTP 504 backend_failed, run 49048707782). The restart is not sent again: the
