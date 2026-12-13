@@ -24,8 +24,9 @@ def matching(nodes, pattern):
 
 
 def folded_label(text):
-    # The pinned controller joins descendants of unlabeled clickable nodes with a middle dot.
-    return rf"(?:.+ · )?{re.escape(text)}(?: · .+)?"
+    # Android's controller joins descendants with a middle dot; Compose on iOS joins merged text with ", " or "\n".
+    sep = r"(?: · |, |\n)"
+    return rf"(?:.+{sep})?{re.escape(text)}(?:{sep}.+)?"
 
 
 def actionable(node):

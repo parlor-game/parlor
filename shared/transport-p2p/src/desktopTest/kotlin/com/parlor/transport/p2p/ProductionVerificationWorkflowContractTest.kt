@@ -967,7 +967,7 @@ class ProductionVerificationWorkflowContractTest {
         assertEquals(
             listOf("desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
                 "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
-                "ios-release-x64", "ios-release"),
+                "ios-release-x64", "ios-release", "seed-gradle-deps"),
             Regex("(?m)^  ([a-z][a-z0-9-]+):$").findAll(workflow.substringAfter("\njobs:\n"))
                 .map { it.groupValues[1] }.toList(),
         )

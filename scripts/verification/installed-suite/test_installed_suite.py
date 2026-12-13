@@ -271,6 +271,7 @@ class JourneyTest(unittest.TestCase):
         for expected, observed in (
             ("The Last Dinner", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
             ("Bundled · Offline", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
+            ("Bundled · Offline", "Language: English, The Last Dinner, 6 players, Modes: Classic, Elimination, Bundled · Offline"),
             ("Pass to TestSeat2.", "PRIVATE SCREEN · Pass to TestSeat2. · Tap to continue"),
         ):
             self.assertTrue(matching([{"label": observed}], folded_label(expected)))
