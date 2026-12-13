@@ -290,6 +290,14 @@ class Device:
                         # immediately into the UP pass instead of tapping behind the status bar.
                         if direction == "down" and clip == "top":
                             break
+                        # If a target is clipped at the BOTTOM while scrolling UP (e.g. a tall card at
+                        # large text size jumped past the middle band on an UP swipe, run 49099051898),
+                        # another UP swipe pushes it offscreen below. Settle and accept it if its top
+                        # stays well above any bottom bar.
+                        if direction == "up" and clip == "bottom" and not self._offscreen(node):
+                            bounds = self._node_bounds(node)
+                            if bounds and bounds.get("y", 0) < int(self._viewport()["height"] * 0.72):
+                                return self._settled(pattern, enabled, node) if self.platform == "ios" else node
                         sig = self._scroll_signature()
                         node_y = (self._node_bounds(node) or {}).get("y")
                         stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0

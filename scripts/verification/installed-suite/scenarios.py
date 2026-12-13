@@ -40,7 +40,15 @@ def saved_preset_after_restart(host, game, *, lobby_open=False):
         host.press(choice, scroll=8)
     host.wait("Restore default rules", scroll=5)
     host.press("Save these rules", scroll=8)
-    host.wait("Delete saved rules", scroll=8)
+    try:
+        host.wait("Delete saved rules", scroll=8)
+    except AssertionError:
+        # Saving rules is idempotent and disables "Save these rules" once persisted; retry once in
+        # place only if the button is still enabled (e.g. a lost tap under x86sim, run 49094979413).
+        if not host.find("Save these rules", enabled=True):
+            raise
+        host.press("Save these rules")
+        host.wait("Delete saved rules", scroll=8)
     before, after = host.restart()
     open_host(host, game)
     host.wait("Delete saved rules", scroll=8)

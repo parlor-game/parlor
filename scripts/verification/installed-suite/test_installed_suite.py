@@ -1138,3 +1138,29 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             node = device.wait("Save these rules", enabled=True, scroll=4)
         self.assertEqual("r3", node["pinned_ref"])
         self.assertEqual(310, node["bounds"]["y"])
+
+    def test_up_scroll_accepts_tall_bottom_clipped_card_instead_of_pushing_it_offscreen(self):
+        swipes = []
+        state = {"y": 13, "reads": 0}
+
+        class FakeUI:
+            def action(self, name, params):
+                if name == "device.info":
+                    return {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+                if name == "pointer.swipe":
+                    swipes.append(params)
+                    state["y"] = 433
+                    return {"ok": True, "result": {}}
+                if name == "tree.snapshot":
+                    state["reads"] += 1
+                    return {"ok": True, "result": {"nodes": [
+                        {"pinned_ref": f"r{state['reads']}", "label": "Last Light", "role": "button",
+                         "bounds": {"x": 20, "y": state["y"], "width": 360, "height": 300}},
+                    ]}}
+                return {"ok": True, "result": {}}
+
+        with patch("ui_driver.time.sleep"):
+            device = Device(FakeUI(), "ios", "me.parlor.ios.debug", "Seat1", MagicMock())
+            node = device.wait("Last Light", enabled=True, scroll=4)
+        self.assertEqual(433, node["bounds"]["y"])
+        self.assertEqual(1, len(swipes))
