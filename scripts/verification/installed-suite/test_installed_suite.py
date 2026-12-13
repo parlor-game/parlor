@@ -828,7 +828,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                 {"label": "Open Word Impostor", "role": "button", "bounds": {"x": 205, "y": 499, "width": 181, "height": 156}},
                 {"label": "Ghamza"}]
         for nodes, kept in ((home, True), (home + [{"label": "K7PQ2M"}], False), (home + [{"label": "Your secret word"}], False),
-                            ([{"label": "GAME SETUP"}], False)):
+                            ([], False), ([{"label": "Open Egyptian Dominoes"}, {"label": "Open the game library."}], True)):
             with self.subTest(kept=kept, nodes=len(nodes)), TemporaryDirectory() as directory:
                 device = MagicMock(platform="ios")
                 device.tree.return_value = {"nodes": nodes}
@@ -838,8 +838,9 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                 self.assertEqual(kept, (target / "home.png").is_file())
                 if kept:
                     saved = json.loads((target / "home.json").read_text())
-                    self.assertEqual({"x": 205, "y": 499, "width": 181, "height": 156}, saved[1]["bounds"])
                     self.assertNotIn("pinned_ref", saved[0])
+                    if nodes is home:
+                        self.assertEqual({"x": 205, "y": 499, "width": 181, "height": 156}, saved[1]["bounds"])
 
     def test_ios_content_size_waits_up_to_90_seconds_and_checks_the_readback(self):
         import run

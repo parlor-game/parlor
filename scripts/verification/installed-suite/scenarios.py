@@ -342,17 +342,13 @@ def public_nodes(device, game, language):
     return [{key: value for key, value in node.items() if key in safe} for node in nodes]
 
 
-HOME_MARKERS = r"Game library|All games|Party room"
-
-
 def catalog_failure(device, output, game):
-    """When a game card does not open, keep the public home catalog the tap left behind (its PNG and the
-    visible nodes' labels and bounds), and only when the English home catalog is what is on screen."""
+    """When a game card does not open, keep what the tap left on screen (its PNG and the visible nodes'
+    labels and bounds), never when a private label, a room code or an invitation link is visible."""
     try:
         nodes = device.tree()["nodes"]
         texts = [text for node in nodes for text in labels(node)]
-        if (not matching(nodes, HOME_MARKERS) or matching(nodes, rf"{PRIVATE}|.*parlor://.*")
-                or any(re.fullmatch(ROOM_CODE, text) for text in texts)):
+        if not nodes or matching(nodes, rf"{PRIVATE}|.*parlor://.*") or any(re.fullmatch(ROOM_CODE, text) for text in texts):
             return
         capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=False, timeout_ms=8000)
         target = output / device.platform / "catalog-failure" / game.id
