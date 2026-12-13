@@ -41,8 +41,10 @@ def font_size(platform, device, size):
             raise ValueError("Android font scale readback mismatch")
     else:
         settings = ("x86sim", "--phone", device, "ui", "content_size")
-        command(*settings, wanted, timeout=15)
-        observed = command(*settings, timeout=15).split()[-1]
+        # The change re-lays out every app in the translated phone: switching to an accessibility
+        # size outlasted 15 s on ubuntu-24.04 (run 49043856834), so allow a bounded 90 s.
+        command(*settings, wanted, timeout=90)
+        observed = command(*settings, timeout=90).split()[-1]
         if observed != wanted:
             raise ValueError("Simulator content size readback mismatch")
     return observed

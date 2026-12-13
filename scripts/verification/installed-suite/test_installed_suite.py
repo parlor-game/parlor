@@ -841,6 +841,16 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                     self.assertEqual({"x": 205, "y": 499, "width": 181, "height": 156}, saved[1]["bounds"])
                     self.assertNotIn("pinned_ref", saved[0])
 
+    def test_ios_content_size_waits_up_to_90_seconds_and_checks_the_readback(self):
+        import run
+
+        with patch("run.command", side_effect=["", "content size: accessibility-extra-large"]) as command:
+            self.assertEqual("accessibility-extra-large", run.font_size("ios", "phone", "large"))
+        self.assertEqual([call("x86sim", "--phone", "phone", "ui", "content_size", "accessibility-extra-large", timeout=90),
+                          call("x86sim", "--phone", "phone", "ui", "content_size", timeout=90)], command.call_args_list)
+        with patch("run.command", side_effect=["", "large"]), self.assertRaisesRegex(ValueError, "readback"):
+            run.font_size("ios", "phone", "large")
+
     def test_ios_field_never_calls_keyboard_dismiss_escape_when_only_next_key_is_present(self):
         calls = []
 
