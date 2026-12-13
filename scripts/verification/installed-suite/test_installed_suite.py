@@ -560,7 +560,7 @@ class RestartGatewayTimeoutTest(unittest.TestCase):
                 self.assertEqual(["app.restart"], sent)
         ui = MagicMock()
         ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}}, {"ok": True, "result": {"pid": 9}}]
-        for platform, options in (("ios", {"id": "app", "timeout_ms": 180000}), ("android", {"id": "app"})):
+        for platform, options in (("ios", {"id": "app", "wait_ready": False, "timeout_ms": 60000}), ("android", {"id": "app"})):
             ui.action.side_effect = [{"ok": True, "result": {"pid": 5}}, {"ok": True, "result": {}},
                                      {"ok": True, "result": {"pid": 9}}]
             device = Device(ui, platform, "app", "TestSeat1", None)

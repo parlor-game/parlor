@@ -421,9 +421,10 @@ class Device:
 
     def restart(self):
         before = self.tag()
-        # x86sim's restart terminates, relaunches and waits for readiness within one budget (60 s by
-        # default); after a content-size change the translated terminate alone can need most of that.
-        options = {"timeout_ms": 180000} if self.platform == "ios" else {}
+        # x86sim's restart terminates, relaunches and waits for readiness within one budget of at most
+        # 60 s (the controller contract's limit); after a content-size change the translated terminate
+        # can need most of it. Leave readiness to ready() below, which has its own 60 s.
+        options = {"wait_ready": False, "timeout_ms": 60000} if self.platform == "ios" else {}
         try:
             self.action("app.restart", id=self.app_id, **options)
         except Exception as error:
