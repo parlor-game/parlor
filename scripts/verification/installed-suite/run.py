@@ -218,7 +218,9 @@ def sanitize_failure(error):
         if SUITE_DIR in frame_path.parents or frame_path.parent == SUITE_DIR:
             location = f"{frame_path.name}:{frame.lineno} in {frame.name}"
             break
-    raw = " ".join(str(error).split())
+    message = getattr(error, "message", None)
+    raw_text = f"{error}: {message}" if isinstance(message, str) and message and message not in str(error) else str(error)
+    raw = " ".join(raw_text.split())
     detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:480]
     return {"failure_type": type(error).__name__, "failure_location": location, "failure_detail": detail}
 

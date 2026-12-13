@@ -403,7 +403,12 @@ class Device:
                     time.sleep(0.35)
                     continue
                 raise
-        self.action("text.insert", text=text, replace=clear, settle=self._settle())
+        if self.platform == "ios" and clear:
+            # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
+            # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
+            self.action("text.replace", text=text, settle=self._settle())
+        else:
+            self.action("text.insert", text=text, replace=clear, settle=self._settle())
         if self.platform == "ios":
             time.sleep(0.35)
             if not self.maybe("Allow Paste"):

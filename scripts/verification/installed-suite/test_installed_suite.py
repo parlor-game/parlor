@@ -1059,3 +1059,50 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             node = device.wait(r"Open settings\.", enabled=True, scroll=4)
         self.assertEqual("@e2-s1", node["pinned_ref"])
         self.assertEqual(1, len(swipes))
+
+    def test_ios_field_clear_uses_text_replace_and_keeps_android_text_insert(self):
+        def run_field(platform, clear):
+            calls = []
+
+            class FakeUI:
+                def action(self, name, params):
+                    calls.append((name, params))
+                    if name == "tree.snapshot":
+                        return {"ok": True, "result": {"nodes": [
+                            {"pinned_ref": "f1", "label": "Your name", "bounds": {"x": 20, "y": 200, "width": 300, "height": 48}},
+                        ]}}
+                    if name == "device.info":
+                        return {"ok": True, "result": {"viewport": {"width": 393, "height": 852}}}
+                    return {"ok": True, "result": {}}
+
+            with patch("ui_driver.time.sleep"):
+                device = Device(FakeUI(), platform, f"me.parlor.{platform}.debug", "Seat1", MagicMock())
+                device.field("Your name", "TestSeat1", clear=clear)
+            return calls
+
+        ios_clear = run_field("ios", True)
+        self.assertIn(("text.replace", {"text": "TestSeat1", "settle": "off"}), ios_clear)
+        self.assertNotIn("text.insert", [name for name, _ in ios_clear])
+
+        ios_append = run_field("ios", False)
+        self.assertIn(("text.insert", {"text": "TestSeat1", "replace": False, "settle": "off"}), ios_append)
+
+        android_clear = run_field("android", True)
+        self.assertIn(("text.insert", {"text": "TestSeat1", "replace": True, "settle": "fast"}), android_clear)
+
+    def test_sanitize_failure_includes_and_redacts_client_error_message(self):
+        from run import sanitize_failure
+
+        class FakeClientError(Exception):
+            def __init__(self, text, message):
+                super().__init__(text)
+                self.message = message
+
+        try:
+            raise FakeClientError("HTTP 400 (invalid_arguments)", "x86Sim rejected ABCDEF parlor://join?c=ABCDEF")
+        except FakeClientError as error:
+            failure = sanitize_failure(error)
+        self.assertIn("HTTP 400 (invalid_arguments)", failure["failure_detail"])
+        self.assertIn("x86Sim rejected", failure["failure_detail"])
+        self.assertNotIn("ABCDEF", failure["failure_detail"])
+        self.assertNotIn("parlor://", failure["failure_detail"])
