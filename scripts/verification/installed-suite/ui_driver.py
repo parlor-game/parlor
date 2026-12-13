@@ -417,7 +417,15 @@ class Device:
 
     def restart(self):
         before = self.tag()
-        self.action("app.restart", id=self.app_id)
+        try:
+            self.action("app.restart", id=self.app_id)
+        except Exception as error:
+            # An x86sim relaunch right after a content-size change outlasted the controller's gateway
+            # timeout (HTTP 504 backend_failed, run 49048707782). The restart is not sent again: the
+            # app must become ready and report a new main pid, as for any other restart.
+            if (self.platform != "ios" or type(error).__name__ != "ClientError"
+                    or getattr(error, "code", None) != "backend_failed"):
+                raise
         self.ready()
         after = self.tag()
         if not before or not after or before == after:

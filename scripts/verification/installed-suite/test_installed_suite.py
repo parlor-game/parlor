@@ -532,6 +532,34 @@ class WaitDiagnosticsTest(unittest.TestCase):
             self.assertEqual("tree=unavailable:RuntimeError", device._tree_counts("x"))
 
 
+class RestartGatewayTimeoutTest(unittest.TestCase):
+    def test_a_late_ios_restart_still_needs_a_new_pid_and_is_not_sent_twice(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        for platform, code, pids, outcome in (("ios", "backend_failed", (5, 9), (5, 9)),
+                                              ("ios", "backend_failed", (5, 5), "expected a new app process"),
+                                              ("ios", "invalid_arguments", (5, 9), "invalid_arguments"),
+                                              ("android", "backend_failed", (5, 9), "backend_failed")):
+            device = Device(MagicMock(), platform, "app", "TestSeat1", None)
+            sent = []
+
+            def action(name, **params):
+                sent.append(name)
+                raise ClientError(code)
+
+            with self.subTest(platform=platform, code=code, pids=pids), patch.object(device, "tag", side_effect=list(pids)), \
+                    patch.object(device, "action", side_effect=action), patch.object(device, "ready"):
+                if isinstance(outcome, tuple):
+                    self.assertEqual(outcome, device.restart())
+                else:
+                    with self.assertRaisesRegex(Exception, outcome):
+                        device.restart()
+                self.assertEqual(["app.restart"], sent)
+
+
 class ContentPackJourneyTest(unittest.TestCase):
     def test_wait_scrolls_past_starting_offset_to_reach_controls_above(self):
         device = Device(MagicMock(), "android", "me.parlor.android.debug", "TestSeat1", None)
