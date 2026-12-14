@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import com.parlor.core.ids.CaseId
@@ -76,6 +77,30 @@ class PeerReadinessRemountTest {
     @Test
     fun freshBriefingSnapshotWinsOverAStaleComposeProjection() =
         verifyAcknowledgedSnapshotAheadOfUi(WhodunitPhase.RulesBriefing)
+
+    @Test
+    fun unlockedDossierSurvivesCommandCoverRemountWithoutReturningToHandoff() = runComposeUiTest {
+        val fixture = Fixture(WhodunitPhase.RulesBriefing)
+        fixture.advanceHostToCharacterReveal()
+        fixture.publishSnapshot()
+        setContent { PeerContent(fixture) }
+
+        // Peer submits StartCharacterReveal; commandProgress unmounts PeerPhaseRouter
+        // until the host commits dossierUnlocked = true and commandProgress returns to Idle.
+        runOnIdle {
+            fixture.routerVisible = false
+            fixture.hostAction(
+                WhodunitAction.StartCharacterReveal(
+                    fixture.selfId,
+                    fixture.hostState.public.roleAssignmentGeneration,
+                ),
+            )
+            fixture.publishSnapshot()
+        }
+        onNodeWithTag(COVER_TAG).assertExists()
+        runOnIdle { fixture.routerVisible = true }
+        onNodeWithContentDescription("Hide the dossier and pass the phone.").assertExists()
+    }
 
     @Test
     fun phaseChangeBeforeEffectDoesNotSendThePreviousPhaseAcknowledgement() = runComposeUiTest {
@@ -312,6 +337,14 @@ class PeerReadinessRemountTest {
             players.forEach { hostAction(WhodunitAction.AcknowledgeIntro(it.id)) }
             hostAction(WhodunitAction.AdvanceFromIntro)
             assertEquals(WhodunitPhase.RulesBriefing, hostState.phase)
+        }
+
+        fun advanceHostToCharacterReveal() {
+            players.forEach { hostAction(WhodunitAction.AcknowledgeBriefing(it.id)) }
+            while (hostState.phase == WhodunitPhase.RulesBriefing) {
+                hostAction(WhodunitAction.AdvanceBriefingCard(hostState.public.briefingCardIndex + 1))
+            }
+            assertTrue(hostState.phase is WhodunitPhase.CharacterReveal)
         }
 
         fun publishSnapshot(updateUi: Boolean = true) {

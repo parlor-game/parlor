@@ -16,11 +16,19 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForegroundReconnectFallbackTest {
     @Test
+    fun nativeGraceAllowsNativeReconnectAttemptsBeforeFallback() {
+        assertTrue(
+            ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS >
+                ForegroundReconnectFallback.P2P_NATIVE_RECONNECT_RETRY_DELAY_MS,
+        )
+    }
+
+    @Test
     fun nativeRecoveryBeforeDeadlineCancelsTheFallback() = runTest {
         var calls = 0
         val fallback = ForegroundReconnectFallback(backgroundScope) { calls++ }
         runCurrent()
-        advanceTimeBy(999L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS - 1L)
         fallback.cancelIfWaiting()
         advanceTimeBy(1L)
         runCurrent()
@@ -38,7 +46,7 @@ class ForegroundReconnectFallbackTest {
             completed = true
         }
         runCurrent()
-        advanceTimeBy(1_000L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS)
         runCurrent()
         assertTrue(started)
         fallback.cancelIfWaiting()
@@ -61,7 +69,7 @@ class ForegroundReconnectFallbackTest {
             awaitCancellation()
         }
         runCurrent()
-        advanceTimeBy(1_000L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS)
         runCurrent()
         assertTrue(started)
         owner.cancelAndJoin()

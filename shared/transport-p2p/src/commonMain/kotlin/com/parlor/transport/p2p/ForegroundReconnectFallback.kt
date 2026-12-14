@@ -21,7 +21,12 @@ internal class ForegroundReconnectFallback(scope: CoroutineScope, resume: suspen
         if (waiting.compareAndSet(true, false)) job.cancel()
     }
 
-    private companion object {
-        const val NATIVE_RECONNECT_GRACE_MS = 1_000L
+    internal companion object {
+        // Keep P2pKit's native retry interval strictly shorter than the fallback
+        // grace so brief LAN blips recover on the existing session instead of
+        // forcing mDNS re-discovery, credential resume, and a host pause.
+        const val P2P_NATIVE_RECONNECT_MAX_ATTEMPTS: Int = 10
+        const val P2P_NATIVE_RECONNECT_RETRY_DELAY_MS: Long = 1_000L
+        const val NATIVE_RECONNECT_GRACE_MS: Long = 4_000L
     }
 }

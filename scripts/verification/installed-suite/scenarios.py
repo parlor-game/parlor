@@ -71,6 +71,33 @@ def delete_preset(host):
         host.absent_until_stable("Load saved rules|Delete saved rules")
 
 
+def wait_started_seat(host, device, game, *, timeout=60):
+    if game.id != "whodunit":
+        device.wait(STARTED[game.id], scroll=3, timeout=timeout)
+        return
+    deadline = time.monotonic() + timeout
+    scrolled = 0
+    while time.monotonic() < deadline:
+        if device.find(STARTED["whodunit"]):
+            return
+        paused = device is host and bool(host.find(matches.WHODUNIT_HOST_PAUSED))
+        if paused or (device is not host and device.find(matches.WHODUNIT_PEER_PAUSED)):
+            matches.resume_whodunit_if_host_paused(host)
+            time.sleep(0.3)
+            continue
+        if scrolled < 3:
+            device.scroll("down")
+            scrolled += 1
+        time.sleep(0.3)
+    device.wait(STARTED["whodunit"], scroll=1, timeout=1)
+
+
+def wait_started(devices, game, *, timeout=60):
+    host = devices[0]
+    for device in devices:
+        wait_started_seat(host, device, game, timeout=timeout)
+
+
 def standalone(devices, game, report, *, preset=False, reset_guests=None):
     host = devices[0]
     teams = preset and game.id == "egyptian-dominoes"
@@ -111,8 +138,7 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
-    for device in devices:
-        device.wait(STARTED[game.id], scroll=3, timeout=60)
+    wait_started(devices, game, timeout=60)
     report["checks"].append("all-installed-seats-started")
 
 
@@ -132,13 +158,17 @@ def recover(devices, game, *, party):
     while time.monotonic() < deadline:
         if peer.find(STARTED[game.id]):
             return
+        if game.id == "whodunit" and peer.find(matches.WHODUNIT_PEER_PAUSED):
+            matches.resume_whodunit_if_host_paused(host)
+            time.sleep(0.3)
+            continue
         if peer.maybe(r"Resume saved party" if party else REJOIN):
             break
         if party and peer.maybe(PARTY_ROOM):
             peer.press("Resume saved party", scroll=4)
             break
         time.sleep(0.3)
-    peer.wait(STARTED[game.id], scroll=3, timeout=40)
+    wait_started_seat(host, peer, game, timeout=40)
 
 
 def assert_preset(devices, game, root):
@@ -195,8 +225,7 @@ def party_match(devices, game, root, report):
         device.press("Ready", scroll=3)
     assert_covered(devices)
     host.press(PARTY_START, scroll=6)
-    for device in devices:
-        device.wait(STARTED[game.id], scroll=3)
+    wait_started(devices, game, timeout=60)
     play(devices, game, root)
     report["checks"].extend(["party-qr", "party-match-public-outcome"])
     if game.id == "whodunit":

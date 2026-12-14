@@ -744,13 +744,13 @@ private fun SelfCharacterRevealSegment(
     val characterId = privateData?.characterId?.raw
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
 
+    val dossierUnlocked = privateData?.dossierUnlocked == true
     var stage by remember(selfPlayer.id, roleAssignmentGeneration) {
-        mutableStateOf(RevealStage.Handoff)
+        mutableStateOf(if (dossierUnlocked) RevealStage.Dossier else RevealStage.Handoff)
     }
     var privacyOpen by remember(selfPlayer.id, roleAssignmentGeneration) {
         mutableStateOf(false)
     }
-    val dossierUnlocked = privateData?.dossierUnlocked == true
     val privacyPolicy = privacyConcernUiPolicy(isHost)
 
     LaunchedEffect(selfPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
