@@ -209,7 +209,7 @@ def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
     host.field("Your player name", host.name, clear=True)
-    host.press(re.escape(game.title), scroll=6)
+    host.press(folded_label(game.title), scroll=6)
     host.press("Create party", scroll=6)
     wait_network(host, "Connected")
     host.wait("Invite players", scroll=4)
@@ -222,7 +222,7 @@ def party_match(devices, game, root, report):
     host.press("Save playlist", scroll=6)
     host.wait(rf"Next game · {re.escape(game.title)}", scroll=6)
     for device in devices[1:]:
-        device.press("Ready", scroll=3)
+        device.press("Ready", scroll=6)
     assert_covered(devices)
     host.press(PARTY_START, scroll=6)
     wait_started(devices, game, timeout=60)

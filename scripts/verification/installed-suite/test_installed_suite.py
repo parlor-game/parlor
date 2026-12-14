@@ -185,7 +185,7 @@ class JourneyTest(unittest.TestCase):
             call.host.press("Add Ghamza", scroll=5),
             call.host.press("Save playlist", scroll=6),
             call.host.wait("Next game · Ghamza", scroll=6),
-            call.guest.press("Ready", scroll=3),
+            call.guest.press("Ready", scroll=6),
             call.host.press(r"Start game|Start Party Night", scroll=6),
         ]
         indices = [events.mock_calls.index(event) for event in expected]
@@ -1498,3 +1498,11 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.whodunit([host, peer])
         self.assertEqual([("TestSeat2", "r1")], clicked)
         self.assertLessEqual(tree_calls["peer"], 2)
+
+    def test_party_match_accepts_preselected_default_game_chip(self):
+        from ui_driver import folded_label, matching
+
+        selected_node = {"label": "Selected · Whodunit", "role": "button", "pinned_ref": "g1"}
+        plain_node = {"label": "Mafia", "role": "button", "pinned_ref": "g2"}
+        self.assertEqual([selected_node], matching([selected_node, plain_node], folded_label("Whodunit")))
+        self.assertEqual([plain_node], matching([selected_node, plain_node], folded_label("Mafia")))
