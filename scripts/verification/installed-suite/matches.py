@@ -16,8 +16,18 @@ WORD_RESULT = rf"Behind the words|{WORD_CHAMPIONS}"
 LAST_LIGHT_CARD = r"(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\."
 WHODUNIT_VERDICT = (r"The room has chosen correctly\.|An innocent has been condemned\.|"
                     r"Indecision\. The killer escapes\.|The killer has survived to the final two\.")
+WHODUNIT_HOST_PAUSED = r"The room is paused\. Timers will resume when you continue\."
+WHODUNIT_HOST_RESUME = r"Resume|Resume the game\."
+WHODUNIT_PEER_PAUSED = r"The host paused the game\."
 DOMINO_TILE = r"Tile \d+ [–-] \d+"
 MAFIA_VERDICT = r"Mafia wins|Town wins"
+
+
+def resume_whodunit_if_host_paused(host):
+    """Lift Whodunit's intentional post-disconnect host pause once all peers have rejoined."""
+    if host.find(WHODUNIT_HOST_PAUSED):
+        return bool(host.maybe(WHODUNIT_HOST_RESUME))
+    return False
 
 
 def drive(devices, terminal, move, budget=180):
@@ -226,6 +236,8 @@ def whodunit(devices):
     players = "|".join(device.name for device in devices)
 
     def move():
+        if resume_whodunit_if_host_paused(host):
+            return True
         if host.maybe(r"Continue|Advance from the public intro to the rules briefing\.|"
                       r"Advance to the next briefing card\.|Begin the Investigation\.?|"
                       r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"

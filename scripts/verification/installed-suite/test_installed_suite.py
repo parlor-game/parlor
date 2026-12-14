@@ -1266,3 +1266,127 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertEqual(201, actions[0][1]["x"])
         self.assertLess(actions[0][1]["y"], 460)
         self.assertGreater(actions[1][1]["end_y"], actions[1][1]["y"])
+
+    def test_wait_started_resumes_host_when_whodunit_peer_sees_post_disconnect_pause(self):
+        import matches
+        from scenarios import STARTED, wait_started
+
+        state = {"paused": True}
+
+        class FakeSeat:
+            def __init__(self, name, *, is_host=False):
+                self.name = name
+                self.is_host = is_host
+                self.resumed = 0
+
+            def find(self, pattern, **_kw):
+                if self.is_host:
+                    if pattern == matches.WHODUNIT_HOST_PAUSED:
+                        return {"label": "The room is paused."} if state["paused"] else None
+                    if pattern == STARTED["whodunit"]:
+                        return None if state["paused"] else {"label": "Continue"}
+                    return None
+                if pattern == STARTED["whodunit"]:
+                    return None if state["paused"] else {"label": "Hold tight"}
+                if pattern == matches.WHODUNIT_PEER_PAUSED:
+                    return {"label": "The host paused the game."} if state["paused"] else None
+                return None
+
+            def maybe(self, pattern, **_kw):
+                if self.is_host and pattern == matches.WHODUNIT_HOST_RESUME and state["paused"]:
+                    state["paused"] = False
+                    self.resumed += 1
+                    return True
+                return False
+
+            def scroll(self, _direction):
+                raise AssertionError("Should not scroll while paused")
+
+            def wait(self, *_args, **_kw):
+                raise AssertionError("Should not time out after host resumes")
+
+        host = FakeSeat("TestSeat1", is_host=True)
+        peer = FakeSeat("TestSeat3")
+        with patch("scenarios.time.sleep"):
+            wait_started([host, peer], BY_ID["whodunit"], timeout=5)
+        self.assertEqual(1, host.resumed)
+        self.assertFalse(state["paused"])
+
+    def test_recover_resumes_whodunit_host_pause_after_peer_rejoins(self):
+        import matches
+        from scenarios import STARTED, recover
+
+        state = {"rejoined": False, "paused": True}
+        host = MagicMock(platform="android", name="TestSeat1", app_id="me.parlor.android.debug")
+        peer = MagicMock(platform="android", name="TestSeat2", app_id="me.parlor.android.debug")
+        peer.tag.side_effect = ["pid-before", "pid-after", "pid-after"]
+        peer.action.side_effect = lambda name, **_kw: {"running": False} if name == "app.status" else {}
+
+        def host_find(pattern, **_kw):
+            if pattern == matches.WHODUNIT_HOST_PAUSED and state["rejoined"] and state["paused"]:
+                return {"label": "The room is paused."}
+            return None
+
+        def host_maybe(pattern, **_kw):
+            if pattern == matches.WHODUNIT_HOST_RESUME and state["rejoined"] and state["paused"]:
+                state["paused"] = False
+                return True
+            return False
+
+        def peer_find(pattern, **_kw):
+            if not state["rejoined"]:
+                return None
+            if pattern == STARTED["whodunit"]:
+                return None if state["paused"] else {"label": "Hold tight"}
+            if pattern == matches.WHODUNIT_PEER_PAUSED:
+                return {"label": "The host paused the game."} if state["paused"] else None
+            return None
+
+        def peer_maybe(_pattern, **_kw):
+            state["rejoined"] = True
+            return True
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = host_maybe
+        peer.find.side_effect = peer_find
+        peer.maybe.side_effect = peer_maybe
+
+        with patch("scenarios.time.sleep"):
+            recover([host, peer], BY_ID["whodunit"], party=False)
+        self.assertTrue(state["rejoined"])
+        self.assertFalse(state["paused"])
+
+    def test_whodunit_match_driver_resumes_host_pause_before_advancing(self):
+        import matches
+
+        state = {"paused": True, "verdict": False}
+        host = MagicMock(name="TestSeat1")
+        host.name = "TestSeat1"
+        peer = MagicMock(name="TestSeat2")
+        peer.name = "TestSeat2"
+
+        def host_find(pattern, **_kw):
+            if pattern == matches.WHODUNIT_VERDICT:
+                return {"label": "The room has chosen correctly."} if state["verdict"] else None
+            if pattern == matches.WHODUNIT_HOST_PAUSED:
+                return {"label": "The room is paused."} if state["paused"] else None
+            return None
+
+        def host_maybe(pattern, **_kw):
+            if pattern == matches.WHODUNIT_HOST_RESUME and state["paused"]:
+                state["paused"] = False
+                return True
+            if not state["paused"] and "Continue" in pattern:
+                state["verdict"] = True
+                return True
+            return False
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = host_maybe
+        peer.find.return_value = None
+        peer.maybe.return_value = False
+
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.whodunit([host, peer])
+        self.assertFalse(state["paused"])
+        self.assertTrue(state["verdict"])

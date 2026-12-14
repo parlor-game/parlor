@@ -39,8 +39,8 @@ private class IosP2pKitFactory(
                 lifecycle {
                     onBackground = BackgroundPolicy.CloseActiveSessions
                     reconnectPolicy = ReconnectPolicy.Enabled(
-                        maxAttempts = 10,
-                        retryDelayMillis = 3_000,
+                        maxAttempts = ForegroundReconnectFallback.P2P_NATIVE_RECONNECT_MAX_ATTEMPTS,
+                        retryDelayMillis = ForegroundReconnectFallback.P2P_NATIVE_RECONNECT_RETRY_DELAY_MS,
                     )
                 }
             }

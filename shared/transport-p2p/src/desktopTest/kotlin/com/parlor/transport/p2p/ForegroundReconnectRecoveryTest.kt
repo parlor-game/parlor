@@ -38,14 +38,14 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForegroundReconnectRecoveryTest {
     @Test
-    fun persistentSoftLossStartsSecureResumeAfterOneSecondNotTheNativeThirtySecondRetryLoop() = runTest {
+    fun persistentSoftLossStartsSecureResumeAfterNativeGraceNotFullRetryExhaustion() = runTest {
         val fixture = Fixture(this)
         runCurrent()
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
         assertEquals(listOf<PeerEvent>(PeerEvent.HostLost), fixture.events)
         assertFalse(fixture.room.members.value.single().connected)
-        advanceTimeBy(999L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS - 1L)
         runCurrent()
         assertTrue(fixture.requests.isEmpty())
         assertEquals(0, fixture.session.closeCalls)
@@ -70,7 +70,7 @@ class ForegroundReconnectRecoveryTest {
         runCurrent()
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
-        advanceTimeBy(999L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS - 1L)
         fixture.session.stateFlow.value = ConnectionState.Connected
         runCurrent()
         advanceTimeBy(30_000L)
@@ -87,10 +87,10 @@ class ForegroundReconnectRecoveryTest {
         runCurrent()
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
-        advanceTimeBy(600L)
+        advanceTimeBy(2_400L)
         fixture.session.stateFlow.value = ConnectionState.Handshaking
         runCurrent()
-        advanceTimeBy(399L)
+        advanceTimeBy(1_599L)
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
         advanceTimeBy(1L)
@@ -113,7 +113,7 @@ class ForegroundReconnectRecoveryTest {
         runCurrent()
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
-        advanceTimeBy(1_000L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS)
         runCurrent()
         assertEquals(1, fixture.session.closeCalls)
         assertTrue(fixture.requests.isEmpty(), "Close the retired session before opening its replacement")
@@ -216,7 +216,7 @@ class ForegroundReconnectRecoveryTest {
         runCurrent()
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
-        advanceTimeBy(1_000L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS)
         runCurrent()
         assertEquals(RoomLifecycleState.Resuming(120_000L), fixture.room.lifecycle.value)
         advanceTimeBy(5_000L)
@@ -227,7 +227,7 @@ class ForegroundReconnectRecoveryTest {
         fixture.room.appForegrounded(testScheduler.currentTime)
         runCurrent()
         assertEquals(RoomLifecycleState.Resuming(120_000L), fixture.room.lifecycle.value)
-        advanceTimeBy(109_000L)
+        advanceTimeBy(120_000L - ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS - 10_000L)
         runCurrent()
         assertEquals(RoomLifecycleState.Expired, fixture.room.lifecycle.value)
         assertEquals(1, fixture.kit.stopCalls)
@@ -255,7 +255,7 @@ class ForegroundReconnectRecoveryTest {
         fixture.session.stateFlow.value = ConnectionState.Reconnecting
         runCurrent()
         fixture.wallOffset = 121_000L
-        advanceTimeBy(1_000L)
+        advanceTimeBy(ForegroundReconnectFallback.NATIVE_RECONNECT_GRACE_MS)
         runCurrent()
         assertTrue(fixture.requests.isEmpty())
         assertEquals(RoomLifecycleState.Expired, fixture.room.lifecycle.value)
