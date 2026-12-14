@@ -61,7 +61,7 @@ fun ScreenHeader(
                 }
                 trailing?.invoke()
             }
-            if (stackDetails && eyebrow != null) EyebrowLabel(eyebrow)
+            if (stackDetails) EyebrowLabel(eyebrow)
         }
         Text(
             text = title,

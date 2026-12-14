@@ -61,7 +61,6 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_empty_body
 import com.parlor.app.resources.catalog_empty_title
-import com.parlor.app.resources.catalog_filter_all
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
@@ -228,13 +227,6 @@ internal fun HomeScreen(
                     EmptyState(
                         title = stringResource(Res.string.catalog_empty_title),
                         body = stringResource(Res.string.catalog_empty_body),
-                        action = {
-                            val all = stringResource(Res.string.catalog_filter_all)
-                            ParlorButton(all, {
-                                catalogScrollState.cancelPendingRestoration()
-                                selectedFilter = HomeCatalogFilter.All
-                            }, all)
-                        },
                     )
                 }
             }

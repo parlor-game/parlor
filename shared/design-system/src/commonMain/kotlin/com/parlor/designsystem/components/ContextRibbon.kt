@@ -50,7 +50,7 @@ fun ContextRibbon(
             .clip(shape)
             .background(background)
             .border(ParlorTheme.borders.hairline, border, shape)
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s)
+            .padding(horizontal = ParlorTheme.spacing.rowGap, vertical = ParlorTheme.spacing.s)
             .semantics(mergeDescendants = true) {},
         first = {
             Row(
