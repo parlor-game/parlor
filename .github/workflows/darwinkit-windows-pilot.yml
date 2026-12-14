@@ -1,0 +1,77 @@
+name: darwinkit Windows Pilot (Parlor KMP 2.4.10 + Multi-Locale Xcodeproj + Scripts on windows-2025)
+
+on:
+  push:
+    branches: [test/darwinkit-windows-pilot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parlor-windows-pilot:
+    name: Parlor Windows host pilot — KMP 2.4.10 overlay, xcodebuild, multi-locale plutil/PlistBuddy & Run Scripts (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out ios-linux/darwinkit@feat/windows-support
+        uses: actions/checkout@v4
+        with:
+          repository: ios-linux/darwinkit
+          ref: feat/windows-support
+          path: .darwinkit
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build native Windows x86sim.exe & verify Parlor iosApp.xcodeproj + multi-locale plists/strings + scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --release --manifest-path .darwinkit/engine/tools/launcher/Cargo.toml --bin x86sim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $x86sim = (Resolve-Path '.darwinkit/engine/tools/launcher/target/release/x86sim.exe').Path
+
+          Write-Host "=== Parlor iosApp.xcodeproj targets/schemes ==="
+          & $x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -list
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Write-Host "=== Lint all Parlor .plist & .strings files natively on Windows ==="
+          $files = Get-ChildItem -Recurse -File iosApp | Where-Object { $_.Extension -in @('.plist', '.strings') }
+          foreach ($f in $files) {
+            & $x86sim tool plutil -lint $f.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Host "Linted $($files.Count) Parlor plist/strings files natively on Windows!"
+
+          Write-Host "=== Verify PlistBuddy query on Parlor Info.plist ==="
+          $infoPlist = (Get-ChildItem -Recurse -File iosApp -Filter 'Info.plist' | Select-Object -First 1).FullName
+          if ($infoPlist) {
+            & $x86sim tool PlistBuddy -c 'Print :CFBundleShortVersionString' $infoPlist
+          }
+
+          Write-Host "=== Verify Parlor iosApp Run Scripts syntax under Windows Git Bash ==="
+          $bash = 'C:\Program Files\Git\usr\bin\bash.exe'
+          $scripts = Get-ChildItem -Recurse -File iosApp/scripts -Filter '*.sh' -ErrorAction SilentlyContinue
+          foreach ($s in $scripts) {
+            & $bash -n $s.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Write-Host "Verified $($scripts.Count) Parlor Run Script phases under Windows Git Bash!"
+
+      - name: Build Kotlin 2.4.10 mingw_x64 Apple cross-compile overlay natively on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & python .darwinkit/integrations/kotlin-linux-apple/build_fast.py 2.4.10
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $jar = '.darwinkit/integrations/kotlin-linux-apple/out/2.4.10/patched-utils.jar'
+          if (-not (Test-Path $jar)) { throw "Missing patched-utils.jar for Kotlin 2.4.10" }
+          Write-Host "Parlor Kotlin 2.4.10 mingw_x64 overlay built & verified: $jar"
