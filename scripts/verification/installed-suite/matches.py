@@ -213,6 +213,9 @@ def dominoes(devices):
     def move():
         if host.maybe("Deal next hand"):
             return True
+        if host.find(r".+ takes the hand|The table is blocked") and not host.find("Table champions"):
+            host.press("Deal next hand", scroll=6)
+            return True
         for device in devices:
             if not device.find("Your move"):
                 continue
@@ -243,6 +246,9 @@ def last_light(devices):
 
     def move():
         if host.maybe("Next round"):
+            return True
+        if host.find(r"The cards are on the table\.") and not host.find("LAST LIGHT STANDING"):
+            host.press("Next round", scroll=6)
             return True
         for device in devices:
             if not device.find(r"Your turn|One hand left\."):
@@ -285,15 +291,24 @@ def mafia(devices):
                 return True
             if _maybe_cached(device, nodes,
                              r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result|verdict|night announcement)|"
-                             r"Skip(?: \(.*\))?"):
+                             r"Continue|Skip(?: \(.*\))?"):
+                return True
+            if _find_cached(device, nodes, r"Protect a player|Inspect a player|Who do you suspect\?"):
+                device.press(r"Skip(?: \(.*\))?", scroll=6)
+                return True
+            if (_find_cached(device, nodes, r"Day \d+ · (?:Dawn|Verdict)")
+                    and not _find_cached(device, nodes, r"You are out of the game|Watch the round play out.*|Waiting for.*")):
+                device.press(r"Continue|Acknowledge (?:verdict|night announcement)", scroll=6)
                 return True
             choices = [player for player in players if player != device.name]
             if _find_cached(device, nodes, "Choose your target|Cast your vote"):
                 candidate = _find_cached(device, nodes, "|".join(choices), enabled=True)
                 if candidate:
                     device.click_node(candidate)
-                    device.press(r"Submit vote|Cast vote", scroll=4)
-                    return True
+                else:
+                    device.press("|".join(choices), scroll=5)
+                device.press(r"Submit vote|Cast vote", scroll=5)
+                return True
         return False
 
     drive(devices, MAFIA_VERDICT, move)

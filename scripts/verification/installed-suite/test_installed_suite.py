@@ -1626,3 +1626,27 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             [call("Invite players", scroll=5), call("Invite players", scroll=5), call("Back to party|Back", scroll=3)],
             host.press.call_args_list,
         )
+
+    def test_confirm_game_setup_submits_mafia_settings_and_skips_other_games(self):
+        from scenarios import confirm_game_setup
+
+        host = MagicMock(spec=Device)
+        confirm_game_setup(host, BY_ID["whodunit"])
+        host.press.assert_not_called()
+        confirm_game_setup(host, BY_ID["mafia"])
+        host.press.assert_called_once_with(r"Start game|Start the Mafia game with these settings", scroll=4)
+
+    def test_mafia_scrolls_to_skip_on_night_action_screens(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        find_calls = iter([None, {"label": "Town wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.return_value = {"nodes": [{"label": "Waiting for other players"}]}
+        peer.tree.return_value = {"nodes": [{"label": "Protect a player"}]}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        peer.press.assert_called_once_with(r"Skip(?: \(.*\))?", scroll=6)

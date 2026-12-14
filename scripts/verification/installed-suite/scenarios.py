@@ -92,6 +92,12 @@ def wait_started_seat(host, device, game, *, timeout=60):
     device.wait(STARTED["whodunit"], scroll=1, timeout=1)
 
 
+def confirm_game_setup(host, game):
+    """Confirm game-owned post-lobby setup when a match opens in its own setup phase."""
+    if game.id == "mafia":
+        host.press(r"Start game|Start the Mafia game with these settings", scroll=4)
+
+
 def wait_started(devices, game, *, timeout=60):
     host = devices[0]
     for device in devices:
@@ -138,6 +144,7 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
+    confirm_game_setup(host, game)
     wait_started(devices, game, timeout=60)
     report["checks"].append("all-installed-seats-started")
 
@@ -235,6 +242,7 @@ def party_match(devices, game, root, report):
         device.press("Ready", scroll=8)
     assert_covered(devices)
     host.press(PARTY_START, scroll=8)
+    confirm_game_setup(host, game)
     wait_started(devices, game, timeout=60)
     play(devices, game, root)
     report["checks"].extend(["party-qr", "party-match-public-outcome"])
