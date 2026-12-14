@@ -221,7 +221,7 @@ def sanitize_failure(error):
     message = getattr(error, "message", None)
     raw_text = f"{error}: {message}" if isinstance(message, str) and message and message not in str(error) else str(error)
     raw = " ".join(raw_text.split())
-    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:480]
+    detail = SENSITIVE_FAILURE.sub("[redacted]", raw)[:760]
     return {"failure_type": type(error).__name__, "failure_location": location, "failure_detail": detail}
 
 

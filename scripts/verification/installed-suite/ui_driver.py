@@ -188,20 +188,31 @@ class Device:
     def _clipped_edge(self, node, direction=None):
         return self._edge_clip_side(node) is not None
 
+    @staticmethod
+    def _is_private_text(text):
+        return bool(re.search(r"dossier|secret|impostor|winker|alibi|motive|parlor://", text, re.I)
+                    or re.search(r"\b[A-Z2-9]{6}\b", text))
+
     def _public_visible_sample(self, limit=8):
         seen = []
-        private = re.compile(r"dossier|secret|impostor|winker|alibi|motive|parlor://|\b[A-Z2-9]{6}\b", re.I)
         chrome = re.compile(r"^(?:\d{1,2}:\d{2}(?:\s*[AP]M)?|Battery\b.*|\d+\s*percent\.?|Wifi\b.*|Mobile signal\b.*)$", re.I)
         try:
             for node in self.tree()["nodes"]:
                 for text in labels(node):
-                    if not private.search(text) and not chrome.match(text) and text not in seen:
+                    if not self._is_private_text(text) and not chrome.match(text) and text not in seen:
                         seen.append(text[:40])
                     if len(seen) >= limit:
                         return seen
         except Exception:
             pass
         return seen
+
+    @classmethod
+    def _safe_label(cls, node):
+        raw = str(node.get("label") or "").strip()
+        if not raw:
+            return ""
+        return "[redacted]" if cls._is_private_text(raw) else raw[:180]
 
     def _tree_counts(self, pattern):
         """Privacy-safe counts about the current tree for a failed wait: how many nodes, whether the
@@ -374,7 +385,13 @@ class Device:
     def press(self, pattern, **kwargs):
         for attempt in range(2):
             node = self.wait(pattern, enabled=True, **kwargs)
-            self._last_click = (pattern[:28], node.get("role"), self._node_bounds(node), node.get("states"))
+            self._last_click = (
+                pattern[:28],
+                node.get("role"),
+                self._node_bounds(node),
+                node.get("states"),
+                self._safe_label(node),
+            )
             try:
                 self.click_node(node)
                 return

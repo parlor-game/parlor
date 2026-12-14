@@ -2988,15 +2988,18 @@ internal class HostP2pRoom(
                         AdmissionRejection.InvalidCredential,
                     )
                 val currentSession = sessionsByPlayer[playerId]
+                val halfOpenReplacement = currentSession != null &&
+                    currentSession !== session &&
+                    currentSession.state.value == ConnectionState.Connected &&
+                    currentSession !in lifecycleRetiredSessions
                 val deadline = rejoinDeadlineByPlayer[playerId] ?: Long.MIN_VALUE
                 when {
-                    currentSession?.state?.value == ConnectionState.Connected &&
-                        currentSession !in lifecycleRetiredSessions ->
+                    currentSession === session ->
                         ResumePreparation.Rejected(AdmissionRejection.AlreadyConnected)
                     playerId in admissionReservations || playerId in pendingByPlayer ||
                         pendingByPlayer.size >= pendingAdmissionLimit() ->
                         ResumePreparation.Rejected(AdmissionRejection.RateLimited)
-                    now > deadline || now > credential.expiresAtEpochMillis ->
+                    (!halfOpenReplacement && now > deadline) || now > credential.expiresAtEpochMillis ->
                         ResumePreparation.Rejected(AdmissionRejection.ExpiredCredential)
                     member.displayName != displayName ||
                         credential.peerFingerprint != peerFingerprint ->

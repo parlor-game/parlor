@@ -1220,3 +1220,11 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         ]
         self.assertEqual([nodes[0]], matching(nodes, social.JOIN))
         self.assertEqual([nodes[1]], matching(nodes, rf"other|{folded_label('Bundled · Offline')}"))
+
+    def test_safe_label_keeps_public_card_text_and_redacts_private_text(self):
+        self.assertEqual(
+            "Language: English, The Last Dinner",
+            Device._safe_label({"label": "Language: English, The Last Dinner"}),
+        )
+        self.assertEqual("[redacted]", Device._safe_label({"label": "Your secret word is Lantern"}))
+        self.assertEqual("[redacted]", Device._safe_label({"label": "Join ABCDEF now"}))
