@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -54,17 +55,15 @@ fun ParlorBottomTabBar(
     val colors = ParlorTheme.colors.neonShell
     val tabShape = RoundedCornerShape(19.dp)
     Column(
-        modifier = modifier.fillMaxWidth().background(colors.borderSubtle)
-            .padding(top = ParlorTheme.borders.hairline)
-            .background(colors.surfaceElevated)
+        modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(Modifier.fillMaxWidth().height(ParlorTheme.borders.hairline).background(colors.borderSubtle))
         Row(
             modifier = Modifier
                 .widthIn(max = DockMaxWidth)
                 .fillMaxWidth()
-                .background(colors.surfaceElevated)
                 .selectableGroup()
                 .padding(horizontal = 6.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -92,7 +91,7 @@ fun ParlorBottomTabBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    val contentColor = if (selected) colors.accentEmber else colors.textSecondary
+                    val contentColor = if (selected) colors.accentEmber else colors.textTertiary
                     Box {
                         Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
                         if (tab.hasBadge) {
