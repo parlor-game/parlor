@@ -1681,3 +1681,34 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.last_light([host, peer])
         host.press.assert_called_once_with("Next round", scroll=6)
+
+    def test_last_light_scrolls_up_to_rehide_hand_after_playing_card(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        terminal_checks = iter([None, {"label": "LAST LIGHT STANDING"}])
+        hide_attempts = iter([False, True])
+
+        def host_find(pattern, **_):
+            if pattern == "LAST LIGHT STANDING":
+                return next(terminal_checks)
+            if pattern in (r"Your turn|One hand left\.", "Hide hand"):
+                return {"label": pattern}
+            return None
+
+        def host_maybe(pattern):
+            if pattern == matches.LAST_LIGHT_CARD:
+                return True
+            if pattern == "Hide hand":
+                return next(hide_attempts)
+            return False
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = host_maybe
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.last_light([host, peer])
+        host.scroll.assert_called_once_with("up")

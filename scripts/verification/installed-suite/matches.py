@@ -267,11 +267,19 @@ def last_light(devices):
                     other.assert_absent(LAST_LIGHT_CARD)
             if device.maybe(LAST_LIGHT_CARD):
                 device.press(r"Play 1 card", scroll=4)
-                device.maybe("Hide hand")
+                for _ in range(3):
+                    if (device.maybe("Hide hand")
+                            or device.find(r"For your eyes only\.|Your cards are down\.|LAST LIGHT STANDING")):
+                        break
+                    device.scroll("up")
                 return True
             device.press(LAST_LIGHT_CARD, scroll=4)
             device.press(r"Play 1 card", scroll=4)
-            device.maybe("Hide hand")
+            for _ in range(3):
+                if (device.maybe("Hide hand")
+                        or device.find(r"For your eyes only\.|Your cards are down\.|LAST LIGHT STANDING")):
+                    break
+                device.scroll("up")
             return True
         return False
 
