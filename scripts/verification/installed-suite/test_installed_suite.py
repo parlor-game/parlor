@@ -1579,3 +1579,30 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertNotIn("Android System notification:", summary)
         self.assertIn("THE VERDICT", summary)
         self.assertIn("Back to Library", summary)
+
+    def test_whodunit_dismisses_privacy_concern_dialog_with_continue_anyway(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        reroll = {
+            "label": "Reshuffle roles and restart character reveal. Anyone who saw their old role must forget it. · Reroll All Roles",
+            "role": "button",
+            "enabled": True,
+            "pinned_ref": "reroll",
+        }
+        continue_anyway = {
+            "label": "Continue the game with the existing roles. · Continue Anyway",
+            "role": "button",
+            "enabled": True,
+            "pinned_ref": "cont",
+        }
+        find_calls = iter([None, {"label": "The room has chosen correctly."}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.return_value = {"nodes": [{"label": "PRIVACY CONCERN"}, reroll, continue_anyway]}
+        peer.tree.return_value = {"nodes": [{"label": "HOLD TIGHT"}]}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.whodunit([host, peer])
+        host.click_node.assert_called_once_with(continue_anyway)

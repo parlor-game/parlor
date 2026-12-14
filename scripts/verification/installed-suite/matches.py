@@ -21,6 +21,12 @@ WHODUNIT_HOST_RESUME = r"Resume|Resume the game\."
 WHODUNIT_PEER_PAUSED = r"The host paused the game\."
 WHODUNIT_DOSSIER_DONE = r"I['’]m Done|Hide the dossier and pass the phone\."
 WHODUNIT_HIDE_PASS = r"Hide the phone\. Pass (?:back to the table|to .+ when no one is watching)\."
+WHODUNIT_PRIVACY_CONTINUE = "|".join((
+    folded_label("Continue Anyway"),
+    folded_label("Continue the game with the existing roles."),
+    folded_label("I’ll Tell the Host"),
+    folded_label("I'll Tell the Host"),
+))
 DOMINO_TILE = r"Tile \d+ [–-] \d+"
 MAFIA_VERDICT = r"Mafia wins|Town wins"
 
@@ -319,10 +325,12 @@ def whodunit(devices):
             return True
         for device in devices:
             nodes = host_nodes if device is host else _seat_nodes(device)
+            if _maybe_cached(device, nodes, WHODUNIT_PRIVACY_CONTINUE):
+                return True
             if _maybe_cached(device, nodes, WHODUNIT_HIDE_PASS):
                 return True
             if _maybe_cached(device, nodes, WHODUNIT_DOSSIER_DONE):
-                device.press(WHODUNIT_HIDE_PASS, scroll=5)
+                device.press(WHODUNIT_HIDE_PASS)
                 return True
             if _maybe_cached(device, nodes, folded_label(f"Pass to {device.name}.")):
                 return True
@@ -338,7 +346,7 @@ def whodunit(devices):
                 device.action("pointer.long_press", x=int(bounds["x"] + bounds["width"] / 2),
                               y=int(bounds["y"] + bounds["height"] / 2), duration_ms=2600)
                 device.press(WHODUNIT_DOSSIER_DONE, scroll=24)
-                device.press(WHODUNIT_HIDE_PASS, scroll=5)
+                device.press(WHODUNIT_HIDE_PASS)
                 return True
             if _find_cached(device, nodes, r".+, cast your vote\."):
                 device.press(players, scroll=5)
