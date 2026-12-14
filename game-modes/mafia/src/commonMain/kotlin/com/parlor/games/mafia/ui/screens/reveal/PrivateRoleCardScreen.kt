@@ -13,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
+import com.parlor.designsystem.components.stockWash
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
@@ -77,9 +80,11 @@ fun PrivateRoleCardScreen(
             detail = stringResource(Res.string.handoff_player_only_format, playerName),
             tone = ParlorContextTone.Private,
         )
-        ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
+        ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true, contentPadding = 0.dp) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .stockWash(Color(0xFF8676E8), 0.15f)
+                    .padding(ParlorTheme.spacing.l),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -93,7 +98,7 @@ fun PrivateRoleCardScreen(
                 Box(
                     modifier = Modifier
                         .clip(pillShape)
-                        .background(factionAccent.copy(alpha = 0.14f))
+                        .background(factionAccent.copy(alpha = 0.06f))
                         .border(ParlorTheme.borders.hairline, factionAccent.copy(alpha = 0.45f), pillShape)
                         .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
                 ) {

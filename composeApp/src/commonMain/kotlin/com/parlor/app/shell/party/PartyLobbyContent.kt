@@ -222,7 +222,7 @@ private fun HostPartyControls(
     if (pending.isNotEmpty()) {
         PartyHeading(stringResource(Res.string.party_pending))
         pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth()) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true, contentPadding = ParlorTheme.spacing.m) {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                     PartyDetail(request.displayName.asBidiArgument())
                     AdmissionCountdown(request.approvalDeadline)

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -48,7 +49,7 @@ enum class ParlorButtonVariant { Primary, Secondary, Ghost, CoverGhost, Destruct
 
 /**
  * An action button with optional illuminated shell styling. Press feedback
- * is a brief background-tint shift only. Enforces a 52dp minimum touch
+ * uses tint and motion-aware elevation. Enforces a 52dp minimum touch
  * target and requires a contentDescription for screen readers.
  */
 @Composable
@@ -67,7 +68,7 @@ fun ParlorButton(
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val interactive = enabled && !loading
-    val raisedAction = interactive && illuminated && variant == ParlorButtonVariant.Primary
+    val raisedAction = interactive && variant == ParlorButtonVariant.Primary
 
     val style = ParlorButtonVariantStyle.of(variant, colors)
 
@@ -92,8 +93,6 @@ fun ParlorButton(
         borderColor = style.border
     }
 
-    // Press feedback: a brief tint shift on the background only. No scale,
-    // no glow.
     val pressedTint = if (isPressed && interactive) {
         when (variant) {
             ParlorButtonVariant.Primary -> colors.accentEmberGlow.copy(alpha = 0.35f)
@@ -105,16 +104,22 @@ fun ParlorButton(
         colors.transparent
     }
 
-    val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
+    val shape = RoundedCornerShape(ParlorTheme.radii.card)
 
+    val elevation = when {
+        isPressed && !ParlorTheme.reducedMotion -> 0.dp
+        illuminated -> 4.dp
+        else -> 2.dp
+    }
     Box(
         modifier = modifier
             // 52dp is the design-system primitive's intrinsic touch target,
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
-            .then(if (raisedAction) Modifier.shadow(if (isPressed && !ParlorTheme.reducedMotion) 0.dp else 2.dp, shape) else Modifier)
+            .then(if (raisedAction) Modifier.shadow(elevation, shape) else Modifier)
             .clip(shape)
             .background(containerColor)
+            .then(if (raisedAction) Modifier.stockWash(colors.textOnAccent, 0.055f) else Modifier)
             .background(pressedTint)
             .border(
                 width = ParlorTheme.borders.hairline,
@@ -131,7 +136,7 @@ fun ParlorButton(
             .semantics { this.contentDescription = contentDescription }
             .padding(
                 PaddingValues(
-                    horizontal = ParlorTheme.spacing.xl,
+                    horizontal = ParlorTheme.spacing.m,
                     vertical = ParlorTheme.spacing.m,
                 ),
             ),
@@ -152,6 +157,7 @@ fun ParlorButton(
             }
             Text(
                 text = label,
+                textAlign = TextAlign.Center,
                 style = ParlorTheme.typography.labelLarge,
                 color = contentColor,
             )

@@ -32,12 +32,12 @@ private data class DominoTilePalette(
 
 private fun ParlorColors.toTilePalette() = DominoTilePalette(
     shadow = overlayScrim.copy(alpha = 0.28f),
-    bevel = textNarration.copy(alpha = 0.72f),
-    ivoryTop = surfacePaper,
+    bevel = Color(0xFFAC905F),
+    ivoryTop = Color(0xFFFFFAE9),
     ivoryBottom = Color(0xFFD8C69F),
-    highlight = surfacePaper.copy(alpha = 0.72f),
+    highlight = Color.White.copy(alpha = 0.84f),
     divider = textOnPaperSecondary.copy(alpha = 0.45f),
-    brassPin = accentEmber,
+    brassPin = Color(0xFF89672A),
     backFrame = textOnPaperSecondary.copy(alpha = 0.65f),
     backDiamond = accentEmberDeep,
     pipRim = textOnPaperSecondary.copy(alpha = 0.45f),

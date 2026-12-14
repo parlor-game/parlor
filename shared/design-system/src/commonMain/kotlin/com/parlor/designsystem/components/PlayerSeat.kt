@@ -70,10 +70,11 @@ fun PlayerSeat(name: String, status: String, modifier: Modifier = Modifier) {
     ParlorCard(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, contentPadding = ParlorTheme.spacing.s) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayerAvatar(name, Modifier.size(32.dp))
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, color = colors.textPrimary, style = ParlorTheme.typography.labelLarge)
                 Text(status, color = colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-                    modifier = Modifier.background(colors.surfaceHigher, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp))
+                    modifier = Modifier.background(colors.accentEmber.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }

@@ -248,7 +248,8 @@ internal fun SeatIdentityCard(
     val colors = ParlorTheme.colors
     ParlorCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = ParlorTheme.spacing.s,
+        contentPadding = ParlorTheme.spacing.rowGap,
+        hero = true,
         cornerRadius = ParlorTheme.radii.card,
     ) {
         Row(

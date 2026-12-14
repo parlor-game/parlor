@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.components.stockWash
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
@@ -194,8 +195,11 @@ internal fun GhamzaButton(
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
-        if (secondary) colors.accentEmber.copy(alpha = 0.12f)
-        else colors.accentEmberGlow.copy(alpha = 0.28f)
+        when {
+            secondary -> colors.accentEmber.copy(alpha = 0.12f)
+            report -> Color.Black.copy(alpha = 0.18f)
+            else -> colors.accentEmberGlow.copy(alpha = 0.28f)
+        }
     } else {
         colors.transparent
     }
@@ -206,6 +210,7 @@ internal fun GhamzaButton(
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(containerColor)
+            .then(if (enabled && report && !secondary) Modifier.stockWash(Color(0xFF480B20), 0.48f) else Modifier)
             .background(pressedTint)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
             .clickable(

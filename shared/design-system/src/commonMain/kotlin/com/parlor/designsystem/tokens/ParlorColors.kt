@@ -91,8 +91,8 @@ val CozyNoirPalette = ParlorColors(
     accentParchment = Color(0xFFF0E6D1),
 
     textPrimary = Color(0xFFF5F5F7),
-    textSecondary = Color(0xFFA6A6B0),
-    textTertiary = Color(0xFF898C94),
+    textSecondary = Color(0xFFB6B6C0),
+    textTertiary = Color(0xFF999BA6),
     textOnAccent = Color(0xFF151310),
     textNarration = Color(0xFFD7CBB6),
 

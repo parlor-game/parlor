@@ -1,7 +1,6 @@
 package com.parlor.app.shell.results
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +26,7 @@ import com.parlor.app.shell.game.LocalTableArt
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.printedSurface
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.results.PublicMatchOutcome
@@ -45,7 +45,7 @@ internal fun SummaryShareCard(content: ShareCardContent, artwork: ParlorArtwork?
     val ink = if (artwork == null) colors.textPrimary else colors.coverScreenTextPrimary
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
         ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            Column(Modifier.fillMaxWidth().background(artwork?.pigment ?: colors.surfaceElevated)) {
+            Column(Modifier.fillMaxWidth().then(if (artwork == null) Modifier else Modifier.printedSurface(artwork.pigment))) {
                 artwork?.let { CatalogCover(it, Modifier.fillMaxWidth().height(96.dp)) }
                 TicketPerforation()
                 Column(Modifier.padding(ParlorTheme.spacing.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,11 +1,16 @@
 package com.parlor.designsystem.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,15 +33,15 @@ import org.jetbrains.compose.resources.stringResource
 import parlor.shared.design_system.generated.resources.Res
 import parlor.shared.design_system.generated.resources.room_code_copied
 import parlor.shared.design_system.generated.resources.room_code_copy
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 
 /** A Latin room identifier, readable as one code in either UI direction at full text scaling. */
 @Composable
 fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
     Text(
         text = code,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(ParlorTheme.radii.subtle))
+            .padding(vertical = ParlorTheme.spacing.s),
         style = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
         color = ParlorTheme.colors.accentEmber,
         textAlign = TextAlign.Center,

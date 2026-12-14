@@ -1,14 +1,9 @@
 package com.parlor.app.shell.home
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,9 +50,11 @@ import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibraryText
+import com.parlor.designsystem.components.printedSurface
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.isLight
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -139,11 +140,11 @@ private fun FeaturedCover(presentation: GameCatalogPresentation, players: IntRan
     val colors = ParlorTheme.colors
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onPlay)
-            .background(if (colors.isLight) presentation.artwork.pigment else colors.surfaceElevated),
+            .printedSurface(if (colors.isLight) presentation.artwork.pigment else colors.surfaceElevated),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(ParlorTheme.spacing.m)) {
-            LibraryText(stringResource(Res.string.featured_top), ParlorTheme.typography.labelMedium, colors.coverScreenTextSecondary)
+            LibraryText(stringResource(Res.string.featured_top), ParlorTheme.typography.labelMedium, colors.coverScreenTextPrimary)
             LibraryText(play, ParlorTheme.typography.headingLarge, colors.coverScreenTextPrimary)
             LibraryText(playerRangeLabel(players), ParlorTheme.typography.bodySmall, colors.coverScreenTextPrimary)
         }

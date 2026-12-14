@@ -54,9 +54,10 @@ fun ParlorBottomTabBar(
     val colors = ParlorTheme.colors.neonShell
     val tabShape = RoundedCornerShape(19.dp)
     Column(
-        modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(top = 1.dp),
+        modifier = modifier.fillMaxWidth().background(colors.borderSubtle)
+            .padding(top = ParlorTheme.borders.hairline)
+            .background(colors.surfaceElevated)
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -91,9 +92,9 @@ fun ParlorBottomTabBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    val contentColor = if (selected) colors.accentEmber else colors.textTertiary
+                    val contentColor = if (selected) colors.accentEmber else colors.textSecondary
                     Box {
-                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
                         if (tab.hasBadge) {
                             Box(
                                 Modifier.align(Alignment.TopEnd).offset(x = 5.dp)
@@ -108,7 +109,7 @@ fun ParlorBottomTabBar(
                         textAlign = TextAlign.Center,
                     )
                     Box(
-                        Modifier.size(18.dp, 2.dp).clip(tabShape)
+                        Modifier.size(24.dp, 2.dp).clip(tabShape)
                             .background(if (selected) colors.accentEmber else colors.transparent),
                     )
                 }

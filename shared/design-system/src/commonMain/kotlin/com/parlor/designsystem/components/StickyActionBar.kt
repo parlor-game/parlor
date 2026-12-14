@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
@@ -48,28 +47,19 @@ fun StickyActionBar(
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
-        // Gradient fade — transparent at the top, opaque canvas at the
-        // bottom. Sits above the bar's solid background so scrolled
-        // content fades into the CTA region.
+        // A measured separator leaves more room for the scroll viewport.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ParlorTheme.spacing.xl)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            colors.transparent,
-                            colors.surfaceCanvas,
-                        ),
-                    ),
-                ),
+                .height(ParlorTheme.borders.hairline)
+                .background(colors.borderSubtle),
         )
         // Keep the action above gesture/navigation areas without shrinking
         // the full-screen backdrop or its scroll viewport.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceCanvas)
+                .background(colors.surfaceElevated)
                 .windowInsetsPadding(
                     WindowInsets.navigationBars
                         .union(WindowInsets.displayCutout)

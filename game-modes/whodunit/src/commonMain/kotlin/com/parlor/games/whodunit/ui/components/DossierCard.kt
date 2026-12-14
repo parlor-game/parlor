@@ -1,5 +1,6 @@
 package com.parlor.games.whodunit.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,13 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.parlor.core.ids.CharacterId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.TabletopStock
 import com.parlor.games.whodunit.content.Character
-import com.parlor.core.ids.CharacterId
 import com.parlor.games.whodunit.domain.state.PlayerRole
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.dossier_acting_tips_label
@@ -41,7 +44,6 @@ import com.parlor.games.whodunit.resources.dossier_killer_method_label
 import com.parlor.games.whodunit.resources.dossier_killer_must_hide_fallback
 import com.parlor.games.whodunit.resources.dossier_killer_timeline_label
 import com.parlor.games.whodunit.resources.dossier_killer_timeline_row_format
-import com.parlor.games.whodunit.resources.whodunit_list_separator
 import com.parlor.games.whodunit.resources.dossier_motive_label
 import com.parlor.games.whodunit.resources.dossier_must_hide_label
 import com.parlor.games.whodunit.resources.dossier_relationship_label
@@ -51,6 +53,7 @@ import com.parlor.games.whodunit.resources.dossier_show_optional_description
 import com.parlor.games.whodunit.resources.dossier_suggested_label
 import com.parlor.games.whodunit.resources.dossier_that_night_label
 import com.parlor.games.whodunit.resources.dossier_you_are_eyebrow
+import com.parlor.games.whodunit.resources.whodunit_list_separator
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -109,7 +112,7 @@ fun DossierCard(
             .fillMaxWidth()
             .padding(ParlorTheme.spacing.l),
         cornerRadius = ParlorTheme.radii.elevated,
-        contentPadding = ParlorTheme.spacing.xl,
+        contentPadding = ParlorTheme.spacing.l,
         hero = true,
     ) {
         Column(
@@ -120,7 +123,11 @@ fun DossierCard(
         ) {
             EyebrowLabel(
                 text = stringResource(Res.string.dossier_you_are_eyebrow),
+                modifier = Modifier.background(TabletopStock.Tab, RoundedCornerShape(
+                    topStart = ParlorTheme.radii.subtle, topEnd = ParlorTheme.radii.subtle,
+                )).padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.xs),
                 accent = false,
+                ink = TabletopStock.Ink,
             )
             Text(
                 text = character.displayName,
@@ -216,6 +223,7 @@ private data class Brief(
 @Composable
 private fun LabeledLine(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
+        Spacer(Modifier.fillMaxWidth().height(ParlorTheme.borders.hairline).background(TabletopStock.Rule))
         EyebrowLabel(text = label)
         Text(
             text = value,
