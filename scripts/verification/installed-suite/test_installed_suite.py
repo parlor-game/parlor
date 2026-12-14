@@ -1521,3 +1521,61 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             [call(r"Selected · Mafia|Mafia", scroll=6), call(r"Selected · Mafia", scroll=4)],
             host.wait.call_args_list,
         )
+
+    def test_whodunit_does_not_click_reveal_continue_when_verdict_arrives_before_move(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        # First drive() terminal check misses the verdict; by the time move() snapshots host,
+        # RevealStageScreen has mounted with both the verdict and Continue.
+        find_calls = iter([None, {"label": "The room has chosen correctly."}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.return_value = {"nodes": [
+            {"label": "The room has chosen correctly.", "role": "text"},
+            {"label": "Continue", "name": "Acknowledge the reveal and continue to post-game.",
+             "role": "button", "enabled": True, "pinned_ref": "c1"},
+        ]}
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.whodunit([host, peer])
+        host.click_node.assert_not_called()
+
+    def test_mafia_does_not_click_continue_when_verdict_arrives_before_move(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        find_calls = iter([None, {"label": "Town wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.return_value = {"nodes": [
+            {"label": "Town wins", "role": "text"},
+            {"label": "Continue", "role": "button", "enabled": True, "pinned_ref": "c1"},
+        ]}
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        host.click_node.assert_not_called()
+
+    def test_drive_snapshot_skips_android_status_bar_chrome(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        host.tree.return_value = {"nodes": [
+            {"label": "4:06 PM"},
+            {"label": "Android System notification:"},
+            {"label": "Phone three bars."},
+            {"label": "3G"},
+            {"label": "THE VERDICT"},
+            {"label": "Back to Library"},
+        ]}
+        summary = matches._drive_snapshot([host], 57, "idle")
+        self.assertNotIn("4:06 PM", summary)
+        self.assertNotIn("Android System notification:", summary)
+        self.assertIn("THE VERDICT", summary)
+        self.assertIn("Back to Library", summary)

@@ -58,18 +58,27 @@ def _maybe_cached(device, nodes, pattern):
     return bool(device.maybe(pattern))
 
 
+_SYSTEM_CHROME = re.compile(
+    r"^(?:\d{1,2}:\d{2}(?:\s*[AP]M)?|Android System notification:.*|"
+    r"Phone .*(?:bar|signal).*|Wifi .*|Battery .*|Charging.*|3G|4G|5G|LTE|No SIM.*|"
+    r"Silent mode|Do not disturb|Airplane mode|Bluetooth.*)$",
+    re.I,
+)
+
+
 def _drive_snapshot(devices, count, reason):
     parts = [f"reason={reason}", f"moves={count}"]
     for index, device in enumerate(devices):
         nodes = _seat_nodes(device)
         if nodes is None:
             continue
-        limit = 4 if index == 0 else 2
+        limit = 6 if index == 0 else 3
         seen = []
         for node in nodes:
             label = Device._safe_label(node)
-            if label and label not in seen:
-                seen.append(label)
+            if not label or _SYSTEM_CHROME.match(label) or label in seen:
+                continue
+            seen.append(label)
             if len(seen) >= limit:
                 break
         if seen:
@@ -256,6 +265,8 @@ def mafia(devices):
 
     def move():
         host_nodes = _seat_nodes(host)
+        if _find_cached(host, host_nodes, MAFIA_VERDICT):
+            return False
         if _maybe_cached(host, host_nodes,
                          "Open vote|End discussion and open the daily vote|Continue|Acknowledge (?:verdict|night announcement)"):
             return True
@@ -294,6 +305,10 @@ def whodunit(devices):
 
     def move():
         host_nodes = _seat_nodes(host)
+        if _find_cached(host, host_nodes, WHODUNIT_VERDICT) or _find_cached(
+            host, host_nodes, r"Acknowledge the reveal and continue to post-game\."
+        ):
+            return False
         if _find_cached(host, host_nodes, WHODUNIT_HOST_PAUSED):
             if _maybe_cached(host, host_nodes, WHODUNIT_HOST_RESUME):
                 return True
