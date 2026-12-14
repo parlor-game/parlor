@@ -220,6 +220,7 @@ def dismiss_native_share(device):
     deadline = time.monotonic() + 25
     last_window = None
     ios_sheet_seen = False
+    ios_fallback = 0
     last_ios_labels = []
     while time.monotonic() < deadline:
         if device.platform == "android":
@@ -265,10 +266,27 @@ def dismiss_native_share(device):
                     else:
                         point = center(close)
                     device.action("pointer.click", **point, settle="fast")
-                    while time.monotonic() < deadline:
-                        if not matching(observed_nodes(device, scope="all"), sheet_pat):
-                            return
-                        time.sleep(0.25)
+                else:
+                    # iOS 27.2 UIActivityViewController omits an AX close/backdrop node in SIMAX;
+                    # dismiss using the standard UIKit sheet gestures (top scrim tap, then swipe down).
+                    view = device._viewport()
+                    sheet_nodes = [n for n in matching(nodes, sheet_pat) if n.get("bounds")]
+                    sheet_top = min((n["bounds"]["y"] for n in sheet_nodes), default=int(view["height"] * 0.45))
+                    mid_x = int(view["width"] / 2)
+                    if ios_fallback == 0:
+                        device.action("pointer.click", x=mid_x, y=max(80, min(int(sheet_top / 2), 180)), settle="off")
+                    else:
+                        start_y = max(120, min(int(sheet_top - 40), int(view["height"] * 0.55)))
+                        device.action("pointer.swipe", x=mid_x, y=start_y, end_x=mid_x,
+                                      end_y=int(view["height"] * 0.92), duration_ms=350, settle="off")
+                    ios_fallback += 1
+                    time.sleep(0.6)
+                dismiss_wait = min(deadline, time.monotonic() + 5.0)
+                while time.monotonic() < dismiss_wait:
+                    if not matching(observed_nodes(device, scope="all"), sheet_pat):
+                        return
+                    time.sleep(0.25)
+                if close:
                     break
         time.sleep(0.25)
     seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
