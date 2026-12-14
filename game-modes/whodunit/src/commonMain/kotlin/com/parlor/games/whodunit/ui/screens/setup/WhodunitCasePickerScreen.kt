@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.content.repository.CaseRepository
@@ -314,10 +316,28 @@ private fun CaseRow(
         CaseLanguageLabel.Arabic -> stringResource(Res.string.case_picker_language_arabic)
         CaseLanguageLabel.Other -> summary.language
     }
+    val languageLabel = stringResource(Res.string.case_picker_language_format, languageName)
+    val playersLabel = stringResource(Res.string.case_picker_players_format, casePlayerRange(summary))
+    val modesLabel = stringResource(
+        Res.string.case_picker_modes_format,
+        localizedModeNames(summary.supportedModes),
+    )
+    val offlineLabel = stringResource(Res.string.case_picker_offline)
+    val cardDescription = listOfNotNull(
+        languageLabel,
+        summary.title,
+        summary.subtitle,
+        playersLabel,
+        modesLabel,
+        offlineLabel,
+    ).joinToString(", ")
     val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
     ParlorCard(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = cardDescription
+            }
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -344,7 +364,7 @@ private fun CaseRow(
                         )
                     }
                     Text(
-                        text = stringResource(Res.string.case_picker_language_format, languageName),
+                        text = languageLabel,
                         modifier = Modifier
                             .clip(pillShape)
                             .background(ParlorTheme.colors.surfaceHigher)
@@ -383,23 +403,17 @@ private fun CaseRow(
                 )
             }
             Text(
-                text = stringResource(
-                    Res.string.case_picker_players_format,
-                    casePlayerRange(summary),
-                ),
+                text = playersLabel,
                 style = ParlorTheme.typography.labelMedium,
                 color = ParlorTheme.colors.accentEmber,
             )
             Text(
-                text = stringResource(
-                    Res.string.case_picker_modes_format,
-                    localizedModeNames(summary.supportedModes),
-                ),
+                text = modesLabel,
                 style = ParlorTheme.typography.bodySmall,
                 color = ParlorTheme.colors.textSecondary,
             )
             Text(
-                text = stringResource(Res.string.case_picker_offline),
+                text = offlineLabel,
                 style = ParlorTheme.typography.labelSmall,
                 color = ParlorTheme.colors.semanticSuccess,
             )

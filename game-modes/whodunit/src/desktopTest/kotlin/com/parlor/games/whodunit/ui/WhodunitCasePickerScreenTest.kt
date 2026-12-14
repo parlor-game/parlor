@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -55,6 +56,7 @@ class WhodunitCasePickerScreenTest {
             }
 
             onNodeWithText(ENGLISH_CASE_TITLE).assertExists()
+            onNodeWithContentDescription("Bundled · Offline", substring = true).assertExists()
             onNodeWithText(ARABIC_FILTER_LABEL).performClick()
 
             onNodeWithText(FILTER_EMPTY_MESSAGE).assertExists()
