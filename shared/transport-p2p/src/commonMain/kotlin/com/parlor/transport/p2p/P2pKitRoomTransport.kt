@@ -2662,6 +2662,10 @@ internal class HostP2pRoom(
                             val current = membersByPlayer[playerId]
                             if (current != null && current.connected) {
                                 membersByPlayer[playerId] = current.copy(connected = false)
+                                rejoinDeadlineByPlayer.getOrPut(playerId) {
+                                    kotlin.time.Clock.System.now().toEpochMilliseconds() +
+                                        P2pKitRoomTransport.REJOIN_GRACE_MS
+                                }
                                 publishMembers()
                             }
                         }
@@ -2679,6 +2683,7 @@ internal class HostP2pRoom(
                                     !current.connected
                                 ) {
                                     membersByPlayer[playerId] = current.copy(connected = true)
+                                    rejoinDeadlineByPlayer.remove(playerId)
                                     publishMembers()
                                     true
                                 } else {
@@ -2734,9 +2739,10 @@ internal class HostP2pRoom(
                                 membersByPlayer[playerId]?.let { current ->
                                     membersByPlayer[playerId] = current.copy(connected = false)
                                 }
-                                rejoinDeadlineByPlayer[playerId] =
+                                rejoinDeadlineByPlayer.getOrPut(playerId) {
                                     kotlin.time.Clock.System.now().toEpochMilliseconds() +
                                         P2pKitRoomTransport.REJOIN_GRACE_MS
+                                }
                                 persistHostMembership()
                                 publishMembers()
                                 true

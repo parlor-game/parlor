@@ -1702,6 +1702,33 @@ class P2pKitRoomTransportLifecycleTest {
     }
 
     @Test
+    fun host_accepts_credential_resume_while_previous_session_is_still_reconnecting() = runBlocking {
+        val kit = FakeP2pKit(P2pPeerId("host-pid"))
+        val room = newHostRoom(kit)
+        val events = mutableListOf<PeerEvent>()
+        val collector = testScope.async { room.peerEvents.collect { events += it } }
+        yield(); yield()
+
+        val firstAlice = FakeP2pSession(peer("alice-pid", "Alice"))
+        val rejoinToken = admit(room, kit, firstAlice)
+        // Simulate a soft drop where the peer promotes to foreground credential resume
+        // before the host's old socket finishes transitioning to Closed/Failed.
+        firstAlice.stateFlow.value = ConnectionState.Reconnecting
+        awaitCondition { room.members.value.singleOrNull()?.connected == false }
+
+        val secondAlice = FakeP2pSession(peer("alice-pid", "Alice"))
+        resume(room, kit, secondAlice, rejoinToken)
+        awaitCondition { events.any { it is PeerEvent.PeerReconnected } }
+
+        assertThat(room.members.value).hasSize(1)
+        assertThat(room.members.value.single().connected).isTrue()
+        assertThat(firstAlice.stateFlow.value).isEqualTo(ConnectionState.Closed)
+        assertThat(events.filterIsInstance<PeerEvent.PeerReconnected>().single().playerId)
+            .isEqualTo(PlayerId("alice-pid"))
+        collector.cancel()
+    }
+
+    @Test
     fun reconnecting_unadmitted_connection_cannot_disconnect_the_admitted_seat() = runBlocking {
         val kit = FakeP2pKit(P2pPeerId("host-pid"))
         val room = newHostRoom(kit)

@@ -1848,6 +1848,7 @@ def verify_github_distribution(text: str) -> None:
         "GH_DIST_APPROVED_SHA: ${{ vars.GH_DIST_APPROVED_SHA }}", "GH_DIST_ACCEPTANCE_SHA: ${{ vars.GH_DIST_ACCEPTANCE_SHA }}",
         "GH_DIST_ACCEPTANCE_REFERENCE: ${{ vars.GH_DIST_ACCEPTANCE_REFERENCE }}",
         "distribution: temurin", "java-version: '21'", "check-latest: false",
+        "gradle_oci_cache.sh restore linux-x64",
         "assert_new(os.environ['GH_DIST_PLATFORM'])", "build(os.environ['GH_DIST_PLATFORM'])",
         "freeze(os.environ['GH_DIST_PLATFORM'], False)", "subject-path: build/github-distribution/frozen/*",
         "          path: build/github-distribution/frozen/*\n", "overwrite: false", "if-no-files-found: error",
@@ -1938,7 +1939,7 @@ def verify_public_testing(text: str) -> None:
         fail("Workflow registration must not check out code, build, publish or grant repository permissions")
     expected_permissions = {
         "preflight": {"contents": "read", "actions": "read"},
-        "build": {"contents": "read", "actions": "read", "id-token": "write", "attestations": "write"},
+        "build": {"contents": "read", "actions": "read", "packages": "read", "id-token": "write", "attestations": "write"},
         "seal": {"contents": "read", "actions": "read", "id-token": "write", "attestations": "write"},
         "publish": {"contents": "write", "actions": "read", "attestations": "read"},
     }
@@ -1964,6 +1965,7 @@ def verify_public_testing(text: str) -> None:
         fail("Public testing needs every native platform on its reviewed host")
     for token in ("needs: preflight", "if: needs.preflight.outputs.mode == 'build'", "fail-fast: false",
                   "distribution: temurin", "java-version: '21'", "check-latest: false",
+                  "gradle_oci_cache.sh restore linux-x64",
                   "      PYTHONPATH: ${{ github.workspace }}\n",
                   "assert_new(os.environ['GH_TEST_PLATFORM'])", "build(os.environ['GH_TEST_PLATFORM'])",
                   "subject-path: build/github-test-release/frozen/*", "path: build/github-test-release/frozen/*",

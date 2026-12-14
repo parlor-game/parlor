@@ -13,10 +13,14 @@ def labels(node):
     for value in values:
         if value:
             yield value
-            for part in re.split(r", |\n| · ", value):
-                part = part.strip()
-                if part and part != value:
-                    yield part
+            for line in value.splitlines():
+                line = line.strip()
+                if line and line != value:
+                    yield line
+                for part in re.split(r", | · ", line):
+                    part = part.strip()
+                    if part and part != line and part != value:
+                        yield part
 
 
 def matching(nodes, pattern):
@@ -26,7 +30,7 @@ def matching(nodes, pattern):
 def folded_label(text):
     # Android's controller joins descendants with a middle dot; Compose on iOS joins merged text with ", " or "\n".
     sep = r"(?: · |, |\n)"
-    return rf"(?:.+{sep})?{re.escape(text)}(?:{sep}.+)?"
+    return rf"(?s)(?:.+{sep})?{re.escape(text)}(?:{sep}.+)?"
 
 
 def actionable(node):

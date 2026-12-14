@@ -2,18 +2,11 @@
 
 pluginManagement {
     repositories {
-        // Resolve Kotlin DSL's Kotlin dependencies via Google's Maven Central mirror first, then upstream.
-        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
-            content {
-                includeGroup("org.jetbrains.kotlin")
-            }
-        }
-        mavenCentral {
-            content {
-                includeGroup("org.jetbrains.kotlin")
-            }
-        }
+        // Resolve Kotlin DSL and transitive Maven Central plugin artifacts via Google's mirror first
+        // before falling back to gradlePluginPortal() / upstream mavenCentral().
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 

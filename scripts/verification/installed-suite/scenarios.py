@@ -112,13 +112,13 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
     for device in devices:
-        device.wait(STARTED[game.id], scroll=3)
+        device.wait(STARTED[game.id], scroll=3, timeout=60)
     report["checks"].append("all-installed-seats-started")
 
 
 def recover(devices, game, *, party):
     host = devices[0]
-    peer = next(device for device in devices[1:] if device.platform != host.platform)
+    peer = next((device for device in devices[1:] if device.platform != host.platform), devices[1])
     before = peer.tag()
     peer.action("app.terminate", id=peer.app_id)
     if not before or peer.action("app.status", id=peer.app_id)["running"]:
@@ -216,7 +216,7 @@ def party_match(devices, game, root, report):
     report["checks"].append("party-score-and-playlist-agree")
     # A resumed seat must still observe the completed playlist. This is distinct
     # from the in-match reconnect tested in the standalone leg.
-    peer = next(device for device in devices[1:] if device.platform != host.platform)
+    peer = next((device for device in devices[1:] if device.platform != host.platform), devices[1])
     peer.restart()
     if not peer.find("1 of 1 matches completed"):
         if not peer.find("Resume saved party", enabled=True):

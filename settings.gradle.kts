@@ -15,10 +15,11 @@ pluginManagement {
     includeBuild("build-logic")
     repositories {
         google()
-        gradlePluginPortal()
         // Google's Maven Central mirror avoids Maven Central HTTP 429 rate-limiting on hosted CI runners;
-        // every resolved artifact is still verified by gradle/verification-metadata.xml.
+        // keep it ahead of gradlePluginPortal() so standard Maven Central artifacts never proxy through
+        // repo.maven.apache.org. Every artifact stays verified by gradle/verification-metadata.xml.
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        gradlePluginPortal()
         mavenCentral()
     }
 }

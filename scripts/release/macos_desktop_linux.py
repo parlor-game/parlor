@@ -358,13 +358,38 @@ def assemble(platform: str) -> dict:
     return {"skiko": skiko, "runtime": runtime, "machos": len(macho_records(app, platform))}
 
 
+def machos_with_entitlements(root: Path, *, exclude: set[str] | None = None) -> list[str]:
+    """Return bundle-relative paths of Mach-O binaries carrying embedded entitlements."""
+    skip = exclude or set()
+    found = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file() or not codesign.is_macho(path):
+            continue
+        relative = path.relative_to(root).as_posix()
+        if relative in skip:
+            continue
+        data = path.read_bytes()
+        for _cputype, slice_data in codesign.macho_slices(data):
+            try:
+                _offset, entries = codesign.superblob(slice_data)
+            except RuntimeError:
+                continue
+            if codesign.CSSLOT_ENTITLEMENTS in entries:
+                found.append(relative)
+                break
+    return found
+
+
 def sign_bundle(app: Path, platform: str, identity: list[str], *, entitlements: Path | None = None,
                 protected: bool = False) -> None:
     """Sign the Skiko JNI library first, refresh its sealed checksum, then the whole bundle.
 
-    rcodesign re-signs every nested Mach-O (unlike `codesign` without --deep). Signing the JNI
-    library on its own first keeps the `.sha256` resource beside it truthful when the bundle seal
-    is computed; the bundle pass excludes it so its bytes cannot change after that.
+    rcodesign re-signs every nested Mach-O (unlike `codesign` without --deep) and preserves
+    upstream entitlements by default. Temurin's bundled macOS binaries ship with Eclipse-signed
+    entitlements (including library-validation bypasses), so explicitly override every Mach-O's
+    entitlements with an empty plist (or the reviewed JVM entitlements on the main launcher).
+    Signing the JNI library on its own first keeps the `.sha256` resource beside it truthful when
+    the bundle seal is computed; the bundle pass excludes it so its bytes cannot change after that.
     """
     rcodesign = str(toolchain(platform)["rcodesign"])
     native = app / "Contents/app" / NATIVE_NAMES[platform]
@@ -378,12 +403,21 @@ def sign_bundle(app: Path, platform: str, identity: list[str], *, entitlements: 
         else:
             tool_output(command, timeout=1800)
 
-    execute([rcodesign, "sign", *identity, str(native)])
-    checksum.write_text(codesign.sha256_file(native), encoding="ascii")
-    bundle_options = [*identity, "--exclude", f"Contents/app/{native.name}"]
-    if entitlements is not None:
-        bundle_options += ["--entitlements-xml-file", str(entitlements)]
-    execute([rcodesign, "sign", *bundle_options, str(app)])
+    with tempfile.TemporaryDirectory(prefix="parlor-macos-entitlements-") as temporary:
+        empty_entitlements = Path(temporary) / "empty-entitlements.plist"
+        empty_entitlements.write_bytes(plistlib.dumps({}))
+        execute([rcodesign, "sign", *identity, "--entitlements-xml-file", str(empty_entitlements), str(native)])
+        checksum.write_text(codesign.sha256_file(native), encoding="ascii")
+        main_entitlements = entitlements if entitlements is not None else empty_entitlements
+        bundle_options = [
+            *identity,
+            "--exclude", f"Contents/app/{native.name}",
+            "--entitlements-xml-file", str(main_entitlements),
+        ]
+        # Clear any pre-embedded upstream Temurin/JDK entitlements on nested Mach-O binaries.
+        for relative in machos_with_entitlements(app, exclude={f"Contents/app/{native.name}", "Contents/MacOS/Parlor"}):
+            bundle_options += ["--entitlements-xml-file", f"{relative}:{empty_entitlements}"]
+        execute([rcodesign, "sign", *bundle_options, str(app)])
     require(checksum.read_text(encoding="ascii") == codesign.sha256_file(native),
             "Skiko JNI library changed after its checksum was sealed")
 
