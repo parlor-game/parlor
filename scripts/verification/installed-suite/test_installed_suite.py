@@ -1712,3 +1712,58 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.last_light([host, peer])
         host.scroll.assert_called_once_with("up")
+
+    def test_mafia_hides_revealed_role_card_before_next_seat_can_reveal(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        reveal = {"label": "Reveal private screen for TestSeat1", "role": "button", "enabled": True, "pinned_ref": "r1"}
+        find_calls = iter([None, {"label": "Town wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.return_value = {"nodes": [reveal]}
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        host.click_node.assert_called_once_with(reveal)
+        peer.assert_absent.assert_called_once_with(r"Your job|Your teammates")
+        host.press.assert_called_once_with(
+            r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result)",
+            scroll=4,
+        )
+        host.assert_absent.assert_called_once_with(r"Your job|Your teammates")
+
+    def test_dominoes_scrolls_up_to_rehide_tiles_after_placing(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        tile = {"label": "Tile 6 – 6", "role": "button", "enabled": True, "pinned_ref": "t1"}
+        terminal_checks = iter([None, {"label": "Table champions"}])
+        hide_attempts = iter([False, True])
+
+        def host_find(pattern, **_):
+            if pattern == "Table champions":
+                return next(terminal_checks)
+            if pattern in ("Your move", "Hide tiles"):
+                return {"label": pattern}
+            if pattern == matches.DOMINO_TILE:
+                return tile
+            return None
+
+        def host_maybe(pattern):
+            if pattern == "Hide tiles":
+                return next(hide_attempts)
+            return False
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = host_maybe
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        host.click_node.assert_called_once_with(tile)
+        host.scroll.assert_called_once_with("up")

@@ -223,6 +223,11 @@ def dominoes(devices):
                 return True
             device.maybe("Show my tiles")
             if not device.find("Hide tiles"):
+                device.scroll("down")
+                if device.maybe("Draw one tile|Pass turn"):
+                    return True
+                device.maybe("Show my tiles")
+            if not device.find("Hide tiles"):
                 continue
             for other in devices:
                 if other is not device and other.find(r"Your tiles are covered\."):
@@ -231,7 +236,11 @@ def dominoes(devices):
             if playable:
                 device.click_node(playable)
                 device.press(r"Place opening tile|Place at [AB] · \d+", scroll=4)
-                device.maybe("Hide tiles")
+                for _ in range(3):
+                    if (device.maybe("Hide tiles")
+                            or device.find(r"Your tiles are covered\.|Table champions")):
+                        break
+                    device.scroll("up")
                 return True
             # The playable tile can be beyond the initial horizontal rack viewport.
             device.scroll("right")
@@ -304,6 +313,11 @@ def mafia(devices):
                 for other in devices:
                     if other is not device:
                         other.assert_absent(r"Your job|Your teammates")
+                device.press(
+                    r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result)",
+                    scroll=4,
+                )
+                device.assert_absent(r"Your job|Your teammates")
                 return True
             if _maybe_cached(device, nodes,
                              r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result|verdict|night announcement)|"
