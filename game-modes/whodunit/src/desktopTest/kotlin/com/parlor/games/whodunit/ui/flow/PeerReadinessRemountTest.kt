@@ -103,6 +103,30 @@ class PeerReadinessRemountTest {
     }
 
     @Test
+    fun delayedUnlockedDossierAfterCommandCoverRemountAdvancesFromHandoff() = runComposeUiTest {
+        val fixture = Fixture(WhodunitPhase.RulesBriefing)
+        fixture.advanceHostToCharacterReveal()
+        fixture.publishSnapshot()
+        setContent { PeerContent(fixture) }
+
+        // Command cover clears one frame before the dossierUnlocked=true snapshot renders,
+        // remounting MultiDeviceCharacterRevealSegment at RevealStage.Handoff.
+        runOnIdle { fixture.routerVisible = false }
+        onNodeWithTag(COVER_TAG).assertExists()
+        runOnIdle { fixture.routerVisible = true }
+        runOnIdle {
+            fixture.hostAction(
+                WhodunitAction.StartCharacterReveal(
+                    fixture.selfId,
+                    fixture.hostState.public.roleAssignmentGeneration,
+                ),
+            )
+            fixture.publishSnapshot()
+        }
+        onNodeWithContentDescription("Hide the dossier and pass the phone.").assertExists()
+    }
+
+    @Test
     fun phaseChangeBeforeEffectDoesNotSendThePreviousPhaseAcknowledgement() = runComposeUiTest {
         val fixture = Fixture(WhodunitPhase.PublicIntro)
         fixture.advanceHostToBriefing()

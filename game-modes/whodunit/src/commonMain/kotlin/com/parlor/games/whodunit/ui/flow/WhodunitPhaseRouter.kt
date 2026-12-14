@@ -755,7 +755,9 @@ private fun SelfCharacterRevealSegment(
 
     LaunchedEffect(selfPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
         when {
-            dossierUnlocked && stage == RevealStage.Gate -> stage = RevealStage.Dossier
+            dossierUnlocked && (stage == RevealStage.Handoff || stage == RevealStage.Gate) -> {
+                stage = RevealStage.Dossier
+            }
             !dossierUnlocked && (stage == RevealStage.Dossier || stage == RevealStage.Hide) -> {
                 stage = RevealStage.Gate
             }
