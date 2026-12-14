@@ -72,10 +72,13 @@ jobs:
 
       - name: Build Kotlin 2.4.10 mingw_x64 Apple cross-compile overlay natively on Windows
         shell: pwsh
+        env:
+          KOTLIN_VERSION: '2.4.10'
+          XTOOL_WORK: ${{ runner.temp }}\kmp-work-2.4.10
         run: |
           $ErrorActionPreference = 'Stop'
-          & python .darwinkit/integrations/kotlin-linux-apple/build_fast.py 2.4.10
+          & python .darwinkit/integrations/kotlin-linux-apple/scripts/build_fast.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $jar = '.darwinkit/integrations/kotlin-linux-apple/out/2.4.10/patched-utils.jar'
+          $jar = Join-Path $env:XTOOL_WORK 'patched-utils.jar'
           if (-not (Test-Path $jar)) { throw "Missing patched-utils.jar for Kotlin 2.4.10" }
           Write-Host "Parlor Kotlin 2.4.10 mingw_x64 overlay built & verified: $jar"
