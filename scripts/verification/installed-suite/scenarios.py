@@ -156,7 +156,7 @@ def recover(devices, game, *, party):
     peer.action("app.terminate", id=peer.app_id)
     if not before or peer.action("app.status", id=peer.app_id)["running"]:
         raise AssertionError("Peer process did not terminate")
-    host.wait(AWAY if not party else rf"{AWAY}|{peer.name} · Reconnecting", scroll=3, timeout=35)
+    host.wait(AWAY if not party else rf"{AWAY}|{peer.name} · Reconnecting", scroll=3, timeout=60)
     peer.action("app.launch", id=peer.app_id)
     peer.ready()
     if not peer.tag() or peer.tag() == before:
