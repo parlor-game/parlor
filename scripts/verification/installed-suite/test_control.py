@@ -97,3 +97,25 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(departed.is_set())
         guest.write.assert_called_once_with(encode(action))
         reply.write.assert_called_once_with(encode({"failed": True}))
+
+    async def test_idle_eof_retires_guest_slot_so_authenticated_seat_can_reconnect(self):
+        guest_cert = b"synthetic idle guest"
+        broker = Broker({hashlib.sha256(guest_cert).digest(): 5})
+        first_reader = asyncio.StreamReader()
+        first_writer = Mock(drain=AsyncMock())
+        first_writer.get_extra_info.return_value.getpeercert.return_value = guest_cert
+        first_task = asyncio.create_task(broker.attach(first_reader, first_writer))
+        await asyncio.sleep(0)
+        self.assertIn(5, broker.guests)
+        first_reader.feed_eof()
+        await asyncio.wait_for(first_task, 2)
+        self.assertNotIn(5, broker.guests)
+        first_writer.close.assert_called_once()
+        second_reader = asyncio.StreamReader()
+        second_writer = Mock(drain=AsyncMock())
+        second_writer.get_extra_info.return_value.getpeercert.return_value = guest_cert
+        second_task = asyncio.create_task(broker.attach(second_reader, second_writer))
+        await asyncio.sleep(0)
+        self.assertIn(5, broker.guests)
+        second_reader.feed_eof()
+        await asyncio.wait_for(second_task, 2)

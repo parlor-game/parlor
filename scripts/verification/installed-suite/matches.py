@@ -247,7 +247,7 @@ def last_light(devices):
     def move():
         if host.maybe("Next round"):
             return True
-        if host.find(r"The cards are on the table\.") and not host.find("LAST LIGHT STANDING"):
+        if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
             host.press("Next round", scroll=6)
             return True
         for device in devices:

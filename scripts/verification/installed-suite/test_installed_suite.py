@@ -1659,3 +1659,25 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             {"label": "Waiting for TestSeat2 to return. The game resumes automatically when they reconnect."},
         ]
         self.assertTrue(matching(nodes, AWAY))
+
+    def test_last_light_scrolls_to_next_round_on_truth_or_bluff_result(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        host.maybe.return_value = False
+        terminal_checks = iter([None, None, {"label": "LAST LIGHT STANDING"}])
+
+        def host_find(pattern, **_):
+            if pattern == "LAST LIGHT STANDING":
+                return next(terminal_checks)
+            if "The claim was" in pattern:
+                return {"label": "The claim was true."}
+            return None
+
+        host.find.side_effect = host_find
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.last_light([host, peer])
+        host.press.assert_called_once_with("Next round", scroll=6)
