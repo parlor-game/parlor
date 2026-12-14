@@ -28,7 +28,7 @@ STARTED = {
     "ghamza": r"Reveal my role",
     "egyptian-dominoes": r"Show my tiles",
 }
-AWAY = r"A player is away|Waiting for .+ to reconnect|(?:.+ disconnected.*)|Reconnecting safely|Waiting for the table to reconnect"
+AWAY = r"A player is away|Waiting for .+ to (?:reconnect|return\..*)|(?:.+ disconnected.*)|Reconnecting safely|Waiting for the table to reconnect"
 SETTINGS = r"Settings|الإعدادات|Open settings\.|افتح الإعدادات\."
 GAMES_TAB = r"Games|الألعاب|Open the game library\.|افتح مكتبة الألعاب\."
 

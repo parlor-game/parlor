@@ -1650,3 +1650,12 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.mafia([host, peer])
         peer.press.assert_called_once_with(r"Skip(?: \(.*\))?", scroll=6)
+
+    def test_away_pattern_matches_last_light_waiting_to_return_banner(self):
+        from scenarios import AWAY
+
+        nodes = [
+            {"label": "Waiting for TestSeat2"},
+            {"label": "Waiting for TestSeat2 to return. The game resumes automatically when they reconnect."},
+        ]
+        self.assertTrue(matching(nodes, AWAY))

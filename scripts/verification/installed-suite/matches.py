@@ -255,7 +255,11 @@ def last_light(devices):
                 continue
             if device.maybe(r"Challenge .+"):
                 return True
-            device.maybe("Show hand")
+            if device.find(r"One hand left\."):
+                device.press(r"Challenge .+", scroll=5)
+                return True
+            if not device.find("Hide hand"):
+                device.press("Show hand", scroll=5)
             if not device.find("Hide hand"):
                 continue
             for other in devices:
@@ -265,6 +269,10 @@ def last_light(devices):
                 device.press(r"Play 1 card", scroll=4)
                 device.maybe("Hide hand")
                 return True
+            device.press(LAST_LIGHT_CARD, scroll=4)
+            device.press(r"Play 1 card", scroll=4)
+            device.maybe("Hide hand")
+            return True
         return False
 
     drive(devices, "LAST LIGHT STANDING", move)
