@@ -10,23 +10,23 @@ permissions:
 
 jobs:
   parlor-windows-pilot:
-    name: Parlor Windows host pilot — KMP 2.4.10 overlay, xcodebuild, multi-locale plutil/PlistBuddy & Run Scripts (windows-2025)
+    name: Parlor Windows host pilot (windows-2025)
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Check out ios-linux/darwinkit@feat/windows-support
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ios-linux/darwinkit
           ref: feat/windows-support
           path: .darwinkit
           persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: '17'
