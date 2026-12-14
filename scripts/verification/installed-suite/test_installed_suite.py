@@ -1395,9 +1395,9 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         import matches
 
         state = {"stage": "seal", "verdict": False}
-        host = MagicMock(name="TestSeat1")
+        host = MagicMock(spec=Device)
         host.name = "TestSeat1"
-        peer = MagicMock(name="TestSeat2")
+        peer = MagicMock(spec=Device)
         peer.name = "TestSeat2"
 
         host.find.side_effect = lambda pattern, **_kw: (
