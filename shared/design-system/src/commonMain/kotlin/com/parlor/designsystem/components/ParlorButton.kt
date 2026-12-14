@@ -117,6 +117,7 @@ fun ParlorButton(
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
             .then(if (raisedAction) Modifier.shadow(elevation, shape) else Modifier)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(containerColor)
             .then(if (raisedAction) Modifier.stockWash(colors.textOnAccent, 0.055f) else Modifier)

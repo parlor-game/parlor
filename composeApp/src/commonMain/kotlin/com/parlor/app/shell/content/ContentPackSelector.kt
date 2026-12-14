@@ -1,14 +1,18 @@
 package com.parlor.app.shell.content
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,7 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -33,6 +39,8 @@ import com.parlor.app.resources.content_packs_title
 import com.parlor.content.pack.ContentPack
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.libraryFocusOutline
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.content.ContentHistoryStore
 import com.parlor.storage.settings.SettingsPersistenceException
@@ -65,21 +73,30 @@ internal fun ContentPackSelector(
                 FlowRow(
                     Modifier.selectableGroup().semantics { contentDescription = heading },
                     horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
                 ) {
                     choices.forEach { choice ->
                         val active = choice == selected
-                        Text(
-                            choice.label,
-                            Modifier.heightIn(min = 48.dp).background(
-                                if (active) ParlorTheme.colors.surfaceHigher else ParlorTheme.colors.surfaceElevated,
-                                RoundedCornerShape(ParlorTheme.radii.subtle),
-                            ).selectable(
-                                selected = active, enabled = enabled, role = Role.RadioButton,
-                                onClick = { onSelect(choice.pack) },
-                            ).padding(ParlorTheme.spacing.s),
-                            color = if (active) ParlorTheme.colors.accentEmber else ParlorTheme.colors.textPrimary,
-                            style = ParlorTheme.typography.labelLarge,
-                        )
+                        val colors = ParlorTheme.colors
+                        val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
+                        Row(
+                            Modifier.heightIn(min = 48.dp).libraryFocusOutline(shape).clip(shape)
+                                .background(if (active) colors.accentEmber else colors.surfaceElevated)
+                                .border(ParlorTheme.borders.hairline, if (active) colors.accentEmber else colors.borderElevated, shape)
+                                .selectable(
+                                    selected = active, enabled = enabled, role = Role.RadioButton,
+                                    onClick = { onSelect(choice.pack) },
+                                ).padding(spacing.s),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            if (active) Icon(ParlorIcons.Check, null, Modifier.size(ParlorTheme.iconSize.s), colors.textOnAccent)
+                            Text(
+                                choice.label,
+                                color = if (active) colors.textOnAccent else colors.textPrimary,
+                                style = ParlorTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
             }

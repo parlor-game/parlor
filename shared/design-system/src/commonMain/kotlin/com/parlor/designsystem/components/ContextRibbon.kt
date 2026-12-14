@@ -3,19 +3,19 @@ package com.parlor.designsystem.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 
 /** Visibility/authority status shown above sensitive or host-led moments. */
@@ -58,7 +58,16 @@ fun ContextRibbon(
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ContextMarker(marker)
+                Icon(
+                    imageVector = when (tone) {
+                        ParlorContextTone.Private -> ParlorIcons.Lock
+                        ParlorContextTone.Host -> ParlorIcons.Wifi
+                        ParlorContextTone.Public -> ParlorIcons.Eye
+                    },
+                    contentDescription = null,
+                    tint = if (inverted) primaryText else marker,
+                    modifier = Modifier.size(ParlorTheme.iconSize.m),
+                )
                 Text(
                     text = label,
                     style = ParlorTheme.typography.labelSmall,
@@ -79,13 +88,3 @@ fun ContextRibbon(
 }
 
 private const val INVERTED_BORDER_ALPHA = 0.55f
-
-@Composable
-private fun ContextMarker(color: Color) {
-    Box(
-        modifier = Modifier
-            .size(ParlorTheme.iconSize.xxs)
-            .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-            .background(color),
-    )
-}

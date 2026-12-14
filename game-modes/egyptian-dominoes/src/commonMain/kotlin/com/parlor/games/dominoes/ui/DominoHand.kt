@@ -16,6 +16,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoAction
@@ -172,6 +174,7 @@ internal fun DominoHand(
                     Box(
                         Modifier
                             .size(52.dp, 100.dp)
+                            .libraryFocusOutline(slotShape)
                             .clip(slotShape)
                             .background(slotBackground)
                             .border(if (isSelected) 2.dp else 1.dp, slotBorder, slotShape)
@@ -198,7 +201,7 @@ internal fun DominoHand(
                                     )
                                 }
                                 .graphicsLayer {
-                                    translationY = if (isSelected) -4.dp.toPx() else 0f
+                                    translationY = if (isSelected && !reducedMotion) -4.dp.toPx() else 0f
                                     alpha = when {
                                         motion.hiddenHandTile == tile.id -> 0f
                                         !playable && isMyTurn -> 0.55f
@@ -207,6 +210,15 @@ internal fun DominoHand(
                                 },
                             vertical = true,
                         )
+                        if (isSelected) {
+                            Icon(
+                                ParlorIcons.Check, null,
+                                Modifier.align(Alignment.BottomEnd)
+                                    .background(colors.accentEmber, RoundedCornerShape(6.dp))
+                                    .size(16.dp),
+                                tint = colors.textOnAccent,
+                            )
+                        }
                     }
                 }
             }

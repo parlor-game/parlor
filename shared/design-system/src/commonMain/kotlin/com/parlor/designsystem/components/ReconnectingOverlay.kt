@@ -62,7 +62,7 @@ fun ReconnectingOverlay(
                 paneTitle = title
                 liveRegion = LiveRegionMode.Assertive
             }
-            .parlorSafeContentPadding(ParlorTheme.spacing.xl),
+            .parlorSafeContentPadding(ParlorTheme.spacing.l),
         contentAlignment = Alignment.Center,
     ) {
         // The observing session remains composed behind this surface so it can
@@ -93,7 +93,7 @@ fun ReconnectingOverlay(
         ) {
             ParlorActivityIndicator(
                 modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                color = colors.accentEmber,
+                color = colors.coverScreenTextPrimary,
                 trackColor = colors.borderSubtle,
                 strokeWidth = ParlorTheme.borders.strong,
             )

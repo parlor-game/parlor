@@ -36,7 +36,7 @@ fun BallotSeat(name: String, selected: Boolean, onSelect: () -> Unit, enabled: B
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(colors.surfaceElevated)
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).libraryFocusOutline(shape).clip(shape).background(colors.surfaceElevated)
             .background(if (selected) colors.accentEmber.copy(alpha = 0.09f) else colors.transparent)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(10.dp),

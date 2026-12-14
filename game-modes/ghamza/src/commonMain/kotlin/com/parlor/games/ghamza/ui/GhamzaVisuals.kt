@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.components.stockWash
 import com.parlor.designsystem.theme.ParlorAccent
@@ -208,6 +209,7 @@ internal fun GhamzaButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(containerColor)
             .then(if (enabled && report && !secondary) Modifier.stockWash(Color(0xFF480B20), 0.48f) else Modifier)
@@ -247,6 +249,7 @@ internal fun GhamzaHeaderAction(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
             .border(

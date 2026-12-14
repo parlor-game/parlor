@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ fun ScreenHeader(
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
         if (onBack != null || eyebrow != null || trailing != null) {
+            val stackDetails = LocalDensity.current.fontScale >= 1.5f && eyebrow != null && trailing != null
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
@@ -52,13 +54,14 @@ fun ScreenHeader(
                         },
                     )
                 }
-                if (eyebrow != null) {
+                if (eyebrow != null && !stackDetails) {
                     EyebrowLabel(text = eyebrow, modifier = Modifier.weight(1f))
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
                 trailing?.invoke()
             }
+            if (stackDetails && eyebrow != null) EyebrowLabel(eyebrow)
         }
         Text(
             text = title,

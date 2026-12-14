@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -46,7 +48,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(ParlorTheme.spacing.xl),
+            .padding(ParlorTheme.spacing.m),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
     ) {
@@ -54,18 +56,19 @@ fun EmptyState(
             modifier = Modifier
                 .size(ParlorTheme.iconSize.hero)
                 .clip(CircleShape)
-                .background(colors.surfaceElevated),
+                .background(colors.accentEmber.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.textTertiary,
+                tint = colors.accentEmber,
                 modifier = Modifier.size(ParlorTheme.iconSize.xl),
             )
         }
         Text(
             text = title,
+            modifier = Modifier.semantics { heading() },
             style = ParlorTheme.typography.displayMedium,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,

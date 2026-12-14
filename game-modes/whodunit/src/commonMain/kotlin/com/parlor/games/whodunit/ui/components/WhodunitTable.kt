@@ -30,8 +30,8 @@ internal fun WhodunitTable(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .parlorSafeContentPadding(ParlorTheme.spacing.l),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                    .parlorSafeContentPadding(if (pinActions) ParlorTheme.spacing.l else ParlorTheme.spacing.m),
+                verticalArrangement = Arrangement.spacedBy(if (pinActions) ParlorTheme.spacing.m else ParlorTheme.spacing.rowGap),
             ) {
                 content()
                 if (!pinActions) actions?.invoke()

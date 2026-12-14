@@ -61,6 +61,7 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_empty_body
 import com.parlor.app.resources.catalog_empty_title
+import com.parlor.app.resources.catalog_filter_all
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
@@ -227,6 +228,13 @@ internal fun HomeScreen(
                     EmptyState(
                         title = stringResource(Res.string.catalog_empty_title),
                         body = stringResource(Res.string.catalog_empty_body),
+                        action = {
+                            val all = stringResource(Res.string.catalog_filter_all)
+                            ParlorButton(all, {
+                                catalogScrollState.cancelPendingRestoration()
+                                selectedFilter = HomeCatalogFilter.All
+                            }, all)
+                        },
                     )
                 }
             }
@@ -274,11 +282,18 @@ private fun LazyGridScope.partyEntry(onParty: (() -> Unit)?) {
     if (onParty == null) return
     item(span = { GridItemSpan(maxLineSpan) }, key = "party-entry") {
         val label = stringResource(Res.string.party_open)
-        ParlorCard(modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onParty),
-            contentPadding = ParlorTheme.spacing.rowGap) {
+        ParlorCard(
+            modifier = Modifier.fillMaxWidth().libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.card))
+                .semantics { contentDescription = label }
+                .clickable(role = Role.Button, onClick = onParty),
+            hero = true,
+            contentPadding = ParlorTheme.spacing.rowGap,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(ParlorIcons.GamesGrid, null, tint = ParlorTheme.colors.accentEmber)
+                Icon(
+                    ParlorIcons.GamesGrid, null, tint = ParlorTheme.colors.textOnAccent,
+                    modifier = Modifier.background(ParlorTheme.colors.accentEmber, CircleShape).padding(ParlorTheme.spacing.s),
+                )
                 Column(Modifier.weight(1f)) {
                     LibraryText(label, ParlorTheme.typography.headingMedium, ParlorTheme.colors.textPrimary)
                     LibraryText(stringResource(Res.string.party_library_caption), ParlorTheme.typography.bodySmall,
@@ -572,7 +587,10 @@ private fun GameHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CatalogCover(presentation.artwork, Modifier.size(ParlorTheme.spacing.xxxl))
+                        CatalogCover(
+                            presentation.artwork,
+                            Modifier.size(ParlorTheme.spacing.xxl).clip(RoundedCornerShape(ParlorTheme.radii.subtle)),
+                        )
                         CatalogGameTitle(presentation.title)
                     }
                 } else {

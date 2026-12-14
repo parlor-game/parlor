@@ -1,8 +1,8 @@
 package com.parlor.app.permissions
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -13,9 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.permission_back
@@ -34,8 +41,8 @@ import com.parlor.app.resources.permission_title
 import com.parlor.app.resources.profile_saved_seat
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
-import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -63,13 +70,22 @@ fun P2pPermissionRationaleScreen(
 ) {
     val status by gate.status.collectAsState()
     val scope = rememberCoroutineScope()
+    var requesting by remember(gate) { mutableStateOf(false) }
+
+    var continued by remember(gate) { mutableStateOf(false) }
+    val continueOnce: () -> Unit = {
+        if (!continued) {
+            continued = true
+            onContinue()
+        }
+    }
 
     // If the OS state flips to Granted (e.g. user came back from Settings),
     // hand off to the caller automatically. Keep the callback in an effect:
     // invoking it directly during composition can mutate the parent
     // navigation state while Compose is still applying the current frame.
     if (status.entersMultiplayerWithoutRationale) {
-        LaunchedEffect(Unit) { onContinue() }
+        LaunchedEffect(gate) { continueOnce() }
         return
     }
 
@@ -120,11 +136,19 @@ fun P2pPermissionRationaleScreen(
                         contentDescription = stringResource(Res.string.permission_continue_description),
                         onClick = {
                             // On iOS, retry the real network operation to learn whether access works.
-                            scope.launch {
-                                val next = gate.request()
-                                if (next.mayAttemptNetwork) onContinue()
+                            if (!requesting) {
+                                requesting = true
+                                scope.launch {
+                                    try {
+                                        val next = gate.request()
+                                        if (next.mayAttemptNetwork) continueOnce()
+                                    } finally {
+                                        requesting = false
+                                    }
+                                }
                             }
                         },
+                        loading = requesting,
                         modifier = Modifier.fillMaxWidth(),
                         variant = if (primaryContinue) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary,
                         illuminated = primaryContinue,
@@ -159,11 +183,13 @@ private fun PermissionExplanation(status: PermissionStatus) {
             EyebrowLabel(stringResource(eyebrow))
             Text(
                 text = stringResource(Res.string.permission_title),
+                modifier = Modifier.semantics { heading() },
                 style = ParlorTheme.typography.headingLarge,
                 color = ParlorTheme.colors.textPrimary,
             )
             Text(
                 text = stringResource(explanation),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = ParlorTheme.typography.bodySmall,
                 color = ParlorTheme.colors.textSecondary,
             )

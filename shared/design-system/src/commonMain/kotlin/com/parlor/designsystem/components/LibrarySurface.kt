@@ -42,7 +42,7 @@ fun Modifier.libraryFocusOutline(shape: Shape): Modifier {
     var focused by remember { mutableStateOf(false) }
     return onFocusChanged { focused = it.isFocused }.then(
         if (focused) {
-            Modifier.border(ParlorTheme.borders.strong, ParlorTheme.colors.accentEmber, shape)
+            Modifier.border(ParlorTheme.borders.strong, ParlorTheme.colors.textPrimary, shape)
                 .border(ParlorTheme.spacing.xs, ParlorTheme.colors.surfaceCanvas, shape)
         } else {
             Modifier

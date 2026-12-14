@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
@@ -248,6 +249,7 @@ internal fun WordButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(containerColor)
             .background(pressedTint)
@@ -286,6 +288,7 @@ internal fun WordHeaderAction(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
             .border(
