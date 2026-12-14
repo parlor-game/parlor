@@ -2,9 +2,14 @@
 
 pluginManagement {
     repositories {
-        // Resolve Kotlin DSL and transitive Maven Central plugin artifacts via Google's mirror first
-        // before falling back to gradlePluginPortal() / upstream mavenCentral().
-        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        // Resolve Kotlin DSL and transitive Maven Central plugin artifacts via Google's mirror first,
+        // leaving *.gradle.plugin marker POMs on gradlePluginPortal() to match pinned checksums in
+        // gradle/verification-metadata.xml.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content {
+                excludeModuleByRegex(".*", ".*\\.gradle\\.plugin")
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
     }

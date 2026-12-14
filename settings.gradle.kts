@@ -16,9 +16,14 @@ pluginManagement {
     repositories {
         google()
         // Google's Maven Central mirror avoids Maven Central HTTP 429 rate-limiting on hosted CI runners;
-        // keep it ahead of gradlePluginPortal() so standard Maven Central artifacts never proxy through
-        // repo.maven.apache.org. Every artifact stays verified by gradle/verification-metadata.xml.
-        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        // keep it ahead of gradlePluginPortal() for standard Maven Central artifacts while leaving
+        // *.gradle.plugin marker POMs on gradlePluginPortal() so their pinned checksums match
+        // gradle/verification-metadata.xml.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content {
+                excludeModuleByRegex(".*", ".*\\.gradle\\.plugin")
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
     }
