@@ -9,7 +9,7 @@ from lobbies import BY_ID, CLASSIC_VOTE, NATIVE_ALLOW, opened, start_button, ver
 from matches import GHAMZA_RESULT, WORD_RESULT, ghamza, word, word_bank
 from packages import bundle_manifest, digest, verify_package
 from plan import MULTIPLAYER, PRESETS, SOCIAL, UX, plan
-from scenarios import assert_preset, party_match, public_nodes, standalone
+from scenarios import assert_preset, party_match, public_nodes, select_party_game, standalone
 from social import (HIGHLIGHTS, PLAYERS, SHARE, assert_share_card, assert_word_setup, check_word_packs,
                     clear_profile_history, profile_history, reset_story_cycle, social_suite, verify_share)
 from ui_driver import Device, actionable, folded_label, labels, matching
@@ -172,6 +172,7 @@ class JourneyTest(unittest.TestCase):
         host = MagicMock(spec=Device, platform="android")
         guest = MagicMock(spec=Device, platform="ios")
         host.name = "Host"
+        host.find.side_effect = lambda pattern, **_: None if pattern == r"Selected · Ghamza" else {"label": pattern}
         events.attach_mock(host, "host")
         events.attach_mock(guest, "guest")
         game = BY_ID["ghamza"]
@@ -181,12 +182,13 @@ class JourneyTest(unittest.TestCase):
               patch("scenarios.play")):
             party_match([host, guest], game, None, {"checks": []})
         expected = [
+            call.host.press("Ghamza", scroll=6),
             call.admit(host, guest, "ABCDEF"),
-            call.host.press("Add Ghamza", scroll=5),
-            call.host.press("Save playlist", scroll=6),
-            call.host.wait("Next game · Ghamza", scroll=6),
-            call.guest.press("Ready", scroll=6),
-            call.host.press(r"Start game|Start Party Night", scroll=6),
+            call.host.press("Add Ghamza", scroll=8),
+            call.host.press("Save playlist", scroll=8),
+            call.host.wait("Next game · Ghamza", scroll=8),
+            call.guest.press("Ready", scroll=8),
+            call.host.press(r"Start game|Start Party Night", scroll=8),
         ]
         indices = [events.mock_calls.index(event) for event in expected]
         self.assertEqual(indices, sorted(indices))
@@ -1499,10 +1501,23 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertEqual([("TestSeat2", "r1")], clicked)
         self.assertLessEqual(tree_calls["peer"], 2)
 
-    def test_party_match_accepts_preselected_default_game_chip(self):
-        from ui_driver import folded_label, matching
+    def test_select_party_game_skips_disabled_preselected_default_chip(self):
+        host = MagicMock(spec=Device)
+        selected_node = {"label": "Selected · Whodunit", "role": "button", "enabled": False}
+        host.wait.return_value = selected_node
+        host.find.return_value = selected_node
+        select_party_game(host, BY_ID["whodunit"])
+        host.wait.assert_called_once_with(r"Selected · Whodunit|Whodunit", scroll=6)
+        host.find.assert_called_once_with(r"Selected · Whodunit")
+        host.press.assert_not_called()
 
-        selected_node = {"label": "Selected · Whodunit", "role": "button", "pinned_ref": "g1"}
-        plain_node = {"label": "Mafia", "role": "button", "pinned_ref": "g2"}
-        self.assertEqual([selected_node], matching([selected_node, plain_node], folded_label("Whodunit")))
-        self.assertEqual([plain_node], matching([selected_node, plain_node], folded_label("Mafia")))
+    def test_select_party_game_presses_unselected_game_chip_and_waits_selected(self):
+        host = MagicMock(spec=Device)
+        host.wait.return_value = {"label": "Mafia", "role": "button", "enabled": True}
+        host.find.return_value = None
+        select_party_game(host, BY_ID["mafia"])
+        host.press.assert_called_once_with("Mafia", scroll=6)
+        self.assertEqual(
+            [call(r"Selected · Mafia|Mafia", scroll=6), call(r"Selected · Mafia", scroll=4)],
+            host.wait.call_args_list,
+        )

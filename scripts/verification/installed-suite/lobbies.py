@@ -165,10 +165,10 @@ def start_button(game, seats):
 def admitted(host, peer, *, party=False):
     wait_network(peer, PENDING, timeout=40)
     requested = peer.name if party else rf"{peer.name} wants to join|Approve {peer.name}(?: to join this room\.)?"
-    host.wait(requested, scroll=6)
-    host.press(rf"Approve {peer.name}(?: to join this room\.)?|Approve", scroll=5)
+    host.wait(requested, scroll=8)
+    host.press(rf"Approve {peer.name}(?: to join this room\.)?|Approve", scroll=8)
     if party:
-        peer.wait(r"Ready|Not ready", scroll=3)
+        peer.wait(r"Ready|Not ready", scroll=6)
     else:
         peer.wait(WAIT_START, scroll=3)
 
