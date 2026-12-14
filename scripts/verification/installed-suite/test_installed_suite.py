@@ -1195,7 +1195,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
 
         host = MagicMock(platform="android", name="TestSeat1", app_id="me.parlor.android.debug")
         peer = MagicMock(platform="android", name="TestSeat2", app_id="me.parlor.android.debug")
-        peer.tag.side_effect = ["pid-before", "pid-after"]
+        peer.tag.side_effect = ["pid-before", "pid-after", "pid-after"]
         peer.action.side_effect = lambda name, **_kw: {"running": False} if name == "app.status" else {}
         peer.find.return_value = {"label": "Case File"}
 
@@ -1203,3 +1203,20 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         peer.action.assert_any_call("app.terminate", id="me.parlor.android.debug")
         peer.action.assert_any_call("app.launch", id="me.parlor.android.debug")
         host.wait.assert_called_once()
+
+    def test_folded_label_composes_safely_in_alternations(self):
+        import re
+        import social
+        from ui_driver import folded_label, matching
+
+        combined = rf"{folded_label('Join a room')}|{folded_label('Join with a code')}|fallback"
+        for pattern in (combined, social.JOIN, social.HOST["en"], social.HOST["ar"],
+                        social.BUNDLED, social.PASS_AND_PLAY,
+                        rf"{folded_label('انضم إلى غرفة')}|{folded_label('انضم برمز')}"):
+            re.compile(pattern, re.I)
+        nodes = [
+            {"label": "Join with a code\nEnter the host's room code to join their table."},
+            {"label": "Language: English\nThe Last Dinner\n6 players\nBundled · Offline"},
+        ]
+        self.assertEqual([nodes[0]], matching(nodes, social.JOIN))
+        self.assertEqual([nodes[1]], matching(nodes, rf"other|{folded_label('Bundled · Offline')}"))
