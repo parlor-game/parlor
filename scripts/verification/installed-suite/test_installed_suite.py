@@ -1606,3 +1606,23 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.whodunit([host, peer])
         host.click_node.assert_called_once_with(continue_anyway)
+
+    def test_party_invitation_retries_invite_button_when_inline_qr_shifts_layout(self):
+        from lobbies import invitation
+
+        host = MagicMock(spec=Device)
+        host.ui = MagicMock()
+        host.ui.screenshot.return_value = {"png": b"fake-png"}
+        waits = iter([AssertionError("still on lobby"), {"label": "Back to party"}, {"label": "Room QR code"}])
+        host.wait.side_effect = lambda *args, **kwargs: (
+            (_ for _ in ()).throw(result) if isinstance((result := next(waits)), Exception) else result
+        )
+        host.find.return_value = {"label": "Invite players", "enabled": True}
+        link = f"parlor://join?v=2&p=5.2&c=ABCDEF&r={'a' * 32}&t=ABCD&f=p2f1-{'a' * 51}a&party={'b' * 32}\n"
+        decoded = MagicMock(returncode=0, stdout=link.encode())
+        with patch("lobbies.subprocess.run", return_value=decoded):
+            invitation(host, "ABCDEF")
+        self.assertEqual(
+            [call("Invite players", scroll=5), call("Invite players", scroll=5), call("Back to party|Back", scroll=3)],
+            host.press.call_args_list,
+        )

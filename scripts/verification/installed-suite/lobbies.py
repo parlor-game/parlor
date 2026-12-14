@@ -145,14 +145,25 @@ def verify_link(raw, code, game=None):
 
 
 def invitation(host, code, game=None):
+    dismiss = "Close" if game else "Back to party|Back"
     host.press("Invite players", scroll=5)
+    try:
+        host.wait(dismiss, scroll=3, timeout=8)
+    except AssertionError:
+        # LobbyInvitation renders an inline QR once createLink resolves, which can shift
+        # "Invite players" during the tap. Opening the invite sheet is idempotent; retry once
+        # while the lobby button is still on screen.
+        if not host.find("Invite players", enabled=True):
+            raise
+        host.press("Invite players", scroll=5)
+        host.wait(dismiss, scroll=3)
     host.wait("Room QR code", scroll=2)
     png = host.ui.screenshot(wait_stable_ms=200)["png"]
     decoded = subprocess.run(["zbarimg", "--quiet", "--raw", "-"], input=png, capture_output=True, timeout=12)
     if decoded.returncode != 0 or len(decoded.stdout.splitlines()) != 1:
         raise AssertionError("Could not decode exactly one rendered invitation QR")
     verify_link(decoded.stdout.decode().strip(), code, game)
-    host.press("Close" if game else "Back to party|Back", scroll=3)
+    host.press(dismiss, scroll=3)
 
 
 def start_button(game, seats):
