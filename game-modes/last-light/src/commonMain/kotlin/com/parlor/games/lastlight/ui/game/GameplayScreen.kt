@@ -91,8 +91,8 @@ fun GameplayScreen(
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.3f
     var selectedIds by remember(view.viewerId, view.roundNumber) { mutableStateOf(emptySet<CardId>()) }
-    // Reveal state never survives screen recreation, route changes, or a change of viewer.
-    var handConcealed by remember(view.viewerId) { mutableStateOf(true) }
+    // Reveal state never survives screen recreation, route changes, a new round, or a change of viewer.
+    var handConcealed by remember(view.viewerId, view.roundNumber) { mutableStateOf(true) }
     var seenPrivacyEpoch by remember(view.viewerId) { mutableStateOf(privacyEpoch) }
     var limitReached by remember(view.viewerId, view.roundNumber) { mutableStateOf(false) }
     val privacyChanged = seenPrivacyEpoch != privacyEpoch
@@ -113,6 +113,7 @@ fun GameplayScreen(
     }
     LaunchedEffect(view.yourHand, view.phase) {
         selectedIds = if (view.phase == GamePhase.PLAYING) selectedIds.intersect(availableIds) else emptySet()
+        if (view.phase != GamePhase.PLAYING) handConcealed = true
         limitReached = false
     }
 
