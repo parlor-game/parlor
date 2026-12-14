@@ -1390,3 +1390,55 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.whodunit([host, peer])
         self.assertFalse(state["paused"])
         self.assertTrue(state["verdict"])
+
+    def test_whodunit_match_driver_completes_dossier_and_hide_and_pass_screen(self):
+        import matches
+
+        state = {"stage": "seal", "verdict": False}
+        host = MagicMock(name="TestSeat1")
+        host.name = "TestSeat1"
+        peer = MagicMock(name="TestSeat2")
+        peer.name = "TestSeat2"
+
+        host.find.side_effect = lambda pattern, **_kw: (
+            {"label": "The room has chosen correctly."}
+            if pattern == matches.WHODUNIT_VERDICT and state["verdict"]
+            else None
+        )
+        host.maybe.return_value = False
+
+        def peer_find(pattern, **_kw):
+            if state["stage"] == "seal" and "wax seal" in pattern:
+                return {"label": "Press and hold the wax seal to reveal your dossier."}
+            return None
+
+        def peer_action(name, **_kw):
+            if name == "pointer.long_press":
+                state["stage"] = "dossier"
+            return {}
+
+        def peer_press(pattern, **_kw):
+            if pattern == matches.WHODUNIT_DOSSIER_DONE and state["stage"] == "dossier":
+                state["stage"] = "hide"
+                return
+            if pattern == matches.WHODUNIT_HIDE_PASS and state["stage"] == "hide":
+                state["stage"] = "done"
+                state["verdict"] = True
+                return
+            raise AssertionError(f"Unexpected press {pattern} in stage {state['stage']}")
+
+        peer.find.side_effect = peer_find
+        peer.maybe.return_value = False
+        peer.tree.return_value = {
+            "nodes": [{
+                "label": "Press and hold the wax seal to reveal your dossier.",
+                "bounds": {"x": 100, "y": 200, "width": 80, "height": 80},
+            }]
+        }
+        peer.action.side_effect = peer_action
+        peer.press.side_effect = peer_press
+
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.whodunit([host, peer])
+        self.assertEqual("done", state["stage"])
+        self.assertTrue(state["verdict"])
