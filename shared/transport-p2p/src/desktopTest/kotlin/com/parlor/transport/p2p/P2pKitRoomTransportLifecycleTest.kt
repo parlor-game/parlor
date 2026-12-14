@@ -1729,6 +1729,63 @@ class P2pKitRoomTransportLifecycleTest {
     }
 
     @Test
+    fun host_accepts_authenticated_credential_resume_over_half_open_connected_session() = runBlocking {
+        val kit = FakeP2pKit(P2pPeerId("host-pid"))
+        val room = newHostRoom(kit)
+        val events = mutableListOf<PeerEvent>()
+        val collector = testScope.async { room.peerEvents.collect { events += it } }
+        yield(); yield()
+
+        val firstAlice = FakeP2pSession(peer("alice-pid", "Alice"))
+        val rejoinToken = admit(room, kit, firstAlice)
+        // Simulate half-open TCP: the peer already dropped and dialed a new session with its
+        // authenticated credential while the host's old socket still reports Connected.
+        assertThat(firstAlice.stateFlow.value).isEqualTo(ConnectionState.Connected)
+
+        val secondAlice = FakeP2pSession(peer("alice-pid", "Alice"))
+        resume(room, kit, secondAlice, rejoinToken)
+        awaitCondition { events.any { it is PeerEvent.PeerReconnected } }
+
+        assertThat(room.members.value).hasSize(1)
+        assertThat(room.members.value.single().connected).isTrue()
+        assertThat(firstAlice.stateFlow.value).isEqualTo(ConnectionState.Closed)
+        assertThat(events.filterIsInstance<PeerEvent.PeerReconnected>().single().playerId)
+            .isEqualTo(PlayerId("alice-pid"))
+        collector.cancel()
+    }
+
+    @Test
+    fun host_rejects_invalid_credential_resume_without_closing_connected_session() = runBlocking {
+        val kit = FakeP2pKit(P2pPeerId("host-pid"))
+        val room = newHostRoom(kit)
+        val firstAlice = FakeP2pSession(peer("alice-pid", "Alice"))
+        admit(room, kit, firstAlice)
+
+        val forged = FakeP2pSession(peer("alice-pid", "Alice"))
+        kit.incomingSessionsFlow.emit(forged)
+        yield()
+        forged.incomingFlow.emit(
+            P2pMessage.Binary(
+                codec.encode(
+                    PeerMessage.ResumeRequested(
+                        protocol = ProtocolVersion(),
+                        actor = PlayerId("alice-pid"),
+                        roomCode = "ABCDEF",
+                        displayName = "Alice",
+                        secret = "0".repeat(64),
+                        generation = 1L,
+                    ),
+                ),
+            ),
+        )
+        awaitCondition { AdmissionRejection.InvalidCredential in forged.admissionRejections() }
+
+        assertThat(firstAlice.stateFlow.value).isEqualTo(ConnectionState.Connected)
+        assertThat(room.members.value).hasSize(1)
+        assertThat(room.members.value.single().connected).isTrue()
+    }
+
+    @Test
     fun reconnecting_unadmitted_connection_cannot_disconnect_the_admitted_seat() = runBlocking {
         val kit = FakeP2pKit(P2pPeerId("host-pid"))
         val room = newHostRoom(kit)

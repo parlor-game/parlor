@@ -216,10 +216,11 @@ ANDROID_SHEET = r"Copy|Quick Share|Nearby|Share with|Sharing text|No apps can pe
 PARLOR_POST_GAME = r"Back to the Library|Play Again.*"
 
 
-def dismiss_native_share(device):
+def dismiss_native_share(device, *, attempt=1):
     deadline = time.monotonic() + 25
     last_window = None
     ios_sheet_seen = False
+    ios_fallback = 0
     last_ios_labels = []
     while time.monotonic() < deadline:
         if device.platform == "android":
@@ -265,10 +266,30 @@ def dismiss_native_share(device):
                     else:
                         point = center(close)
                     device.action("pointer.click", **point, settle="fast")
-                    while time.monotonic() < deadline:
-                        if not matching(observed_nodes(device, scope="all"), sheet_pat):
-                            return
-                        time.sleep(0.25)
+                else:
+                    # iOS 27.2 UIActivityViewController omits an AX close/backdrop node in SIMAX;
+                    # dismiss using the standard UIKit sheet gestures (top scrim tap, then swipe down).
+                    view = device._viewport()
+                    sheet_nodes = [n for n in matching(nodes, sheet_pat) if n.get("bounds")]
+                    sheet_top = min((n["bounds"]["y"] for n in sheet_nodes), default=int(view["height"] * 0.45))
+                    mid_x = int(view["width"] / 2)
+                    if ios_fallback == 0:
+                        device.action("pointer.click", x=mid_x, y=max(80, min(int(sheet_top / 2), 180)), settle="off")
+                    else:
+                        start_y = max(120, min(int(sheet_top - 40), int(view["height"] * 0.55)))
+                        device.action("pointer.swipe", x=mid_x, y=start_y, end_x=mid_x,
+                                      end_y=int(view["height"] * 0.92), duration_ms=350, settle="off")
+                    ios_fallback += 1
+                    time.sleep(0.6)
+                dismiss_wait = min(deadline, time.monotonic() + 5.0)
+                while time.monotonic() < dismiss_wait:
+                    if not matching(observed_nodes(device, scope="all"), sheet_pat):
+                        # Wait past UIKit's interactive dismissal animation (isBeingDismissed) and
+                        # SHARE_TAP_INTERVAL before a second Share tap on translated x86sim.
+                        time.sleep(2.0)
+                        return
+                    time.sleep(0.25)
+                if close:
                     break
         time.sleep(0.25)
     seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
@@ -276,7 +297,8 @@ def dismiss_native_share(device):
     if last_window is not None:
         suffix = f" (window={last_window!r}, visible={seen})"
     else:
-        suffix = f" (ios_sheet_seen={ios_sheet_seen}, last_click={last_click}, scope_all={last_ios_labels})"
+        suffix = (f" (attempt={attempt}, ios_sheet_seen={ios_sheet_seen}, "
+                  f"last_click={last_click}, scope_all={last_ios_labels})")
     raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
@@ -285,9 +307,9 @@ def verify_share(device, expected_outcome):
     observed = assert_share_card(observed_nodes(device), (*PLAYERS, STORY))
     if observed != expected_outcome:
         raise AssertionError("Public highlight did not match the final verdict")
-    for _ in range(2):
+    for attempt in range(1, 3):
         device.press(rf"{SHARE}|{SHARE_DESCRIPTION}", scroll=5)
-        dismiss_native_share(device)
+        dismiss_native_share(device, attempt=attempt)
         device.wait(rf"{SHARE}|{SHARE_DESCRIPTION}", enabled=True, scroll=5)
         if assert_share_card(observed_nodes(device), (*PLAYERS, STORY)) != observed:
             raise AssertionError("Returning from native share changed the match outcome")

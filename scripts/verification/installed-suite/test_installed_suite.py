@@ -1220,3 +1220,49 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         ]
         self.assertEqual([nodes[0]], matching(nodes, social.JOIN))
         self.assertEqual([nodes[1]], matching(nodes, rf"other|{folded_label('Bundled · Offline')}"))
+
+    def test_safe_label_keeps_public_card_text_and_redacts_private_text(self):
+        self.assertEqual(
+            "Language: English, The Last Dinner",
+            Device._safe_label({"label": "Language: English, The Last Dinner"}),
+        )
+        self.assertEqual("[redacted]", Device._safe_label({"label": "Your secret word is Lantern"}))
+        self.assertEqual("[redacted]", Device._safe_label({"label": "Join ABCDEF now"}))
+
+    def test_dismiss_native_share_ios_falls_back_to_scrim_tap_and_swipe_when_close_absent(self):
+        import social
+
+        sheet_nodes = [
+            {"label": "Copy", "role": "button", "bounds": {"x": 20, "y": 460, "width": 360, "height": 50}},
+            {"label": "Save to Files", "role": "button", "bounds": {"x": 20, "y": 520, "width": 360, "height": 50}},
+        ]
+        dismissed_nodes = [{"label": "Whodunit match highlights", "role": "text"}]
+        actions = []
+
+        class FakeDevice:
+            platform = "ios"
+
+            def _viewport(self):
+                return {"width": 402, "height": 874}
+
+            def tree(self, fmt="compact", **_kw):
+                # Dismiss on the swipe fallback (second gesture) to verify both scrim-tap and swipe-down paths.
+                return {"nodes": dismissed_nodes if any(a[0] == "pointer.swipe" for a in actions) else sheet_nodes}
+
+            def action(self, name, **params):
+                actions.append((name, params))
+                return {}
+
+        clock = {"t": 0.0}
+
+        def fake_sleep(dt):
+            clock["t"] += dt
+
+        with patch("social.time.monotonic", side_effect=lambda: clock["t"]), \
+                patch("social.time.sleep", side_effect=fake_sleep):
+            social.dismiss_native_share(FakeDevice())
+
+        self.assertEqual(["pointer.click", "pointer.swipe"], [a[0] for a in actions])
+        self.assertEqual(201, actions[0][1]["x"])
+        self.assertLess(actions[0][1]["y"], 460)
+        self.assertGreater(actions[1][1]["end_y"], actions[1][1]["y"])
