@@ -20,18 +20,20 @@ import com.parlor.designsystem.theme.ParlorTheme
 internal fun WhodunitTable(
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
+    keepReadingActionVisible: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = ParlorAccentScope(ParlorAccent.Espresso) {
     HeroBackdrop(modifier = modifier) {
-        // Let large-text actions share the scroll viewport instead of squeezing the body.
-        val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE
+        // Long readings have one persistent action. Multi-button turns still reflow into the body.
+        val largeText = LocalDensity.current.fontScale >= LARGE_TABLE_TEXT_SCALE
+        val pinActions = !largeText || keepReadingActionVisible
         val body: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .parlorSafeContentPadding(if (pinActions) ParlorTheme.spacing.l else ParlorTheme.spacing.m),
-                verticalArrangement = Arrangement.spacedBy(if (pinActions) ParlorTheme.spacing.m else ParlorTheme.spacing.rowGap),
+                    .parlorSafeContentPadding(if (largeText) ParlorTheme.spacing.m else ParlorTheme.spacing.l),
+                verticalArrangement = Arrangement.spacedBy(if (largeText) ParlorTheme.spacing.rowGap else ParlorTheme.spacing.m),
             ) {
                 content()
                 if (!pinActions) actions?.invoke()

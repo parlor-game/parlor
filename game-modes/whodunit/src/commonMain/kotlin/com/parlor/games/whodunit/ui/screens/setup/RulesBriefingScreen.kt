@@ -6,10 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -56,46 +56,49 @@ fun RulesBriefingScreen(
     } else {
         stringResource(Res.string.setup_briefing_continue_description)
     }
-    WhodunitTable(
-        modifier = modifier,
-        actions = {
-            ParlorButton(
-                label = buttonLabel,
-                contentDescription = buttonDescription,
-                onClick = { onAdvance(safeIndex + 1) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-    ) {
-        EyebrowLabel(text = stringResource(Res.string.setup_briefing_eyebrow))
-        Row(
-            modifier = Modifier.fillMaxWidth().semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo((safeIndex + 1).toFloat(), 1f..cards.size.toFloat())
+    key(safeIndex) {
+        WhodunitTable(
+            modifier = modifier,
+            keepReadingActionVisible = true,
+            actions = {
+                ParlorButton(
+                    label = buttonLabel,
+                    contentDescription = buttonDescription,
+                    onClick = { onAdvance(safeIndex + 1) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
         ) {
-            repeat(cards.size) { index ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(ParlorTheme.spacing.xxs)
-                        .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-                        .background(
-                            if (index <= safeIndex) ParlorTheme.colors.accentEmber
-                            else ParlorTheme.colors.borderElevated,
-                        ),
+            EyebrowLabel(text = stringResource(Res.string.setup_briefing_eyebrow))
+            Row(
+                modifier = Modifier.fillMaxWidth().semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo((safeIndex + 1).toFloat(), 1f..cards.size.toFloat())
+                },
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
+                repeat(cards.size) { index ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(ParlorTheme.spacing.xxs)
+                            .clip(RoundedCornerShape(ParlorTheme.radii.pill))
+                            .background(
+                                if (index <= safeIndex) ParlorTheme.colors.accentEmber
+                                else ParlorTheme.colors.borderElevated,
+                            ),
+                    )
+                }
+            }
+            ParlorCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = ParlorTheme.spacing.l,
+            ) {
+                Text(
+                    text = cards[safeIndex],
+                    style = ParlorTheme.typography.bodyLarge,
+                    color = ParlorTheme.colors.textPrimary,
                 )
             }
-        }
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
-            Text(
-                text = cards[safeIndex],
-                style = ParlorTheme.typography.bodyLarge,
-                color = ParlorTheme.colors.textPrimary,
-            )
         }
     }
 }
