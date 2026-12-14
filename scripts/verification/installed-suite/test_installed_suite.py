@@ -272,10 +272,16 @@ class JourneyTest(unittest.TestCase):
             ("The Last Dinner", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
             ("Bundled · Offline", "Language: English · The Last Dinner · 6 players · Bundled · Offline"),
             ("Bundled · Offline", "Language: English, The Last Dinner, 6 players, Modes: Classic, Elimination, Bundled · Offline"),
+            ("Bundled · Offline",
+             "Language: English\nThe Last Dinner\nA country-manor murder mystery.\n6 players\nModes: Classic, Elimination\nBundled · Offline"),
             ("Pass to TestSeat2.", "PRIVATE SCREEN · Pass to TestSeat2. · Tap to continue"),
         ):
             self.assertTrue(matching([{"label": observed}], folded_label(expected)))
         self.assertFalse(matching([{"label": "Pass to TestSeat20."}], folded_label("Pass to TestSeat2.")))
+        self.assertIn(
+            "Bundled · Offline",
+            list(labels({"label": "Language: English\nThe Last Dinner\nBundled · Offline"})),
+        )
 
     def test_dominoes_saves_with_four_then_blocks_loading_until_four_rejoin(self):
         actions = MagicMock(unsafe=True)
@@ -1183,3 +1189,17 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                 patch.object(device, "find", side_effect=fake_find) as find_mock:
             device.absent_until_stable("Load saved rules|Delete saved rules")
         self.assertEqual(4, find_mock.call_count)
+
+    def test_recover_selects_first_peer_for_homogeneous_android_roster(self):
+        from scenarios import recover
+
+        host = MagicMock(platform="android", name="TestSeat1", app_id="me.parlor.android.debug")
+        peer = MagicMock(platform="android", name="TestSeat2", app_id="me.parlor.android.debug")
+        peer.tag.side_effect = ["pid-before", "pid-after"]
+        peer.action.side_effect = lambda name, **_kw: {"running": False} if name == "app.status" else {}
+        peer.find.return_value = {"label": "Case File"}
+
+        recover([host, peer], BY_ID["whodunit"], party=False)
+        peer.action.assert_any_call("app.terminate", id="me.parlor.android.debug")
+        peer.action.assert_any_call("app.launch", id="me.parlor.android.debug")
+        host.wait.assert_called_once()

@@ -2,18 +2,16 @@
 
 pluginManagement {
     repositories {
-        // Resolve Kotlin DSL's Kotlin dependencies via Google's Maven Central mirror first, then upstream.
+        // Resolve Kotlin DSL and transitive Maven Central plugin artifacts via Google's mirror first,
+        // leaving *.gradle.plugin marker POMs on gradlePluginPortal() to match pinned checksums in
+        // gradle/verification-metadata.xml.
         maven("https://maven-central.storage-download.googleapis.com/maven2/") {
             content {
-                includeGroup("org.jetbrains.kotlin")
-            }
-        }
-        mavenCentral {
-            content {
-                includeGroup("org.jetbrains.kotlin")
+                excludeModuleByRegex(".*", ".*\\.gradle\\.plugin")
             }
         }
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 

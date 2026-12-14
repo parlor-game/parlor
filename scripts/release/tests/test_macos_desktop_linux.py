@@ -262,6 +262,26 @@ class MacosDesktopVerifierTest(unittest.TestCase):
                         self.assertRaisesRegex(RuntimeError, "unreviewed native code|redirected"):
                     macos.swap_skiko(app, "macos-arm64")
 
+    def test_sign_bundle_overrides_upstream_entitlements_on_main_and_nested_machos(self) -> None:
+        app = build_app(self.root, None, entitlements={"com.apple.security.cs.disable-library-validation": True})
+        nested = app / "Contents/runtime/Contents/Home/lib/jspawnhelper"
+        write(nested, macho(None, "jspawnhelper", entitlements={"com.apple.security.cs.disable-library-validation": True}), 0o755)
+        self.assertEqual(
+            macos.machos_with_entitlements(app, exclude={"Contents/app/libskiko-macos-arm64.dylib", "Contents/MacOS/Parlor"}),
+            ["Contents/runtime/Contents/Home/lib/jspawnhelper"],
+        )
+        commands: list[list[str]] = []
+        with unittest.mock.patch.object(macos, "toolchain", return_value={"rcodesign": Path("/fake/rcodesign")}), \
+                unittest.mock.patch.object(macos, "tool_output", side_effect=lambda cmd, **_kw: commands.append(cmd) or ""):
+            macos.sign_adhoc(app, "macos-arm64")
+        self.assertEqual(len(commands), 2)
+        self.assertIn("--entitlements-xml-file", commands[0])
+        bundle_cmd = commands[1]
+        entitlement_args = [bundle_cmd[i + 1] for i, token in enumerate(bundle_cmd) if token == "--entitlements-xml-file"]
+        self.assertEqual(len(entitlement_args), 2)
+        self.assertTrue(entitlement_args[0].endswith("empty-entitlements.plist"))
+        self.assertTrue(entitlement_args[1].startswith("Contents/runtime/Contents/Home/lib/jspawnhelper:"))
+
 
 if __name__ == "__main__":
     unittest.main()

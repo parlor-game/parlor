@@ -86,6 +86,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      packages: read
       deployments: read
       id-token: write
       attestations: write
@@ -116,6 +117,22 @@ jobs:
           java-version: '21'
           check-latest: false
           problem-matcher: true
+      - name: Restore reviewed Gradle dependencies
+        id: dependency_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+      - name: Hydrate Gradle dependencies from GHCR OCI cache
+        if: runner.os == 'Linux' && steps.dependency_cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/gradle_oci_cache.sh restore linux-x64
       - name: Refuse rebuilding an already frozen platform
         shell: python
         env:
