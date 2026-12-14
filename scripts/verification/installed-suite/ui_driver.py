@@ -38,6 +38,15 @@ def actionable(node):
             and not {"disabled", "occluded", "hidden"}.intersection(node.get("states", [])))
 
 
+def find_in(nodes, pattern, enabled=False):
+    matches = matching(nodes, pattern)
+    if not enabled:
+        return matches[0] if matches else None
+    actionable_nodes = [node for node in matches if actionable(node)]
+    return next((node for node in actionable_nodes if node.get("role") == "button"),
+                actionable_nodes[0] if actionable_nodes else None)
+
+
 IDEMPOTENT_ACTIONS = frozenset({"device.info", "app.status", "tree.snapshot", "pointer.swipe", "element.scroll"})
 
 
@@ -79,12 +88,7 @@ class Device:
         return view
 
     def find(self, pattern, enabled=False):
-        matches = matching(self.tree()["nodes"], pattern)
-        if not enabled:
-            return matches[0] if matches else None
-        actionable_nodes = [node for node in matches if actionable(node)]
-        return next((node for node in actionable_nodes if node.get("role") == "button"),
-                    actionable_nodes[0] if actionable_nodes else None)
+        return find_in(self.tree()["nodes"], pattern, enabled=enabled)
 
     def _settle(self):
         # On iOS, ui-test-actions settle="fast" polls AXe describe-ui continuously

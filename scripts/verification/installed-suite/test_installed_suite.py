@@ -1432,6 +1432,8 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         peer.tree.return_value = {
             "nodes": [{
                 "label": "Press and hold the wax seal to reveal your dossier.",
+                "role": "button",
+                "pinned_ref": "seal-1",
                 "bounds": {"x": 100, "y": 200, "width": 80, "height": 80},
             }]
         }
@@ -1442,3 +1444,57 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.whodunit([host, peer])
         self.assertEqual("done", state["stage"])
         self.assertTrue(state["verdict"])
+
+    def test_drive_timeout_reports_privacy_safe_seat_snapshot(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        host.find.return_value = None
+        host.tree.return_value = {
+            "nodes": [
+                {"label": "Discussion"},
+                {"label": "Your secret word is Lantern"},
+                {"label": "Move On"},
+            ]
+        }
+        with self.assertRaises(AssertionError) as ctx:
+            matches.drive([host], "Verdict", lambda: False, budget=1, idle_seconds=0)
+        message = str(ctx.exception)
+        self.assertIn("moves=0", message)
+        self.assertIn("Discussion", message)
+        self.assertIn("[redacted]", message)
+        self.assertNotIn("Lantern", message)
+
+    def test_whodunit_driver_reuses_one_tree_snapshot_per_seat_per_move(self):
+        import matches
+
+        tree_calls = {"host": 0, "peer": 0}
+        clicked = []
+
+        class SnapshotSeat:
+            def __init__(self, name, key, nodes):
+                self.name = name
+                self.key = key
+                self._nodes = nodes
+
+            def tree(self, *_args, **_kw):
+                tree_calls[self.key] += 1
+                return {"nodes": self._nodes}
+
+            def find(self, pattern, enabled=False):
+                from ui_driver import find_in
+                return find_in(self._nodes, pattern, enabled=enabled)
+
+            def click_node(self, node):
+                clicked.append((self.name, node["pinned_ref"]))
+                host._nodes = [{"label": "The room has chosen correctly."}]
+
+        host = SnapshotSeat("TestSeat1", "host", [{"label": "Hold tight"}])
+        peer = SnapshotSeat("TestSeat2", "peer", [
+            {"label": "Pass to TestSeat2.", "role": "button", "pinned_ref": "r1"},
+        ])
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.whodunit([host, peer])
+        self.assertEqual([("TestSeat2", "r1")], clicked)
+        self.assertLessEqual(tree_calls["peer"], 2)

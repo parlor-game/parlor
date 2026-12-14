@@ -5,7 +5,7 @@ import time
 from xml.etree import ElementTree
 
 from lobbies import assert_covered, public_result
-from ui_driver import folded_label, matching
+from ui_driver import Device, find_in, folded_label, matching
 
 GHAMZA_ROLE = r"You are the Winker|You are a guest"
 GHAMZA_COMPLETE = "All rounds complete"
@@ -32,19 +32,65 @@ def resume_whodunit_if_host_paused(host):
     return False
 
 
-def drive(devices, terminal, move, budget=180):
+def _seat_nodes(device):
+    try:
+        tree = device.tree()
+        if isinstance(tree, dict) and isinstance(tree.get("nodes"), list):
+            return tree["nodes"]
+    except Exception:
+        pass
+    return None
+
+
+def _find_cached(device, nodes, pattern, *, enabled=False):
+    if nodes is not None:
+        return find_in(nodes, pattern, enabled=enabled)
+    return device.find(pattern, enabled=enabled)
+
+
+def _maybe_cached(device, nodes, pattern):
+    if nodes is not None:
+        node = find_in(nodes, pattern, enabled=True)
+        if node:
+            device.click_node(node)
+            return True
+        return False
+    return bool(device.maybe(pattern))
+
+
+def _drive_snapshot(devices, count, reason):
+    parts = [f"reason={reason}", f"moves={count}"]
+    for index, device in enumerate(devices):
+        nodes = _seat_nodes(device)
+        if nodes is None:
+            continue
+        limit = 4 if index == 0 else 2
+        seen = []
+        for node in nodes:
+            label = Device._safe_label(node)
+            if label and label not in seen:
+                seen.append(label)
+            if len(seen) >= limit:
+                break
+        if seen:
+            parts.append(f"{device.name}={seen}")
+    return "; ".join(parts)
+
+
+def drive(devices, terminal, move, budget=180, idle_seconds=60):
     # A fresh UI observation gates every move. Never retry a rejected action.
     count = 0
-    idle = time.monotonic() + 45
+    idle = time.monotonic() + idle_seconds
     while count < budget and time.monotonic() < idle:
         if devices[0].find(terminal):
             return
         if move():
             count += 1
-            idle = time.monotonic() + 45
+            idle = time.monotonic() + idle_seconds
         else:
             time.sleep(0.3)
-    raise AssertionError("Game did not reach its expected terminal UI")
+    reason = "budget" if count >= budget else "idle"
+    raise AssertionError(f"Game did not reach its expected terminal UI ({_drive_snapshot(devices, count, reason)})")
 
 
 def pick(device, candidates):
@@ -209,20 +255,24 @@ def mafia(devices):
     players = [device.name for device in devices]
 
     def move():
-        if host.maybe("Open vote|End discussion and open the daily vote|Continue|Acknowledge (?:verdict|night announcement)"):
+        host_nodes = _seat_nodes(host)
+        if _maybe_cached(host, host_nodes,
+                         "Open vote|End discussion and open the daily vote|Continue|Acknowledge (?:verdict|night announcement)"):
             return True
         for device in devices:
-            if device.maybe(r"Reveal(?: private screen for .+)?"):
+            nodes = host_nodes if device is host else _seat_nodes(device)
+            if _maybe_cached(device, nodes, r"Reveal(?: private screen for .+)?"):
                 for other in devices:
                     if other is not device:
                         other.assert_absent(r"Your job|Your teammates")
                 return True
-            if device.maybe(r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result|verdict|night announcement)|"
-                            r"Skip(?: \(.*\))?"):
+            if _maybe_cached(device, nodes,
+                             r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result|verdict|night announcement)|"
+                             r"Skip(?: \(.*\))?"):
                 return True
             choices = [player for player in players if player != device.name]
-            if device.find("Choose your target|Cast your vote"):
-                candidate = device.find("|".join(choices), enabled=True)
+            if _find_cached(device, nodes, "Choose your target|Cast your vote"):
+                candidate = _find_cached(device, nodes, "|".join(choices), enabled=True)
                 if candidate:
                     device.click_node(candidate)
                     device.press(r"Submit vote|Cast vote", scroll=4)
@@ -236,25 +286,32 @@ def mafia(devices):
 def whodunit(devices):
     host = devices[0]
     players = "|".join(device.name for device in devices)
+    host_actions = (r"Continue|Advance from the public intro to the rules briefing\.|"
+                    r"Advance to the next briefing card\.|Begin the Investigation\.?|"
+                    r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"
+                    r"Move On|Advance from discussion to the next round or the vote\.|"
+                    r"Begin the Revote|Open the revote between the tied suspects\.")
 
     def move():
-        if resume_whodunit_if_host_paused(host):
+        host_nodes = _seat_nodes(host)
+        if _find_cached(host, host_nodes, WHODUNIT_HOST_PAUSED):
+            if _maybe_cached(host, host_nodes, WHODUNIT_HOST_RESUME):
+                return True
+        if _maybe_cached(host, host_nodes, host_actions):
             return True
-        if host.maybe(r"Continue|Advance from the public intro to the rules briefing\.|"
-                      r"Advance to the next briefing card\.|Begin the Investigation\.?|"
-                      r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"
-                      r"Move On|Advance from discussion to the next round or the vote\.|"
-                      r"Begin the Revote|Open the revote between the tied suspects\."):
+        if _find_cached(host, host_nodes, "TIED"):
+            host.press(r"Begin the Revote|Open the revote between the tied suspects\.", scroll=5)
             return True
         for device in devices:
-            if device.maybe(WHODUNIT_HIDE_PASS):
+            nodes = host_nodes if device is host else _seat_nodes(device)
+            if _maybe_cached(device, nodes, WHODUNIT_HIDE_PASS):
                 return True
-            if device.maybe(WHODUNIT_DOSSIER_DONE):
+            if _maybe_cached(device, nodes, WHODUNIT_DOSSIER_DONE):
                 device.press(WHODUNIT_HIDE_PASS, scroll=5)
                 return True
-            if device.maybe(folded_label(f"Pass to {device.name}.")):
+            if _maybe_cached(device, nodes, folded_label(f"Pass to {device.name}.")):
                 return True
-            seal = device.find(r"Press and hold the wax seal to reveal your dossier\.", enabled=True)
+            seal = _find_cached(device, nodes, r"Press and hold the wax seal to reveal your dossier\.", enabled=True)
             if seal:
                 for other in devices:
                     if other is not device:
@@ -268,7 +325,7 @@ def whodunit(devices):
                 device.press(WHODUNIT_DOSSIER_DONE, scroll=24)
                 device.press(WHODUNIT_HIDE_PASS, scroll=5)
                 return True
-            if device.find(r".+, cast your vote\."):
+            if _find_cached(device, nodes, r".+, cast your vote\."):
                 device.press(players, scroll=5)
                 device.press("Confirm accusation", scroll=5)
                 return True
