@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -65,7 +66,7 @@ internal fun LobbyInvitation(
             ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
         ),
         contentPadding = spacing.m,
-        bordered = false,
+        hero = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             Row(
@@ -124,12 +125,12 @@ private fun InvitationCode(code: String, link: String?) {
         if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { roomCode() }
-                InvitationQr(link, Modifier.size(104.dp))
+                InvitationQr(link, Modifier.size(104.dp).shadow(2.dp, RoundedCornerShape(4.dp), clip = false))
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 roomCode()
-                link?.let { InvitationQr(it, Modifier.size(120.dp)) }
+                link?.let { InvitationQr(it, Modifier.size(120.dp).shadow(2.dp, RoundedCornerShape(4.dp), clip = false)) }
             }
         }
     }

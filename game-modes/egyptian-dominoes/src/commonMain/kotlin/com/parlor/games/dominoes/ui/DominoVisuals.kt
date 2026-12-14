@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -46,14 +47,15 @@ internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composa
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
+    val compact = LocalDensity.current.fontScale >= 1.5f
     Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = 900.dp)
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .parlorSafeContentPadding(spacing.l),
-            verticalArrangement = Arrangement.spacedBy(spacing.m),
+                .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
+            verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
             content = content,
         )
     }
@@ -119,6 +121,7 @@ internal fun DominoButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(container)
             .semantics {
@@ -175,6 +178,7 @@ internal fun DominoTopAction(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(container)
             .border(ParlorTheme.borders.hairline, border, shape)

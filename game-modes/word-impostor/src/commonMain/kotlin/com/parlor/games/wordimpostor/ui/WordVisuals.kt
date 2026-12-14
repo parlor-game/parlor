@@ -1,11 +1,5 @@
 package com.parlor.games.wordimpostor.ui
 
-import com.parlor.designsystem.components.TablePill
-import androidx.compose.ui.draw.rotate
-import com.parlor.games.wordimpostor.resources.Res
-import com.parlor.games.wordimpostor.resources.wi_ordinary
-import com.parlor.games.wordimpostor.resources.wi_word_holder
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -59,10 +55,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
+import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.games.wordimpostor.resources.Res
+import com.parlor.games.wordimpostor.resources.wi_ordinary
+import com.parlor.games.wordimpostor.resources.wi_word_holder
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WordFrame(
@@ -99,8 +101,13 @@ internal fun WordCollectorFace(topic: String, word: String) {
     val blue = Color(0xFF204BB7)
     val ink = Color(0xFF192C62)
     val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(stock).border(1.dp, blue, shape)) {
-        Row(Modifier.fillMaxWidth().background(blue).padding(horizontal = 14.dp, vertical = 6.dp),
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White, stock)))
+            .border(2.dp, blue, shape),
+    ) {
+        Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(blue, ink)))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(topic, Modifier.weight(1f), color = Color.White, style = ParlorTheme.typography.labelLarge)
             Text("W.", Modifier.rotate(-8f).clearAndSetSemantics {}, color = Color.White,
@@ -242,6 +249,7 @@ internal fun WordButton(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(containerColor)
             .background(pressedTint)
@@ -280,6 +288,7 @@ internal fun WordHeaderAction(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
             .border(

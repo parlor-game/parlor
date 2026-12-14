@@ -27,13 +27,14 @@ fun ParlorCard(
 ) {
     val colors = ParlorTheme.colors
     val surfaceColor = if (hero) colors.surfaceHero else colors.surfaceElevated
-    val borderColor = if (hero) colors.borderAccent else colors.borderSubtle
+    val borderColor = if (hero) colors.borderAccent.copy(alpha = 0.48f) else colors.borderSubtle
     val shape = RoundedCornerShape(cornerRadius)
 
     val base = modifier
-        .shadow(if (bordered) 2.dp else 0.dp, shape)
+        .shadow(if (bordered && hero) 4.dp else 0.dp, shape)
         .clip(shape)
         .background(surfaceColor)
+        .stockWash(if (hero) colors.accentEmber else colors.surfaceHigher, if (hero) 0.07f else 0.18f)
 
     val withBorder = if (bordered) {
         base.border(width = ParlorTheme.borders.hairline, color = borderColor, shape = shape)

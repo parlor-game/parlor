@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -193,9 +193,13 @@ private fun RoomCodeSlots(code: String) {
                     Box(Modifier.size(3.dp).background(colors.textTertiary, CircleShape))
                 }
                 Box(
-                    modifier = Modifier.weight(1f).height(48.dp)
-                        .background(colors.surfaceHigher, shape)
-                        .border(1.dp, if (index == code.length) colors.accentEmber else colors.borderSubtle, shape),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .background(if (index < code.length) colors.surfaceHero else colors.surfaceInset, shape)
+                        .border(
+                            if (index == code.length) ParlorTheme.borders.strong else ParlorTheme.borders.hairline,
+                            if (index <= code.length) colors.accentEmber else colors.borderSubtle,
+                            shape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

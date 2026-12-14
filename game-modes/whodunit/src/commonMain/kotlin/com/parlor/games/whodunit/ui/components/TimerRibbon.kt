@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.games.whodunit.resources.round_discussion_timer_description_format
 import com.parlor.games.whodunit.resources.round_discussion_paused_label
+import com.parlor.games.whodunit.resources.round_discussion_timer_description_format
 import com.parlor.games.whodunit.resources.round_discussion_timer_label
 import com.parlor.games.whodunit.resources.round_discussion_urgent_label
 import com.parlor.games.whodunit.resources.timer_elapsed_format
@@ -70,7 +70,7 @@ fun TimerRibbon(
             .background(if (urgent) colors.accentEmber else colors.surfaceInset)
             .border(
                 ParlorTheme.borders.hairline,
-                if (urgent) colors.accentEmber else colors.borderSubtle,
+                if (urgent) colors.accentEmber else colors.borderAccent.copy(alpha = 0.48f),
                 ribbonShape,
             )
             .clearAndSetSemantics {
@@ -106,7 +106,7 @@ fun TimerRibbon(
                 modifier = Modifier.align(Alignment.CenterVertically),
                 text = visualTotalTime,
                 style = ParlorTheme.typography.bodyMedium,
-                color = if (urgent) colors.textOnAccent else colors.textTertiary,
+                color = if (urgent) colors.textOnAccent else colors.textSecondary,
             )
         }
         LinearProgressIndicator(

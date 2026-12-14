@@ -29,10 +29,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.CatalogArtworkBadge
+import com.parlor.designsystem.components.stockWash
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.TabletopStock
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoPhase
 import com.parlor.games.dominoes.domain.DominoScoring
@@ -72,6 +74,7 @@ internal fun DominoResults(
             .fillMaxWidth()
             .clip(cardShape)
             .background(colors.surfaceHero)
+            .stockWash(TabletopStock.PodiumGold, 0.11f)
             .border(ParlorTheme.borders.hairline, colors.accentEmber.copy(alpha = 0.45f), cardShape)
             .padding(if (showAwardArt) spacing.xl else spacing.m),
         verticalArrangement = Arrangement.spacedBy(spacing.m),

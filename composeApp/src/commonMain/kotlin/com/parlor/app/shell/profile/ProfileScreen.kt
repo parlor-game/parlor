@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -118,7 +120,7 @@ internal fun ProfileScreen(
 
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().parlorImePadding()
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -234,6 +236,7 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
     )
 }
 
+private const val SEAT_REFLOW = 1.5f
 private const val GREETING_NAME_PLACEHOLDER = "\uFFF0"
 
 /** A public display label. The emblem is decorative and independent of room identity. */
@@ -248,19 +251,24 @@ internal fun SeatIdentityCard(
     val colors = ParlorTheme.colors
     ParlorCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = ParlorTheme.spacing.s,
+        contentPadding = ParlorTheme.spacing.rowGap,
+        hero = true,
         cornerRadius = ParlorTheme.radii.card,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PlayerAvatar(name, Modifier.size(emblemSize))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                LibraryText(name, ParlorTheme.typography.labelLarge, colors.textPrimary)
-                LibraryText(caption, ParlorTheme.typography.bodySmall.copy(fontSize = 11.sp), colors.textSecondary)
+        val stacked = LocalDensity.current.fontScale >= SEAT_REFLOW
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PlayerAvatar(name, Modifier.size(emblemSize))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    LibraryText(name, ParlorTheme.typography.labelLarge, colors.textPrimary)
+                    LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
+                }
+                if (!stacked) trailing()
             }
-            trailing()
+            if (stacked) trailing()
         }
     }
 }

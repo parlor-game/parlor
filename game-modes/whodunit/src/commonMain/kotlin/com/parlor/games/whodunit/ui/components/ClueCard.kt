@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.theme.ParlorTheme
@@ -50,7 +52,7 @@ fun ClueCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(eyebrow, Modifier.weight(1f), color = ink, style = ParlorTheme.typography.labelMedium)
+                Text(eyebrow, Modifier.weight(1f).semantics { heading() }, color = ink, style = ParlorTheme.typography.labelMedium)
                 Canvas(Modifier.size(16.dp, 26.dp)) {
                     drawRoundRect(ink, Offset(size.width * .23f, 1.dp.toPx()), Size(size.width * .58f, size.height * .86f),
                         CornerRadius(4.dp.toPx()), style = Stroke(1.5.dp.toPx()))

@@ -113,8 +113,13 @@ def capture_variant(device, language, theme, capture):
     device.wait(party, scroll=4)
     capture("home-catalog", party)
     device.press(localized(r"Profile|Open profile\.", r"الملف الشخصي|افتح الملف الشخصي\."))
-    capture("profile", localized(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
-                                 r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\."))
+    profile = localized(
+        r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
+        r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\.",
+    )
+    # Wait for the destination before validating both sides of the native screenshot.
+    device.wait(profile)
+    capture("profile", profile)
     device.press(GAMES_TAB)
 
     for game in GAMES:

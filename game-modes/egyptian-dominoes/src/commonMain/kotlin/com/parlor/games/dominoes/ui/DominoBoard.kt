@@ -82,8 +82,8 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                     .fillMaxWidth()
                     .height(height)
                     .clip(wellShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF245E4C), Color(0xFF123B32))))
-                    .border(ParlorTheme.borders.hairline, colors.borderElevated, wellShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF24674E), Color(0xFF124535), Color(0xFF092E29))))
+                    .border(ParlorTheme.borders.hairline, colors.surfacePaper.copy(alpha = 0.44f), wellShape)
                     .semantics { contentDescription = title }
                     .onGloballyPositioned {
                         origin.value = it.positionInRoot()

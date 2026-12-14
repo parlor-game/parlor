@@ -33,21 +33,21 @@ fun QuickStartSteps(title: String, steps: List<String>, modifier: Modifier = Mod
         steps.forEachIndexed { index, step ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 modifier = Modifier.semantics(mergeDescendants = true) {},
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .sizeIn(minWidth = ParlorTheme.spacing.xl, minHeight = ParlorTheme.spacing.xl)
-                        .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
-                        .background(ParlorTheme.colors.surfaceHigher)
+                        .clip(RoundedCornerShape(ParlorTheme.radii.pill))
+                        .background(ParlorTheme.colors.accentEmber)
                         .padding(ParlorTheme.spacing.xs),
                 ) {
                     Text(
                         text = (index + 1).toString(),
                         style = ParlorTheme.typography.labelMedium,
-                        color = ParlorTheme.colors.accentEmber,
+                        color = ParlorTheme.colors.textOnAccent,
                     )
                 }
                 Text(

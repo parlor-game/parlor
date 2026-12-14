@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
@@ -58,6 +59,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -113,12 +115,19 @@ internal fun PartyPlaylistEditor(
         games.forEachIndexed { index, game ->
             val label = stringResource(Res.string.party_playlist_remove, index + 1, titles.getValue(game))
             ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.s) {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LocalCatalogArt.current[game.protocol.gameId]?.let { CatalogCover(it, Modifier.size(48.dp)) }
+                        LocalCatalogArt.current[game.protocol.gameId]?.let {
+                            CatalogCover(it, Modifier.size(48.dp).clip(RoundedCornerShape(ParlorTheme.radii.subtle)))
+                        }
                         PartyDetail(titles.getValue(game))
                     }
-                    Row {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                    ) {
+                        TablePill((index + 1).toString(), ParlorTheme.colors.surfaceInset, ParlorTheme.colors.textPrimary)
+                        Spacer(Modifier.weight(1f))
                         listOf(-1, 1).forEach { direction ->
                             val target = index + direction
                             val move = if (direction < 0) Res.string.playlist_move_earlier else Res.string.playlist_move_later

@@ -68,6 +68,7 @@ fun ParlorIconButton(
     Box(
         modifier = modifier
             .size(ParlorTheme.spacing.xxl)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(containerColor)
             .background(pressedTint)

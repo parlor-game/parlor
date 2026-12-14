@@ -41,6 +41,7 @@ import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.PlayerSeat
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card
@@ -184,7 +185,7 @@ private fun TargetRow(
     val shape = RoundedCornerShape(ParlorTheme.radii.card)
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val borderColor = if (selected) ParlorTheme.colors.accentEmber else ParlorTheme.colors.borderSubtle
-    val borderWidth = if (selected) ParlorTheme.borders.regular else ParlorTheme.borders.hairline
+    val borderWidth = if (selected) ParlorTheme.borders.strong else ParlorTheme.borders.hairline
     val backgroundColor = if (selected) {
         ParlorTheme.colors.accentEmber.copy(alpha = SELECTED_BG_ALPHA)
     } else {
@@ -194,6 +195,7 @@ private fun TargetRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ParlorTheme.spacing.xxl)
+            .libraryFocusOutline(shape)
             .clip(shape)
             .background(backgroundColor)
             .border(borderWidth, borderColor, shape)

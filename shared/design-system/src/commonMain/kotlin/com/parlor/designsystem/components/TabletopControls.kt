@@ -36,14 +36,19 @@ fun BallotSeat(name: String, selected: Boolean, onSelect: () -> Unit, enabled: B
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(colors.surfaceElevated)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentEmber else colors.borderElevated, shape)
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).libraryFocusOutline(shape).clip(shape).background(colors.surfaceElevated)
+            .background(if (selected) colors.accentEmber.copy(alpha = 0.09f) else colors.transparent)
+            .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (number == null) PlayerAvatar(name, Modifier.size(30.dp))
         else Box(Modifier.clearAndSetSemantics {}) {
-            TablePill(number.toString().padStart(2, '0'), colors.surfaceHigher, colors.accentEmber)
+            TablePill(
+                number.toString().padStart(2, '0'),
+                if (selected) colors.accentEmber else colors.surfaceHigher,
+                if (selected) colors.textOnAccent else colors.accentEmber,
+            )
         }
         Text(name, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
         if (selected) Icon(ParlorIcons.Check, null, Modifier.size(18.dp), colors.accentEmber)

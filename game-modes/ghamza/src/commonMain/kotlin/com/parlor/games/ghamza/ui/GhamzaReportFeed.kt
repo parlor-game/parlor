@@ -60,7 +60,7 @@ internal fun GhamzaReportFeed(state: GhamzaState) {
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             ) {
-                reports.asReversed().forEach { report ->
+                reports.asReversed().forEachIndexed { index, report ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
@@ -70,7 +70,7 @@ internal fun GhamzaReportFeed(state: GhamzaState) {
                             Modifier
                                 .size(ParlorTheme.iconSize.xxs)
                                 .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-                                .background(colors.accentEmber),
+                                .background(if (index == 0) colors.accentEmber else colors.textTertiary),
                         )
                         GhamzaBody(
                             text = stringResource(
@@ -78,7 +78,7 @@ internal fun GhamzaReportFeed(state: GhamzaState) {
                                 state.players.first { it.id == report.player }.displayName.asBidiArgument(),
                                 report.attempt,
                             ),
-                            emphasized = true,
+                            emphasized = index == 0,
                         )
                     }
                 }

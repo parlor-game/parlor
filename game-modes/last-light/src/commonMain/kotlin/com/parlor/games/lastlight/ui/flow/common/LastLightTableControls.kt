@@ -3,6 +3,7 @@ package com.parlor.games.lastlight.ui.flow.common
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,9 +50,9 @@ internal fun LastLightTableToolbar(onRequestLeave: () -> Unit, onOptions: () -> 
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val leaveDescription = stringResource(Res.string.table_leave_description)
     Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 20.dp)
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = if (largeText) 8.dp else 20.dp)
             .testTag("game-table-toolbar"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (largeText) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TableControl(
@@ -93,7 +93,7 @@ private fun TableControl(
             containerColor = LastLightColors.Surface.copy(alpha = 0.85f),
             contentColor = LastLightColors.Paper,
         ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = if (largeText) 6.dp else 12.dp, vertical = 10.dp),
     ) {
         if (!largeText) {
             TableControlGlyph(glyph, Modifier.size(18.dp), if (glyph == TableGlyph.Leave) LastLightColors.Muted else LastLightColors.Citron)

@@ -1,5 +1,9 @@
 package com.parlor.app.shell.game.multiplayer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -85,5 +89,8 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> GameRulePresetContro
 @Composable
 private fun SavedRulesNotice(message: String) {
     Text(message, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        modifier = Modifier.fillMaxWidth()
+            .background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(ParlorTheme.radii.subtle))
+            .padding(ParlorTheme.spacing.rowGap)
+            .semantics { liveRegion = LiveRegionMode.Polite })
 }

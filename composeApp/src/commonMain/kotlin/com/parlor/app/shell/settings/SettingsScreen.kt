@@ -362,14 +362,14 @@ private fun OptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ParlorTheme.radii.card))
-            .background(colors.surfaceHigher)
+            .background(colors.surfaceElevated)
             .background(
                 if (selected) colors.accentEmber.copy(alpha = SELECTED_SURFACE_ALPHA)
                 else colors.transparent,
             )
             .border(
-                ParlorTheme.borders.hairline,
-                if (selected) colors.accentEmber else colors.borderElevated,
+                if (selected) ParlorTheme.borders.strong else ParlorTheme.borders.hairline,
+                if (selected) colors.accentEmber else colors.borderSubtle,
                 RoundedCornerShape(ParlorTheme.radii.card),
             )
             .selectable(

@@ -208,10 +208,10 @@ private fun LatestClaim(
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF4A2828), Color(0xFF2D1A22))))
+            .background(Brush.radialGradient(listOf(Color(0xFF643524), Color(0xFF422125), Color(0xFF251721))))
             .border(
                 width = 1.dp,
-                color = if (claim != null) LastLightColors.Citron.copy(alpha = 0.35f) else LastLightColors.Divider,
+                color = if (claim != null) LastLightColors.Citron.copy(alpha = 0.58f) else LastLightColors.Divider,
                 shape = RoundedCornerShape(20.dp),
             )
             .padding(if (compact) 8.dp else 14.dp),

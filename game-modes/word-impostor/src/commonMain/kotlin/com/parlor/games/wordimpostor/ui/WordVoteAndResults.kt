@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -89,10 +90,19 @@ internal fun WordVoting(
 @Composable
 internal fun WordBallotAction(name: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.wi_vote_confirm, name), Modifier.weight(1f),
-                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+        val confirmation = stringResource(Res.string.wi_vote_confirm, name)
+        val cancel: @Composable () -> Unit = {
             TextButton(onClick = onCancel) { Text(stringResource(Res.string.wi_cancel)) }
+        }
+        if (LocalDensity.current.fontScale >= 1.5f) {
+            Text(confirmation, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+            cancel()
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(confirmation, Modifier.weight(1f),
+                    color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+                cancel()
+            }
         }
         WordButton(stringResource(Res.string.wi_lock_vote), enabled, onClick = onConfirm)
     }

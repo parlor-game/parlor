@@ -47,6 +47,7 @@ fun Modifier.pressableSurface(
     val isPressed by interaction.collectIsPressedAsState()
     val fill = if (isPressed) pressedColor else restingColor
     this
+        .libraryFocusOutline(RoundedCornerShape(cornerRadius))
         .clip(RoundedCornerShape(cornerRadius))
         .background(fill)
         .clickable(
