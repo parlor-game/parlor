@@ -110,6 +110,7 @@
 
     <!-- الإعداد: عدد اللاعبين -->
     <string name="setup_player_count_eyebrow">كم لاعبًا</string>
+    <string name="setup_player_count_fixed">عدد الأدوار في هذه القضية ثابت. أدخلوا اسم لاعب لكل دور.</string>
     <string name="setup_player_count_headline">انقر على رقم.</string>
     <string name="setup_player_count_case_cap_format">تدعم هذه القضية حتى %1$d لاعبين.</string>
 

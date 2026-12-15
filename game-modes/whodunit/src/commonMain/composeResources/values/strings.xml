@@ -110,6 +110,7 @@
 
     <!-- Setup: player count -->
     <string name="setup_player_count_eyebrow">HOW MANY PLAYERS</string>
+    <string name="setup_player_count_fixed">This case has a fixed cast. Enter one name per role.</string>
     <string name="setup_player_count_headline">Tap a number.</string>
     <string name="setup_player_count_case_cap_format">This case supports up to %1$d players.</string>
 

@@ -29,6 +29,7 @@ import com.parlor.games.whodunit.resources.setup_back_description
 import com.parlor.games.whodunit.resources.setup_intro_continue
 import com.parlor.games.whodunit.resources.setup_player_count_case_cap_format
 import com.parlor.games.whodunit.resources.setup_player_count_eyebrow
+import com.parlor.games.whodunit.resources.setup_player_count_fixed
 import com.parlor.games.whodunit.resources.setup_player_count_headline
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,6 +75,12 @@ fun PlayerCountScreen(
                         stringResource(Res.string.case_picker_players_format, only.toString()),
                         style = ParlorTheme.typography.displayMedium,
                         color = ParlorTheme.colors.textPrimary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        stringResource(Res.string.setup_player_count_fixed),
+                        style = ParlorTheme.typography.bodyMedium,
+                        color = ParlorTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
