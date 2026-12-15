@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -54,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.StickyActionLayout
@@ -99,20 +100,90 @@ internal fun WordFrame(
 /** Only composed after the player's local reveal gate opens. No outgoing face is retained for animation. */
 @Composable
 internal fun WordCollectorFace(topic: String, word: String, player: String, progress: String) {
-    val colors = ParlorTheme.colors
-    ParlorSpotlight {
-        TablePill(progress, colors.surfaceInset, colors.accentEmber)
-        PlayerAvatar(player, Modifier.size(60.dp))
-        Text(player, color = colors.textPrimary, style = ParlorTheme.typography.headingLarge)
-        Text(stringResource(Res.string.wi_ordinary), color = colors.textSecondary, style = ParlorTheme.typography.labelLarge)
-        SectionDivider()
-        EyebrowLabel(topic)
-        Text(
-            word,
-            Modifier.background(colors.accentEmber, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
-            color = colors.textOnAccent, style = ParlorTheme.typography.displayMedium, textAlign = TextAlign.Center,
+    ParlorAccentScope(ParlorAccent.Cobalt) {
+        val colors = ParlorTheme.colors
+        val cardShape = RoundedCornerShape(24.dp)
+        val plaqueShape = RoundedCornerShape(18.dp)
+        val wash = Brush.verticalGradient(
+            listOf(colors.accentEmber.copy(alpha = 0.16f), colors.surfaceElevated, colors.surfaceElevated),
         )
-        Text(stringResource(Res.string.wi_word_holder), color = colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(wash)
+                .border(1.5.dp, colors.accentEmber.copy(alpha = 0.65f), cardShape)
+                .padding(18.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TablePill(topic, Color(0xFF204BB7), Color.White)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TablePill(progress, colors.surfaceInset, colors.accentEmber)
+                        Text(
+                            text = "W.",
+                            modifier = Modifier.clearAndSetSemantics {}.rotate(-8f),
+                            color = colors.accentEmber,
+                            style = ParlorTheme.typography.headingLarge,
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(plaqueShape)
+                        .background(colors.surfaceInset)
+                        .border(1.dp, colors.accentEmber.copy(alpha = 0.35f), plaqueShape)
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EyebrowLabel(stringResource(Res.string.wi_ordinary), accent = true, textAlign = TextAlign.Center)
+                    Text(
+                        text = word,
+                        color = colors.textPrimary,
+                        style = ParlorTheme.typography.displayLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                SectionDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlayerAvatar(
+                        name = player,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .border(1.5.dp, colors.accentEmber.copy(alpha = 0.6f), CircleShape)
+                            .clip(CircleShape),
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(player, color = colors.textPrimary, style = ParlorTheme.typography.headingMedium)
+                        Text(
+                            text = stringResource(Res.string.wi_word_holder),
+                            color = colors.textSecondary,
+                            style = ParlorTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -71,36 +71,47 @@ internal fun LobbyInvitation(
         modifier = Modifier.fillMaxWidth().border(
             ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
         ),
-        contentPadding = if (party == null) 12.dp else spacing.m,
+        contentPadding = spacing.m,
         bordered = false,
         hero = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (party == null) 4.dp else spacing.s)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             if (party != null) {
                 PartyBannerHeading(party)
-            } else Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                game?.let {
-                    CatalogCover(
-                        it.artwork,
-                        Modifier.size(width = 58.dp, height = 38.dp).clip(RoundedCornerShape(10.dp)),
-                    )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    game?.let {
+                        CatalogCover(
+                            it.artwork,
+                            Modifier.size(width = 62.dp, height = 40.dp).clip(RoundedCornerShape(10.dp)),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
+                        Text(
+                            game?.title ?: stringResource(Res.string.room_game_local),
+                            color = ParlorTheme.colors.textPrimary,
+                            style = ParlorTheme.typography.headingMedium,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                 }
-                Column {
-                    EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
-                    Text(
-                        game?.title ?: stringResource(Res.string.room_game_local),
-                        color = ParlorTheme.colors.textPrimary,
-                        style = ParlorTheme.typography.headingMedium,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    if (game != null) {
+                if (game != null) {
+                    Row(
+                        Modifier
+                            .background(ParlorTheme.colors.surfaceHigher, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(ParlorIcons.Wifi, null, Modifier.size(16.dp), tint = ParlorTheme.colors.accentEmber)
                         Text(
                             stringResource(Res.string.room_game_local),
                             color = ParlorTheme.colors.textSecondary,
-                            style = ParlorTheme.typography.bodySmall,
+                            style = ParlorTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -142,9 +153,17 @@ internal fun LobbyInvitation(
 
 @Composable
 private fun InvitationCode(code: String, link: String?) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val insetShape = RoundedCornerShape(18.dp)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(insetShape)
+            .background(ParlorTheme.colors.surfaceInset)
+            .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderSubtle, insetShape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         val roomCode: @Composable () -> Unit = {
-            RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code))
+            RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
         }
         if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -98,15 +98,43 @@ private const val PRESSED_TINT_ALPHA = 0.12f
 
 @Composable
 fun ParlorDeleteButton(contentDescription: String, onClick: () -> Unit, enabled: Boolean = true) {
-    val danger = ParlorTheme.colors.semanticDanger
-    ParlorIconButton(
-        icon = ParlorIcons.Delete,
-        contentDescription = contentDescription,
-        onClick = onClick,
-        enabled = enabled,
-        variant = ParlorIconButtonVariant.Ghost,
-        tint = danger,
-        modifier = Modifier.size(48.dp).background(danger.copy(alpha = 0.12f), CircleShape)
-            .border(1.dp, danger.copy(alpha = 0.35f), CircleShape).libraryFocusOutline(CircleShape),
-    )
+    require(contentDescription.isNotBlank()) {
+        "Delete buttons require a non-blank content description"
+    }
+    val colors = ParlorTheme.colors
+    val danger = colors.semanticDanger
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .size(ParlorTheme.spacing.xxl)
+            .libraryFocusOutline(CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(DeleteBadgeSize)
+                .clip(CircleShape)
+                .background(danger.copy(alpha = if (isPressed && enabled) 0.22f else 0.11f))
+                .border(1.dp, danger.copy(alpha = if (enabled) 0.32f else 0.16f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = ParlorIcons.Delete,
+                contentDescription = null,
+                tint = if (enabled) danger else colors.textTertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
 }
+
+private val DeleteBadgeSize = 34.dp

@@ -54,24 +54,29 @@ fun ParlorBottomTabBar(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = true,
 ) {
     val colors = ParlorTheme.colors.neonShell
     val tabShape = RoundedCornerShape(22.dp)
     val dock = RoundedCornerShape(28.dp)
     val enlarged = LocalDensity.current.fontScale >= 1.5f
+    val containerBackdrop = if (floating) Modifier else Modifier.background(colors.surfaceCanvas)
+    val dockSurface = if (floating) colors.surfaceElevated.copy(alpha = FLOATING_DOCK_ALPHA) else colors.surfaceElevated
+    val dockBorder = if (floating) colors.borderElevated.copy(alpha = FLOATING_BORDER_ALPHA) else colors.borderSubtle
     Column(
-        modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
+        modifier = modifier.fillMaxWidth().then(containerBackdrop)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
             modifier = Modifier
                 .widthIn(max = DockMaxWidth)
                 .fillMaxWidth()
-                .shadow(6.dp, dock)
-                .background(colors.surfaceElevated, dock)
-                .border(1.dp, colors.borderSubtle, dock)
+                .shadow(if (floating) 10.dp else 6.dp, dock, ambientColor = colors.surfaceCanvas, spotColor = colors.surfaceCanvas)
+                .clip(dock)
+                .background(dockSurface, dock)
+                .border(1.dp, dockBorder, dock)
                 .selectableGroup()
                 .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(if (enlarged) 0.dp else 4.dp),
@@ -127,4 +132,6 @@ fun ParlorBottomTabBar(
 }
 
 private val DockMaxWidth = 480.dp
-private const val SELECTED_WASH_ALPHA = 0.12f
+private const val SELECTED_WASH_ALPHA = 0.14f
+private const val FLOATING_DOCK_ALPHA = 0.78f
+private const val FLOATING_BORDER_ALPHA = 0.72f

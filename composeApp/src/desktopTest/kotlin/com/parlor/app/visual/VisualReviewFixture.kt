@@ -1,6 +1,7 @@
 package com.parlor.app.visual
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.app.AppNavigationBar
 import com.parlor.app.AppTopLevelDestination
@@ -160,21 +162,21 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
     @Composable
     fun Render(screen: ReviewScreen) {
         when (screen) {
-            ReviewScreen.Home -> Column {
-                HomeScreen(games, {}, Modifier.weight(1f), onParty = {}, onOpenProfile = {})
-                AppNavigationBar(AppTopLevelDestination.Games, {})
+            ReviewScreen.Home -> Box(Modifier.fillMaxSize()) {
+                HomeScreen(games, {}, Modifier.fillMaxSize(), onParty = {}, onOpenProfile = {})
+                AppNavigationBar(AppTopLevelDestination.Games, {}, Modifier.align(Alignment.BottomCenter))
             }
-            ReviewScreen.Profile -> Column {
+            ReviewScreen.Profile -> Box(Modifier.fillMaxSize()) {
                 ProfileScreen(
-                    settings, rememberCoroutineScope(), Modifier.weight(1f), profile,
+                    settings, rememberCoroutineScope(), Modifier.fillMaxSize(), profile,
                     games.associate { it.definition.id to it.catalogPresentation().title },
                 )
-                AppNavigationBar(AppTopLevelDestination.Profile, {})
+                AppNavigationBar(AppTopLevelDestination.Profile, {}, Modifier.align(Alignment.BottomCenter))
             }
             ReviewScreen.Settings -> KoinApplication(application = { modules(module { single<SettingsStore> { settings } }) }) {
-                Column {
-                    SettingsScreen(rememberCoroutineScope(), Modifier.weight(1f), onOpenProfile = {})
-                    AppNavigationBar(AppTopLevelDestination.Settings, {})
+                Box(Modifier.fillMaxSize()) {
+                    SettingsScreen(rememberCoroutineScope(), Modifier.fillMaxSize(), onOpenProfile = {})
+                    AppNavigationBar(AppTopLevelDestination.Settings, {}, Modifier.align(Alignment.BottomCenter))
                 }
             }
             ReviewScreen.PlayMode -> PlayModePickerScreen(

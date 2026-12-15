@@ -18,6 +18,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,6 +83,7 @@ internal fun DominoHand(
     onVisibility: (Boolean) -> Unit,
     onAction: (DominoAction) -> Unit,
     drag: DominoDrag = remember { DominoDrag() },
+    dockedOnFelt: Boolean = false,
 ) {
     val own = state.privatePerPlayer.getValue(self)
     var selected by remember(state.public.token, state.public.move, visible, motion) { mutableStateOf<Int?>(null) }
@@ -93,7 +96,22 @@ internal fun DominoHand(
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     val isMyTurn = state.public.turn == self
-    val rackShape = RoundedCornerShape(ParlorTheme.radii.card)
+    val rackShape = if (dockedOnFelt) {
+        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+    } else {
+        RoundedCornerShape(ParlorTheme.radii.card)
+    }
+    val rackBackground = when {
+        dockedOnFelt -> Color(0xCC061C16)
+        isMyTurn -> colors.surfaceInset
+        else -> colors.surfaceElevated
+    }
+    val rackBorder = when {
+        dockedOnFelt && isMyTurn -> Color(0xFFD9B76E)
+        dockedOnFelt -> Color(0xFFD9B76E).copy(alpha = 0.42f)
+        isMyTurn -> colors.accentEmber.copy(alpha = 0.45f)
+        else -> colors.borderSubtle
+    }
 
     LaunchedEffect(own.hand.size, visible) {
         val drew = own.hand.size > previousHandSize
@@ -112,13 +130,13 @@ internal fun DominoHand(
         Modifier
             .fillMaxWidth()
             .clip(rackShape)
-            .background(if (isMyTurn) colors.surfaceInset else colors.surfaceElevated)
+            .background(rackBackground)
             .border(
-                width = ParlorTheme.borders.hairline,
-                color = if (isMyTurn) colors.accentEmber.copy(alpha = 0.45f) else colors.borderSubtle,
+                width = if (dockedOnFelt && isMyTurn) 1.5.dp else ParlorTheme.borders.hairline,
+                color = rackBorder,
                 shape = rackShape,
             )
-            .padding(spacing.m)
+            .padding(horizontal = spacing.m, vertical = if (dockedOnFelt) 12.dp else spacing.m)
             .onGloballyPositioned {
                 motion.rack = DominoFlightPose(
                     it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)),
@@ -134,19 +152,39 @@ internal fun DominoHand(
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            EyebrowLabel(
-                text = stringResource(Res.string.dom_hand),
-            )
+            if (dockedOnFelt) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(Res.string.dom_hand).uppercase(),
+                        style = ParlorTheme.typography.labelSmall,
+                        color = Color(0xFFD9B76E),
+                    )
+                    if (!visible) {
+                        Text(
+                            text = stringResource(Res.string.dom_private),
+                            style = ParlorTheme.typography.bodySmall,
+                            color = Color(0xFFD6E5DF),
+                        )
+                    }
+                }
+            } else {
+                EyebrowLabel(
+                    text = stringResource(Res.string.dom_hand),
+                )
+            }
             DominoTopAction(
                 text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
                 icon = ParlorIcons.Eye,
                 accented = !visible,
                 enabled = enabled || visible,
+                onFelt = dockedOnFelt,
                 onClick = { onVisibility(!visible) },
             )
         }
         if (!visible) {
-            DominoBody(stringResource(Res.string.dom_private))
+            if (!dockedOnFelt) {
+                DominoBody(stringResource(Res.string.dom_private))
+            }
         } else {
             val slotShape = RoundedCornerShape(ParlorTheme.radii.subtle)
             Row(

@@ -141,7 +141,7 @@ internal fun HomeScreen(
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val padding = parlorSafeContentPaddingValues(
-            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.xxl,
+            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = HomeFloatingDockClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
         val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE
@@ -660,6 +660,7 @@ internal fun playerRangeLabel(range: IntRange): String =
     }
 
 private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
+private val HomeFloatingDockClearance = 104.dp
 private val TwoCoverWidth = 350.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp

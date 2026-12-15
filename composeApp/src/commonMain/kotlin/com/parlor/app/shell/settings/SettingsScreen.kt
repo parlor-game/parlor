@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -165,6 +166,7 @@ fun SettingsScreen(
                 )
             }
 
+            Spacer(Modifier.height(SettingsFloatingDockClearance))
         }
     }
 }
@@ -392,4 +394,5 @@ private fun ToggleText(title: String, description: String, modifier: Modifier) {
 }
 
 private const val SELECTED_SURFACE_ALPHA = 0.08f
+private val SettingsFloatingDockClearance = 88.dp
 private const val SETTINGS_STACKED_FONT_SCALE = 1.4f

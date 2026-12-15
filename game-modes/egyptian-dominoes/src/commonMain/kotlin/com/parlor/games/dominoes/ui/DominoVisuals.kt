@@ -26,6 +26,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -153,21 +154,31 @@ internal fun DominoTopAction(
     icon: ImageVector? = null,
     accented: Boolean = false,
     enabled: Boolean = true,
+    onFelt: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     val container = when {
+        onFelt && !enabled -> Color(0x66061A15)
+        onFelt && accented -> Color(0x33D9B76E)
+        onFelt -> Color(0x99061A15)
         !enabled -> colors.surfaceInset
         accented -> colors.accentEmber.copy(alpha = 0.14f)
         else -> colors.surfaceElevated
     }
     val border = when {
+        onFelt && !enabled -> Color(0x33FFFFFF)
+        onFelt && accented -> Color(0xFFD9B76E)
+        onFelt -> Color(0x55D9B76E)
         !enabled -> colors.borderSubtle
         accented -> colors.accentEmber.copy(alpha = 0.55f)
         else -> colors.borderSubtle
     }
     val content = when {
+        onFelt && !enabled -> Color(0x88E8EFEA)
+        onFelt && accented -> Color(0xFFF3D58D)
+        onFelt -> Color(0xFFF6F2E7)
         !enabled -> colors.textTertiary
         accented -> colors.accentEmber
         else -> colors.textPrimary
@@ -179,7 +190,7 @@ internal fun DominoTopAction(
             .background(container)
             .border(ParlorTheme.borders.hairline, border, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

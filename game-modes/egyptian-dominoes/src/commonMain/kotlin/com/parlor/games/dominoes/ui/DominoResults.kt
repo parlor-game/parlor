@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,15 +25,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorResultsHero
-import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
@@ -65,16 +68,9 @@ internal fun DominoResults(
     val showAwardArt = LocalDensity.current.fontScale < 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    val cardShape = RoundedCornerShape(ParlorTheme.radii.card)
-    val rowShape = RoundedCornerShape(ParlorTheme.radii.subtle)
 
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(colors.surfaceHero)
-            .border(ParlorTheme.borders.hairline, colors.accentEmber.copy(alpha = 0.45f), cardShape)
-            .padding(if (showAwardArt) spacing.xl else spacing.m),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
         if (match) {
@@ -87,16 +83,24 @@ internal fun DominoResults(
                 stats = listOf(stringResource(Res.string.dom_award, result.points)),
             )
         } else {
-            DominoTitle(
-                result.winner?.let { stringResource(Res.string.dom_round_winner, dominoSideName(state, it)) }
-                    ?: stringResource(Res.string.dom_tie),
-            )
-        }
-        val award = stringResource(Res.string.dom_award, result.points)
-        if (showAwardArt && !match) {
-            DominoAwardSeal(award, state.public.token)
-        } else if (!match) {
-            Text(award, color = colors.accentEmber, style = ParlorTheme.typography.headingMedium)
+            ParlorCard(Modifier.fillMaxWidth(), hero = true) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
+                ) {
+                    DominoTitle(
+                        result.winner?.let { stringResource(Res.string.dom_round_winner, dominoSideName(state, it)) }
+                            ?: stringResource(Res.string.dom_tie),
+                    )
+                    val award = stringResource(Res.string.dom_award, result.points)
+                    if (showAwardArt) {
+                        DominoAwardSeal(award, state.public.token)
+                    } else {
+                        Text(award, color = colors.accentEmber, style = ParlorTheme.typography.headingMedium)
+                    }
+                }
+            }
         }
         if (result.blocked) DominoBody(stringResource(Res.string.dom_blocked))
         if (match && DominoScoring.isShutout(state.public.settings, state.public.scores)) {
@@ -109,48 +113,115 @@ internal fun DominoResults(
         } else {
             DominoBody(stringResource(Res.string.dom_wait_host))
         }
-        DominoScoring.sides(state.players, state.public.settings).entries.sortedByDescending {
+
+        val rankedSides = DominoScoring.sides(state.players, state.public.settings).entries.sortedByDescending {
             state.public.scores.getValue(it.key)
-        }.forEach { (side, members) ->
-            val score = state.public.scores.getValue(side)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(rowShape)
-                    .background(colors.surfaceElevated)
-                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, rowShape)
-                    .padding(spacing.s),
-                verticalArrangement = Arrangement.spacedBy(spacing.xs),
-            ) {
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-                ) {
-                    Text(
-                        text = dominoSideName(state, side),
-                        color = colors.textPrimary,
-                        style = ParlorTheme.typography.labelLarge,
-                    )
-                    Text(
-                        text = stringResource(Res.string.dom_score, score),
-                        color = colors.accentEmber,
-                        style = ParlorTheme.typography.labelLarge,
-                    )
-                }
-                members.forEach { id ->
-                    TablePill(stringResource(Res.string.dom_remaining, state.name(id), result.remainingPips.getValue(id)),
-                        colors.surfaceInset, colors.textPrimary)
-                }
-                val barShape = RoundedCornerShape(ParlorTheme.radii.pill)
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(barShape).background(colors.surfaceInset)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth((score.toFloat() / state.public.settings.target).coerceIn(0f, 1f))
-                            .height(6.dp)
-                            .clip(barShape)
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF1F6350), Color(0xFFD9B76E)))),
-                    )
+        }
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            Column(Modifier.fillMaxWidth()) {
+                rankedSides.forEachIndexed { index, (side, members) ->
+                    val score = state.public.scores.getValue(side)
+                    val leader = index == 0
+                    val sideAccent = if (leader) colors.accentEmber else dominoSideColor(DominoScoring.teamNumber(state, side))
+                    val rowWash = if (leader) {
+                        Brush.horizontalGradient(listOf(colors.accentEmber.copy(alpha = 0.12f), colors.transparent))
+                    } else {
+                        Brush.horizontalGradient(listOf(colors.transparent, colors.transparent))
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(rowWash)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(if (leader) colors.accentEmber else colors.surfaceHigher)
+                                        .border(
+                                            1.dp,
+                                            if (leader) colors.accentEmber else colors.borderSubtle,
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = ParlorTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (leader) colors.textOnAccent else colors.textSecondary,
+                                    )
+                                }
+                                Text(
+                                    text = dominoSideName(state, side),
+                                    color = colors.textPrimary,
+                                    style = ParlorTheme.typography.headingMedium,
+                                )
+                            }
+                            Text(
+                                text = stringResource(Res.string.dom_score, score),
+                                color = if (leader) colors.accentEmber else colors.textSecondary,
+                                style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+
+                        val barShape = RoundedCornerShape(ParlorTheme.radii.pill)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(barShape)
+                                .background(colors.surfaceInset),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((score.toFloat() / state.public.settings.target).coerceIn(0f, 1f))
+                                    .height(4.dp)
+                                    .clip(barShape)
+                                    .background(if (leader) colors.accentEmber else sideAccent.copy(alpha = 0.65f)),
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            members.forEach { id ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(sideAccent.copy(alpha = if (leader) 0.9f else 0.55f)),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            Res.string.dom_remaining,
+                                            state.name(id),
+                                            result.remainingPips.getValue(id),
+                                        ),
+                                        color = colors.textSecondary,
+                                        style = ParlorTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (index < rankedSides.lastIndex) {
+                        SectionDivider()
+                    }
                 }
             }
         }

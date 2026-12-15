@@ -53,7 +53,14 @@ import org.jetbrains.compose.resources.stringResource
 private class BoardOrigin(var value: Offset = Offset.Zero)
 
 @Composable
-internal fun DominoBoard(state: DominoState, motion: DominoMotion, drag: DominoDrag = remember { DominoDrag() }) {
+internal fun DominoBoard(
+    state: DominoState,
+    motion: DominoMotion,
+    drag: DominoDrag = remember { DominoDrag() },
+    embeddedInFelt: Boolean = false,
+    minBoardHeight: androidx.compose.ui.unit.Dp = 200.dp,
+    modifier: Modifier = Modifier,
+) {
     val layout = remember(state.public.chain) { dominoChainLayout(state.public.chain) }
     val density = LocalDensity.current
     val rail = Color(0xFFD9B76E)
@@ -63,14 +70,20 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion, drag: DominoD
     val wellShape = RoundedCornerShape(ParlorTheme.radii.card)
     // A physical chain is spatial, not a sentence: all peers see the same orientation in both locales.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
             val labelStyle = ParlorTheme.typography.labelSmall
             val markerWidth = rememberTextMeasurer().measure(AnnotatedString("B · 6"), style = labelStyle).size.width +
                 with(density) { 18.dp.toPx() }
             val scale = minOf(constraints.maxWidth / TABLE_WIDTH,
                 (constraints.maxWidth - 2 * markerWidth).coerceAtLeast(1f) / (TABLE_WIDTH - 128f))
             val inset = (constraints.maxWidth - TABLE_WIDTH * scale) / 2
-            val top = (with(density) { 200.dp.toPx() } - layout.height * scale).coerceAtLeast(0f) / 2
+            val minPx = with(density) { minBoardHeight.toPx() }
+            val availableHeightPx = if (constraints.hasBoundedHeight) {
+                maxOf(constraints.maxHeight.toFloat(), minPx)
+            } else {
+                minPx
+            }
+            val top = (availableHeightPx - layout.height * scale).coerceAtLeast(0f) / 2
             val height = with(density) { (layout.height * scale + top * 2).toDp() }
             val poses = layout.poses.mapValues { (_, pose) ->
                 DominoFlightPose(Offset(inset + pose.x * scale, pose.y * scale + top), TILE_LONG * scale, pose.angle)
@@ -79,20 +92,29 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion, drag: DominoD
                 motion.board = poses.mapValues { (_, pose) -> pose.copy(center = pose.center + origin.value) }
             }
             SideEffect { updateGeometry() }
-            Box(
+            val surfaceModifier = if (embeddedInFelt) {
+                Modifier
+                    .fillMaxWidth()
+                    .height(height)
+            } else {
                 Modifier
                     .fillMaxWidth()
                     .height(height)
                     .clip(wellShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF1F6350), Color(0xFF08342C))))
                     .border(2.dp, rail, wellShape)
+            }
+            Box(
+                surfaceModifier
                     .semantics { contentDescription = title }
                     .onGloballyPositioned {
                         origin.value = it.positionInRoot()
                         updateGeometry()
                     },
             ) {
-                Box(Modifier.matchParentSize().padding(6.dp).border(1.dp, rail.copy(alpha = 0.55f), wellShape))
+                if (!embeddedInFelt) {
+                    Box(Modifier.matchParentSize().padding(6.dp).border(1.dp, rail.copy(alpha = 0.55f), wellShape))
+                }
                 if (state.public.chain.isEmpty()) {
                     Box(Modifier.matchParentSize().onGloballyPositioned { drag.zones[DominoEnd.Right] = it.boundsInRoot() }
                         .border(3.dp, if (drag.target() != null) rail else Color.Transparent, wellShape))

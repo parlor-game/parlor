@@ -2,9 +2,9 @@ package com.parlor.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -266,17 +266,12 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                     }
                 }
 
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(ParlorTheme.colors.surfaceCanvas),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    ) {
-                        AppNavDisplay(
+                    AppNavDisplay(
                             navigator = navigator,
                             homeContent = {
                                 HomeScreen(
@@ -427,19 +422,20 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        if (currentRoute == AppRoute.Home) {
-                            val request = deletionState.request
-                            ResumeDeletionDialog(
-                                state = deletionState,
-                                onConfirm = { request?.let(resumeDeletion::confirm) },
-                                onCancel = { request?.let(resumeDeletion::cancel) },
-                            )
-                        }
-                        ParlorToastHost(
-                            state = toastState,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                    if (currentRoute == AppRoute.Home) {
+                        val request = deletionState.request
+                        ResumeDeletionDialog(
+                            state = deletionState,
+                            onConfirm = { request?.let(resumeDeletion::confirm) },
+                            onCancel = { request?.let(resumeDeletion::cancel) },
                         )
                     }
+                    ParlorToastHost(
+                        state = toastState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = if (currentRoute.isTopLevel) 84.dp else 0.dp),
+                    )
                     if (currentRoute.isTopLevel) {
                         AppNavigationBar(
                             selectedDestination = navigator.selectedDestination,
@@ -447,6 +443,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 localResumeCoordinator.invalidate()
                                 navigator.selectTopLevel(destination)
                             },
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }

@@ -1,27 +1,42 @@
 package com.parlor.games.mafia.ui.screens.handoff
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorPrivacyCover
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.handoff_hide_screen
@@ -85,18 +100,116 @@ fun MafiaRoleRevealGateScreen(
     onRevealed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ParlorPrivacyCover(
-        label = stringResource(Res.string.handoff_private_turn),
-        detail = stringResource(Res.string.handoff_player_only_format, playerName),
-        title = playerName,
-        subtitle = stringResource(Res.string.handoff_keep_hidden),
-        eyebrow = eyebrow,
-        revealLabel = stringResource(Res.string.handoff_reveal),
-        revealDescription = stringResource(Res.string.handoff_reveal_description_format, playerName),
-        onReveal = onRevealed,
-        modifier = modifier,
+    val colors = ParlorTheme.colors
+    val cardShape = RoundedCornerShape(24.dp)
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    val glow = Brush.verticalGradient(
+        listOf(colors.accentEmber.copy(alpha = 0.16f), SealedMafiaCardSurface, SealedMafiaCardSurface),
     )
+    Box(
+        modifier = modifier.fillMaxSize().background(colors.coverScreen),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .parlorSafeContentPadding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(glow)
+                    .border(1.5.dp, colors.accentEmber.copy(alpha = 0.55f), cardShape)
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.accentEmber.copy(alpha = 0.16f))
+                            .border(1.dp, colors.accentEmber.copy(alpha = 0.45f), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(ParlorIcons.Lock, null, Modifier.size(14.dp), tint = colors.coverScreenTextPrimary)
+                        Text(
+                            text = stringResource(Res.string.handoff_private_turn).uppercase(),
+                            style = ParlorTheme.typography.labelSmall,
+                            color = colors.coverScreenTextPrimary,
+                        )
+                    }
+                    if (!largeText) {
+                        CatalogArtworkBadge(artwork = ParlorArtwork.Moon, modifier = Modifier.size(36.dp))
+                    }
+                }
+
+                if (!largeText) {
+                    PlayerAvatar(
+                        name = playerName,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(68.dp)
+                            .border(1.dp, colors.accentEmber.copy(alpha = 0.35f), CircleShape)
+                            .padding(4.dp)
+                            .border(2.dp, colors.accentEmber, CircleShape)
+                            .clip(CircleShape),
+                    )
+                }
+
+                Text(
+                    text = eyebrow.uppercase(),
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.accentEmber,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = playerName,
+                    style = ParlorTheme.typography.displayMedium,
+                    color = colors.coverScreenTextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = stringResource(Res.string.handoff_keep_hidden),
+                    style = ParlorTheme.typography.bodyMedium,
+                    color = colors.coverScreenTextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                ParlorButton(
+                    label = stringResource(Res.string.handoff_reveal),
+                    onClick = onRevealed,
+                    contentDescription = stringResource(Res.string.handoff_reveal_description_format, playerName),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    illuminated = true,
+                )
+                Text(
+                    text = stringResource(Res.string.handoff_player_only_format, playerName),
+                    style = ParlorTheme.typography.labelSmall,
+                    color = colors.coverScreenTextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(SealedMafiaFooterPill)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
 }
+
+private val SealedMafiaCardSurface = Color(0xFF141318)
+private val SealedMafiaFooterPill = Color(0xFF1E1C24)
 
 /**
  * Multi-device waiting screen — peers see this when the active private
