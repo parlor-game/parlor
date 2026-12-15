@@ -1812,10 +1812,15 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         peer.name = "TestSeat2"
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         tile = {"label": "Tile 6 – 6", "role": "button", "enabled": True, "pinned_ref": "t66"}
+        place_btn = {"label": "Place opening tile", "role": "button", "enabled": True, "pinned_ref": "p1"}
+        selected = {"done": False}
         terminal_checks = iter([None, {"label": "Table champions"}])
 
         # Host is scrolled below its own "Your move" header; peer's header names TestSeat1.
-        host.tree.return_value = {"nodes": [{"label": "The domino chain"}, hide_btn, tile]}
+        host.tree.side_effect = lambda: {
+            "nodes": [{"label": "The domino chain"}, hide_btn, tile, *([place_btn] if selected["done"] else [])]
+        }
+        host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is tile else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
         host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         peer.find.return_value = None
@@ -1900,10 +1905,15 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         peer.name = "TestSeat2"
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h2"}
         tile = {"label": "Tile 5 – 3", "role": "button", "enabled": True, "pinned_ref": "t53"}
+        place_btn = {"label": "Place at A · 5", "role": "button", "enabled": True, "pinned_ref": "p2"}
+        selected = {"done": False}
         terminal_checks = iter([None, {"label": "Table champions"}])
 
         host.tree.return_value = {"nodes": [{"label": "The domino chain"}]}
-        peer.tree.return_value = {"nodes": [hide_btn, tile]}
+        peer.tree.side_effect = lambda: {
+            "nodes": [hide_btn, tile, *([place_btn] if selected["done"] else [])]
+        }
+        peer.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is tile else None
         host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -1922,12 +1932,16 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         blocked_hand = {"label": "Tile 0 – 1", "value": "Does not fit this turn", "role": "view", "enabled": True, "pinned_ref": "hand01"}
         playable_hand = {"label": "Tile 4 – 6", "value": "Playable tile", "role": "view", "enabled": True, "pinned_ref": "hand46"}
+        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        selected = {"done": False}
         terminal_checks = iter([None, {"label": "Table champions"}])
 
-        host.tree.return_value = {"nodes": [
+        host.tree.side_effect = lambda: {"nodes": [
             {"label": "HAND 1"}, {"label": "Your move"}, {"label": "The domino chain"}, board_tile,
             {"label": "YOUR TILES"}, hide_btn, blocked_hand, playable_hand,
+            *([place_btn] if selected["done"] else []),
         ]}
+        host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is playable_hand else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
         host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         peer.find.return_value = None
@@ -1936,6 +1950,90 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertNotIn(call(board_tile), host.click_node.call_args_list)
         self.assertNotIn(call(blocked_hand), host.click_node.call_args_list)
         self.assertIn(call(playable_hand), host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+
+    def test_dominoes_swipes_edge_clipped_playable_tile_before_clicking(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        host.platform = "android"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
+        clipped_tile = {
+            "label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46_clip",
+            "bounds": {"x": 270, "y": 440, "width": 52, "height": 100},
+        }
+        centered_tile = {
+            "label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46_mid",
+            "bounds": {"x": 120, "y": 440, "width": 52, "height": 100},
+        }
+        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        state = {"swiped": False, "selected": False}
+        terminal_checks = iter([None, None, {"label": "Table champions"}])
+
+        def host_tree():
+            tile = centered_tile if state["swiped"] else clipped_tile
+            return {"nodes": [
+                {"label": "HAND 1"}, {"label": "Your move"}, {"label": "YOUR TILES"}, hide_btn, tile,
+                *([place_btn] if state["selected"] else []),
+            ]}
+
+        host.tree.side_effect = host_tree
+        host._viewport.return_value = {"width": 320, "height": 640}
+        host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
+        host.scroll.side_effect = lambda direction, **kw: state.__setitem__("swiped", True) if direction == "right" else None
+        host.click_node.side_effect = lambda node: state.__setitem__("selected", True) if node is centered_tile else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertIn(call("right", y=490), host.scroll.call_args_list)
+        self.assertNotIn(call(clipped_tile), host.click_node.call_args_list)
+        self.assertIn(call(centered_tile), host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+
+    def test_dominoes_skips_unresponsive_tile_and_selects_real_playable_tile(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        host.platform = "android"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
+        stuck_tile = {"label": "Tile 5 – 5", "role": "radio", "enabled": True, "pinned_ref": "t55"}
+        real_tile = {"label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46"}
+        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        selected = {"done": False}
+        terminal_checks = iter([None, None, None, {"label": "Table champions"}])
+
+        host.tree.side_effect = lambda: {"nodes": [
+            {"label": "HAND 1"}, {"label": "Your move"}, {"label": "YOUR TILES"}, hide_btn,
+            stuck_tile, real_tile, *([place_btn] if selected["done"] else []),
+        ]}
+        host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is real_tile else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertIn(call(real_tile), host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+
+    def test_click_node_records_last_click_and_labels_preserve_dot_phrase_in_comma_text(self):
+        from ui_driver import matching
+
+        node = {"pinned_ref": "e9", "label": "Place at A · 6, 4–6", "role": "button", "enabled": True}
+        self.assertEqual(matching([node], r"Place at [AB] · \d+"), [node])
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat4", font=MagicMock())
+        device.action = MagicMock(return_value={})
+        device._node_bounds = MagicMock(return_value={"x": 40, "y": 420, "width": 240, "height": 52})
+        device.click_node(node)
+        self.assertEqual(device._last_click[0], "click_node")
+        self.assertEqual(device._last_click[4], "Place at A · 6, 4–6")
 
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}

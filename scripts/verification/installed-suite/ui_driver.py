@@ -21,10 +21,14 @@ def labels(node):
             line = line.strip()
             if line and line != value:
                 yield line
-            for part in re.split(r", | · ", line):
-                part = part.strip()
-                if part and part != line and part != value:
-                    yield part
+            for comma_part in line.split(", "):
+                comma_part = comma_part.strip()
+                if comma_part and comma_part != line and comma_part != value:
+                    yield comma_part
+                for dot_part in comma_part.split(" · "):
+                    dot_part = dot_part.strip()
+                    if dot_part and dot_part != comma_part and dot_part != line and dot_part != value:
+                        yield dot_part
 
 
 def matching(nodes, pattern, *, exact=False):
@@ -398,6 +402,14 @@ class Device:
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
     def click_node(self, node):
+        if not getattr(self, "_in_press", False):
+            self._last_click = (
+                "click_node",
+                node.get("role"),
+                self._node_bounds(node),
+                node.get("states"),
+                self._safe_label(node),
+            )
         self.action("element.click", ref=node["pinned_ref"], settle=self._settle())
         if self.platform == "ios":
             # Wait past Compose Multiplatform iOS's 500ms NavDisplay slide transition
@@ -415,7 +427,11 @@ class Device:
                 self._safe_label(node),
             )
             try:
-                self.click_node(node)
+                self._in_press = True
+                try:
+                    self.click_node(node)
+                finally:
+                    self._in_press = False
                 return
             except Exception as error:
                 # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between

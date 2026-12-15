@@ -28,6 +28,7 @@ WHODUNIT_PRIVACY_CONTINUE = "|".join((
     folded_label("I'll Tell the Host"),
 ))
 DOMINO_TILE = r"Tile \d+ [–-] \d+"
+DOMINO_PLACE = r"Place opening tile|Place at [AB] · \d+"
 MAFIA_VERDICT = r"Mafia wins|Town wins"
 
 
@@ -222,7 +223,46 @@ def _domino_hand_nodes(nodes):
     return []
 
 
-def _playable_domino_tile(device, nodes):
+def _domino_tile_key(node):
+    if not isinstance(node, dict):
+        return ""
+    for label in labels(node):
+        if re.fullmatch(DOMINO_TILE, label, re.I):
+            return label
+    return str(node.get("label") or node.get("id") or "")
+
+
+def _domino_tile_clip(device, node):
+    bounds = device._node_bounds(node) if hasattr(device, "_node_bounds") else None
+    if not isinstance(bounds, dict):
+        return None
+    x, y = bounds.get("x"), bounds.get("y")
+    w, h = bounds.get("width"), bounds.get("height")
+    if not all(isinstance(v, (int, float)) for v in (x, y, w, h)):
+        return None
+    try:
+        view = device._viewport()
+    except Exception:
+        return None
+    if not isinstance(view, dict):
+        return None
+    width, height = view.get("width"), view.get("height")
+    if not (isinstance(width, (int, float)) and isinstance(height, (int, float)) and width > 0 and height > 0):
+        return None
+    top_edge = 44 if getattr(device, "platform", None) == "ios" else 96
+    bottom_margin = 34 if getattr(device, "platform", None) == "ios" else 48
+    min_h = max(28, int(height * 0.04))
+    if h < min_h or y + h > height - bottom_margin:
+        return "down" if y + h / 2 >= height / 2 else "up"
+    if y < top_edge:
+        return "up"
+    min_w = max(28, int(width * 0.08))
+    if w < min_w or x < int(width * 0.10) or x + w > int(width * 0.90):
+        return "right" if x + w / 2 >= width / 2 else "left"
+    return None
+
+
+def _playable_domino_tile(device, nodes, *, skip=()):
     if nodes is None:
         return device.find(DOMINO_TILE, enabled=True)
     hand = _domino_hand_nodes(nodes)
@@ -230,12 +270,17 @@ def _playable_domino_tile(device, nodes):
         return None
     candidates = [
         node for node in matching(hand, DOMINO_TILE)
-        if actionable(node) and not matching([node], r"Does not fit this turn")
+        if actionable(node)
+        and not matching([node], r"Does not fit this turn")
+        and _domino_tile_key(node) not in skip
     ]
     if not candidates:
         return None
-    explicit = next((node for node in candidates if matching([node], r"Playable tile|Selected tile")), None)
-    return explicit or candidates[0]
+    candidates.sort(key=lambda node: (
+        0 if matching([node], r"Playable tile|Selected tile") else 1,
+        0 if _domino_tile_clip(device, node) is None else 1,
+    ))
+    return candidates[0]
 
 
 def _any_domino_hand_tile(device, nodes):
@@ -249,7 +294,16 @@ def dominoes(devices):
     host = devices[0]
     by_name = {device.name: device for device in devices}
     rack_swipes = {}
+    clip_adjusts = {}
+    flight_retried = set()
+    tried_tiles = {}
     checked_privacy = set()
+
+    def _clear_turn_tracking():
+        rack_swipes.clear()
+        clip_adjusts.clear()
+        flight_retried.clear()
+        tried_tiles.clear()
 
     def _rehide(device):
         for _ in range(3):
@@ -269,13 +323,13 @@ def dominoes(devices):
         if host_nodes is not None and find_in(host_nodes, "Table champions"):
             return False
         if _maybe_cached(host, host_nodes, "Deal next hand"):
-            rack_swipes.clear()
+            _clear_turn_tracking()
             checked_privacy.clear()
             return True
         if _find_cached(host, host_nodes,
                         r".+ takes the hand|The table is blocked|Tied lowest hands|Points awarded · \+\d+"):
             host.press("Deal next hand", scroll=6)
-            rack_swipes.clear()
+            _clear_turn_tracking()
             checked_privacy.clear()
             return True
         turn_device = None
@@ -300,7 +354,8 @@ def dominoes(devices):
             for device in devices:
                 nodes = seat_nodes.get(device.name)
                 if nodes is not None and (
-                    _playable_domino_tile(device, nodes)
+                    find_in(nodes, DOMINO_PLACE, enabled=True)
+                    or _playable_domino_tile(device, nodes)
                     or find_in(nodes, "Draw one tile|Pass turn", enabled=True)
                     or find_in(nodes, r"Start with your highlighted opening tile\.|Pick a tile, then choose an open end\.")
                 ):
@@ -314,64 +369,123 @@ def dominoes(devices):
         device = turn_device
         nodes = seat_nodes.get(device.name) if device.name in seat_nodes else _seat_nodes(device)
         need_privacy = device.name not in checked_privacy
+        if _find_cached(device, nodes, DOMINO_PLACE, enabled=True):
+            device.press(DOMINO_PLACE, scroll=4)
+            _clear_turn_tracking()
+            checked_privacy.add(device.name)
+            if len(checked_privacy) < len(devices):
+                _rehide(device)
+            return True
         if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
-            rack_swipes.pop(device.name, None)
+            _clear_turn_tracking()
             if need_privacy:
                 _rehide(device)
             return True
         if _maybe_cached(device, nodes, "Show my tiles"):
             nodes = _seat_nodes(device)
-        for _ in range(3):
+        for direction in ("down", "up"):
+            for _ in range(3):
+                if _find_cached(device, nodes, "Hide tiles"):
+                    break
+                device.scroll(direction)
+                nodes = _seat_nodes(device)
+                if _find_cached(device, nodes, DOMINO_PLACE, enabled=True):
+                    device.press(DOMINO_PLACE, scroll=4)
+                    _clear_turn_tracking()
+                    checked_privacy.add(device.name)
+                    if len(checked_privacy) < len(devices):
+                        _rehide(device)
+                    return True
+                if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
+                    _clear_turn_tracking()
+                    if need_privacy:
+                        _rehide(device)
+                    return True
+                if _maybe_cached(device, nodes, "Show my tiles"):
+                    nodes = _seat_nodes(device)
             if _find_cached(device, nodes, "Hide tiles"):
                 break
-            device.scroll("down")
-            nodes = _seat_nodes(device)
-            if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
-                rack_swipes.pop(device.name, None)
-                if need_privacy:
-                    _rehide(device)
-                return True
-            if _maybe_cached(device, nodes, "Show my tiles"):
-                nodes = _seat_nodes(device)
         if not _find_cached(device, nodes, "Hide tiles"):
             return False
         if need_privacy:
             for other in devices:
                 if other is not device and other.find(r"Your tiles are covered\."):
                     other.assert_absent("Playable tile|Does not fit this turn|Selected tile")
+            # Refresh after cross-seat privacy checks so DominoHand's bringIntoView() scroll has settled.
+            nodes = _seat_nodes(device)
         if not _any_domino_hand_tile(device, nodes):
             device.scroll("down")
             nodes = _seat_nodes(device)
             if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
-                rack_swipes.pop(device.name, None)
+                _clear_turn_tracking()
                 if need_privacy:
                     _rehide(device)
                 return True
-        playable = _playable_domino_tile(device, nodes)
+        skip_tiles = tried_tiles.get(device.name, set())
+        playable = _playable_domino_tile(device, nodes, skip=skip_tiles)
         if not playable:
             # Draw/Pass sits below the 100dp tile rack; scroll down once before swiping horizontally.
             device.scroll("down")
             nodes = _seat_nodes(device)
             if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
-                rack_swipes.pop(device.name, None)
+                _clear_turn_tracking()
                 if need_privacy:
                     _rehide(device)
                 return True
-            playable = _playable_domino_tile(device, nodes)
+            playable = _playable_domino_tile(device, nodes, skip=skip_tiles)
         if playable:
-            rack_swipes.pop(device.name, None)
-            device.click_node(playable)
-            device.press(r"Place opening tile|Place at [AB] · \d+", scroll=4)
-            checked_privacy.add(device.name)
-            if len(checked_privacy) < len(devices):
-                _rehide(device)
-            return True
+            clip = _domino_tile_clip(device, playable)
+            if clip is not None and clip_adjusts.get(device.name, 0) < 2:
+                clip_adjusts[device.name] = clip_adjusts.get(device.name, 0) + 1
+                if clip in {"left", "right"}:
+                    bounds = device._node_bounds(playable)
+                    rack_y = (bounds["y"] + bounds["height"] // 2) if isinstance(bounds, dict) and "y" in bounds and "height" in bounds else None
+                    if rack_y is not None:
+                        device.scroll(clip, y=rack_y)
+                    else:
+                        device.scroll(clip)
+                else:
+                    device.scroll(clip)
+                return False
+            try:
+                device.click_node(playable)
+            except Exception as error:
+                if (type(error).__name__ == "ClientError"
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
+                    return False
+                raise
+            post_nodes = _seat_nodes(device)
+            if post_nodes is not None and not _find_cached(device, post_nodes, DOMINO_PLACE, enabled=True):
+                # The Place button renders below the 100dp tile rack; scroll down once before deciding it did not open.
+                device.scroll("down")
+                post_nodes = _seat_nodes(device)
+            if post_nodes is None or _find_cached(device, post_nodes, DOMINO_PLACE, enabled=True):
+                device.press(DOMINO_PLACE, scroll=4)
+                _clear_turn_tracking()
+                checked_privacy.add(device.name)
+                if len(checked_privacy) < len(devices):
+                    _rehide(device)
+                return True
+            tile_key = _domino_tile_key(playable)
+            retry_key = (device.name, tile_key)
+            if retry_key not in flight_retried:
+                # DominoMotion disables tile selection during its 620ms flight animation; retry once after it settles.
+                flight_retried.add(retry_key)
+                time.sleep(0.65)
+                return False
+            tried_tiles.setdefault(device.name, set()).add(tile_key)
+            clip_adjusts.pop(device.name, None)
+            return False
         # The playable tile can be beyond the initial horizontal rack viewport; swipe across the rack's actual y.
         sample_tile = _any_domino_hand_tile(device, nodes)
         bounds = device._node_bounds(sample_tile) if sample_tile else None
         rack_y = (bounds["y"] + bounds["height"] // 2) if isinstance(bounds, dict) and "y" in bounds and "height" in bounds else None
         step = rack_swipes.get(device.name, 0)
         rack_swipes[device.name] = step + 1
+        if step > 0 and step % 6 == 0:
+            tried_tiles.pop(device.name, None)
+            flight_retried.clear()
+            clip_adjusts.pop(device.name, None)
         direction = "right" if (step // 3) % 2 == 0 else "left"
         if rack_y is not None:
             device.scroll(direction, y=rack_y)
