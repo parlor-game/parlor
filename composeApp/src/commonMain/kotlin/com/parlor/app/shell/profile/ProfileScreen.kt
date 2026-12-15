@@ -1,13 +1,19 @@
 package com.parlor.app.shell.profile
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,8 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -125,50 +134,93 @@ internal fun ProfileScreen(
         ) {
             LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.displayMedium,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
-            SeatIdentityCard(saved ?: guest, caption, emblemSize = 56.dp) {
-                if (!editing) {
-                    TextButton(onClick = { editing = true }) {
-                        LibraryText(stringResource(Res.string.profile_edit),
-                            ParlorTheme.typography.labelMedium, ParlorTheme.colors.accentEmber)
-                    }
-                }
-            }
-            if (editing) {
-                ProfileNameEditor(
-                    saved = saved,
-                    onSave = { name ->
-                        focusManager.clearFocus()
-                        mutations.submit {
-                            settings.setPreferredDisplayName(name)
-                            editing = false
-                            toast.show(success)
-                        }
-                    },
-                    onCancel = { editing = false },
-                )
-            } else {
-                LibraryText(
-                    stringResource(Res.string.profile_name_help),
-                    ParlorTheme.typography.bodySmall,
-                    ParlorTheme.colors.textSecondary,
-                )
-                val clearLabel = stringResource(Res.string.profile_clear)
-                ParlorButton(
-                    label = clearLabel,
-                    contentDescription = clearLabel,
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = ParlorButtonVariant.Secondary,
-                    onClick = {
+            PlayerPassport(saved ?: guest, caption) {
+                if (editing) {
+                    ProfileNameEditor(
+                        saved = saved,
+                        onSave = { name ->
+                            focusManager.clearFocus()
+                            mutations.submit {
+                                settings.setPreferredDisplayName(name)
+                                editing = false
+                                toast.show(success)
+                            }
+                        },
+                        onCancel = { editing = false },
+                    )
+                } else {
+                    PassportActions(onEdit = { editing = true }) {
                         mutations.submit {
                             settings.setPreferredDisplayName(null)
                             editing = true
                         }
-                    },
-                )
+                    }
+                }
             }
             ProfileHistoryContent(ledger, gameTitles)
             if (ledger.statistics.matchesPlayed > 0 || ledger.status != ProfileHistoryStatus.Ready) {
                 ResetProfileHistory(stats, scope)
+            }
+        }
+    }
+}
+
+private const val PASSPORT_WASH = 0.09f
+
+@Composable
+private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
+    val colors = ParlorTheme.colors
+    val wash = Brush.verticalGradient(listOf(colors.accentEmber.copy(alpha = PASSPORT_WASH), colors.transparent))
+    val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
+        Column(Modifier.fillMaxWidth().background(wash).then(motion).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val stacked = LocalDensity.current.fontScale >= IDENTITY_STACK_SCALE
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                PlayerAvatar(name, Modifier.size(68.dp).border(1.dp, colors.borderAccent, CircleShape)
+                    .padding(4.dp).border(2.dp, colors.accentEmber, CircleShape).clip(CircleShape))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    LibraryText(name, ParlorTheme.typography.headingLarge, colors.textPrimary)
+                    if (!stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
+                }
+            }
+            if (stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
+            controls()
+        }
+    }
+}
+
+@Composable
+private fun PassportActions(onEdit: () -> Unit, onClear: () -> Unit) {
+    val colors = ParlorTheme.colors
+    val clear = stringResource(Res.string.profile_clear)
+    ActionPair(
+        first = {
+            TextButton(onClick = onEdit) {
+                LibraryText(stringResource(Res.string.profile_edit), ParlorTheme.typography.labelLarge, colors.textOnAccent,
+                    Modifier.background(colors.accentEmber, CircleShape).padding(horizontal = 24.dp, vertical = 8.dp))
+            }
+        },
+        second = {
+            TextButton(onClick = onClear, modifier = Modifier.semantics { contentDescription = clear }) {
+                LibraryText(clear, ParlorTheme.typography.labelMedium, colors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ActionPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth / LocalDensity.current.fontScale < 268.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                first()
+                second()
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                first()
+                second()
             }
         }
     }
@@ -179,39 +231,34 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
     // Draft text remains in process memory until explicitly saved.
     var draft by remember(saved) { mutableStateOf(saved.orEmpty()) }
     val normalized = DisplayNamePolicy.normalizeDisplayName(draft)
-    ParlorCard(contentPadding = ParlorTheme.spacing.m) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-            ParlorTextField(
-                value = draft,
-                onValueChange = { draft = DisplayNamePolicy.sanitizeDisplayNameInput(it) },
-                label = stringResource(Res.string.profile_display_name),
-            )
-            LibraryText(
-                text = stringResource(Res.string.profile_name_help),
-                style = ParlorTheme.typography.bodySmall,
-                color = ParlorTheme.colors.textSecondary,
-            )
-            val save = stringResource(Res.string.profile_save)
+    ParlorTextField(
+        value = draft,
+        onValueChange = { draft = DisplayNamePolicy.sanitizeDisplayNameInput(it) },
+        label = stringResource(Res.string.profile_display_name),
+    )
+    LibraryText(
+        text = stringResource(Res.string.profile_name_help),
+        style = ParlorTheme.typography.bodySmall,
+        color = ParlorTheme.colors.textSecondary,
+    )
+    val save = stringResource(Res.string.profile_save)
+    ActionPair(
+        first = {
             ParlorButton(
                 label = save,
                 contentDescription = save,
-                modifier = Modifier.fillMaxWidth(),
                 enabled = normalized != saved && DisplayNamePolicy.isValidDisplayName(normalized),
                 illuminated = true,
                 onClick = { onSave(normalized) },
             )
+        },
+        second = {
             if (saved != null) {
                 val cancel = stringResource(Res.string.profile_cancel)
-                ParlorButton(
-                    label = cancel,
-                    contentDescription = cancel,
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = ParlorButtonVariant.Secondary,
-                    onClick = onCancel,
-                )
+                ParlorButton(label = cancel, contentDescription = cancel, variant = ParlorButtonVariant.Secondary, onClick = onCancel)
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -235,7 +282,7 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
     )
 }
 
-private const val IDENTITY_STACK_SCALE = 1.35f
+internal const val IDENTITY_STACK_SCALE = 1.35f
 private const val GREETING_NAME_PLACEHOLDER = "\uFFF0"
 
 /** A public display label. The emblem is decorative and independent of room identity. */

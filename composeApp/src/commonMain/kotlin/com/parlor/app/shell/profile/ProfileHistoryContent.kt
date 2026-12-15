@@ -1,26 +1,36 @@
 package com.parlor.app.shell.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -73,6 +83,7 @@ import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -81,6 +92,7 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.profile.AchievementId
+import com.parlor.storage.profile.AchievementProgress
 import com.parlor.storage.profile.MatchStanding
 import com.parlor.storage.profile.PlayerProfileLedger
 import com.parlor.storage.profile.ProfileHistoryStatus
@@ -117,14 +129,43 @@ private fun StatisticsCard(ledger: PlayerProfileLedger) {
             stringResource(Res.string.profile_current_streak, stats.currentStreak)),
     )
     ProfileSection(stringResource(Res.string.profile_stats)) {
-        AdaptiveCardGrid(figures, columns = 3) { figure ->
-            Column(Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(12.dp))
-                .padding(8.dp).clearAndSetSemantics { text = AnnotatedString(figure.summary) }) {
-                Text(figure.value.toString(), style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.accentEmber)
-                ProfileDetail(figure.label)
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth / LocalDensity.current.fontScale < 280.dp) {
+                    Column {
+                        figures.forEachIndexed { index, figure ->
+                            if (index > 0) InsetDivider()
+                            Score(figure, Modifier.fillMaxWidth())
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        figures.forEachIndexed { index, figure ->
+                            if (index > 0) VerticalDivider(Modifier.height(42.dp), 1.dp, ParlorTheme.colors.borderSubtle)
+                            Score(figure, Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun Score(figure: ProfileFigure, modifier: Modifier) {
+    Column(
+        modifier.padding(vertical = 12.dp).clearAndSetSemantics { text = AnnotatedString(figure.summary) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(figure.value.toString(), style = ParlorTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+            color = ParlorTheme.colors.accentEmber)
+        ProfileDetail(figure.label)
+    }
+}
+
+@Composable
+private fun InsetDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), 1.dp, ParlorTheme.colors.borderSubtle)
 }
 
 @Composable
@@ -147,24 +188,41 @@ private fun StatisticsDetails(ledger: PlayerProfileLedger, titles: Map<GameId, S
 @Composable
 private fun AchievementsCard(ledger: PlayerProfileLedger) {
     ProfileSection(stringResource(Res.string.profile_achievements)) {
-        AdaptiveCardGrid(ledger.achievements.toList()) { achievement ->
-            val criterion = stringResource(when (achievement.id) {
-                AchievementId.FirstMatch -> Res.string.profile_achievement_first_match
-                AchievementId.FirstWin -> Res.string.profile_achievement_first_win
-                AchievementId.ThreeWinStreak -> Res.string.profile_achievement_streak
-                AchievementId.FirstPartyNight -> Res.string.profile_achievement_first_night
-            })
-            Column(Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp)).padding(8.dp)) {
-                Icon(if (achievement.unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
-                    tint = ParlorTheme.colors.accentEmber, modifier = Modifier.size(20.dp))
-                LibraryText(criterion, ParlorTheme.typography.labelLarge, ParlorTheme.colors.textPrimary, minLines = 2)
-                val status = if (achievement.unlocked) {
-                    stringResource(Res.string.profile_achievement_complete)
-                } else {
-                    stringResource(Res.string.profile_achievement_progress, achievement.current, achievement.id.target)
-                }
-                ProfileDetail(status)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth / LocalDensity.current.fontScale < 310.dp) 1 else 2
+            AdaptiveCardGrid(ledger.achievements.toList(), columns) { AchievementTile(it, columns == 1) }
+        }
+    }
+}
+
+@Composable
+private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) {
+    val colors = ParlorTheme.colors
+    val criterion = stringResource(when (achievement.id) {
+        AchievementId.FirstMatch -> Res.string.profile_achievement_first_match
+        AchievementId.FirstWin -> Res.string.profile_achievement_first_win
+        AchievementId.ThreeWinStreak -> Res.string.profile_achievement_streak
+        AchievementId.FirstPartyNight -> Res.string.profile_achievement_first_night
+    })
+    val unlocked = achievement.unlocked
+    val fraction = (achievement.current.toFloat() / achievement.id.target).coerceIn(0f, 1f)
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
+            else Modifier.border(1.dp, colors.borderElevated, CircleShape)
+            Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
+                tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
+                modifier = Modifier.size(32.dp).then(badge).padding(7.dp))
+            LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary, minLines = if (stacked) 1 else 2)
+            Box(Modifier.fillMaxWidth().height(5.dp).background(colors.surfaceHigher, CircleShape)) {
+                Spacer(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.accentEmber, CircleShape))
             }
+            val status = if (unlocked) {
+                stringResource(Res.string.profile_achievement_complete)
+            } else {
+                stringResource(Res.string.profile_achievement_progress, achievement.current, achievement.id.target)
+            }
+            ProfileDetail(status)
         }
     }
 }
@@ -172,22 +230,41 @@ private fun AchievementsCard(ledger: PlayerProfileLedger) {
 @Composable
 private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, String>) {
     ProfileSection(stringResource(Res.string.profile_history)) {
-        if (ledger.recentMatches.isEmpty()) ProfileDetail(stringResource(Res.string.profile_history_empty))
-        val unknown = stringResource(Res.string.profile_unknown_game)
-        for (match in ledger.recentMatches) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                LocalCatalogArt.current[match.gameId]?.let { CatalogCover(it, Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp))) }
+        if (ledger.recentMatches.isEmpty()) {
+            ProfileDetail(stringResource(Res.string.profile_history_empty))
+        } else {
+            val unknown = stringResource(Res.string.profile_unknown_game)
+            ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                 Column {
-                    LibraryText(titles[match.gameId] ?: unknown, ParlorTheme.typography.labelLarge, ParlorTheme.colors.textPrimary)
-                    ProfileDetail(stringResource(when (match.localStanding) {
-                        MatchStanding.Win -> Res.string.profile_outcome_win
-                        MatchStanding.Loss -> Res.string.profile_outcome_loss
-                        MatchStanding.NoWinner -> Res.string.profile_outcome_no_winner
-                        MatchStanding.Unknown -> Res.string.profile_outcome_unknown
-                        null -> Res.string.profile_outcome_shared
-                    }))
+                    ledger.recentMatches.forEachIndexed { index, match ->
+                        if (index > 0) InsetDivider()
+                        MatchRow(match.gameId, titles[match.gameId] ?: unknown, match.localStanding)
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
+    val colors = ParlorTheme.colors
+    val outcome = stringResource(when (standing) {
+        MatchStanding.Win -> Res.string.profile_outcome_win
+        MatchStanding.Loss -> Res.string.profile_outcome_loss
+        MatchStanding.NoWinner -> Res.string.profile_outcome_no_winner
+        MatchStanding.Unknown -> Res.string.profile_outcome_unknown
+        null -> Res.string.profile_outcome_shared
+    })
+    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (LocalDensity.current.fontScale < IDENTITY_STACK_SCALE) {
+            LocalCatalogArt.current[game]?.let { CatalogCover(it, Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp))) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(title, ParlorTheme.typography.labelLarge, colors.textPrimary)
+            LibraryText(outcome, ParlorTheme.typography.bodySmall, colors.accentEmber,
+                Modifier.background(colors.surfaceHigher, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
         }
     }
 }
@@ -253,11 +330,12 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
 
 @Composable
 private fun ProfileSection(title: String, content: @Composable () -> Unit) {
-    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-            ProfileHeading(title)
-            content()
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EyebrowLabel(title, Modifier.clearAndSetSemantics {
+            heading()
+            text = AnnotatedString(title)
+        })
+        content()
     }
 }
 
