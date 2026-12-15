@@ -132,7 +132,11 @@ class RemoteUI:
                 # controller URLs, or exception details.
                 from agent import ClientError
 
-                raise ClientError("Guest operation failed", {"error": response["error"]})
+                error = response["error"]
+                code = error.get("code") if isinstance(error, dict) else None
+                detail = (f"Guest seat {self.seat} {operation} failed ({code})"
+                          if code else f"Guest seat {self.seat} {operation} failed")
+                raise ClientError(detail, {"error": error})
             return response["result"]
 
     def action(self, name, params):

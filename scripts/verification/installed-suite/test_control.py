@@ -119,3 +119,37 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(5, broker.guests)
         second_reader.feed_eof()
         await asyncio.wait_for(second_task, 2)
+
+    async def test_remote_ui_error_includes_seat_operation_and_closed_code(self):
+        import sys
+        from types import SimpleNamespace
+
+        class FakeClientError(Exception):
+            def __init__(self, message, payload):
+                super().__init__(message)
+                self.payload = payload
+
+        guest_cert = b"synthetic error guest"
+        broker = Broker({hashlib.sha256(guest_cert).digest(): 3})
+        reader = asyncio.StreamReader()
+        writer = Mock(drain=AsyncMock())
+        writer.get_extra_info.return_value.getpeercert.return_value = guest_cert
+        writer.write.side_effect = lambda _: reader.feed_data(
+            encode({"error": {"code": "stale_snapshot", "retryable": True}})
+        )
+        task = asyncio.create_task(broker.attach(reader, writer))
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "control.sock")
+            server = await asyncio.start_unix_server(broker.call, path, limit=LIMIT)
+            try:
+                seat = RemoteUI(path, 3)
+                with patch.dict(sys.modules, {"agent": SimpleNamespace(ClientError=FakeClientError)}):
+                    with self.assertRaises(FakeClientError) as raised:
+                        await asyncio.to_thread(seat.call, "element.click", {"ref": "n1"})
+                self.assertEqual("Guest seat 3 element.click failed (stale_snapshot)", str(raised.exception))
+            finally:
+                server.close()
+                await server.wait_closed()
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task

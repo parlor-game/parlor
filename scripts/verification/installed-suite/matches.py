@@ -57,10 +57,16 @@ def _find_cached(device, nodes, pattern, *, enabled=False):
 def _maybe_cached(device, nodes, pattern):
     if nodes is not None:
         node = find_in(nodes, pattern, enabled=True)
-        if node:
+        if not node:
+            return False
+        try:
             device.click_node(node)
             return True
-        return False
+        except Exception as error:
+            if (type(error).__name__ == "ClientError"
+                    and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
+                return bool(device.maybe(pattern))
+            raise
     return bool(device.maybe(pattern))
 
 

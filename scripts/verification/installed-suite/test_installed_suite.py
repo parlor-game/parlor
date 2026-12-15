@@ -1767,3 +1767,37 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.dominoes([host, peer])
         host.click_node.assert_called_once_with(tile)
         host.scroll.assert_called_once_with("up")
+
+    def test_maybe_retries_stale_snapshot_once_and_returns_false_when_gone(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat2", font=MagicMock())
+        node = {"pinned_ref": "n1", "label": "Hide hand", "role": "button", "enabled": True}
+        with patch.object(device, "find", side_effect=[node, node]), \
+             patch.object(device, "click_node", side_effect=[ClientError("stale_snapshot"), None]) as click, \
+             patch("ui_driver.time.sleep"):
+            self.assertTrue(device.maybe("Hide hand"))
+        self.assertEqual(2, click.call_count)
+
+        with patch.object(device, "find", side_effect=[node, None]), \
+             patch.object(device, "click_node", side_effect=ClientError("element_not_actionable")), \
+             patch("ui_driver.time.sleep"):
+            self.assertFalse(device.maybe("Hide hand"))
+
+    def test_maybe_cached_falls_back_to_fresh_maybe_on_stale_snapshot(self):
+        import matches
+
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        device = MagicMock(spec=Device)
+        stale = {"pinned_ref": "s1", "label": "Continue", "role": "button", "enabled": True}
+        device.click_node.side_effect = ClientError("stale_snapshot")
+        device.maybe.return_value = False
+        self.assertFalse(matches._maybe_cached(device, [stale], "Continue"))
+        device.maybe.assert_called_once_with("Continue")

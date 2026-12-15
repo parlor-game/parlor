@@ -59,7 +59,7 @@ class Device:
     font: object
 
     def action(self, name, **params):
-        attempts = 2 if name in IDEMPOTENT_ACTIONS else 1
+        attempts = 3 if name in IDEMPOTENT_ACTIONS else 1
         for attempt in range(attempts):
             try:
                 reply = self.ui.action(name, params)
@@ -67,7 +67,7 @@ class Device:
             except Exception as error:
                 if (attempt + 1 < attempts and type(error).__name__ == "ClientError"
                         and getattr(error, "retryable", False)
-                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready"}):
+                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready", "app_not_ready"}):
                     time.sleep(1.0)
                     continue
                 raise
@@ -411,9 +411,22 @@ class Device:
                 raise
 
     def maybe(self, pattern):
-        if node := self.find(pattern, enabled=True):
-            self.click_node(node)
-            return True
+        for attempt in range(2):
+            node = self.find(pattern, enabled=True)
+            if not node:
+                return False
+            try:
+                self.click_node(node)
+                return True
+            except Exception as error:
+                # Both are refused before any tap is dispatched when the tree changes between find and click.
+                if (type(error).__name__ == "ClientError"
+                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
+                    if attempt == 0:
+                        time.sleep(0.25)
+                        continue
+                    return False
+                raise
         return False
 
     def _dismiss_ios_keyboard(self):
