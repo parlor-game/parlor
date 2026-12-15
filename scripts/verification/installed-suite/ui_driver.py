@@ -404,7 +404,7 @@ class Device:
                 # the snapshot and the click, run 49051118578), so finding the target again is safe.
                 if (attempt == 0 and type(error).__name__ == "ClientError"
                         and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
-                    if kwargs.get("scroll", 0) > 0:
+                    if getattr(error, "code", None) == "element_not_actionable" and kwargs.get("scroll", 0) > 0:
                         self.scroll("down")
                     time.sleep(0.35)
                     continue

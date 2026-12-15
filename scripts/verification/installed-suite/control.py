@@ -136,7 +136,7 @@ class RemoteUI:
                 code = error.get("code") if isinstance(error, dict) else None
                 detail = (f"Guest seat {self.seat} {operation} failed ({code})"
                           if code else f"Guest seat {self.seat} {operation} failed")
-                raise ClientError(detail, {"error": error})
+                raise ClientError(detail, payload={"error": error})
             return response["result"]
 
     def action(self, name, params):

@@ -125,9 +125,13 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
 
         class FakeClientError(Exception):
-            def __init__(self, message, payload):
+            def __init__(self, message, status=None, payload=None):
                 super().__init__(message)
+                self.status = status
                 self.payload = payload
+                err = payload.get("error", {}) if isinstance(payload, dict) else {}
+                self.code = err.get("code") if isinstance(err, dict) else None
+                self.retryable = err.get("retryable") if isinstance(err, dict) else None
 
         guest_cert = b"synthetic error guest"
         broker = Broker({hashlib.sha256(guest_cert).digest(): 3})
@@ -147,6 +151,8 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(FakeClientError) as raised:
                         await asyncio.to_thread(seat.call, "element.click", {"ref": "n1"})
                 self.assertEqual("Guest seat 3 element.click failed (stale_snapshot)", str(raised.exception))
+                self.assertEqual("stale_snapshot", raised.exception.code)
+                self.assertTrue(raised.exception.retryable)
             finally:
                 server.close()
                 await server.wait_closed()
