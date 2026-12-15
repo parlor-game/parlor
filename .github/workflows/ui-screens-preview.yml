@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       capture_scope:
-        description: "Screens to render: shell (Home + Setup + Shell ~2 min) or full-visual (+ VisualReview matrix)"
+        description: "Screens to render: full-visual (default, every shell + Party Night + Results + 6 games ~3 min) or shell (Home + Setup + Shell ~2 min)"
         required: false
-        default: "shell"
+        default: "full-visual"
         type: choice
         options:
-          - shell
           - full-visual
+          - shell
 
 permissions:
   contents: read
@@ -69,7 +69,7 @@ jobs:
       - name: Render Compose Desktop UI screenshots
         shell: bash
         env:
-          CAPTURE_SCOPE: ${{ inputs.capture_scope || 'shell' }}
+          CAPTURE_SCOPE: ${{ inputs.capture_scope || 'full-visual' }}
           PARLOR_UI_SCREENSHOT_DIR: ${{ runner.temp }}/ui-screens
         run: |
           set -euo pipefail
