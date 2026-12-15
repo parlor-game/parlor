@@ -2,6 +2,7 @@ package com.parlor.designsystem.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,9 @@ private val Complexions = listOf(Color(0xFFB77E57), Color(0xFFE3B994), Color(0xF
 @Composable
 fun PlayerAvatar(name: String, modifier: Modifier = Modifier) {
     val index = name.hashCode().mod(PortraitStock.size)
-    Canvas(modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(PortraitStock[index])) {
+    val frame = RoundedCornerShape(14.dp)
+    Canvas(modifier.size(40.dp).border(1.dp, ParlorTheme.colors.borderAccent, frame)
+        .padding(3.dp).clip(RoundedCornerShape(11.dp)).background(PortraitStock[index])) {
         val unit = size.minDimension / PORTRAIT_VIEWPORT
         fun point(x: Int, y: Int) = Offset(x * unit, y * unit)
         drawCircle(PortraitInk, 17 * unit, point(20, 45))
@@ -69,7 +72,7 @@ fun PlayerSeat(name: String, status: String, modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
     ParlorCard(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, contentPadding = ParlorTheme.spacing.s) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayerAvatar(name, Modifier.size(32.dp))
+            PlayerAvatar(name, Modifier.size(38.dp))
             Column {
                 Text(name, color = colors.textPrimary, style = ParlorTheme.typography.labelLarge)
                 Text(status, color = colors.textSecondary, style = ParlorTheme.typography.bodySmall,

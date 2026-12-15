@@ -5,14 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.parlor.designsystem.components.LibraryText
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -23,8 +22,9 @@ import com.parlor.app.resources.catalog_filter_all
 import com.parlor.app.resources.catalog_filter_local
 import com.parlor.app.resources.catalog_filter_nearby
 import com.parlor.app.shell.game.GameEntryMode
-import com.parlor.app.shell.game.GameShellCapabilities
 import com.parlor.app.shell.game.GameShellBinding
+import com.parlor.app.shell.game.GameShellCapabilities
+import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.stringResource
@@ -53,7 +53,7 @@ internal fun CatalogFilters(selected: HomeCatalogFilter, games: List<GameShellBi
     ) {
         HomeCatalogFilter.entries.forEach { filter ->
             val active = filter == selected
-            val labelColor = if (active) colors.accentEmber else colors.textSecondary
+            val labelColor = if (active) colors.textOnAccent else colors.textSecondary
             Row(
                 modifier = Modifier.heightIn(min = 48.dp).libraryFocusOutline(shape)
                     .selectable(selected = active, role = Role.Checkbox) { onSelected(filter) },
@@ -61,7 +61,7 @@ internal fun CatalogFilters(selected: HomeCatalogFilter, games: List<GameShellBi
             ) {
                 Row(
                     modifier = Modifier.clip(shape)
-                        .background(if (active) colors.accentEmber.copy(alpha = ACTIVE_CHIP_WASH) else colors.surfaceElevated)
+                        .background(if (active) colors.accentEmber else colors.surfaceElevated)
                         .border(1.dp, if (active) colors.borderAccent else colors.borderSubtle, shape)
                         .padding(horizontal = 11.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -86,5 +86,3 @@ internal fun CatalogFilters(selected: HomeCatalogFilter, games: List<GameShellBi
         }
     }
 }
-
-private const val ACTIVE_CHIP_WASH = 0.12f

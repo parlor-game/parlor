@@ -103,6 +103,7 @@ private fun NearbyRoomResults(
                     val label = stringResource(Res.string.nearby_room, tag.asBidiArgument())
                     ParlorButton(
                         label = label,
+                        icon = if (target == selection) ParlorIcons.Check else ParlorIcons.Wifi,
                         contentDescription = label,
                         onClick = { onSelect(tag, target) },
                         enabled = target != selection,

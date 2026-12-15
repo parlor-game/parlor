@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -117,8 +118,9 @@ private fun StatisticsCard(ledger: PlayerProfileLedger) {
     )
     ProfileSection(stringResource(Res.string.profile_stats)) {
         AdaptiveCardGrid(figures, columns = 3) { figure ->
-            Column(Modifier.clearAndSetSemantics { text = AnnotatedString(figure.summary) }) {
-                Text(figure.value.toString(), style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.textPrimary)
+            Column(Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(12.dp))
+                .padding(8.dp).clearAndSetSemantics { text = AnnotatedString(figure.summary) }) {
+                Text(figure.value.toString(), style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.accentEmber)
                 ProfileDetail(figure.label)
             }
         }
@@ -174,7 +176,7 @@ private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, S
         val unknown = stringResource(Res.string.profile_unknown_game)
         for (match in ledger.recentMatches) {
             Row(horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                LocalCatalogArt.current[match.gameId]?.let { CatalogCover(it, Modifier.size(48.dp)) }
+                LocalCatalogArt.current[match.gameId]?.let { CatalogCover(it, Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp))) }
                 Column {
                     LibraryText(titles[match.gameId] ?: unknown, ParlorTheme.typography.labelLarge, ParlorTheme.colors.textPrimary)
                     ProfileDetail(stringResource(when (match.localStanding) {

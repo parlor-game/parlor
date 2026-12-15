@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -87,7 +88,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                 .fillMaxWidth()
                 .clip(shape)
                 .background(colors.surfaceElevated)
-                .border(ParlorTheme.borders.hairline, colors.borderSubtle, shape),
+                .border(ParlorTheme.borders.hairline, colors.borderAccent.copy(alpha = FEATURED_RIM_ALPHA), shape),
         ) {
             FeaturedPoster(
                 presentation = presentation,
@@ -134,7 +135,7 @@ private fun FeaturedHeader(onNext: () -> Unit) {
                     .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                FeaturedChevron(label = null, forward = true, tint = colors.accentEmber)
+                Icon(ParlorIcons.Shuffle, null, Modifier.size(20.dp), tint = colors.accentEmber)
             }
         }
     }
@@ -149,6 +150,7 @@ private fun FeaturedPoster(
     onPlay: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
+    val frame = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -156,13 +158,14 @@ private fun FeaturedPoster(
     ) {
         CatalogCover(
             artwork = presentation.artwork,
-            modifier = Modifier.fillMaxWidth().height(FeaturedArtworkHeight),
+            modifier = Modifier.fillMaxWidth().padding(6.dp).height(FeaturedArtworkHeight)
+                .clip(frame).border(1.dp, colors.borderGlow, frame),
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceElevated)
-                .padding(horizontal = ParlorTheme.spacing.m, vertical = 14.dp),
+                .background(Brush.verticalGradient(listOf(colors.surfaceHero, colors.surfaceElevated)))
+                .padding(horizontal = ParlorTheme.spacing.m, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         ) {
             Row(
@@ -187,7 +190,7 @@ private fun FeaturedPoster(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = ParlorIcons.Forward,
+                        imageVector = ParlorIcons.Play,
                         contentDescription = null,
                         tint = colors.textOnAccent,
                         modifier = Modifier.size(ParlorTheme.iconSize.s),
@@ -258,11 +261,13 @@ private fun FeaturedSelectorStrip(
                     ) {
                         CatalogCover(option.artwork, Modifier.fillMaxSize())
                         Box(
-                            Modifier.fillMaxSize().border(
-                                width = if (active) ParlorTheme.borders.strong else ParlorTheme.borders.hairline,
-                                color = if (active) colors.accentEmber else colors.borderSubtle,
-                                shape = tile,
-                            ),
+                            Modifier.fillMaxSize()
+                                .background(if (active) colors.transparent else colors.overlayScrim.copy(alpha = INACTIVE_TINT))
+                                .border(
+                                    width = if (active) ParlorTheme.borders.strong else ParlorTheme.borders.hairline,
+                                    color = if (active) colors.accentEmber else colors.borderSubtle,
+                                    shape = tile,
+                                ),
                         )
                     }
                 }
@@ -288,9 +293,11 @@ private fun FeaturedChevron(
     }
 }
 
+private const val FEATURED_RIM_ALPHA = 0.38f
 private val FeaturedCardRadius = 22.dp
-private val FeaturedArtworkHeight = 168.dp
-private val FeaturedActionOrb = 38.dp
+private val FeaturedArtworkHeight = 164.dp
+private val FeaturedActionOrb = 44.dp
+private const val INACTIVE_TINT = 0.22f
 private val ThumbWidth = 52.dp
 private val ThumbHeight = 36.dp
 private val ThumbGap = 8.dp

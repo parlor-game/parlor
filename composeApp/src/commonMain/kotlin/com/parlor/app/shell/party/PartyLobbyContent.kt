@@ -51,9 +51,9 @@ import com.parlor.app.resources.party_view_match
 import com.parlor.app.resources.party_waiting
 import com.parlor.app.shell.game.multiplayer.LobbyInvitation
 import com.parlor.core.ids.PlayerId
-import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
+import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -292,7 +292,7 @@ internal fun PartyError(text: String) {
 
 @Composable
 internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
-    HeroBackdrop(Modifier.fillMaxSize()) {
+    LibrarySurface(Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()

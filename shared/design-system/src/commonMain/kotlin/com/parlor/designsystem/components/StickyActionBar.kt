@@ -64,6 +64,7 @@ fun StickyActionBar(
                     ),
                 ),
         )
+        Box(Modifier.fillMaxWidth().height(ParlorTheme.borders.hairline).background(colors.borderSubtle))
         // Keep the action above gesture/navigation areas without shrinking
         // the full-screen backdrop or its scroll viewport.
         Box(

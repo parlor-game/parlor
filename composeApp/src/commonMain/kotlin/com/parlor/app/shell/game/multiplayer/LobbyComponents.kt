@@ -1,11 +1,13 @@
 package com.parlor.app.shell.game.multiplayer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -66,6 +68,7 @@ internal fun LobbyInvitation(
         ),
         contentPadding = spacing.m,
         bordered = false,
+        hero = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             Row(
@@ -112,7 +115,9 @@ internal fun LobbyInvitation(
                 InviteToLobbyButton(createLink)
             }
             Text(stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
-                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelMedium,
+                modifier = Modifier.background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp))
         }
     }
 }
@@ -121,7 +126,7 @@ internal fun LobbyInvitation(
 private fun InvitationCode(code: String, link: String?) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val roomCode: @Composable () -> Unit = {
-            Column {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 EyebrowLabel(stringResource(Res.string.room_game_code))
                 RoomCodeWithCopy(code)
             }
@@ -129,12 +134,12 @@ private fun InvitationCode(code: String, link: String?) {
         if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { roomCode() }
-                InvitationQr(link, Modifier.size(104.dp))
+                InvitationQr(link, Modifier.size(112.dp).clip(RoundedCornerShape(8.dp)))
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 roomCode()
-                link?.let { InvitationQr(it, Modifier.size(120.dp)) }
+                link?.let { InvitationQr(it, Modifier.size(132.dp).clip(RoundedCornerShape(8.dp))) }
             }
         }
     }

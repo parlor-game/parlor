@@ -194,7 +194,7 @@ private data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
                 background = colors.surfaceElevated,
                 foreground = colors.textPrimary,
-                border = colors.borderSubtle,
+                border = colors.borderElevated,
             )
             ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
                 background = colors.transparent,

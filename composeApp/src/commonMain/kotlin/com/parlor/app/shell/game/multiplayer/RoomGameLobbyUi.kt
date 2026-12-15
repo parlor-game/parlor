@@ -3,8 +3,10 @@ package com.parlor.app.shell.game.multiplayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,6 +56,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -136,11 +140,14 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
         pending.forEach { request ->
             ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    Text(
-                        stringResource(Res.string.room_game_request, request.displayName.asBidiArgument()),
-                        color = ParlorTheme.colors.textPrimary,
-                        style = ParlorTheme.typography.labelLarge,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PlayerAvatar(request.displayName, Modifier.size(36.dp))
+                        Text(
+                            stringResource(Res.string.room_game_request, request.displayName.asBidiArgument()),
+                            color = ParlorTheme.colors.textPrimary,
+                            style = ParlorTheme.typography.labelLarge,
+                        )
+                    }
                     AdmissionCountdown(request.approvalDeadline)
                     val act: (Boolean) -> Unit = { approve ->
                         if (enabled && request.playerId !in admitting) {

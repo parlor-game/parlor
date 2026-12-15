@@ -1,6 +1,7 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,7 @@ fun ParlorBottomTabBar(
                         .heightIn(min = ParlorTheme.spacing.xxl)
                         .clip(tabShape)
                         .background(if (selected) colors.accentEmber.copy(alpha = SELECTED_WASH_ALPHA) else colors.transparent)
+                        .border(1.dp, if (selected) colors.borderGlow else colors.transparent, tabShape)
                         .libraryFocusOutline(tabShape)
                         .selectable(
                             selected = selected,
@@ -94,7 +96,7 @@ fun ParlorBottomTabBar(
                 ) {
                     val contentColor = if (selected) colors.accentEmber else colors.textTertiary
                     Box {
-                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
                         if (tab.hasBadge) {
                             Box(
                                 Modifier.align(Alignment.TopEnd).offset(x = 5.dp)
@@ -109,7 +111,7 @@ fun ParlorBottomTabBar(
                         textAlign = TextAlign.Center,
                     )
                     Box(
-                        Modifier.size(18.dp, 2.dp).clip(tabShape)
+                        Modifier.size(14.dp, 2.dp).clip(tabShape)
                             .background(if (selected) colors.accentEmber else colors.transparent),
                     )
                 }

@@ -221,7 +221,7 @@ private fun SettingsSection(
                 EyebrowLabel(text = label, accent = false, modifier = Modifier.semantics { heading() })
             } else {
                 Text(
-                    text = label, style = ParlorTheme.typography.labelLarge, color = ParlorTheme.colors.textPrimary,
+                    text = label, style = ParlorTheme.typography.headingMedium, color = ParlorTheme.colors.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
             }
@@ -256,7 +256,7 @@ private fun SettingsChoices(options: List<SettingsChoice>, fullWidth: Boolean = 
             }
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth().clip(shape).background(colors.surfaceHigher)
+                modifier = Modifier.fillMaxWidth().clip(shape).background(colors.surfaceInset)
                     .border(ParlorTheme.borders.hairline, colors.borderSubtle, shape)
                     .padding(horizontal = ParlorTheme.spacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
@@ -369,7 +369,7 @@ private fun OptionRow(
             )
             .border(
                 ParlorTheme.borders.hairline,
-                if (selected) colors.accentEmber else colors.borderElevated,
+                if (selected) colors.accentEmber else colors.borderSubtle,
                 RoundedCornerShape(ParlorTheme.radii.card),
             )
             .selectable(
@@ -382,7 +382,7 @@ private fun OptionRow(
     ) {
         Text(
             text = label,
-            style = ParlorTheme.typography.bodyLarge,
+            style = if (selected) ParlorTheme.typography.labelLarge else ParlorTheme.typography.bodyMedium,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )

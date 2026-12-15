@@ -2,15 +2,14 @@ package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +19,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_admitted_progress
@@ -37,10 +37,10 @@ import com.parlor.designsystem.components.AdmissionWaiting
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibrarySurface
+import com.parlor.designsystem.components.NetworkEmblem
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.transport.ApprovalWait
@@ -74,23 +74,25 @@ internal fun RoomOpeningStatus(
                         .parlorSafeContentPadding(spacing.m),
                     verticalArrangement = Arrangement.spacedBy(spacing.m),
                 ) {
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = spacing.m) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(spacing.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CatalogCover(game.artwork, Modifier.size(60.dp).clip(RoundedCornerShape(12.dp)))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                                EyebrowLabel(game.title)
+                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = spacing.s, hero = true) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CatalogCover(game.artwork, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)))
+                            Column(
+                                Modifier.fillMaxWidth().padding(spacing.m),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(spacing.s),
+                            ) {
+                                EyebrowLabel(game.title, textAlign = TextAlign.Center)
                                 Text(
                                     stringResource(phase.title), color = ParlorTheme.colors.textPrimary,
-                                    style = ParlorTheme.typography.headingLarge,
+                                    style = ParlorTheme.typography.headingLarge, textAlign = TextAlign.Center,
                                     modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                                 )
                                 hostName?.let {
                                     Text(
                                         stringResource(Res.string.room_game_host, it.asBidiArgument()),
                                         color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
                             }
@@ -101,19 +103,12 @@ internal fun RoomOpeningStatus(
                             AdmissionWaiting(it.lobby.hostDisplayName, it.deadline)
                         }
                     }
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = spacing.m) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(if (phase == RoomOpeningPhase.Admitted) ParlorIcons.Check else ParlorIcons.Wifi,
-                                contentDescription = null, tint = ParlorTheme.colors.accentEmber)
-                            Text(
-                                stringResource(phase.progress), color = ParlorTheme.colors.textPrimary,
-                                style = ParlorTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
+                    NetworkEmblem(connected = phase == RoomOpeningPhase.Admitted)
+                    Text(
+                        stringResource(phase.progress), color = ParlorTheme.colors.textPrimary,
+                        style = ParlorTheme.typography.bodyMedium,
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    )
                 }
             },
             actions = { RoomButton(stringResource(Res.string.room_game_leave), onLeave, enabled, secondary = true) },

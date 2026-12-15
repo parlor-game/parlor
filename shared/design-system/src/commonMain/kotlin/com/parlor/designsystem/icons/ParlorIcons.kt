@@ -229,6 +229,7 @@ object ParlorIcons {
     val Lock = outlineIcon("Lock", "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3")
     val Share = outlineIcon("Share", "M12 16V2m-5 5 5-5 5 5 M4 12v9h16v-9")
     val Copy = outlineIcon("Copy", "M8 8h12v13H8z M4 16V3h11")
+    val Shuffle = outlineIcon("Shuffle", "M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3 M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3")
     val Wifi = outlineIcon("Wifi", "M2 8q10-10 20 0 M5 12q7-7 14 0 M8 16q4-4 8 0 M12 20h.1")
     val Phone = outlineIcon("Phone", "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2z M10 18h4")
     val Home = outlineIcon("Home", "M3 20V8l9-5 9 5v12H3z M9 20v-7h6v7")

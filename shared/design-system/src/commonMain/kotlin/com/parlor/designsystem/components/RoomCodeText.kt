@@ -1,11 +1,16 @@
 package com.parlor.designsystem.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,14 +27,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.stringResource
 import parlor.shared.design_system.generated.resources.Res
 import parlor.shared.design_system.generated.resources.room_code_copied
 import parlor.shared.design_system.generated.resources.room_code_copy
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 
 /** A Latin room identifier, readable as one code in either UI direction at full text scaling. */
 @Composable
@@ -37,7 +41,12 @@ fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
     Text(
         text = code,
         modifier = modifier.fillMaxWidth(),
-        style = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
+        style = ParlorTheme.typography.timerMedium.copy(
+            textDirection = TextDirection.Ltr,
+            fontSize = if (LocalDensity.current.fontScale >= 1.3f) 22.sp else 28.sp,
+            letterSpacing = 1.sp,
+            lineHeight = 36.sp,
+        ),
         color = ParlorTheme.colors.accentEmber,
         textAlign = TextAlign.Center,
     )
@@ -47,7 +56,7 @@ fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
 @Composable
 fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.5f) {
+        if (maxWidth < 304.dp || LocalDensity.current.fontScale >= 1.2f) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RoomCodeText(code)
                 CopyRoomCodeButton(code)
@@ -69,7 +78,9 @@ fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier) {
 private fun CopyRoomCodeButton(code: String) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(code) { mutableStateOf(false) }
-    TextButton(onClick = {
+    val colors = ParlorTheme.colors
+    val pill = RoundedCornerShape(ParlorTheme.radii.pill)
+    TextButton(modifier = Modifier.background(colors.surfaceInset, pill).border(1.dp, colors.borderGlow, pill), onClick = {
         clipboard.setText(AnnotatedString(code))
         copied = true
     }) {

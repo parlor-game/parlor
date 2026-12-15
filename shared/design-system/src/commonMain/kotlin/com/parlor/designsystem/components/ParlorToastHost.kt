@@ -1,12 +1,13 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import com.parlor.designsystem.theme.ParlorTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -215,6 +215,7 @@ private fun ToastChip(toast: ParlorToast) {
         modifier = Modifier
             .clip(RoundedCornerShape(ParlorTheme.radii.pill))
             .background(ParlorTheme.colors.surfaceElevated)
+            .border(ParlorTheme.borders.hairline, accent.copy(alpha = 0.4f), RoundedCornerShape(ParlorTheme.radii.pill))
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(
                 horizontal = ParlorTheme.spacing.l,

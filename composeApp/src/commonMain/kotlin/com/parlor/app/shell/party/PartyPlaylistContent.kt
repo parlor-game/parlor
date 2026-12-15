@@ -3,6 +3,7 @@ package com.parlor.app.shell.party
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
@@ -115,8 +117,11 @@ internal fun PartyPlaylistEditor(
             ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.s) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LocalCatalogArt.current[game.protocol.gameId]?.let { CatalogCover(it, Modifier.size(48.dp)) }
-                        PartyDetail(titles.getValue(game))
+                        LocalCatalogArt.current[game.protocol.gameId]?.let {
+                            CatalogCover(it, Modifier.size(78.dp, 50.dp).clip(RoundedCornerShape(12.dp)))
+                        }
+                        Text(titles.getValue(game), style = ParlorTheme.typography.headingMedium,
+                            color = ParlorTheme.colors.textPrimary)
                     }
                     Row {
                         listOf(-1, 1).forEach { direction ->
@@ -184,7 +189,7 @@ private fun SavedPlaylistPresets(
 @Composable
 internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<PartyGame, String>) {
     PartyHeading(stringResource(Res.string.party_playlist_scoreboard))
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
+    ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
             PartyDetail(stringResource(Res.string.party_playlist_count, playlist.completedMatchIds.size, playlist.games.size))
             val next = playlist.nextGame
@@ -196,7 +201,9 @@ internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<
             playlist.games.take(playlist.completedMatchIds.size).forEachIndexed { index, game ->
                 val score = playlist.scores.firstOrNull { it.matchId == playlist.completedMatchIds[index] }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LocalCatalogArt.current[game.gameId]?.let { CatalogCover(it, Modifier.size(40.dp)) }
+                    LocalCatalogArt.current[game.gameId]?.let {
+                        CatalogCover(it, Modifier.size(60.dp, 40.dp).clip(RoundedCornerShape(10.dp)))
+                    }
                     Column {
                         PartyDetail(stringResource(Res.string.party_playlist_completed_game, index + 1, playlistGameTitle(game, titles)))
                         PartyDetail(stringResource(if (score?.hasWinner == true) Res.string.party_scored else Res.string.party_unscored))
@@ -219,7 +226,7 @@ private fun PartyStandings(scores: List<PublicPartyMatchScore>, completedCount: 
             }.sortedWith(compareByDescending<PartyStanding> { it.points }.thenBy { it.name })
     }
     PartyHeading(stringResource(Res.string.party_standings))
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
+    ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
             PartyDetail(stringResource(Res.string.party_standings_policy))
             PartyDetail(stringResource(
@@ -246,7 +253,7 @@ private fun StandingReceipt(rank: Int, points: Int, label: String) {
         Text("#$rank", color = ink, style = ParlorTheme.typography.headingLarge)
         Column {
             Text(label, color = ink, style = ParlorTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(points) { Spacer(Modifier.size(6.dp).background(ink, CircleShape)) }
             }
         }

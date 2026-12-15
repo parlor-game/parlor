@@ -202,12 +202,13 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                 caption()
             }
         } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = 0.dp) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, hero = true, contentPadding = 0.dp) {
                 Column(Modifier.fillMaxWidth()) {
                     if (!largeText) {
                         CatalogCover(
                             presentation.artwork,
-                            Modifier.fillMaxWidth().height(160.dp),
+                            Modifier.fillMaxWidth().padding(6.dp).height(152.dp).clip(coverShape)
+                                .border(1.dp, ParlorTheme.colors.borderGlow, coverShape),
                         )
                     }
                     Column(
@@ -249,7 +250,7 @@ private fun NearbyPlayOptions(availability: PlayModePickerAvailability, onHost: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         ) {
-            ModeGlyph(SetupIcon.Host, Modifier.size(ParlorTheme.spacing.l))
+            ModeGlyph(SetupIcon.Host, Modifier.size(32.dp))
             LibraryText(
                 text = stringResource(Res.string.setup_lan_note),
                 style = ParlorTheme.typography.bodySmall,

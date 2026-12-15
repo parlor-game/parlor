@@ -1,6 +1,7 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,13 +55,14 @@ fun EmptyState(
             modifier = Modifier
                 .size(ParlorTheme.iconSize.hero)
                 .clip(CircleShape)
-                .background(colors.surfaceElevated),
+                .background(colors.surfaceElevated)
+                .border(ParlorTheme.borders.hairline, colors.borderGlow, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.textTertiary,
+                tint = colors.accentEmber,
                 modifier = Modifier.size(ParlorTheme.iconSize.xl),
             )
         }

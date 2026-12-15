@@ -12,9 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.LayoutDirection
 import com.parlor.designsystem.theme.LocalParlorColors
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.isLight
@@ -35,7 +38,11 @@ fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Comp
         1f to colors.surfaceCanvas,
     )
     BoxWithConstraints(
-        modifier.background(colors.surfaceCanvas).background(background),
+        modifier.background(colors.surfaceCanvas).background(background).drawBehind {
+            val origin = Offset(if (layoutDirection == LayoutDirection.Ltr) size.width else 0f, 0f)
+            val light = colors.accentEmber.copy(alpha = if (litHeader) 0.085f else 0.055f)
+            drawRect(Brush.radialGradient(listOf(light, colors.transparent), origin, size.width.coerceAtLeast(1f)))
+        },
         contentAlignment = Alignment.TopCenter,
     ) {
         CompositionLocalProvider(

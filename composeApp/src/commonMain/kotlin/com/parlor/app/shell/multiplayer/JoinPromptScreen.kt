@@ -194,7 +194,7 @@ private fun RoomCodeSlots(code: String) {
                 }
                 Box(
                     modifier = Modifier.weight(1f).height(48.dp)
-                        .background(colors.surfaceHigher, shape)
+                        .background(if (index == code.length) colors.surfaceHero else colors.surfaceInset, shape)
                         .border(1.dp, if (index == code.length) colors.accentEmber else colors.borderSubtle, shape),
                     contentAlignment = Alignment.Center,
                 ) {

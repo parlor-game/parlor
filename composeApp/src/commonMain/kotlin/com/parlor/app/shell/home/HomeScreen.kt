@@ -468,7 +468,7 @@ private fun ResumeTile(
                     CatalogCover(
                         it,
                         Modifier.padding(start = ParlorTheme.spacing.xs)
-                            .size(width = 60.dp, height = 40.dp)
+                            .size(width = 64.dp, height = 44.dp)
                             .clip(RoundedCornerShape(10.dp)),
                     )
                 }
@@ -565,7 +565,7 @@ private fun GameHeroCard(
             if (!compact) {
                 CatalogCover(
                     presentation.artwork,
-                    Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
+                    Modifier.fillMaxWidth().padding(5.dp).aspectRatio(COVER_ASPECT_RATIO).clip(RoundedCornerShape(12.dp)),
                 )
             }
             Column(
@@ -620,7 +620,7 @@ private fun CompactGameRow(presentation: GameCatalogPresentation, details: Strin
     ) {
         CatalogCover(
             presentation.artwork,
-            Modifier.size(width = 78.dp, height = 50.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
+            Modifier.size(width = 84.dp, height = 54.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryText(

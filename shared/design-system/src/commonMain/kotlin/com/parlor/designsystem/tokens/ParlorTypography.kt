@@ -113,7 +113,7 @@ private fun buildParlorTypography(
         fontFamily = displaySans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
-        lineHeight = 28.sp,
+        lineHeight = if (arabic) 33.sp else 28.sp,
         letterSpacing = if (arabic) 0.sp else (-0.2).sp,
     ),
     headingMedium = TextStyle(
@@ -163,7 +163,7 @@ private fun buildParlorTypography(
         fontFamily = bodySans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
+        lineHeight = if (arabic) 19.sp else 15.sp,
         letterSpacing = if (arabic) 0.sp else 1.8.sp,
     ),
     timerLarge = TextStyle(
