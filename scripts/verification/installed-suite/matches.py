@@ -29,6 +29,7 @@ WHODUNIT_PRIVACY_CONTINUE = "|".join((
 ))
 DOMINO_TILE = r"Tile \d+ [–-] \d+"
 DOMINO_PLACE = r"Place opening tile(?:(?: · |, )\d+[–-]\d+)?|Place at [AB] · \d+(?:(?: · |, )\d+[–-]\d+)?"
+DOMINO_TERMINAL = r"Table champions|Egyptian Dominoes match highlights"
 MAFIA_VERDICT = r"Mafia wins|Town wins"
 
 
@@ -348,7 +349,7 @@ def dominoes(devices):
 
     def move():
         host_nodes = _seat_nodes(host)
-        if host_nodes is not None and find_in(host_nodes, "Table champions"):
+        if host_nodes is not None and find_in(host_nodes, DOMINO_TERMINAL):
             return False
         if _maybe_cached(host, host_nodes, "Deal next hand"):
             _clear_turn_tracking()
@@ -554,8 +555,8 @@ def dominoes(devices):
             device.scroll(direction)
         return False
 
-    drive(devices, "Table champions", move, budget=2400, diagnostics=lambda: state["diag"])
-    public_result(devices, "Table champions", r".+ · (?:Tiles: \d+ · Points|Shared points): \d+")
+    drive(devices, DOMINO_TERMINAL, move, budget=2400, diagnostics=lambda: state["diag"])
+    public_result(devices, "Table champions", r".+ · Remaining pips: \d+|Points · \d+")
 
 
 def last_light(devices):

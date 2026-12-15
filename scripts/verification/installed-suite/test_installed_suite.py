@@ -1748,7 +1748,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         hide_attempts = iter([False, True])
 
         def host_find(pattern, **_):
-            if pattern == "Table champions":
+            if pattern == matches.DOMINO_TERMINAL:
                 return next(terminal_checks)
             if pattern in ("Your move", "Hide tiles"):
                 return {"label": pattern}
@@ -1822,7 +1822,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         }
         host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is tile else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
@@ -1854,7 +1854,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
 
         host.tree.side_effect = host_tree
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         host.scroll.side_effect = host_scroll
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -1888,7 +1888,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host.tree.side_effect = host_tree
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
         host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         host.scroll.side_effect = host_scroll
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -1914,7 +1914,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             "nodes": [hide_btn, tile, *([place_btn] if selected["done"] else [])]
         }
         peer.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is tile else None
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
@@ -1943,7 +1943,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         ]}
         host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is playable_hand else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
@@ -1985,7 +1985,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
         host.scroll.side_effect = lambda direction, **kw: state.__setitem__("swiped", True) if direction == "right" else None
         host.click_node.side_effect = lambda node: state.__setitem__("selected", True) if node is centered_tile else None
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -2015,7 +2015,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             stuck_tile, real_tile, *([place_btn] if selected["done"] else []),
         ]}
         host.click_node.side_effect = lambda node: selected.__setitem__("done", True) if node is real_tile else None
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -2065,7 +2065,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host.tree.side_effect = host_tree
         host.scroll.side_effect = lambda direction, **kw: state.__setitem__("scrolled_up", True) if direction == "up" else None
         host.click_node.side_effect = lambda node: state.__setitem__("selected", True) if node is real_tile else None
-        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == matches.DOMINO_TERMINAL else None
         peer.tree.return_value = {"nodes": [{"label": "The domino chain"}, {"label": "YOUR TILES"}, hide_btn, stale_tile]}
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
@@ -2073,6 +2073,24 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertTrue(state["scrolled_up"])
         self.assertIn(call(real_tile), host.click_node.call_args_list)
         host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
+
+    def test_dominoes_terminates_on_match_highlights_and_checks_symmetric_public_scores(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        host.find.side_effect = lambda pattern, **_: (
+            {"label": "Egyptian Dominoes match highlights"} if pattern == matches.DOMINO_TERMINAL else None
+        )
+        with patch("matches.public_result") as pub, patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        pub.assert_called_once_with(
+            [host, peer],
+            "Table champions",
+            r".+ · Remaining pips: \d+|Points · \d+",
+        )
 
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}
