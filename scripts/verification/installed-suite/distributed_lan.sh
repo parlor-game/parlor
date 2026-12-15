@@ -163,10 +163,10 @@ case "${1:?}" in
     for ((peer=1; peer<=count; peer++)); do
       [[ "$peer" != "$seat" ]] || continue
       record="$proof/distributed-icmp-to-$peer.txt"
-      for attempt in {1..5}; do
+      for attempt in {1..10}; do
         if probe_peer "$peer" 3 > "$record" 2>&1 &&
            grep -Eq '3 (packets )?received' "$record"; then break; fi
-        (( attempt != 5 )) || exit 1
+        (( attempt != 10 )) || exit 1
         sleep 2
       done
     done

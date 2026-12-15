@@ -125,6 +125,9 @@ async def relay(args):
     if len(pinned) != len(args.roster):
         raise ValueError("Duplicate seat certificate")
     writers = {}
+    ready = {}
+    locks = {seat: asyncio.Lock() for seat in args.roster}
+    full_roster = asyncio.Event()
     counts = Counter()
     proxy_budget = asyncio.Semaphore(2 * len(args.roster))
 
@@ -136,23 +139,31 @@ async def relay(args):
             return
         writers[seat] = writer
         counts[f"authenticated_{seat}"] += 1
+        if len(writers) >= len(args.roster):
+            full_roster.set()
         try:
             await writer.drain()
             while len(writers) < len(args.roster):
-                await asyncio.sleep(.15)
                 if reader.at_eof():
                     return
-            writer.write(b"\0\0")
-            await asyncio.wait_for(writer.drain(), 3)
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(full_roster.wait(), 0.25)
+            async with locks[seat]:
+                writer.write(b"\0\0")
+                await asyncio.wait_for(writer.drain(), 3)
+                ready[seat] = writer
             async for frame in records(reader):
                 if frame[6:12] != aliases(seat):
                     counts[f"rejected_source_{seat}"] += 1
                     continue
                 for target in candidates(frame, seat, args.roster):
-                    remote = writers.get(target)
+                    remote = ready.get(target)
                     if remote is not None and destination_mac(frame, target):
                         try:
-                            await write_frame(remote, frame)
+                            async with locks[target]:
+                                if ready.get(target) is not remote:
+                                    continue
+                                await write_frame(remote, frame)
                         except (OSError, TimeoutError):
                             remote.close()
                         else:
@@ -161,7 +172,10 @@ async def relay(args):
             counts[f"closed_{seat}"] += 1
         finally:
             counts[f"last_departure_epoch_{seat}"] = int(time.time())
+            ready.pop(seat, None)
             writers.pop(seat, None)
+            if len(writers) < len(args.roster):
+                full_roster.clear()
             writer.close()
 
     broker = Broker(pinned)

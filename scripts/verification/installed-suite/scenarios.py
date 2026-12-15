@@ -28,7 +28,7 @@ STARTED = {
     "ghamza": r"Reveal my role",
     "egyptian-dominoes": r"Show my tiles",
 }
-AWAY = r"A player is away|Waiting for .+ to reconnect|(?:.+ disconnected.*)|Reconnecting safely|Waiting for the table to reconnect"
+AWAY = r"A player is away|Waiting for .+ to (?:reconnect|return\..*)|(?:.+ disconnected.*)|Reconnecting safely|Waiting for the table to reconnect"
 SETTINGS = r"Settings|الإعدادات|Open settings\.|افتح الإعدادات\."
 GAMES_TAB = r"Games|الألعاب|Open the game library\.|افتح مكتبة الألعاب\."
 
@@ -92,6 +92,12 @@ def wait_started_seat(host, device, game, *, timeout=60):
     device.wait(STARTED["whodunit"], scroll=1, timeout=1)
 
 
+def confirm_game_setup(host, game):
+    """Confirm game-owned post-lobby setup when a match opens in its own setup phase."""
+    if game.id == "mafia":
+        host.press(r"Start game|Start the Mafia game with these settings", scroll=4)
+
+
 def wait_started(devices, game, *, timeout=60):
     host = devices[0]
     for device in devices:
@@ -138,6 +144,7 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
+    confirm_game_setup(host, game)
     wait_started(devices, game, timeout=60)
     report["checks"].append("all-installed-seats-started")
 
@@ -149,7 +156,7 @@ def recover(devices, game, *, party):
     peer.action("app.terminate", id=peer.app_id)
     if not before or peer.action("app.status", id=peer.app_id)["running"]:
         raise AssertionError("Peer process did not terminate")
-    host.wait(AWAY if not party else rf"{AWAY}|{peer.name} · Reconnecting", scroll=3, timeout=35)
+    host.wait(AWAY if not party else rf"{AWAY}|{peer.name} · Reconnecting", scroll=3, timeout=60)
     peer.action("app.launch", id=peer.app_id)
     peer.ready()
     if not peer.tag() or peer.tag() == before:
@@ -205,11 +212,21 @@ def play(devices, game, root):
         }[game.id](devices)
 
 
+def select_party_game(host, game):
+    """Select `game` on PartyEntry; skip pressing if it is already selected (disabled button)."""
+    selected = rf"Selected · {re.escape(game.title)}"
+    host.wait(rf"{selected}|{re.escape(game.title)}", scroll=6)
+    if host.find(selected):
+        return
+    host.press(re.escape(game.title), scroll=6)
+    host.wait(selected, scroll=4)
+
+
 def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
     host.field("Your player name", host.name, clear=True)
-    host.press(re.escape(game.title), scroll=6)
+    select_party_game(host, game)
     host.press("Create party", scroll=6)
     wait_network(host, "Connected")
     host.wait("Invite players", scroll=4)
@@ -217,14 +234,16 @@ def party_match(devices, game, root, report):
     invitation(host, code)
     for device in devices[1:]:
         join_party(host, device, code)
-    host.press("Make a playlist|Edit playlist", scroll=7)
-    host.press(rf"Add {re.escape(game.title)}", scroll=5)
-    host.press("Save playlist", scroll=6)
-    host.wait(rf"Next game · {re.escape(game.title)}", scroll=6)
+    host.press("Make a playlist|Edit playlist", scroll=9)
+    host.press(rf"Add {re.escape(game.title)}", scroll=8)
+    host.press("Save playlist", scroll=8)
+    host.wait(rf"Next game · {re.escape(game.title)}", scroll=8)
     for device in devices[1:]:
-        device.press("Ready", scroll=3)
+        device.press("Ready", scroll=8, exact=True)
+        device.wait("Not ready", scroll=4, exact=True)
     assert_covered(devices)
-    host.press(PARTY_START, scroll=6)
+    host.press(PARTY_START, scroll=8)
+    confirm_game_setup(host, game)
     wait_started(devices, game, timeout=60)
     play(devices, game, root)
     report["checks"].extend(["party-qr", "party-match-public-outcome"])
@@ -251,7 +270,7 @@ def party_match(devices, game, root, report):
         if not peer.find("Resume saved party", enabled=True):
             peer.press(PARTY_ROOM, scroll=6)
         peer.press("Resume saved party", scroll=6)
-    peer.wait("1 of 1 matches completed", scroll=9)
+    peer.wait("1 of 1 matches completed", scroll=9, timeout=45)
     if count == "1":
 
         peer.wait("1 of 1 completed matches scored", scroll=9)

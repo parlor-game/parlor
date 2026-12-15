@@ -104,4 +104,23 @@ class GameplayPrivacyTest {
         onNodeWithTag("game-hand").assertDoesNotExist()
         onAllNodes(hasContentDescription("Card ", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
+
+    @Test
+    fun new_round_conceals_private_hand_even_when_previous_round_emptied_while_revealed() = runComposeUiTest {
+        val roundOne = playingView()
+        var view by mutableStateOf(roundOne)
+        setContent { LastLightTestFrame { TestTable(view) } }
+
+        onNodeWithTag("game-reveal-hand").bringIntoView().performClick()
+        onNodeWithTag("game-card-0").performClick().assertIsOn()
+
+        // Playing the final card removes Hide hand via EmptyHandMessage; round 2 must still start concealed.
+        runOnIdle { view = roundOne.copy(yourHand = emptyList()) }
+        runOnIdle { view = roundResultView() }
+        runOnIdle { view = roundOne.copy(roundNumber = roundOne.roundNumber + 1) }
+
+        onNodeWithTag("game-card-0").assertDoesNotExist()
+        onAllNodes(hasContentDescription("Card ", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        onNodeWithTag("game-reveal-hand").bringIntoView().assertIsEnabled()
+    }
 }

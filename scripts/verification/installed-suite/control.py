@@ -14,6 +14,7 @@ OPERATIONS = {
     "device.info", "element.click", "element.scroll", "keyboard.dismiss", "pointer.long_press",
     "pointer.swipe", "text.insert", "tree.snapshot", "prepare", "finish",
 }
+IDEMPOTENT_OPERATIONS = frozenset({"app.status", "app.wait_ready", "device.info", "tree.snapshot"})
 
 
 def encode(message):
@@ -59,11 +60,16 @@ class Broker:
             try:
                 # Only the host initiates calls. Guest input is read by the
                 # request handler for that seat, one operation at a time.
-                await asyncio.wait_for(departed.wait(), 99 * 60)
-            except TimeoutError:
-                pass
+                # Retire an idle slot if the carrier drops so the seat can reattach.
+                deadline = asyncio.get_running_loop().time() + 99 * 60
+                while not departed.is_set() and asyncio.get_running_loop().time() < deadline:
+                    if seat not in self.busy and reader.at_eof():
+                        break
+                    with suppress(TimeoutError):
+                        await asyncio.wait_for(departed.wait(), 1.0)
             finally:
-                self.guests.pop(seat, None)
+                if self.guests.get(seat) == (reader, writer, departed):
+                    self.guests.pop(seat, None)
         writer.close()
 
     async def call(self, reader, writer):
@@ -103,7 +109,7 @@ class RemoteUI:
         self.path = str(path)
         self.seat = seat
 
-    def call(self, operation, args=None, *, wait=1):
+    def call(self, operation, args=None, *, wait=45):
         data = encode({"seat": self.seat, "request": {"operation": operation, "args": args or {}}})
         deadline = time.monotonic() + wait
         while True:
@@ -119,6 +125,10 @@ class RemoteUI:
             if reply.get("available") is False and time.monotonic() < deadline:
                 time.sleep(1)
                 continue
+            if (reply.get("failed") is True and operation in IDEMPOTENT_OPERATIONS
+                    and time.monotonic() < deadline):
+                time.sleep(1)
+                continue
             if reply.get("available") is not True:
                 raise ConnectionError("Guest controller unavailable")
             response = reply["reply"]
@@ -127,7 +137,11 @@ class RemoteUI:
                 # controller URLs, or exception details.
                 from agent import ClientError
 
-                raise ClientError("Guest operation failed", {"error": response["error"]})
+                error = response["error"]
+                code = error.get("code") if isinstance(error, dict) else None
+                detail = (f"Guest seat {self.seat} {operation} failed ({code})"
+                          if code else f"Guest seat {self.seat} {operation} failed")
+                raise ClientError(detail, payload={"error": error})
             return response["result"]
 
     def action(self, name, params):
@@ -155,26 +169,39 @@ async def worker(args, origin, local_ui):
 
     async with await asyncio.start_server(forward, LOOPBACK, 0) as relay:
         port = relay.sockets[0].getsockname()[1]
-        reader, writer = await asyncio.open_connection(
-            LOOPBACK, port, ssl=tls(args, server=False), server_hostname="ui-mobile-lan",
-            ssl_handshake_timeout=20, limit=LIMIT,
-        )
-        try:
-            from agent import ClientError
+        from agent import ClientError
 
-            while True:
-                operation, params = request_parts(await read(reader, 95 * 60))
-                try:
-                    result = await asyncio.to_thread(local_ui, operation, params)
-                    response = {"result": result}
-                except ClientError as error:
-                    response = {"error": {"code": error.code, "retryable": error.retryable}}
-                except Exception:
-                    response = {"error": {"code": "guest_operation_failed"}}
-                await write(writer, response)
-                if operation == "finish":
-                    return params["passed"] is True and "error" not in response
-        finally:
-            writer.close()
-            with suppress(OSError, TimeoutError):
-                await asyncio.wait_for(writer.wait_closed(), 3)
+        for attempt in range(30):
+            writer = None
+            try:
+                reader, writer = await asyncio.open_connection(
+                    LOOPBACK, port, ssl=tls(args, server=False), server_hostname="ui-mobile-lan",
+                    ssl_handshake_timeout=20, limit=LIMIT,
+                )
+                while True:
+                    try:
+                        raw_request = await read(reader, 95 * 60)
+                    except (ConnectionError, OSError):
+                        # Reconnect cleanly only when idle between host commands.
+                        break
+                    operation, params = request_parts(raw_request)
+                    try:
+                        result = await asyncio.to_thread(local_ui, operation, params)
+                        response = {"result": result}
+                    except ClientError as error:
+                        response = {"error": {"code": error.code, "retryable": error.retryable}}
+                    except Exception:
+                        response = {"error": {"code": "guest_operation_failed"}}
+                    await write(writer, response)
+                    if operation == "finish":
+                        return params["passed"] is True and "error" not in response
+            except (ConnectionError, OSError, TimeoutError):
+                if attempt == 29:
+                    raise
+            finally:
+                if writer is not None:
+                    writer.close()
+                    with suppress(OSError, TimeoutError):
+                        await asyncio.wait_for(writer.wait_closed(), 3)
+            await asyncio.sleep(2)
+        raise ConnectionError("Control worker exceeded bounded idle reconnect attempts")

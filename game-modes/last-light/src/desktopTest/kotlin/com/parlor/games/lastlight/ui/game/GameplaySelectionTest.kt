@@ -98,6 +98,7 @@ class GameplaySelectionTest {
         onNodeWithTag("game-play").assertIsEnabled()
 
         runOnIdle { view = view.copy(roundNumber = 2) }
+        onNodeWithTag("game-reveal-hand").bringIntoView().performClick()
         onNodeWithTag("game-card-0").assertIsOff()
         onNodeWithTag("game-play").assertIsNotEnabled()
     }
