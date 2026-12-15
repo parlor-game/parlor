@@ -157,7 +157,7 @@ private fun AchievementsCard(ledger: PlayerProfileLedger) {
             Column(Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp)).padding(8.dp)) {
                 Icon(if (achievement.unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
                     tint = ParlorTheme.colors.accentEmber, modifier = Modifier.size(20.dp))
-                LibraryText(criterion, ParlorTheme.typography.labelLarge, ParlorTheme.colors.textPrimary)
+                LibraryText(criterion, ParlorTheme.typography.labelLarge, ParlorTheme.colors.textPrimary, minLines = 2)
                 val status = if (achievement.unlocked) {
                     stringResource(Res.string.profile_achievement_complete)
                 } else {

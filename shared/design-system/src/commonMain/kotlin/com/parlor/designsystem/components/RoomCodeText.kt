@@ -54,10 +54,11 @@ fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
 
 /** Copies the host's displayed invitation code to the platform text clipboard. */
 @Composable
-fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier) {
+fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier, label: String? = null) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         if (maxWidth < 304.dp || LocalDensity.current.fontScale >= 1.2f) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                label?.let { EyebrowLabel(it) }
                 RoomCodeText(code)
                 CopyRoomCodeButton(code)
             }
@@ -66,7 +67,10 @@ fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             ) {
-                RoomCodeText(code, Modifier.weight(1f))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    label?.let { EyebrowLabel(it) }
+                    RoomCodeText(code)
+                }
                 CopyRoomCodeButton(code)
             }
         }

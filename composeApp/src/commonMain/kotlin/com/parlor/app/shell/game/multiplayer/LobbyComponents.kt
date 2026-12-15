@@ -127,10 +127,7 @@ internal fun LobbyInvitation(
 private fun InvitationCode(code: String, link: String?) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val roomCode: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                EyebrowLabel(stringResource(Res.string.room_game_code))
-                RoomCodeWithCopy(code)
-            }
+            RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code))
         }
         if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
