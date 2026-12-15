@@ -14,6 +14,7 @@ OPERATIONS = {
     "device.info", "element.click", "element.scroll", "keyboard.dismiss", "pointer.long_press",
     "pointer.swipe", "text.insert", "tree.snapshot", "prepare", "finish",
 }
+IDEMPOTENT_OPERATIONS = frozenset({"app.status", "app.wait_ready", "device.info", "tree.snapshot"})
 
 
 def encode(message):
@@ -108,7 +109,7 @@ class RemoteUI:
         self.path = str(path)
         self.seat = seat
 
-    def call(self, operation, args=None, *, wait=1):
+    def call(self, operation, args=None, *, wait=45):
         data = encode({"seat": self.seat, "request": {"operation": operation, "args": args or {}}})
         deadline = time.monotonic() + wait
         while True:
@@ -122,6 +123,10 @@ class RemoteUI:
                 raise ConnectionError("Incomplete guest response")
             reply = json.loads(raw)
             if reply.get("available") is False and time.monotonic() < deadline:
+                time.sleep(1)
+                continue
+            if (reply.get("failed") is True and operation in IDEMPOTENT_OPERATIONS
+                    and time.monotonic() < deadline):
                 time.sleep(1)
                 continue
             if reply.get("available") is not True:
@@ -166,7 +171,7 @@ async def worker(args, origin, local_ui):
         port = relay.sockets[0].getsockname()[1]
         from agent import ClientError
 
-        for attempt in range(12):
+        for attempt in range(30):
             writer = None
             try:
                 reader, writer = await asyncio.open_connection(
@@ -191,7 +196,7 @@ async def worker(args, origin, local_ui):
                     if operation == "finish":
                         return params["passed"] is True and "error" not in response
             except (ConnectionError, OSError, TimeoutError):
-                if attempt == 11:
+                if attempt == 29:
                     raise
             finally:
                 if writer is not None:

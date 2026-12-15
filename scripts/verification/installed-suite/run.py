@@ -295,7 +295,7 @@ def observe(work):
     finally:
         for remote, _ in guests:
             try:
-                remote.call("finish", {"passed": report["status"] == "passed"}, wait=15)
+                remote.call("finish", {"passed": report["status"] == "passed"}, wait=45)
             except Exception:
                 report["status"] = "failed"
                 report["failure_type"] = "GuestFinalization"

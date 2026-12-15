@@ -159,3 +159,34 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+
+    async def test_remote_ui_retries_idempotent_read_but_not_mutation_after_carrier_drop(self):
+        replies = iter([
+            encode({"failed": True}),
+            encode({"available": False}),
+            encode({"available": True, "reply": {"result": {"nodes": []}}}),
+            encode({"failed": True}),
+        ])
+        received = []
+
+        async def handle(reader, writer):
+            received.append(await read(reader, 1))
+            writer.write(next(replies))
+            await writer.drain()
+            writer.close()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "control.sock")
+            server = await asyncio.start_unix_server(handle, path, limit=LIMIT)
+            try:
+                seat = RemoteUI(path, 2)
+                with patch("control.time.sleep"):
+                    result = await asyncio.to_thread(seat.call, "tree.snapshot", {"format": "compact"}, wait=5)
+                self.assertEqual({"nodes": []}, result)
+                self.assertEqual(3, len(received))
+                with patch("control.time.sleep"), self.assertRaises(ConnectionError):
+                    await asyncio.to_thread(seat.call, "element.click", {"ref": "n1"}, wait=5)
+                self.assertEqual(4, len(received))
+            finally:
+                server.close()
+                await server.wait_closed()
