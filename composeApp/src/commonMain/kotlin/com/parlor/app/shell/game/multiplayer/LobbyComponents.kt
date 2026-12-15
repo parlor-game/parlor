@@ -71,11 +71,11 @@ internal fun LobbyInvitation(
         modifier = Modifier.fillMaxWidth().border(
             ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
         ),
-        contentPadding = if (party == null) 12.dp else spacing.m,
+        contentPadding = if (party == null) 10.dp else spacing.m,
         bordered = false,
         hero = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (party == null) 8.dp else spacing.s)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (party == null) 4.dp else spacing.s)) {
             if (party != null) {
                 PartyBannerHeading(party)
             } else {
@@ -86,10 +86,10 @@ internal fun LobbyInvitation(
                     game?.let {
                         CatalogCover(
                             it.artwork,
-                            Modifier.size(width = 58.dp, height = 38.dp).clip(RoundedCornerShape(10.dp)),
+                            Modifier.size(width = 56.dp, height = 36.dp).clip(RoundedCornerShape(10.dp)),
                         )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Column {
                         EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
                         Text(
                             game?.title ?: stringResource(Res.string.room_game_local),
@@ -102,7 +102,7 @@ internal fun LobbyInvitation(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(ParlorIcons.Wifi, null, Modifier.size(13.dp), tint = ParlorTheme.colors.accentEmber)
+                                Icon(ParlorIcons.Wifi, null, Modifier.size(12.dp), tint = ParlorTheme.colors.accentEmber)
                                 Text(
                                     stringResource(Res.string.room_game_local),
                                     color = ParlorTheme.colors.textSecondary,
@@ -143,7 +143,7 @@ internal fun LobbyInvitation(
                 color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelMedium,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
                     .background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp))
         }
     }
 }
@@ -157,7 +157,7 @@ private fun InvitationCode(code: String, link: String?) {
             .clip(insetShape)
             .background(ParlorTheme.colors.surfaceInset)
             .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderSubtle, insetShape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 2.dp),
     ) {
         val roomCode: @Composable () -> Unit = {
             RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
