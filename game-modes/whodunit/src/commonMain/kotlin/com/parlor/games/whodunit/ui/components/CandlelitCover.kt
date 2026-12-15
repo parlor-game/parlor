@@ -16,7 +16,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.games.whodunit.resources.private_do_not_pass
 import com.parlor.games.whodunit.resources.private_screen_label
 import com.parlor.games.whodunit.resources.setup_intro_continue
 import org.jetbrains.compose.resources.stringResource
@@ -35,7 +34,6 @@ fun CandlelitCover(
 ) {
     ParlorPrivacyCover(
         label = stringResource(Res.string.private_screen_label),
-        detail = stringResource(Res.string.private_do_not_pass),
         title = title,
         subtitle = subtitle,
         revealLabel = stringResource(Res.string.setup_intro_continue),
