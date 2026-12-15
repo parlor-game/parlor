@@ -86,6 +86,18 @@ jobs:
             ARGS+=(
               --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
+              :game-modes:whodunit:desktopTest
+              --tests 'com.parlor.games.whodunit.ui.WhodunitShowcaseTest'
+              :game-modes:mafia:desktopTest
+              --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
+              :game-modes:last-light:desktopTest
+              --tests 'com.parlor.games.lastlight.ui.game.LastLightShowcaseTest'
+              :game-modes:egyptian-dominoes:desktopTest
+              --tests 'com.parlor.games.dominoes.ui.DominoShowcaseTest'
+              :game-modes:ghamza:desktopTest
+              --tests 'com.parlor.games.ghamza.ui.GhamzaShowcaseTest'
+              :game-modes:word-impostor:desktopTest
+              --tests 'com.parlor.games.wordimpostor.ui.WordImpostorShowcaseTest'
             )
           fi
           ./gradlew "${ARGS[@]}"
