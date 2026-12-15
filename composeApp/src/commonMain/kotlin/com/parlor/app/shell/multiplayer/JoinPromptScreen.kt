@@ -137,11 +137,6 @@ internal fun JoinPromptScreen(
                     }
                     ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
                         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                            Text(
-                                text = stringResource(Res.string.join_code_help),
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                            )
                             RoomCodeInput(
                                 code = code,
                                 onChange = { code = it },
@@ -151,6 +146,11 @@ internal fun JoinPromptScreen(
                                         keyboardController?.hide()
                                     },
                                 ),
+                            )
+                            Text(
+                                text = stringResource(Res.string.join_code_help),
+                                style = ParlorTheme.typography.bodySmall,
+                                color = ParlorTheme.colors.textSecondary,
                             )
                             Text(
                                 text = stringResource(Res.string.join_steps_approval),
@@ -190,6 +190,16 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
     val label = stringResource(Res.string.join_code_field)
     var focused by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            feedback ?: label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = ParlorTheme.typography.labelMedium, color = colors.textSecondary,
+        )
+        PasteCodeButton { pasted, message ->
+            if (pasted.isNotEmpty()) onChange(pasted)
+            feedback = message
+        }
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicTextField(
             value = TextFieldValue(code, TextRange(code.length)),
@@ -197,7 +207,7 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
                 feedback = null
                 onChange(RoomInputPolicy.normalizeRoomCode(it.text))
             },
-            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus().onFocusChanged { focused = it.isFocused }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).bringIntoViewOnFocus().onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -208,7 +218,7 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
             ),
             keyboardActions = keyboardActions,
             textStyle = ParlorTheme.typography.timerMedium.copy(
-                textDirection = TextDirection.Ltr, fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 22.sp,
+                textDirection = TextDirection.Ltr, fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 19.sp,
             ),
             decorationBox = { editor ->
                 Box(contentAlignment = Alignment.Center) {
@@ -218,16 +228,6 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
                 }
             },
         )
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            feedback ?: label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            style = ParlorTheme.typography.labelMedium, color = colors.textSecondary,
-        )
-        PasteCodeButton { pasted, message ->
-            if (pasted.isNotEmpty()) onChange(pasted)
-            feedback = message
-        }
     }
 }
 
@@ -254,7 +254,7 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
         repeat(RoomInputPolicy.ROOM_CODE_LENGTH) { index ->
             val active = focused && index == code.length.coerceAtMost(RoomInputPolicy.ROOM_CODE_LENGTH - 1)
             Box(
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).aspectRatio(1f)
+                modifier = Modifier.weight(1f).aspectRatio(1f)
                     .background(if (active) colors.surfaceHero else colors.surfaceInset, shape)
                     .border(if (active) 2.dp else 1.dp, if (active) colors.accentEmber else colors.borderElevated, shape),
                 contentAlignment = Alignment.Center,
@@ -263,7 +263,7 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
                     text = code.getOrNull(index)?.toString().orEmpty(),
                     color = colors.textPrimary,
                     style = ParlorTheme.typography.timerMedium.copy(
-                        fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 22.sp,
+                        fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 19.sp,
                     ),
                 )
             }

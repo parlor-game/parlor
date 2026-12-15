@@ -63,8 +63,8 @@ fun StickyActionBar(
                 .padding(
                     start = ParlorTheme.spacing.l,
                     end = ParlorTheme.spacing.l,
-                    top = ParlorTheme.spacing.m,
-                    bottom = ParlorTheme.spacing.m,
+                    top = ParlorTheme.spacing.rowGap,
+                    bottom = ParlorTheme.spacing.rowGap,
                 ),
             contentAlignment = Alignment.Center,
         ) {

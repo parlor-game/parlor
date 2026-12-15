@@ -75,7 +75,7 @@ internal fun LobbyInvitation(
         bordered = false,
         hero = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (party == null) 4.dp else spacing.s)) {
             if (party != null) {
                 PartyBannerHeading(party)
             } else Row(

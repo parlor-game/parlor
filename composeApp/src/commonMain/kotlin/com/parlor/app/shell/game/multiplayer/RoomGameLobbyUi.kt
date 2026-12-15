@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -165,7 +166,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             }
         }
         LobbyRoster(info.hostDisplayName, connected)
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
+        ParlorCard(Modifier.fillMaxWidth().padding(top = 24.dp), contentPadding = ParlorTheme.spacing.rowGap) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                 Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
                     style = ParlorTheme.typography.headingMedium)

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +58,7 @@ fun ParlorBottomTabBar(
     val colors = ParlorTheme.colors.neonShell
     val tabShape = RoundedCornerShape(22.dp)
     val dock = RoundedCornerShape(28.dp)
+    val enlarged = LocalDensity.current.fontScale >= 1.5f
     Column(
         modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
@@ -72,7 +74,8 @@ fun ParlorBottomTabBar(
                 .border(1.dp, colors.borderSubtle, dock)
                 .selectableGroup()
                 .padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (enlarged) 0.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
                 val selected = index == selectedIndex
@@ -109,7 +112,10 @@ fun ParlorBottomTabBar(
                     }
                     Text(
                         text = tab.label,
-                        style = ParlorTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                        style = ParlorTheme.typography.labelMedium.copy(
+                            fontSize = if (enlarged) 10.sp else 11.sp,
+                            lineHeight = if (enlarged) 14.sp else 13.sp,
+                        ),
                         color = contentColor,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,

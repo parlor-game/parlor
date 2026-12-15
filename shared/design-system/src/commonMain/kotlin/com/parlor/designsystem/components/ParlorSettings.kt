@@ -65,7 +65,7 @@ fun ParlorOptionChipRow(
                     .background(if (selected) colors.accentEmber.copy(alpha = 0.10f) else colors.surfaceInset)
                     .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
                     .libraryFocusOutline(shape)
-                    .selectable(selected, enabled, Role.RadioButton) { onSelect(index) }
+                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) { onSelect(index) }
                     .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
