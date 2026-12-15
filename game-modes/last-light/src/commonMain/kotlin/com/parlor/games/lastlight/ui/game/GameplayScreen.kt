@@ -396,7 +396,7 @@ private fun ChallengeButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = 56.dp).testTag("game-challenge"),
         shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, if (enabled) LastLightColors.Copper else LastLightColors.Divider),
+        border = BorderStroke(1.dp, if (enabled) Color(0xFFC97858) else LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color(0xFF703321),
             contentColor = Color(0xFFFFE7D2),
