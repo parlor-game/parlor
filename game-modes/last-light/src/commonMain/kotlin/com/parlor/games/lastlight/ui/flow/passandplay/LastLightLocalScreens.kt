@@ -220,7 +220,7 @@ internal fun LastLightHandoffScreen(
                         )
                     }
                     if (!largeText) {
-                        CatalogArtworkBadge(artwork = ParlorArtwork.Lantern, modifier = Modifier.size(36.dp))
+                        CatalogArtworkBadge(artwork = ParlorArtwork.Cards, modifier = Modifier.size(36.dp))
                     }
                 }
 
