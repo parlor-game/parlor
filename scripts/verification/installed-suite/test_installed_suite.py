@@ -1827,7 +1827,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
         self.assertIn(call(tile), host.click_node.call_args_list)
-        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_dominoes_scrolls_down_to_pass_turn_below_tile_rack(self):
         import matches
@@ -1919,7 +1919,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
         self.assertIn(call(tile), peer.click_node.call_args_list)
-        peer.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        peer.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_dominoes_ignores_board_tiles_and_clicks_hand_tile_after_hide_tiles(self):
         import matches
@@ -1932,7 +1932,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         blocked_hand = {"label": "Tile 0 – 1", "value": "Does not fit this turn", "role": "view", "enabled": True, "pinned_ref": "hand01"}
         playable_hand = {"label": "Tile 4 – 6", "value": "Playable tile", "role": "view", "enabled": True, "pinned_ref": "hand46"}
-        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        place_btn = {"label": "Place at A · 6 · 3–6", "role": "button", "enabled": True, "pinned_ref": "p46"}
         selected = {"done": False}
         terminal_checks = iter([None, {"label": "Table champions"}])
 
@@ -1950,7 +1950,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertNotIn(call(board_tile), host.click_node.call_args_list)
         self.assertNotIn(call(blocked_hand), host.click_node.call_args_list)
         self.assertIn(call(playable_hand), host.click_node.call_args_list)
-        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_dominoes_swipes_edge_clipped_playable_tile_before_clicking(self):
         import matches
@@ -1969,7 +1969,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             "label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46_mid",
             "bounds": {"x": 120, "y": 440, "width": 52, "height": 100},
         }
-        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        place_btn = {"label": "Place at A · 6 · 3–6", "role": "button", "enabled": True, "pinned_ref": "p46"}
         state = {"swiped": False, "selected": False}
         terminal_checks = iter([None, None, {"label": "Table champions"}])
 
@@ -1993,7 +1993,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertIn(call("right", y=490), host.scroll.call_args_list)
         self.assertNotIn(call(clipped_tile), host.click_node.call_args_list)
         self.assertIn(call(centered_tile), host.click_node.call_args_list)
-        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_dominoes_skips_unresponsive_tile_and_selects_real_playable_tile(self):
         import matches
@@ -2006,7 +2006,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         stuck_tile = {"label": "Tile 5 – 5", "role": "radio", "enabled": True, "pinned_ref": "t55"}
         real_tile = {"label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46"}
-        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        place_btn = {"label": "Place at A · 6 · 3–6", "role": "button", "enabled": True, "pinned_ref": "p46"}
         selected = {"done": False}
         terminal_checks = iter([None, None, None, {"label": "Table champions"}])
 
@@ -2021,7 +2021,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
         self.assertIn(call(real_tile), host.click_node.call_args_list)
-        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_click_node_records_last_click_and_labels_preserve_dot_phrase_in_comma_text(self):
         from ui_driver import matching
@@ -2045,7 +2045,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h2"}
         stale_tile = {"label": "Tile 5 – 5", "role": "radio", "enabled": True, "pinned_ref": "t55"}
         real_tile = {"label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46"}
-        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        place_btn = {"label": "Place at A · 6 · 3–6", "role": "button", "enabled": True, "pinned_ref": "p46"}
         state = {"scrolled_up": False, "selected": False}
         terminal_checks = iter([None, None, None, {"label": "Table champions"}])
 
@@ -2072,7 +2072,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.dominoes([host, peer])
         self.assertTrue(state["scrolled_up"])
         self.assertIn(call(real_tile), host.click_node.call_args_list)
-        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+        host.press.assert_called_once_with(matches.DOMINO_PLACE, scroll=4)
 
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}

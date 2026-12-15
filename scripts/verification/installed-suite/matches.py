@@ -28,7 +28,7 @@ WHODUNIT_PRIVACY_CONTINUE = "|".join((
     folded_label("I'll Tell the Host"),
 ))
 DOMINO_TILE = r"Tile \d+ [–-] \d+"
-DOMINO_PLACE = r"Place opening tile|Place at [AB] · \d+"
+DOMINO_PLACE = r"Place opening tile(?:(?: · |, )\d+[–-]\d+)?|Place at [AB] · \d+(?:(?: · |, )\d+[–-]\d+)?"
 MAFIA_VERDICT = r"Mafia wins|Town wins"
 
 
