@@ -1832,3 +1832,85 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.dominoes([host, peer])
         host.click_node.assert_called_once_with(tile)
         host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+
+    def test_dominoes_scrolls_down_to_pass_turn_below_tile_rack(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        terminal_checks = iter([None, {"label": "Table champions"}])
+        scrolled_down = {"done": False}
+
+        host.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "Your move"}]}
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+
+        def host_find(pattern, enabled=False, **_):
+            if pattern == "Table champions":
+                return next(terminal_checks)
+            if pattern == "Hide tiles":
+                return {"label": "Hide tiles"}
+            if pattern == matches.DOMINO_TILE and not enabled:
+                return {"label": "Tile 0 – 1", "bounds": {"x": 20, "y": 1500, "width": 120, "height": 200}}
+            return None
+
+        def host_maybe(pattern):
+            if pattern == "Draw one tile|Pass turn":
+                return scrolled_down["done"]
+            if pattern == "Hide tiles":
+                return True
+            return False
+
+        def host_scroll(direction, **kwargs):
+            if direction == "down":
+                scrolled_down["done"] = True
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = host_maybe
+        host.scroll.side_effect = host_scroll
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertTrue(scrolled_down["done"])
+        host.scroll.assert_called_with("down")
+
+    def test_dominoes_swipes_horizontal_rack_at_visible_tile_y(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        blocked = {"label": "Tile 0 – 1", "bounds": {"x": 20, "y": 1500, "width": 120, "height": 200}}
+        playable = {"label": "Tile 6 – 5", "role": "button", "enabled": True, "pinned_ref": "t65"}
+        swiped_right = {"done": False}
+        terminal_checks = iter([None, None, {"label": "Table champions"}])
+
+        host.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "Your move"}]}
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
+
+        def host_find(pattern, enabled=False, **_):
+            if pattern == "Table champions":
+                return next(terminal_checks)
+            if pattern == "Hide tiles":
+                return {"label": "Hide tiles"}
+            if pattern == matches.DOMINO_TILE:
+                if enabled:
+                    return playable if swiped_right["done"] else None
+                return blocked
+            return None
+
+        def host_scroll(direction, **kwargs):
+            if direction == "right":
+                swiped_right["done"] = True
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = lambda pattern: pattern == "Hide tiles"
+        host.scroll.side_effect = host_scroll
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertIn(call("right", y=1600), host.scroll.call_args_list)
+        host.click_node.assert_called_once_with(playable)

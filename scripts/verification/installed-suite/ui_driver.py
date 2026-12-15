@@ -97,7 +97,7 @@ class Device:
         # Disable settle polling on iOS and sleep explicitly past the transition.
         return "off" if self.platform == "ios" else "fast"
 
-    def scroll(self, direction):
+    def scroll(self, direction, *, y=None):
         # Alternate upper-middle (22%..56%) and mid (30%..64%) bands so both
         # sticky-bottom-footer layouts (host lobby) and tall-fixed-header layouts
         # (200%-scale case picker on small phones) scroll cleanly on every viewport
@@ -105,10 +105,10 @@ class Device:
         view = self._viewport()
         x = int(view["width"] * 0.5)
         if direction in {"left", "right"}:
-            left, right = int(view["width"] * 0.25), int(view["width"] * 0.75)
+            left, right = int(view["width"] * 0.20), int(view["width"] * 0.80)
             start, end = (right, left) if direction == "right" else (left, right)
-            y = int(view["height"] * 0.62)
-            self.action("pointer.swipe", x=start, y=y, end_x=end, end_y=y, duration_ms=420, settle=self._settle())
+            swipe_y = int(y) if y is not None else int(view["height"] * 0.62)
+            self.action("pointer.swipe", x=start, y=swipe_y, end_x=end, end_y=swipe_y, duration_ms=420, settle=self._settle())
             if self.platform == "ios":
                 time.sleep(0.35)
             return
