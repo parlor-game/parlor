@@ -2035,6 +2035,45 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertEqual(device._last_click[0], "click_node")
         self.assertEqual(device._last_click[4], "Place at A · 6, 4–6")
 
+    def test_dominoes_scrolls_all_seats_up_after_failed_fallback_and_redacts_tile_pips(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h2"}
+        stale_tile = {"label": "Tile 5 – 5", "role": "radio", "enabled": True, "pinned_ref": "t55"}
+        real_tile = {"label": "Tile 4 – 6", "role": "radio", "enabled": True, "pinned_ref": "t46"}
+        place_btn = {"label": "Place at A · 6", "role": "button", "enabled": True, "pinned_ref": "p46"}
+        state = {"scrolled_up": False, "selected": False}
+        terminal_checks = iter([None, None, None, {"label": "Table champions"}])
+
+        summary = matches._domino_safe_summary(peer, [{"label": "YOUR TILES"}, hide_btn, stale_tile])
+        self.assertNotIn("5 – 5", summary)
+        self.assertIn("radio:act", summary)
+
+        def host_tree():
+            if not state["scrolled_up"]:
+                return {"nodes": [{"label": "TestSeat1"}, {"label": "Points · 0"}]}
+            return {"nodes": [
+                {"label": "HAND 1"}, {"label": "Your move"}, {"label": "YOUR TILES"},
+                {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"},
+                real_tile, *([place_btn] if state["selected"] else []),
+            ]}
+
+        host.tree.side_effect = host_tree
+        host.scroll.side_effect = lambda direction, **kw: state.__setitem__("scrolled_up", True) if direction == "up" else None
+        host.click_node.side_effect = lambda node: state.__setitem__("selected", True) if node is real_tile else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        peer.tree.return_value = {"nodes": [{"label": "The domino chain"}, {"label": "YOUR TILES"}, hide_btn, stale_tile]}
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertTrue(state["scrolled_up"])
+        self.assertIn(call(real_tile), host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}
         ready_button = {"pinned_ref": "btn", "label": "Ready", "role": "view", "enabled": True}

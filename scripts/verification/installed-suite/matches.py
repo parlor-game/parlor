@@ -99,7 +99,7 @@ def _drive_snapshot(devices, count, reason):
     return "; ".join(parts)
 
 
-def drive(devices, terminal, move, budget=180, idle_seconds=60):
+def drive(devices, terminal, move, budget=180, idle_seconds=60, *, diagnostics=None):
     # A fresh UI observation gates every move. Never retry a rejected action.
     count = 0
     idle = time.monotonic() + idle_seconds
@@ -112,7 +112,12 @@ def drive(devices, terminal, move, budget=180, idle_seconds=60):
         else:
             time.sleep(0.3)
     reason = "budget" if count >= budget else "idle"
-    raise AssertionError(f"Game did not reach its expected terminal UI ({_drive_snapshot(devices, count, reason)})")
+    detail = _drive_snapshot(devices, count, reason)
+    if callable(diagnostics):
+        extra = diagnostics()
+        if extra:
+            detail = f"{detail}; {extra}"
+    raise AssertionError(f"Game did not reach its expected terminal UI ({detail})")
 
 
 def pick(device, candidates):
@@ -290,6 +295,26 @@ def _any_domino_hand_tile(device, nodes):
     return find_in(hand, DOMINO_TILE) if hand else None
 
 
+def _domino_safe_summary(device, nodes):
+    """Privacy-safe summary of DominoHand controls and tile states (never exposes private tile pips)."""
+    if not isinstance(nodes, list):
+        return "nodes=none"
+    hand = _domino_hand_nodes(nodes) or []
+    tiles = []
+    controls = []
+    for node in hand:
+        if matching([node], DOMINO_TILE):
+            bounds = device._node_bounds(node) if hasattr(device, "_node_bounds") else None
+            bstr = (f"{bounds['x']},{bounds['y']},{bounds['width']}x{bounds['height']}"
+                    if isinstance(bounds, dict) and all(k in bounds for k in ("x", "y", "width", "height")) else "?")
+            tiles.append(f"{node.get('role')}:{'act' if actionable(node) else 'off'}:{node.get('states')}:{bstr}")
+        else:
+            label = Device._safe_label(node)
+            if label and not _SYSTEM_CHROME.match(label) and not re.search(DOMINO_TILE, label, re.I):
+                controls.append(label[:40])
+    return f"tiles={tiles[:8]},controls={controls[:8]}"
+
+
 def dominoes(devices):
     host = devices[0]
     by_name = {device.name: device for device in devices}
@@ -298,12 +323,15 @@ def dominoes(devices):
     flight_retried = set()
     tried_tiles = {}
     checked_privacy = set()
+    state = {"fallback_misses": 0, "idle_ticks": 0, "diag": ""}
 
     def _clear_turn_tracking():
         rack_swipes.clear()
         clip_adjusts.clear()
         flight_retried.clear()
         tried_tiles.clear()
+        state["fallback_misses"] = 0
+        state["idle_ticks"] = 0
 
     def _rehide(device):
         for _ in range(3):
@@ -333,12 +361,14 @@ def dominoes(devices):
             checked_privacy.clear()
             return True
         turn_device = None
+        turn_source = "none"
         seat_nodes = {}
         for device in devices:
             nodes = host_nodes if device is host else _seat_nodes(device)
             seat_nodes[device.name] = nodes
             if _find_cached(device, nodes, "Your move"):
                 turn_device = device
+                turn_source = "header_self"
                 break
             other_turn = _find_cached(device, nodes, r".+ to play")
             if other_turn:
@@ -346,26 +376,41 @@ def dominoes(devices):
                     match = re.fullmatch(r"(.+) to play", label, re.I)
                     if match and match.group(1) in by_name:
                         turn_device = by_name[match.group(1)]
+                        turn_source = f"header_peer:{device.name}"
                         break
                 if turn_device is not None:
                     break
-        if turn_device is None:
-            # If all seats are scrolled down over DominoHand, only the active seat has playable hand controls.
+        if turn_device is None and state["fallback_misses"] == 0:
+            # First prefer controls that only compose when isMyTurn == true.
             for device in devices:
                 nodes = seat_nodes.get(device.name)
                 if nodes is not None and (
                     find_in(nodes, DOMINO_PLACE, enabled=True)
-                    or _playable_domino_tile(device, nodes)
                     or find_in(nodes, "Draw one tile|Pass turn", enabled=True)
                     or find_in(nodes, r"Start with your highlighted opening tile\.|Pick a tile, then choose an open end\.")
                 ):
                     turn_device = device
+                    turn_source = "fallback_turn_ui"
                     break
+            if turn_device is None:
+                for device in devices:
+                    nodes = seat_nodes.get(device.name)
+                    if nodes is not None and _playable_domino_tile(device, nodes):
+                        turn_device = device
+                        turn_source = "fallback_tile"
+                        break
         if turn_device is None:
             # Seats may remain scrolled below the top turn header (e.g. after wait_started or placing a tile).
+            state["fallback_misses"] = 0
+            state["idle_ticks"] += 1
+            state["diag"] = f"stage=scroll_up_all,idle_ticks={state['idle_ticks']}"
             for device in devices:
                 device.scroll("up")
             return False
+        if turn_source.startswith("fallback"):
+            state["fallback_misses"] += 1
+        else:
+            state["fallback_misses"] = 0
         device = turn_device
         nodes = seat_nodes.get(device.name) if device.name in seat_nodes else _seat_nodes(device)
         need_privacy = device.name not in checked_privacy
@@ -406,6 +451,7 @@ def dominoes(devices):
             if _find_cached(device, nodes, "Hide tiles"):
                 break
         if not _find_cached(device, nodes, "Hide tiles"):
+            state["diag"] = f"turn={device.name},src={turn_source},stage=no_hide"
             return False
         if need_privacy:
             for other in devices:
@@ -423,7 +469,7 @@ def dominoes(devices):
                 return True
         skip_tiles = tried_tiles.get(device.name, set())
         playable = _playable_domino_tile(device, nodes, skip=skip_tiles)
-        if not playable:
+        if not playable and rack_swipes.get(device.name, 0) == 0:
             # Draw/Pass sits below the 100dp tile rack; scroll down once before swiping horizontally.
             device.scroll("down")
             nodes = _seat_nodes(device)
@@ -437,6 +483,8 @@ def dominoes(devices):
             clip = _domino_tile_clip(device, playable)
             if clip is not None and clip_adjusts.get(device.name, 0) < 2:
                 clip_adjusts[device.name] = clip_adjusts.get(device.name, 0) + 1
+                state["diag"] = (f"turn={device.name},src={turn_source},stage=clip_{clip},"
+                                 f"{_domino_safe_summary(device, nodes)}")
                 if clip in {"left", "right"}:
                     bounds = device._node_bounds(playable)
                     rack_y = (bounds["y"] + bounds["height"] // 2) if isinstance(bounds, dict) and "y" in bounds and "height" in bounds else None
@@ -452,12 +500,16 @@ def dominoes(devices):
             except Exception as error:
                 if (type(error).__name__ == "ClientError"
                         and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
+                    state["diag"] = (f"turn={device.name},src={turn_source},stage=click_err_{getattr(error, 'code', None)},"
+                                     f"{_domino_safe_summary(device, nodes)}")
                     return False
                 raise
             post_nodes = _seat_nodes(device)
+            scrolled_for_place = False
             if post_nodes is not None and not _find_cached(device, post_nodes, DOMINO_PLACE, enabled=True):
                 # The Place button renders below the 100dp tile rack; scroll down once before deciding it did not open.
                 device.scroll("down")
+                scrolled_for_place = True
                 post_nodes = _seat_nodes(device)
             if post_nodes is None or _find_cached(device, post_nodes, DOMINO_PLACE, enabled=True):
                 device.press(DOMINO_PLACE, scroll=4)
@@ -466,6 +518,10 @@ def dominoes(devices):
                 if len(checked_privacy) < len(devices):
                     _rehide(device)
                 return True
+            state["diag"] = (f"turn={device.name},src={turn_source},stage=no_place_after_click,"
+                             f"tried={len(skip_tiles)},post=({_domino_safe_summary(device, post_nodes)})")
+            if scrolled_for_place:
+                device.scroll("up")
             tile_key = _domino_tile_key(playable)
             retry_key = (device.name, tile_key)
             if retry_key not in flight_retried:
@@ -486,14 +542,19 @@ def dominoes(devices):
             tried_tiles.pop(device.name, None)
             flight_retried.clear()
             clip_adjusts.pop(device.name, None)
+            # Re-verify turn ownership from DominoStatusHeader if a full rack cycle found no playable move.
+            for seat in devices:
+                seat.scroll("up")
         direction = "right" if (step // 3) % 2 == 0 else "left"
+        state["diag"] = (f"turn={device.name},src={turn_source},stage=rack_swipe_{direction}_{step},"
+                         f"tried={len(skip_tiles)},{_domino_safe_summary(device, nodes)}")
         if rack_y is not None:
             device.scroll(direction, y=rack_y)
         else:
             device.scroll(direction)
         return False
 
-    drive(devices, "Table champions", move, budget=2400)
+    drive(devices, "Table champions", move, budget=2400, diagnostics=lambda: state["diag"])
     public_result(devices, "Table champions", r".+ · (?:Tiles: \d+ · Points|Shared points): \d+")
 
 
