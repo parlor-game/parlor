@@ -39,11 +39,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
@@ -139,7 +142,10 @@ fun SettingsScreen(
                 description = stringResource(Res.string.settings_language_help),
             ) {
                 LanguagePicker(currentLanguage) { language ->
-                    mutations.submit { settings.setLanguageOverride(language?.tag) }
+                    mutations.submit {
+                        if (language == null) settings.setLanguageOverride(null)
+                        else settings.setLanguageOverride(language.tag)
+                    }
                 }
             }
 
@@ -169,7 +175,7 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
     val summary = stringResource(Res.string.settings_subtitle)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
@@ -263,7 +269,8 @@ private fun SelectionBadge(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Miniature(mode: ThemeMode, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(9.dp))) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.clip(RoundedCornerShape(9.dp)).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
         drawPreview(if (mode == ThemeMode.Light) LightCozyNoirPalette else CozyNoirPalette)
         if (mode == ThemeMode.System) {
             clipRect(right = size.width / 2) { drawPreview(LightCozyNoirPalette) }
@@ -314,8 +321,10 @@ private fun LanguageRow(language: AppLanguage?, label: String, selected: Boolean
                 Icon(ParlorIcons.Phone, null, Modifier.size(18.dp), tint = colors.accentEmber)
             } else {
                 Text(if (language == AppLanguage.English) "EN" else "ع", color = colors.accentEmber,
-                    style = ParlorTheme.typography.labelMedium.copy(fontSize = with(LocalDensity.current) { 12.dp.toSp() },
-                        lineHeight = with(LocalDensity.current) { 16.dp.toSp() }))
+                    style = ParlorTheme.typography.labelMedium.copy(
+                        fontSize = with(LocalDensity.current) { 12.dp.toSp() },
+                        lineHeight = with(LocalDensity.current) { 16.dp.toSp() },
+                    ))
             }
         }
         Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)

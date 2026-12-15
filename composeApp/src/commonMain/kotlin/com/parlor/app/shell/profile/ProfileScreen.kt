@@ -174,13 +174,13 @@ private fun PlayerPassport(name: String, caption: String, controls: @Composable 
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
     ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
         Column(Modifier.fillMaxWidth().background(wash).then(motion).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val stacked = LocalDensity.current.fontScale >= IDENTITY_STACK_SCALE
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PlayerAvatar(name, Modifier.size(68.dp).border(1.dp, colors.borderAccent, CircleShape)
                     .padding(4.dp).border(2.dp, colors.accentEmber, CircleShape).clip(CircleShape))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    LibraryText(name, ParlorTheme.typography.headingLarge, colors.textPrimary)
+                    LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary)
                     if (!stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
                 }
             }
