@@ -1801,3 +1801,34 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         device.maybe.return_value = False
         self.assertFalse(matches._maybe_cached(device, [stale], "Continue"))
         device.maybe.assert_called_once_with("Continue")
+
+    def test_dominoes_identifies_scrolled_turn_seat_from_peer_header(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        tile = {"label": "Tile 6 – 6", "role": "button", "enabled": True, "pinned_ref": "t66"}
+        terminal_checks = iter([None, {"label": "Table champions"}])
+
+        # Host is scrolled below its own "Your move" header; peer's header names TestSeat1.
+        host.tree.return_value = {"nodes": [{"label": "The domino chain"}, {"label": "Open the table"}]}
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+
+        def host_find(pattern, **_):
+            if pattern == "Table champions":
+                return next(terminal_checks)
+            if pattern == "Hide tiles":
+                return {"label": "Hide tiles"}
+            if pattern == matches.DOMINO_TILE:
+                return tile
+            return None
+
+        host.find.side_effect = host_find
+        host.maybe.side_effect = lambda pattern: pattern == "Hide tiles"
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        host.click_node.assert_called_once_with(tile)
+        host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)

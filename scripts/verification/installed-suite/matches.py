@@ -5,7 +5,7 @@ import time
 from xml.etree import ElementTree
 
 from lobbies import assert_covered, public_result
-from ui_driver import Device, find_in, folded_label, matching
+from ui_driver import Device, find_in, folded_label, labels, matching
 
 GHAMZA_ROLE = r"You are the Winker|You are a guest"
 GHAMZA_COMPLETE = "All rounds complete"
@@ -215,41 +215,70 @@ def word(devices, words):
 
 def dominoes(devices):
     host = devices[0]
+    by_name = {device.name: device for device in devices}
 
     def move():
-        if host.maybe("Deal next hand"):
+        host_nodes = _seat_nodes(host)
+        if host_nodes is not None and find_in(host_nodes, "Table champions"):
+            return False
+        if _maybe_cached(host, host_nodes, "Deal next hand"):
             return True
-        if host.find(r".+ takes the hand|The table is blocked") and not host.find("Table champions"):
+        if _find_cached(host, host_nodes,
+                        r".+ takes the hand|The table is blocked|Tied lowest hands|Points awarded · \+\d+"):
             host.press("Deal next hand", scroll=6)
             return True
+        turn_device = None
         for device in devices:
-            if not device.find("Your move"):
-                continue
+            nodes = host_nodes if device is host else _seat_nodes(device)
+            if _find_cached(device, nodes, "Your move"):
+                turn_device = device
+                break
+            other_turn = _find_cached(device, nodes, r".+ to play")
+            if other_turn:
+                for label in labels(other_turn):
+                    match = re.fullmatch(r"(.+) to play", label, re.I)
+                    if match and match.group(1) in by_name:
+                        turn_device = by_name[match.group(1)]
+                        break
+                if turn_device is not None:
+                    break
+        if turn_device is None:
+            # Seats may remain scrolled below the top turn header (e.g. after wait_started or placing a tile).
+            for device in devices:
+                device.scroll("up")
+            return False
+        device = turn_device
+        if device.maybe("Draw one tile|Pass turn"):
+            return True
+        device.maybe("Show my tiles")
+        if not device.find("Hide tiles"):
+            device.scroll("down")
             if device.maybe("Draw one tile|Pass turn"):
                 return True
             device.maybe("Show my tiles")
-            if not device.find("Hide tiles"):
-                device.scroll("down")
-                if device.maybe("Draw one tile|Pass turn"):
-                    return True
-                device.maybe("Show my tiles")
-            if not device.find("Hide tiles"):
-                continue
-            for other in devices:
-                if other is not device and other.find(r"Your tiles are covered\."):
-                    other.assert_absent("Playable tile|Does not fit this turn|Selected tile")
-            playable = device.find(DOMINO_TILE, enabled=True)
-            if playable:
-                device.click_node(playable)
-                device.press(r"Place opening tile|Place at [AB] · \d+", scroll=4)
-                for _ in range(3):
-                    if (device.maybe("Hide tiles")
-                            or device.find(r"Your tiles are covered\.|Table champions")):
-                        break
-                    device.scroll("up")
+        if not device.find("Hide tiles"):
+            return False
+        for other in devices:
+            if other is not device and other.find(r"Your tiles are covered\."):
+                other.assert_absent("Playable tile|Does not fit this turn|Selected tile")
+        if not device.find(DOMINO_TILE):
+            device.scroll("down")
+            if device.maybe("Draw one tile|Pass turn"):
                 return True
-            # The playable tile can be beyond the initial horizontal rack viewport.
-            device.scroll("right")
+        playable = device.find(DOMINO_TILE, enabled=True)
+        if playable:
+            device.click_node(playable)
+            device.press(r"Place opening tile|Place at [AB] · \d+", scroll=4)
+            for _ in range(3):
+                if (device.maybe("Hide tiles")
+                        or device.find(r"Your tiles are covered\.|Table champions")):
+                    break
+                device.scroll("up")
+            return True
+        if device.maybe("Draw one tile|Pass turn"):
+            return True
+        # The playable tile can be beyond the initial horizontal rack viewport.
+        device.scroll("right")
         return False
 
     drive(devices, "Table champions", move, budget=2400)
