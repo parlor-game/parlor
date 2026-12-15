@@ -1810,28 +1810,18 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host.name = "TestSeat1"
         peer = MagicMock(spec=Device)
         peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         tile = {"label": "Tile 6 – 6", "role": "button", "enabled": True, "pinned_ref": "t66"}
         terminal_checks = iter([None, {"label": "Table champions"}])
 
         # Host is scrolled below its own "Your move" header; peer's header names TestSeat1.
-        host.tree.return_value = {"nodes": [{"label": "The domino chain"}, {"label": "Open the table"}]}
+        host.tree.return_value = {"nodes": [{"label": "The domino chain"}, hide_btn, tile]}
         peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-
-        def host_find(pattern, **_):
-            if pattern == "Table champions":
-                return next(terminal_checks)
-            if pattern == "Hide tiles":
-                return {"label": "Hide tiles"}
-            if pattern == matches.DOMINO_TILE:
-                return tile
-            return None
-
-        host.find.side_effect = host_find
-        host.maybe.side_effect = lambda pattern: pattern == "Hide tiles"
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
-        host.click_node.assert_called_once_with(tile)
+        self.assertIn(call(tile), host.click_node.call_args_list)
         host.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
 
     def test_dominoes_scrolls_down_to_pass_turn_below_tile_rack(self):
@@ -1843,38 +1833,29 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         peer.name = "TestSeat2"
         terminal_checks = iter([None, {"label": "Table champions"}])
         scrolled_down = {"done": False}
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
+        pass_btn = {"label": "Pass turn", "role": "view", "enabled": True, "pinned_ref": "p1"}
+        blocked = {"label": "Tile 0 – 1", "bounds": {"x": 20, "y": 1500, "width": 120, "height": 200}}
 
-        host.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "Your move"}]}
-        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-
-        def host_find(pattern, enabled=False, **_):
-            if pattern == "Table champions":
-                return next(terminal_checks)
-            if pattern == "Hide tiles":
-                return {"label": "Hide tiles"}
-            if pattern == matches.DOMINO_TILE and not enabled:
-                return {"label": "Tile 0 – 1", "bounds": {"x": 20, "y": 1500, "width": 120, "height": 200}}
-            return None
-
-        def host_maybe(pattern):
-            if pattern == "Draw one tile|Pass turn":
-                return scrolled_down["done"]
-            if pattern == "Hide tiles":
-                return True
-            return False
+        def host_tree():
+            nodes = [{"label": "HAND 1"}, {"label": "Your move"}, hide_btn, blocked]
+            if scrolled_down["done"]:
+                nodes.append(pass_btn)
+            return {"nodes": nodes}
 
         def host_scroll(direction, **kwargs):
             if direction == "down":
                 scrolled_down["done"] = True
 
-        host.find.side_effect = host_find
-        host.maybe.side_effect = host_maybe
+        host.tree.side_effect = host_tree
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         host.scroll.side_effect = host_scroll
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
         self.assertTrue(scrolled_down["done"])
-        host.scroll.assert_called_with("down")
+        self.assertIn(call(pass_btn), host.click_node.call_args_list)
 
     def test_dominoes_swipes_horizontal_rack_at_visible_tile_y(self):
         import matches
@@ -1883,38 +1864,52 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host.name = "TestSeat1"
         peer = MagicMock(spec=Device)
         peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
         blocked = {"label": "Tile 0 – 1", "bounds": {"x": 20, "y": 1500, "width": 120, "height": 200}}
         playable = {"label": "Tile 6 – 5", "role": "button", "enabled": True, "pinned_ref": "t65"}
         swiped_right = {"done": False}
         terminal_checks = iter([None, None, {"label": "Table champions"}])
 
-        host.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "Your move"}]}
-        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
-        host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
-
-        def host_find(pattern, enabled=False, **_):
-            if pattern == "Table champions":
-                return next(terminal_checks)
-            if pattern == "Hide tiles":
-                return {"label": "Hide tiles"}
-            if pattern == matches.DOMINO_TILE:
-                if enabled:
-                    return playable if swiped_right["done"] else None
-                return blocked
-            return None
+        def host_tree():
+            nodes = [{"label": "HAND 1"}, {"label": "Your move"}, hide_btn, blocked]
+            if swiped_right["done"]:
+                nodes.append(playable)
+            return {"nodes": nodes}
 
         def host_scroll(direction, **kwargs):
             if direction == "right":
                 swiped_right["done"] = True
 
-        host.find.side_effect = host_find
-        host.maybe.side_effect = lambda pattern: pattern == "Hide tiles"
+        host.tree.side_effect = host_tree
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        host._node_bounds.side_effect = lambda node: node.get("bounds") if isinstance(node, dict) else None
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
         host.scroll.side_effect = host_scroll
         peer.find.return_value = None
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.dominoes([host, peer])
         self.assertIn(call("right", y=1600), host.scroll.call_args_list)
-        host.click_node.assert_called_once_with(playable)
+        self.assertIn(call(playable), host.click_node.call_args_list)
+
+    def test_dominoes_finds_active_seat_from_domino_hand_when_all_headers_scrolled_away(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h2"}
+        tile = {"label": "Tile 5 – 3", "role": "button", "enabled": True, "pinned_ref": "t53"}
+        terminal_checks = iter([None, {"label": "Table champions"}])
+
+        host.tree.return_value = {"nodes": [{"label": "The domino chain"}]}
+        peer.tree.return_value = {"nodes": [hide_btn, tile]}
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertIn(call(tile), peer.click_node.call_args_list)
+        peer.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
 
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}
