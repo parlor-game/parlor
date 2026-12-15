@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.PlayerId
@@ -191,6 +193,9 @@ private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: 
             if (!compact) SectionLabel(stringResource(Res.string.game_round_label, view.roundNumber))
         }
         view.players.firstOrNull { it.id == view.turnPlayerId }?.let { player ->
+            if (view.latestClaim == null && !largeText) {
+                Icon(ParlorIcons.Lantern, null, Modifier.size(28.dp), tint = LastLightColors.Citron)
+            }
             FlameFuse(player.penaltyAttempts, player.eliminated, Modifier.size(width = 76.dp, height = 24.dp))
         }
     }
@@ -220,9 +225,9 @@ private fun LatestClaim(
     ) {
         if (!largeText) Box(contentAlignment = Alignment.Center) {
             ClaimPile(
-            claim?.cardCount ?: 0,
-            Modifier.size(width = if (roomyArtwork) 102.dp else 56.dp, height = if (roomyArtwork) 96.dp else 48.dp),
-        )
+                claim?.cardCount ?: 0,
+                Modifier.size(width = if (roomyArtwork && !compact) 102.dp else 56.dp, height = if (!compact) 96.dp else 48.dp),
+            )
             TableRankSeal(view.tableRank, Modifier.size(if (compact) 26.dp else 36.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

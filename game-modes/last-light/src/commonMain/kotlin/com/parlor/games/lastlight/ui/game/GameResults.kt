@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,13 +49,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.ParlorSettingSection
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
-import com.parlor.games.lastlight.ui.PendingAction
-import com.parlor.games.lastlight.ui.theme.DeckButton
-import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
-import com.parlor.games.lastlight.ui.theme.LastLightColors
-import com.parlor.games.lastlight.ui.theme.SectionLabel
+import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.RoundOutcome
@@ -67,24 +68,24 @@ import com.parlor.games.lastlight.resources.game_challenged_sentence
 import com.parlor.games.lastlight.resources.game_claimed_sentence
 import com.parlor.games.lastlight.resources.game_dealing
 import com.parlor.games.lastlight.resources.game_final_reveal
+import com.parlor.games.lastlight.resources.game_fuse_burnout
 import com.parlor.games.lastlight.resources.game_fuse_label
 import com.parlor.games.lastlight.resources.game_fuse_out
 import com.parlor.games.lastlight.resources.game_fuse_out_detail
 import com.parlor.games.lastlight.resources.game_fuse_safe
-import com.parlor.games.lastlight.resources.game_fuse_tests
-import com.parlor.games.lastlight.resources.game_fuse_burnout
 import com.parlor.games.lastlight.resources.game_fuse_safe_test
+import com.parlor.games.lastlight.resources.game_fuse_tests
 import com.parlor.games.lastlight.resources.game_hide_final_reveal
 import com.parlor.games.lastlight.resources.game_next_round
-import com.parlor.games.lastlight.resources.game_result_unavailable
-import com.parlor.games.lastlight.resources.game_result_safe_summary
+import com.parlor.games.lastlight.resources.game_rank_table
 import com.parlor.games.lastlight.resources.game_result_out_summary
+import com.parlor.games.lastlight.resources.game_result_safe_summary
+import com.parlor.games.lastlight.resources.game_result_unavailable
 import com.parlor.games.lastlight.resources.game_return_lobby
 import com.parlor.games.lastlight.resources.game_returning
 import com.parlor.games.lastlight.resources.game_revealed_card_description
 import com.parlor.games.lastlight.resources.game_revealed_cards
 import com.parlor.games.lastlight.resources.game_round_label
-import com.parlor.games.lastlight.resources.game_rank_table
 import com.parlor.games.lastlight.resources.game_truth_detail
 import com.parlor.games.lastlight.resources.game_truth_title
 import com.parlor.games.lastlight.resources.game_waiting_host
@@ -93,9 +94,15 @@ import com.parlor.games.lastlight.resources.game_winner_eyebrow
 import com.parlor.games.lastlight.resources.game_winner_name
 import com.parlor.games.lastlight.resources.game_winner_support
 import com.parlor.games.lastlight.resources.game_you_won
-import org.jetbrains.compose.resources.stringResource
+import com.parlor.games.lastlight.resources.local_seats
+import com.parlor.games.lastlight.ui.PendingAction
+import com.parlor.games.lastlight.ui.theme.DeckButton
+import com.parlor.games.lastlight.ui.theme.LastLightColors
+import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
+import com.parlor.games.lastlight.ui.theme.SectionLabel
 import kotlin.math.cos
 import kotlin.math.sin
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RoundResultScreen(
@@ -347,7 +354,6 @@ internal fun MatchResultScreen(
 ) {
     var showReveal by rememberSaveable(view.winnerId, view.roundNumber) { mutableStateOf(false) }
     val continuation: @Composable () -> Unit = {
-        PublicMatchSummary(view.completedMatchOutcome())
         if (isHost) {
             DeckButton(
                 text = stringResource(
@@ -361,6 +367,22 @@ internal fun MatchResultScreen(
         } else {
             WaitingForHost()
         }
+        ParlorSettingSection(stringResource(Res.string.local_seats)) {
+            view.players.forEach { player ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PlayerAvatar(player.displayName, Modifier.size(36.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(player.displayName, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.game_fuse_tests, player.penaltyAttempts),
+                            color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
+                    }
+                    if (player.id == view.winnerId) {
+                        Icon(ParlorIcons.Lantern, null, tint = ParlorTheme.colors.accentEmber)
+                    }
+                }
+            }
+        }
+        PublicMatchSummary(view.completedMatchOutcome())
         view.roundOutcome?.let { outcome ->
             DeckButton(
                 text = stringResource(if (showReveal) Res.string.game_hide_final_reveal else Res.string.game_final_reveal),
@@ -401,17 +423,15 @@ internal fun MatchResultScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (largeText) 16.dp else 20.dp),
             ) {
-                TablePanel(Modifier.fillMaxWidth(), accent = LastLightColors.Citron.copy(alpha = 0.4f), padding = 20.dp) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        SectionLabel(stringResource(Res.string.game_winner_eyebrow), color = LastLightColors.Citron)
-                        if (!largeText) WinnerEmblem(view.winnerId)
-                        WinnerSummary(view, largeText, shortLandscape = false)
-                    }
-                }
+                ParlorResultsHero(
+                    title = stringResource(Res.string.game_winner_name, playerName(view, view.winnerId).asBidiArgument()),
+                    subtitle = stringResource(
+                        if (view.winnerId == view.viewerId) Res.string.game_you_won else Res.string.game_winner_support,
+                    ),
+                    eyebrow = stringResource(Res.string.game_winner_eyebrow),
+                    stats = listOf(stringResource(Res.string.game_round_label, view.roundNumber)),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 continuation()
             }
         }

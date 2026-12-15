@@ -2,20 +2,16 @@ package com.parlor.games.whodunit.ui.screens.postgame
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
-import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.ParlorSettingDivider
+import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.results.PublicMatchOutcome
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
@@ -29,6 +25,9 @@ import com.parlor.games.whodunit.resources.postgame_replay
 import com.parlor.games.whodunit.resources.postgame_replay_description
 import com.parlor.games.whodunit.resources.postgame_try_other_mode
 import com.parlor.games.whodunit.resources.postgame_try_other_mode_description
+import com.parlor.games.whodunit.resources.solution_heading
+import com.parlor.games.whodunit.resources.solution_method
+import com.parlor.games.whodunit.resources.solution_motive
 import com.parlor.games.whodunit.ui.components.WhodunitTable
 import org.jetbrains.compose.resources.stringResource
 
@@ -40,8 +39,8 @@ fun PostGameScreen(
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
     summary: PublicMatchOutcome? = null,
+    solution: CaseSolution? = null,
 ) {
-    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
         modifier = modifier,
         actions = {
@@ -71,33 +70,29 @@ fun PostGameScreen(
             )
         },
     ) {
-        PublicMatchSummary(summary)
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.l) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!compactTypography) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.CaseFile,
-                        modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-                ) {
-                    EyebrowLabel(text = stringResource(Res.string.postgame_eyebrow))
-                    Text(
-                        text = stringResource(Res.string.postgame_question),
-                        style = ParlorTheme.typography.headingLarge,
-                        color = ParlorTheme.colors.textPrimary,
-                    )
-                }
+        ParlorResultsHero(
+            title = stringResource(Res.string.postgame_eyebrow),
+            subtitle = stringResource(Res.string.postgame_question),
+        )
+        solution?.let {
+            ParlorSettingSection(stringResource(Res.string.solution_heading)) {
+                SolutionLine(stringResource(Res.string.reveal_stage_killer_was_label), it.culprit)
+                ParlorSettingDivider()
+                SolutionLine(stringResource(Res.string.solution_motive), it.motive)
+                ParlorSettingDivider()
+                SolutionLine(stringResource(Res.string.solution_method), it.method)
             }
         }
+        PublicMatchSummary(summary)
     }
 }
 
-private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
+data class CaseSolution(val culprit: String, val motive: String, val method: String)
+
+@Composable
+private fun SolutionLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+        EyebrowLabel(label)
+        Text(value, style = ParlorTheme.typography.bodyLarge, color = ParlorTheme.colors.textPrimary)
+    }
+}

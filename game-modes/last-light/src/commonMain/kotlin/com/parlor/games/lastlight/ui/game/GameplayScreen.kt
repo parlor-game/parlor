@@ -258,7 +258,8 @@ private fun PlayingLayout(
                         view,
                         largeText = false,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-                        compact = compact || publicHeight < 480.dp,
+                        // An opening claim needs room for its instruction as well as the hand.
+                        compact = compact || publicHeight < 480.dp || (view.latestClaim == null && publicHeight < 580.dp),
                     )
                 }
                 HorizontalDivider(

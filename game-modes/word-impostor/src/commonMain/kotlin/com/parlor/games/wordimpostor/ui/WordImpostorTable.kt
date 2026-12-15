@@ -61,7 +61,6 @@ import com.parlor.games.wordimpostor.resources.wi_impostor_hint
 import com.parlor.games.wordimpostor.resources.wi_leave
 import com.parlor.games.wordimpostor.resources.wi_leave_compact
 import com.parlor.games.wordimpostor.resources.wi_open_vote
-import com.parlor.games.wordimpostor.resources.wi_ordinary
 import com.parlor.games.wordimpostor.resources.wi_pair
 import com.parlor.games.wordimpostor.resources.wi_phase_progress
 import com.parlor.games.wordimpostor.resources.wi_phase_results
@@ -270,6 +269,8 @@ private fun WordSecretCard(
                     )
                 } else {
                     WordCollectorFace(
+                        player = state.name(self),
+                        progress = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
                         topic = stringResource(WordContentResources.title(state.public.settings.topic)),
                         word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
                     )

@@ -50,6 +50,7 @@ fun ParlorOptionChipRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    optionEnabled: (Int) -> Boolean = { true },
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(14.dp)
@@ -59,18 +60,19 @@ fun ParlorOptionChipRow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEachIndexed { index, label ->
+            val available = enabled && optionEnabled(index)
             val selected = index == selectedIndex
             Row(
                 Modifier.clip(shape)
                     .background(if (selected) colors.accentEmber.copy(alpha = 0.10f) else colors.surfaceInset)
                     .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
                     .libraryFocusOutline(shape)
-                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) { onSelect(index) }
+                    .selectable(selected = selected, enabled = available, role = Role.RadioButton) { onSelect(index) }
                     .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (selected) Icon(ParlorIcons.Check, null, Modifier.size(16.dp), tint = colors.accentEmber)
-                Text(label, style = ParlorTheme.typography.labelLarge, color = if (enabled) colors.textPrimary else colors.textTertiary)
+                Text(label, style = ParlorTheme.typography.labelLarge, color = if (available) colors.textPrimary else colors.textTertiary)
             }
         }
     }

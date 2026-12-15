@@ -107,8 +107,8 @@ fun VoteBallotScreen(
             ),
             tone = ParlorContextTone.Private,
         )
-        candidates.forEachIndexed { index, (id, name) ->
-            BallotSeat(name, selected == id, onSelect = { selected = id }, number = index + 1)
+        candidates.forEach { (id, name) ->
+            BallotSeat(name, selected == id, onSelect = { selected = id })
         }
     }
 }

@@ -107,6 +107,7 @@ fun TargetPickerScreen(
     ) {
         PhaseCard(eyebrow, headline, instructions, night = privateSelection)
         ContextRibbon(
+            modifier = if (privateSelection) Modifier.align(Alignment.CenterHorizontally) else Modifier,
             label = stringResource(
                 if (privateSelection) Res.string.private_screen_label else Res.string.vote_public_label,
             ),

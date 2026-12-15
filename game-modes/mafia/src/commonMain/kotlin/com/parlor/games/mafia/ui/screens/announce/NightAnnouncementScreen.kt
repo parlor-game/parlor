@@ -1,22 +1,26 @@
 package com.parlor.games.mafia.ui.screens.announce
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import com.parlor.designsystem.components.CatalogArtworkBadge
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
@@ -88,44 +92,35 @@ fun NightAnnouncementScreen(
             detail = stringResource(Res.string.night_announcement_public),
             tone = ParlorContextTone.Public,
         )
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
-                if (!compactTypography) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Moon,
-                        modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                    )
+        ParlorSpotlight {
+            if (!compactTypography) {
+                Canvas(Modifier.size(84.dp, 58.dp)) {
+                    val sun = Offset(size.width / 2, size.height * .85f)
+                    drawCircle(Color(0xFFE49B49), size.width * .26f, sun)
+                    drawRect(Color(0xFFAA5737), Offset(0f, sun.y), Size(size.width, 3.dp.toPx()))
                 }
-                val headline = when {
-                    killedPlayerName != null -> stringResource(
-                        Res.string.night_announcement_killed_format,
-                        killedPlayerName.asBidiArgument(),
-                    )
-                    wasSaved -> stringResource(Res.string.night_announcement_saved)
-                    else -> stringResource(Res.string.night_announcement_no_kill)
-                }
-                Text(
-                    text = headline,
-                    style = ParlorTheme.typography.headingLarge,
-                    color = headlineColor,
-                    modifier = Modifier.semantics { heading() },
+            }
+            val headline = when {
+                killedPlayerName != null -> stringResource(
+                    Res.string.night_announcement_killed_format,
+                    killedPlayerName.asBidiArgument(),
                 )
-                if (killedPlayerName != null && revealedRole != null) {
-                    Text(
-                        text = stringResource(
-                            Res.string.night_announcement_revealed_role_format,
-                            roleDisplayName(revealedRole),
-                        ),
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = ParlorTheme.colors.textSecondary,
-                    )
-                }
+                wasSaved -> stringResource(Res.string.night_announcement_saved)
+                else -> stringResource(Res.string.night_announcement_no_kill)
+            }
+            Text(
+                text = headline,
+                style = ParlorTheme.typography.displayMedium,
+                color = headlineColor,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (killedPlayerName != null && revealedRole != null) {
+                SectionDivider()
+                PlayerAvatar(killedPlayerName, Modifier.size(44.dp))
+                TablePill(
+                    stringResource(Res.string.night_announcement_revealed_role_format, roleDisplayName(revealedRole)),
+                    ParlorTheme.colors.surfaceInset, ParlorTheme.colors.textPrimary,
+                )
             }
         }
     }

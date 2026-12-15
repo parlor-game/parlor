@@ -22,14 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.parlor.designsystem.components.CatalogArtworkBadge
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
@@ -59,7 +61,6 @@ internal fun DominoResults(
     onAction: (DominoAction) -> Unit,
 ) {
     val result = checkNotNull(state.public.result)
-    PublicMatchSummary(state.completedMatchOutcome())
     val match = state.phase == DominoPhase.MatchResult
     val showAwardArt = LocalDensity.current.fontScale < 1.5f
     val colors = ParlorTheme.colors
@@ -76,20 +77,11 @@ internal fun DominoResults(
             .padding(if (showAwardArt) spacing.xl else spacing.m),
         verticalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
-        if (showAwardArt && match) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CatalogArtworkBadge(
-                    artwork = ParlorArtwork.Tiles,
-                    modifier = Modifier.size(64.dp),
-                )
-            }
-        }
         if (match) {
-            DominoTitle(stringResource(Res.string.dom_match_result))
-            DominoTitle(
-                state.players
-                    .filter { it.id in state.public.matchWinners }
-                    .joinToString(" · ") { it.displayName.asBidiArgument() },
+            ParlorResultsHero(
+                title = state.players.filter { it.id in state.public.matchWinners }.joinToString(" · ") { it.displayName.asBidiArgument() },
+                subtitle = stringResource(Res.string.dom_match_result),
+                stats = listOf(stringResource(Res.string.dom_award, result.points)),
             )
         } else {
             DominoTitle(
@@ -98,9 +90,9 @@ internal fun DominoResults(
             )
         }
         val award = stringResource(Res.string.dom_award, result.points)
-        if (showAwardArt) {
+        if (showAwardArt && !match) {
             DominoAwardSeal(award, state.public.token)
-        } else {
+        } else if (!match) {
             Text(award, color = colors.accentEmber, style = ParlorTheme.typography.headingMedium)
         }
         if (result.blocked) DominoBody(stringResource(Res.string.dom_blocked))
@@ -144,7 +136,8 @@ internal fun DominoResults(
                     )
                 }
                 members.forEach { id ->
-                    DominoBody(stringResource(Res.string.dom_remaining, state.name(id), result.remainingPips.getValue(id)))
+                    TablePill(stringResource(Res.string.dom_remaining, state.name(id), result.remainingPips.getValue(id)),
+                        colors.surfaceInset, colors.textPrimary)
                 }
                 val barShape = RoundedCornerShape(ParlorTheme.radii.pill)
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(barShape).background(colors.surfaceInset)) {
@@ -153,12 +146,13 @@ internal fun DominoResults(
                             .fillMaxWidth((score.toFloat() / state.public.settings.target).coerceIn(0f, 1f))
                             .height(6.dp)
                             .clip(barShape)
-                            .background(colors.accentEmber),
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF1F6350), Color(0xFFD9B76E)))),
                     )
                 }
             }
         }
     }
+    PublicMatchSummary(state.completedMatchOutcome())
 }
 
 @Composable

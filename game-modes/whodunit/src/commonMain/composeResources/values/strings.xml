@@ -382,4 +382,7 @@
     <string name="case_dossier">My dossier</string>
     <string name="case_sealed">Your dossier is sealed during public discussion.</string>
     <string name="case_public_evidence">Public evidence</string>
+    <string name="solution_heading">Case solution</string>
+    <string name="solution_motive">Motive</string>
+    <string name="solution_method">Method</string>
 </resources>

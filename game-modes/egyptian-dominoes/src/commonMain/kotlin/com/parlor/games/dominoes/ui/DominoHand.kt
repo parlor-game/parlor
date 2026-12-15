@@ -2,6 +2,8 @@ package com.parlor.games.dominoes.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,15 +23,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +51,7 @@ import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoEnd
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoState
+import com.parlor.games.dominoes.domain.DominoTile
 import com.parlor.games.dominoes.resources.Res
 import com.parlor.games.dominoes.resources.dom_draw
 import com.parlor.games.dominoes.resources.dom_end_a
@@ -72,6 +79,7 @@ internal fun DominoHand(
     motion: DominoMotion,
     onVisibility: (Boolean) -> Unit,
     onAction: (DominoAction) -> Unit,
+    drag: DominoDrag = remember { DominoDrag() },
 ) {
     val own = state.privatePerPlayer.getValue(self)
     var selected by remember(state.public.token, state.public.move, visible, motion) { mutableStateOf<Int?>(null) }
@@ -103,7 +111,7 @@ internal fun DominoHand(
         Modifier
             .fillMaxWidth()
             .clip(rackShape)
-            .background(if (isMyTurn) colors.surfaceHero else colors.surfaceElevated)
+            .background(if (isMyTurn) colors.surfaceInset else colors.surfaceElevated)
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = if (isMyTurn) colors.accentEmber.copy(alpha = 0.45f) else colors.borderSubtle,
@@ -149,7 +157,8 @@ internal fun DominoHand(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 own.hand.forEach { tile ->
-                    val playable = DominoRules.playableEnds(state, self, tile).isNotEmpty()
+                    val ends = DominoRules.playableEnds(state, self, tile)
+                    val playable = ends.isNotEmpty()
                     val isSelected = selected == tile.id
                     val label = stringResource(Res.string.dom_tile, tile.low, tile.high)
                     val status = stringResource(
@@ -175,6 +184,9 @@ internal fun DominoHand(
                             .clip(slotShape)
                             .background(slotBackground)
                             .border(if (isSelected) 2.dp else 1.dp, slotBorder, slotShape)
+                            .tileDrag(drag, tile, ends, enabled) { end ->
+                                onAction(DominoAction.Place(self, state.public.token, state.public.move, tile.id, end))
+                            }
                             .selectable(isSelected, enabled = enabled && playable, role = Role.RadioButton) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 selected = tile.id
@@ -198,9 +210,9 @@ internal fun DominoHand(
                                     )
                                 }
                                 .graphicsLayer {
-                                    translationY = if (isSelected) -4.dp.toPx() else 0f
+                                    translationY = if (playable) -4.dp.toPx() else 0f
                                     alpha = when {
-                                        motion.hiddenHandTile == tile.id -> 0f
+                                        motion.hiddenHandTile == tile.id || drag.tile == tile -> 0f
                                         !playable && isMyTurn -> 0.55f
                                         else -> 1f
                                     }
@@ -234,5 +246,52 @@ internal fun DominoHand(
                 onAction(DominoAction.Pass(self, state.public.token, state.public.move))
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.tileDrag(
+    drag: DominoDrag,
+    tile: DominoTile,
+    ends: Set<DominoEnd>,
+    enabled: Boolean,
+    onPlace: (DominoEnd) -> Unit,
+): Modifier {
+    if (!enabled || ends.isEmpty()) return this
+    var origin by remember(tile) { mutableStateOf(Offset.Zero) }
+    val place by rememberUpdatedState(onPlace)
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(drag, tile) {
+        // Leave horizontal swipes to the scrollable rack. After lift, track both axes.
+        detectDragGestures(
+            orientationLock = Orientation.Vertical,
+            onDragStart = { _, change, _ ->
+                drag.tile = tile
+                drag.legal = ends
+                drag.finger = origin + change.position
+            },
+            onDragCancel = drag::clear,
+            onDragEnd = {
+                val end = drag.target()
+                drag.clear()
+                if (end != null) place(end)
+            },
+        ) { change, _ ->
+            change.consume()
+            drag.finger = origin + change.position
+        }
+    }
+}
+
+internal class DominoDrag {
+    var tile by mutableStateOf<DominoTile?>(null)
+    var finger by mutableStateOf(Offset.Zero)
+    var legal by mutableStateOf(emptySet<DominoEnd>())
+    val zones = mutableMapOf<DominoEnd, Rect>()
+
+    fun target(): DominoEnd? = legal.firstOrNull { zones[it]?.contains(finger) == true }
+
+    fun clear() {
+        tile = null
+        legal = emptySet()
     }
 }

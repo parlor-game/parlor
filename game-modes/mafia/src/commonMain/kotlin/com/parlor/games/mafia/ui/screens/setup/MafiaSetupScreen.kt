@@ -1,22 +1,13 @@
 package com.parlor.games.mafia.ui.screens.setup
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -27,21 +18,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorIconButton
-import com.parlor.designsystem.components.ParlorIconButtonVariant
+import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorSettingDivider
+import com.parlor.designsystem.components.ParlorSettingSection
+import com.parlor.designsystem.components.ParlorStepperRow
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
@@ -50,12 +43,15 @@ import com.parlor.games.mafia.domain.settings.MafiaKillTie
 import com.parlor.games.mafia.domain.settings.MafiaRoleCounts
 import com.parlor.games.mafia.domain.settings.MafiaSettings
 import com.parlor.games.mafia.domain.settings.MafiaSettingsError
+import com.parlor.games.mafia.domain.settings.MafiaSettingsPresets
 import com.parlor.games.mafia.domain.settings.MafiaSettingsValidation
 import com.parlor.games.mafia.domain.settings.TieBehavior
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.role_civilian
 import com.parlor.games.mafia.resources.role_detective
+import com.parlor.games.mafia.resources.role_detective_brief
 import com.parlor.games.mafia.resources.role_doctor
+import com.parlor.games.mafia.resources.role_doctor_brief
 import com.parlor.games.mafia.resources.role_mafia
 import com.parlor.games.mafia.resources.settings_error_detective_above_max_format
 import com.parlor.games.mafia.resources.settings_error_detective_negative_format
@@ -93,7 +89,9 @@ import com.parlor.games.mafia.resources.settings_vote_tie_all
 import com.parlor.games.mafia.resources.settings_vote_tie_card
 import com.parlor.games.mafia.resources.settings_vote_tie_skip
 import com.parlor.games.mafia.resources.settings_vote_tie_tied_only
+import com.parlor.games.mafia.resources.setup_classic
 import com.parlor.games.mafia.resources.setup_eyebrow
+import com.parlor.games.mafia.resources.setup_standard
 import com.parlor.games.mafia.ui.components.MafiaTable
 import org.jetbrains.compose.resources.stringResource
 
@@ -166,6 +164,13 @@ fun MafiaSetupScreen(
             }
         }
 
+        val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
+        val presets = listOf(standard, standard.copy(doctor = 0, detective = 0))
+        ParlorOptionChipRow(
+            listOf(stringResource(Res.string.setup_standard), stringResource(Res.string.setup_classic)),
+            presets.indexOf(draft.roleCounts),
+            { draft = draft.copy(roleCounts = presets[it]) },
+        )
         RoleCountsEditorCard(
             playerCount = playerCount,
             roleCounts = draft.roleCounts,
@@ -277,59 +282,8 @@ private fun <T> RuleChoiceCard(
     label: @Composable (T) -> String,
     onSelected: (T) -> Unit,
 ) {
-    val optionShape = RoundedCornerShape(ParlorTheme.radii.subtle)
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-        ) {
-            EyebrowLabel(text = title, accent = false)
-            options.forEach { option ->
-                val optionLabel = label(option)
-                val isSelected = option == selected
-                val rowBg = if (isSelected) {
-                    ParlorTheme.colors.accentEmber.copy(alpha = SELECTED_ROW_BG_ALPHA)
-                } else {
-                    ParlorTheme.colors.surfaceElevated
-                }
-                val rowBorder = if (isSelected) {
-                    ParlorTheme.colors.accentEmber
-                } else {
-                    ParlorTheme.colors.borderSubtle
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(optionShape)
-                        .background(rowBg)
-                        .border(ParlorTheme.borders.hairline, rowBorder, optionShape)
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { onSelected(option) },
-                        )
-                        .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = isSelected,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = ParlorTheme.colors.accentEmber,
-                            unselectedColor = ParlorTheme.colors.textSecondary,
-                        ),
-                    )
-                    Text(
-                        text = optionLabel,
-                        style = ParlorTheme.typography.bodyLarge,
-                        color = ParlorTheme.colors.textPrimary,
-                    )
-                }
-            }
-        }
+    ParlorSettingSection(title) {
+        ParlorOptionChipRow(options.map { label(it) }, options.indexOf(selected), { onSelected(options[it]) })
     }
 }
 
@@ -367,41 +321,40 @@ private fun RoleCountsEditorCard(
     val assigned = roleCounts.mafia + roleCounts.detective + roleCounts.doctor
     val canIncrement = assigned < playerCount
 
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            EyebrowLabel(text = stringResource(Res.string.settings_roles_card), accent = false)
-            RoleCountStepperRow(
-                name = mafiaLabel,
-                count = roleCounts.mafia,
-                onDecrement = { onMafiaChange(roleCounts.mafia - 1) },
-                onIncrement = { onMafiaChange(roleCounts.mafia + 1) },
-                decEnabled = roleCounts.mafia > 1,
-                incEnabled = canIncrement,
-            )
-            RoleCountStepperRow(
-                name = detectiveLabel,
-                count = roleCounts.detective,
-                onDecrement = { onDetectiveChange(roleCounts.detective - 1) },
-                onIncrement = { onDetectiveChange(roleCounts.detective + 1) },
-                decEnabled = roleCounts.detective > 0,
-                incEnabled = canIncrement && roleCounts.detective < MafiaSettings.MAX_DETECTIVES,
-            )
-            RoleCountStepperRow(
-                name = doctorLabel,
-                count = roleCounts.doctor,
-                onDecrement = { onDoctorChange(roleCounts.doctor - 1) },
-                onIncrement = { onDoctorChange(roleCounts.doctor + 1) },
-                decEnabled = roleCounts.doctor > 0,
-                incEnabled = canIncrement && roleCounts.doctor < MafiaSettings.MAX_DOCTORS,
-            )
-            RoleCountReadOnlyRow(
-                name = civilianLabel,
-                count = roleCounts.civilians(playerCount),
-            )
-        }
+    ParlorSettingSection(stringResource(Res.string.settings_roles_card)) {
+        RoleCountStepperRow(
+            mafiaLabel, roleCounts.mafia, { onMafiaChange(roleCounts.mafia - 1) },
+            { onMafiaChange(roleCounts.mafia + 1) }, roleCounts.mafia > 1, canIncrement,
+        )
+        ParlorSettingDivider()
+        OptionalRole(detectiveLabel, stringResource(Res.string.role_detective_brief), ParlorIcons.Eye,
+            roleCounts.detective, canIncrement, onDetectiveChange)
+        ParlorSettingDivider()
+        OptionalRole(doctorLabel, stringResource(Res.string.role_doctor_brief), ParlorIcons.Add,
+            roleCounts.doctor, canIncrement, onDoctorChange)
+        ParlorSettingDivider()
+        RoleCountReadOnlyRow(civilianLabel, roleCounts.civilians(playerCount))
+    }
+}
+
+@Composable
+private fun OptionalRole(
+    label: String,
+    power: String,
+    icon: ImageVector,
+    count: Int,
+    canIncrement: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    RoleCountStepperRow(label, count, { onChange(count - 1) }, { onChange(count + 1) }, count > 0, canIncrement && count == 0)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, tint = ParlorTheme.colors.accentEmber)
+        Text(power, Modifier.weight(1f), color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
+        Switch(
+            checked = count > 0, enabled = count > 0 || canIncrement,
+            onCheckedChange = { onChange(if (it) 1 else 0) },
+            modifier = Modifier.semantics { contentDescription = label },
+        )
     }
 }
 
@@ -414,47 +367,14 @@ private fun RoleCountStepperRow(
     decEnabled: Boolean,
     incEnabled: Boolean,
 ) {
-    val decDesc = stringResource(Res.string.settings_role_count_decrement_description_format, name)
-    val incDesc = stringResource(Res.string.settings_role_count_increment_description_format, name)
-
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = name,
-            style = ParlorTheme.typography.bodyLarge,
-            color = ParlorTheme.colors.textPrimary,
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ParlorIconButton(
-                icon = ParlorIcons.Remove,
-                contentDescription = decDesc,
-                onClick = onDecrement,
-                enabled = decEnabled,
-                variant = ParlorIconButtonVariant.Ghost,
-            )
-            Text(
-                text = count.toString(),
-                style = ParlorTheme.typography.bodyLarge,
-                color = ParlorTheme.colors.textPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 32.dp),
-            )
-            ParlorIconButton(
-                icon = ParlorIcons.Add,
-                contentDescription = incDesc,
-                onClick = onIncrement,
-                enabled = incEnabled,
-                variant = ParlorIconButtonVariant.Ghost,
-            )
-        }
-    }
+    val minimum = if (decEnabled) count - 1 else count
+    val maximum = if (incEnabled) count + 1 else count
+    ParlorStepperRow(
+        name, count, minimum..maximum,
+        onChange = { if (it < count) onDecrement() else onIncrement() },
+        decreaseDescription = stringResource(Res.string.settings_role_count_decrement_description_format, name),
+        increaseDescription = stringResource(Res.string.settings_role_count_increment_description_format, name),
+    )
 }
 
 @Composable
@@ -593,4 +513,3 @@ private fun ToggleRow(
 }
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
-private const val SELECTED_ROW_BG_ALPHA = 0.12f

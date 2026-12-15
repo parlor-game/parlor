@@ -18,12 +18,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
-import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.vote_abstain
@@ -123,48 +125,31 @@ fun VoteAnnouncementScreen(
             null
         },
     ) {
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
-                if (!compactTypography) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Moon,
-                        modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                    )
-                }
-                EyebrowLabel(
-                    text = stringResource(Res.string.vote_announcement_eyebrow_format, day),
-                )
+        ParlorSpotlight {
+            if (!compactTypography && eliminatedName != null) PlayerAvatar(eliminatedName, Modifier.size(72.dp))
+            EyebrowLabel(
+                text = stringResource(Res.string.vote_announcement_eyebrow_format, day),
+            )
+            Text(
+                text = eliminatedName ?: stringResource(Res.string.vote_announcement_no_elimination),
+                style = ParlorTheme.typography.headingLarge,
+                color = if (eliminatedName != null) {
+                    ParlorTheme.colors.semanticDanger
+                } else {
+                    ParlorTheme.colors.textPrimary
+                },
+            )
+            if (eliminatedRole != null) {
                 Text(
-                    text = eliminatedName ?: stringResource(Res.string.vote_announcement_no_elimination),
-                    style = ParlorTheme.typography.headingLarge,
-                    color = if (eliminatedName != null) {
-                        ParlorTheme.colors.semanticDanger
-                    } else {
-                        ParlorTheme.colors.textPrimary
-                    },
-                )
-                if (eliminatedRole != null) {
-                    Text(
-                        text = stringResource(
-                            Res.string.vote_announcement_revealed_role_format,
-                            eliminatedRole,
-                        ),
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = ParlorTheme.colors.textSecondary,
-                    )
-                }
-                Text(
-                    text = outcomeLine,
+                    text = stringResource(
+                        Res.string.vote_announcement_revealed_role_format,
+                        eliminatedRole,
+                    ),
                     style = ParlorTheme.typography.bodyMedium,
                     color = ParlorTheme.colors.textSecondary,
                 )
             }
+            TablePill(outcomeLine, ParlorTheme.colors.surfaceInset, ParlorTheme.colors.textPrimary)
         }
 
         ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
@@ -210,7 +195,7 @@ private fun VoteBar(votes: Int, maxVotes: Int) {
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
         Modifier.fillMaxWidth()
-            .height(ParlorTheme.spacing.xxs)
+            .height(7.dp)
             .clip(shape)
             .background(ParlorTheme.colors.surfaceHigher)
             .clearAndSetSemantics { },

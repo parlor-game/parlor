@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +24,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.domain.event.KillerWinCause
 import com.parlor.games.whodunit.domain.event.Verdict
@@ -172,27 +177,25 @@ fun RevealStageScreen(
             null
         },
     ) {
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.l) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                EyebrowLabel(text = stringResource(Res.string.reveal_stage_eyebrow), accent = false)
-                Text(
-                    text = verdictLine,
-                    style = ParlorTheme.typography.headingLarge,
-                    color = accentColor,
-                )
-                // Accent line — amber bar that draws in from zero width.
-                Box(
-                    modifier = Modifier
-                        .width(ParlorTheme.spacing.xxl * accentLineProgress)
-                        .height(ParlorTheme.spacing.xxs)
-                        .background(colors.accentEmber),
-                )
-                Text(
-                    text = subhead,
-                    style = ParlorTheme.typography.bodyLarge,
-                    color = colors.textPrimary,
-                )
-            }
+        ParlorSpotlight {
+            TablePill(stringResource(Res.string.reveal_stage_eyebrow), colors.surfaceInset, accentColor)
+            Text(
+                text = verdictLine,
+                style = ParlorTheme.typography.displayHero,
+                color = accentColor,
+            )
+            // Accent line — amber bar that draws in from zero width.
+            Box(
+                modifier = Modifier
+                    .width(ParlorTheme.spacing.xxl * accentLineProgress)
+                    .height(ParlorTheme.spacing.xxs)
+                    .background(colors.accentEmber),
+            )
+            Text(
+                text = subhead,
+                style = ParlorTheme.typography.bodyLarge,
+                color = colors.textPrimary,
+            )
         }
 
         ParlorCard(
@@ -210,6 +213,7 @@ fun RevealStageScreen(
             hero = true,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
+                PlayerAvatar(killerDisplayName, Modifier.size(56.dp))
                 EyebrowLabel(text = stringResource(Res.string.reveal_stage_killer_was_label))
                 Text(
                     text = killerDisplayName,

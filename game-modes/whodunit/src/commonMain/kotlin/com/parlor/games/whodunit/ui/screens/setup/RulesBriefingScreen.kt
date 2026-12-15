@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -15,9 +16,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.setup_briefing_begin
@@ -87,13 +90,15 @@ fun RulesBriefingScreen(
                 )
             }
         }
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
+        ParlorSpotlight {
+            TablePill(
+                "${(safeIndex + 1).toString().padStart(2, '0')}   /   0${cards.size}",
+                ParlorTheme.colors.accentEmber, ParlorTheme.colors.textOnAccent,
+            )
             Text(
+                modifier = Modifier.padding(vertical = 20.dp),
                 text = cards[safeIndex],
-                style = ParlorTheme.typography.bodyLarge,
+                style = ParlorTheme.typography.headingLarge,
                 color = ParlorTheme.colors.textPrimary,
             )
         }

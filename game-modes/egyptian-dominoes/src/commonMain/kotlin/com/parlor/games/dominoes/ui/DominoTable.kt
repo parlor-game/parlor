@@ -22,6 +22,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -77,7 +78,7 @@ fun DominoTable(
     InPlaceBackHandler(help || visible) { if (help) help = false else visible = false }
     val motion = rememberDominoMotion(state, self, privacyEpoch, visible && !help)
     val canAct = enabled && motion.flight == null
-    val colors = ParlorTheme.colors
+    val drag = remember(state, self, privacyEpoch, visible, help, canAct) { DominoDrag() }
     val spacing = ParlorTheme.spacing
     val compactText = LocalDensity.current.fontScale >= 1.5f
 
@@ -140,16 +141,29 @@ fun DominoTable(
                     DominoResults(state, isHost, enabled, onAction)
                 }
                 DominoTeams(state, self)
-                DominoBoard(state, motion)
+                DominoBoard(state, motion, drag)
                 if (state.phase == DominoPhase.Playing) {
                     if (DominoRules.usesDraw(state.public.settings, state.players.size)) {
                         DominoStock(state.public.stockCount, motion)
                     }
-                    DominoHand(state, self, canAct, visible, motion, { visible = it }, onAction)
+                    DominoHand(state, self, canAct, visible, motion, { visible = it }, onAction, drag)
                 }
                 // Expanded accessible seat cards must not push the board and current action away.
                 DominoOpponents(state, self, motion)
             }
+        }
+        if (visible && !help && canAct) drag.tile?.let { tile ->
+            DominoTileFace(
+                tile.low, tile.high,
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft).size(44.dp, 88.dp).graphicsLayer {
+                    val local = drag.finger - motion.rootOrigin
+                    translationX = local.x - size.width / 2
+                    translationY = local.y - size.height
+                    scaleX = 1.1f
+                    scaleY = 1.1f
+                },
+                vertical = true,
+            )
         }
         if (!help) DominoFlightOverlay(motion, Modifier.align(AbsoluteAlignment.TopLeft))
     }

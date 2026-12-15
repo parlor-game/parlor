@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.games.dominoes.domain.DominoEnd
 import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.resources.Res
 import com.parlor.games.dominoes.resources.dom_empty
@@ -51,10 +53,10 @@ import org.jetbrains.compose.resources.stringResource
 private class BoardOrigin(var value: Offset = Offset.Zero)
 
 @Composable
-internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
+internal fun DominoBoard(state: DominoState, motion: DominoMotion, drag: DominoDrag = remember { DominoDrag() }) {
     val layout = remember(state.public.chain) { dominoChainLayout(state.public.chain) }
     val density = LocalDensity.current
-    val colors = ParlorTheme.colors
+    val rail = Color(0xFFD9B76E)
     val title = stringResource(Res.string.dom_table)
     val duration = if (ParlorTheme.reducedMotion) 0 else 280
     val origin = remember(motion) { BoardOrigin() }
@@ -82,15 +84,18 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                     .fillMaxWidth()
                     .height(height)
                     .clip(wellShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF245E4C), Color(0xFF123B32))))
-                    .border(ParlorTheme.borders.hairline, colors.borderElevated, wellShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF1F6350), Color(0xFF08342C))))
+                    .border(2.dp, rail, wellShape)
                     .semantics { contentDescription = title }
                     .onGloballyPositioned {
                         origin.value = it.positionInRoot()
                         updateGeometry()
                     },
             ) {
+                Box(Modifier.matchParentSize().padding(6.dp).border(1.dp, rail.copy(alpha = 0.55f), wellShape))
                 if (state.public.chain.isEmpty()) {
+                    Box(Modifier.matchParentSize().onGloballyPositioned { drag.zones[DominoEnd.Right] = it.boundsInRoot() }
+                        .border(3.dp, if (drag.target() != null) rail else Color.Transparent, wellShape))
                     Text(
                         text = stringResource(Res.string.dom_empty),
                         color = Color(0xFFF4E8CB),
@@ -122,7 +127,10 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                 state.public.chain.firstOrNull()?.let { first ->
                     val pose = poses.getValue(first.tile.id)
                     val edge = layout.poses.getValue(first.tile.id).width * scale / 2
-                    EndMark("${stringResource(Res.string.dom_mark_a)} · ${first.left}", pose.center - Offset(edge, 0f), -1)
+                    EndMark(
+                        "${stringResource(Res.string.dom_mark_a)} · ${first.left}",
+                        pose.center - Offset(edge, 0f), -1, drag, DominoEnd.Left,
+                    )
                 }
                 state.public.chain.lastOrNull()?.let { last ->
                     val pose = poses.getValue(last.tile.id)
@@ -130,7 +138,10 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
                     val direction = layout.tailDirection
                     val edge = if (direction == 0) Offset(0f, tile.height * scale / 2)
                         else Offset(direction * tile.width * scale / 2, 0f)
-                    EndMark("${stringResource(Res.string.dom_mark_b)} · ${last.right}", pose.center + edge, direction)
+                    EndMark(
+                        "${stringResource(Res.string.dom_mark_b)} · ${last.right}",
+                        pose.center + edge, direction, drag, DominoEnd.Right,
+                    )
                 }
             }
         }
@@ -138,7 +149,8 @@ internal fun DominoBoard(state: DominoState, motion: DominoMotion) {
 }
 
 @Composable
-private fun EndMark(label: String, edge: Offset, direction: Int) {
+private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDrag, end: DominoEnd) {
+    val hovered = drag.target() == end
     val colors = ParlorTheme.colors
     val pill = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
@@ -157,14 +169,15 @@ private fun EndMark(label: String, edge: Offset, direction: Int) {
                         y.coerceIn(0, constraints.maxHeight - pillSize.height))
                 }
             }
+            .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
             .clip(pill)
-            .background(colors.surfaceElevated)
-            .border(ParlorTheme.borders.hairline, colors.accentEmber.copy(alpha = 0.65f), pill)
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+            .background(if (hovered) colors.accentEmber else colors.surfaceElevated)
+            .border(if (end in drag.legal) 3.dp else 1.dp, Color(0xFFD9B76E), pill)
+            .padding(horizontal = 6.dp, vertical = 12.dp),
     ) {
         Text(
             text = label,
-            color = colors.accentEmber,
+            color = if (hovered) colors.textOnAccent else colors.accentEmber,
             style = ParlorTheme.typography.labelSmall,
         )
     }

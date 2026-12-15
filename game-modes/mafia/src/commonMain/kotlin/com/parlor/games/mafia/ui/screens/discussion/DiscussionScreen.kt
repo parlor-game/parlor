@@ -1,20 +1,28 @@
 package com.parlor.games.mafia.ui.screens.discussion
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.parlor.designsystem.components.AdaptiveCardGrid
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
-import com.parlor.designsystem.components.PlayerSeat
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card
@@ -53,6 +61,7 @@ fun DiscussionScreen(
                     label = stringResource(Res.string.discussion_open_vote),
                     contentDescription = stringResource(Res.string.discussion_open_vote_description),
                     onClick = onOpenVote,
+                    illuminated = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -60,7 +69,7 @@ fun DiscussionScreen(
             null
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+        ParlorSpotlight {
             EyebrowLabel(text = stringResource(Res.string.discussion_eyebrow_format, day))
             Text(
                 text = stringResource(Res.string.discussion_headline),
@@ -107,5 +116,16 @@ fun DiscussionScreen(
 @Composable
 private fun PlayerListCard(title: String, names: List<String>, dim: Boolean = false) {
     EyebrowLabel(text = title, accent = !dim)
-    AdaptiveCardGrid(names) { name -> PlayerSeat(name, title) }
+    val colors = ParlorTheme.colors
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEach { name ->
+            Row(
+                Modifier.background(colors.surfaceElevated, RoundedCornerShape(24.dp)).padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PlayerAvatar(name, Modifier.size(28.dp))
+                Text(name, color = if (dim) colors.textSecondary else colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+            }
+        }
+    }
 }

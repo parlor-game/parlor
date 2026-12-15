@@ -382,4 +382,7 @@
     <string name="case_dossier">ملفي</string>
     <string name="case_sealed">ملفك مغلق أثناء النقاش العام.</string>
     <string name="case_public_evidence">الأدلة العلنية</string>
+    <string name="solution_heading">حل القضية</string>
+    <string name="solution_motive">الدافع</string>
+    <string name="solution_method">الطريقة</string>
 </resources>

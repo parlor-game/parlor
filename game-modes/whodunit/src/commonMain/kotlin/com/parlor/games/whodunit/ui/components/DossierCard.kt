@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -15,13 +16,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.parlor.core.ids.CharacterId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.content.Character
-import com.parlor.core.ids.CharacterId
 import com.parlor.games.whodunit.domain.state.PlayerRole
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.dossier_acting_tips_label
@@ -41,7 +44,6 @@ import com.parlor.games.whodunit.resources.dossier_killer_method_label
 import com.parlor.games.whodunit.resources.dossier_killer_must_hide_fallback
 import com.parlor.games.whodunit.resources.dossier_killer_timeline_label
 import com.parlor.games.whodunit.resources.dossier_killer_timeline_row_format
-import com.parlor.games.whodunit.resources.whodunit_list_separator
 import com.parlor.games.whodunit.resources.dossier_motive_label
 import com.parlor.games.whodunit.resources.dossier_must_hide_label
 import com.parlor.games.whodunit.resources.dossier_relationship_label
@@ -51,6 +53,7 @@ import com.parlor.games.whodunit.resources.dossier_show_optional_description
 import com.parlor.games.whodunit.resources.dossier_suggested_label
 import com.parlor.games.whodunit.resources.dossier_that_night_label
 import com.parlor.games.whodunit.resources.dossier_you_are_eyebrow
+import com.parlor.games.whodunit.resources.whodunit_list_separator
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -118,13 +121,14 @@ fun DossierCard(
                 .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
+            PlayerAvatar(character.displayName, Modifier.size(52.dp))
             EyebrowLabel(
                 text = stringResource(Res.string.dossier_you_are_eyebrow),
                 accent = false,
             )
             Text(
                 text = character.displayName,
-                style = ParlorTheme.typography.displayHero,
+                style = ParlorTheme.typography.displayMedium,
                 color = ParlorTheme.colors.textPrimary,
             )
             Text(

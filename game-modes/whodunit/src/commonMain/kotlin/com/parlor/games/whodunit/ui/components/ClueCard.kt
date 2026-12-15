@@ -36,8 +36,8 @@ fun ClueCard(
     val paper = TabletopStock.Paper
     val ink = TabletopStock.Ink
     val rule = TabletopStock.Rule
-    val shape = RoundedCornerShape(topStart = 2.dp, topEnd = 16.dp, bottomEnd = 12.dp, bottomStart = 12.dp)
-    Column(modifier.fillMaxWidth()) {
+    val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 12.dp, bottomStart = 12.dp)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TablePill(stringResource(Res.string.case_public_evidence), TabletopStock.Tab, ink)
         Column(
             Modifier.fillMaxWidth().background(paper, shape).border(1.dp, rule, shape)

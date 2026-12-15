@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,9 +48,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.parlor.games.lastlight.ui.theme.DeckButton
-import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
-import com.parlor.games.lastlight.ui.theme.LastLightColors
 import com.parlor.games.lastlight.domain.model.Card
 import com.parlor.games.lastlight.domain.model.CardId
 import com.parlor.games.lastlight.resources.Res
@@ -69,6 +65,9 @@ import com.parlor.games.lastlight.resources.game_selected_count
 import com.parlor.games.lastlight.resources.game_selection_limit
 import com.parlor.games.lastlight.resources.game_show_hand
 import com.parlor.games.lastlight.resources.game_your_hand
+import com.parlor.games.lastlight.ui.theme.DeckButton
+import com.parlor.games.lastlight.ui.theme.LastLightColors
+import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -322,7 +321,7 @@ private fun HandCard(
             .then(cardSemantics(card, index, count, isSelected, canSelect, onToggle))
             .border(
                 2.dp,
-                if (focused) LastLightColors.Citron else LastLightColors.Transparent,
+                if (focused || isSelected) LastLightColors.Citron else LastLightColors.Transparent,
                 RoundedCornerShape(12.dp),
             )
             .padding(top = 8.dp),

@@ -1,11 +1,8 @@
 package com.parlor.games.wordimpostor.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.unit.dp
-import com.parlor.games.wordimpostor.resources.wi_topic_food
-import com.parlor.games.wordimpostor.resources.wi_word_food_mango
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
@@ -29,9 +27,12 @@ import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_need_players
-import org.jetbrains.compose.resources.stringResource
+import com.parlor.games.wordimpostor.resources.wi_round
+import com.parlor.games.wordimpostor.resources.wi_topic_food
+import com.parlor.games.wordimpostor.resources.wi_word_food_mango
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalTestApi::class)
 class WordImpostorShowcaseTest {
@@ -90,7 +91,10 @@ class WordImpostorShowcaseTest {
         setContent {
             GameUiFrame(language = language, width = 390, height = 844, fontScale = 1f, themeMode = themeMode) {
                 Column(Modifier.fillMaxSize().background(ParlorTheme.colors.surfaceCanvas).padding(20.dp)) {
-                    WordCollectorFace(stringResource(Res.string.wi_topic_food), stringResource(Res.string.wi_word_food_mango))
+                    WordCollectorFace(
+                        stringResource(Res.string.wi_topic_food), stringResource(Res.string.wi_word_food_mango),
+                        if (language == AppLanguage.Arabic) "سلمى" else "Salma", stringResource(Res.string.wi_round, 1, 3),
+                    )
                 }
             }
         }

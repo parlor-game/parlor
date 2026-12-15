@@ -1,11 +1,5 @@
 package com.parlor.games.wordimpostor.ui
 
-import com.parlor.designsystem.components.TablePill
-import androidx.compose.ui.draw.rotate
-import com.parlor.games.wordimpostor.resources.Res
-import com.parlor.games.wordimpostor.resources.wi_ordinary
-import com.parlor.games.wordimpostor.resources.wi_word_holder
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,12 +52,21 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.StickyActionLayout
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.games.wordimpostor.resources.Res
+import com.parlor.games.wordimpostor.resources.wi_ordinary
+import com.parlor.games.wordimpostor.resources.wi_word_holder
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WordFrame(
@@ -94,26 +98,21 @@ internal fun WordFrame(
 
 /** Only composed after the player's local reveal gate opens. No outgoing face is retained for animation. */
 @Composable
-internal fun WordCollectorFace(topic: String, word: String) {
-    val stock = Color(0xFFEDEFFF)
-    val blue = Color(0xFF204BB7)
-    val ink = Color(0xFF192C62)
-    val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(stock).border(1.dp, blue, shape)) {
-        Row(Modifier.fillMaxWidth().background(blue).padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(topic, Modifier.weight(1f), color = Color.White, style = ParlorTheme.typography.labelLarge)
-            Text("W.", Modifier.rotate(-8f).clearAndSetSemantics {}, color = Color.White,
-                style = ParlorTheme.typography.headingLarge)
-        }
-        Column(Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-        ) {
-            Text(stringResource(Res.string.wi_ordinary), color = blue, style = ParlorTheme.typography.labelMedium)
-            Text(word, color = ink, style = ParlorTheme.typography.displayLarge, textAlign = TextAlign.Center)
-            TablePill(stringResource(Res.string.wi_word_holder), blue, Color.White)
-        }
+internal fun WordCollectorFace(topic: String, word: String, player: String, progress: String) {
+    val colors = ParlorTheme.colors
+    ParlorSpotlight {
+        TablePill(progress, colors.surfaceInset, colors.accentEmber)
+        PlayerAvatar(player, Modifier.size(60.dp))
+        Text(player, color = colors.textPrimary, style = ParlorTheme.typography.headingLarge)
+        Text(stringResource(Res.string.wi_ordinary), color = colors.textSecondary, style = ParlorTheme.typography.labelLarge)
+        SectionDivider()
+        EyebrowLabel(topic)
+        Text(
+            word,
+            Modifier.background(colors.accentEmber, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
+            color = colors.textOnAccent, style = ParlorTheme.typography.displayMedium, textAlign = TextAlign.Center,
+        )
+        Text(stringResource(Res.string.wi_word_holder), color = colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
     }
 }
 

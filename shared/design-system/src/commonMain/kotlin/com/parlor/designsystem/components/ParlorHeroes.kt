@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,9 @@ fun ParlorPrivacyCover(
     detail: String = "",
     enabled: Boolean = true,
     revealDescription: String = revealLabel,
+    eyebrow: String? = null,
+    emblem: ImageVector = ParlorIcons.Lock,
+    error: String? = null,
 ) {
     val colors = ParlorTheme.colors
     Box(modifier.fillMaxSize().background(colors.coverScreen), contentAlignment = Alignment.Center) {
@@ -49,11 +53,16 @@ fun ParlorPrivacyCover(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            HeroEmblem(ParlorIcons.Lock, colors.coverScreenTextPrimary, colors.accentEmber)
+            HeroEmblem(emblem, colors.coverScreenTextPrimary, colors.accentEmber)
             ContextRibbon(label, detail, ParlorContextTone.Private, inverted = true)
+            eyebrow?.let {
+                Text(it.uppercase(), color = colors.coverScreenTextSecondary,
+                    style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            }
             Text(title, Modifier.semantics { heading() }, style = ParlorTheme.typography.displayMedium,
                 color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
             Text(subtitle, color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            error?.let { Text(it, color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
             ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth().padding(top = 12.dp),
                 enabled = enabled, illuminated = true)
         }
@@ -105,4 +114,25 @@ private fun HeroEmblem(icon: ImageVector, ink: Color, accent: Color) {
     Icon(icon, null, Modifier.size(88.dp).background(glow, CircleShape)
         .border(1.dp, accent.copy(alpha = 0.20f), CircleShape).padding(7.dp)
         .border(1.dp, accent.copy(alpha = 0.55f), CircleShape).padding(18.dp), tint = ink)
+}
+
+/** Layer the light inside the card so the surrounding canvas stays neutral. */
+@Composable
+fun ParlorSpotlight(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    ParlorCard(modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
+        Column(
+            Modifier.fillMaxWidth().background(
+                Brush.radialGradient(
+                    listOf(colors.accentEmber.copy(alpha = .16f), colors.semanticDanger.copy(alpha = .08f), Color.Transparent),
+                ),
+            ).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
 }

@@ -23,4 +23,5 @@
     <string name="local_options_sound">الصوت</string>
     <string name="local_options_haptics">الاهتزاز</string>
     <string name="local_options_close">تم</string>
+    <string name="local_seats">اللاعبون · باتجاه عقارب الساعة</string>
 </resources>

@@ -42,6 +42,8 @@ import com.parlor.games.whodunit.resources.peer_vote_waiting_body
 import com.parlor.games.whodunit.resources.peer_vote_waiting_title_format
 import com.parlor.games.whodunit.resources.peer_waiting_eyebrow
 import com.parlor.games.whodunit.resources.peer_waiting_for_host
+import com.parlor.games.whodunit.resources.round_context_host
+import com.parlor.games.whodunit.resources.round_context_table
 import com.parlor.games.whodunit.resources.round_default_alibis_tagline
 import com.parlor.games.whodunit.resources.round_default_alibis_title
 import com.parlor.games.whodunit.resources.round_default_contradictions_tagline
@@ -51,14 +53,13 @@ import com.parlor.games.whodunit.resources.round_default_final_evidence_title
 import com.parlor.games.whodunit.resources.round_default_generic_title_format
 import com.parlor.games.whodunit.resources.round_default_motives_tagline
 import com.parlor.games.whodunit.resources.round_default_motives_title
-import com.parlor.games.whodunit.resources.round_context_host
-import com.parlor.games.whodunit.resources.round_context_table
 import com.parlor.games.whodunit.resources.vote_next_voter_fallback
 import com.parlor.games.whodunit.resources.vote_voter_fallback
 import com.parlor.games.whodunit.resources.whodunit_vote_counting
 import com.parlor.games.whodunit.ui.completedMatchOutcome
 import com.parlor.games.whodunit.ui.components.HideScreen
 import com.parlor.games.whodunit.ui.screens.peer.PeerWaitingForHostScreen
+import com.parlor.games.whodunit.ui.screens.postgame.CaseSolution
 import com.parlor.games.whodunit.ui.screens.postgame.PostGameScreen
 import com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealGateScreen
 import com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealHandoffScreen
@@ -322,6 +323,11 @@ private fun HostPhaseScreens(
             modifier = modifier,
             returnToParty = returnToParty,
             summary = state.completedMatchOutcome(),
+            solution = verdict?.let { outcome ->
+                payload.characters.firstOrNull { it.id == killerCharIdFromVerdict(outcome) }?.let {
+                    CaseSolution(it.displayName, it.publicMotive, it.guiltyBrief.method)
+                }
+            },
         )
     }
 }
