@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -175,45 +176,50 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val largeText = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-        val caption: @Composable (Boolean) -> Unit = { printed ->
+        val caption: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
                 LibraryText(
                     text = presentation.title,
                     modifier = Modifier.semantics { heading() },
-                    style = ParlorTheme.typography.headingLarge.copy(fontSize = 22.sp, lineHeight = 27.sp),
-                    color = if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textPrimary,
+                    style = ParlorTheme.typography.headingLarge.copy(fontSize = 24.sp, lineHeight = 29.sp),
+                    color = ParlorTheme.colors.textPrimary,
                 )
                 if (largeText) {
-                    LibraryText(playerRangeLabel(players), ParlorTheme.typography.bodyMedium,
-                        if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textSecondary)
+                    LibraryText(
+                        playerRangeLabel(players),
+                        ParlorTheme.typography.bodyMedium,
+                        ParlorTheme.colors.textSecondary,
+                    )
                 }
             }
         }
         if (largeText && maxWidth < NarrowPickerWidth) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                CatalogCover(presentation.artwork, Modifier.size(ParlorTheme.spacing.xxl).clip(coverShape))
-                caption(false)
+                CatalogCover(
+                    presentation.artwork,
+                    Modifier.size(width = 88.dp, height = 56.dp).clip(coverShape),
+                )
+                caption()
             }
         } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp, contentPadding = 0.dp) {
-                Row(Modifier.fillMaxWidth().background(presentation.artwork.pigment).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                ) {
-                    CatalogCover(
-                        presentation.artwork,
-                        Modifier.size(68.dp).clip(coverShape).border(1.dp, ParlorTheme.colors.borderSubtle, coverShape),
-                    )
+            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = 0.dp) {
+                Column(Modifier.fillMaxWidth()) {
+                    if (!largeText) {
+                        CatalogCover(
+                            presentation.artwork,
+                            Modifier.fillMaxWidth().height(160.dp),
+                        )
+                    }
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.fillMaxWidth().padding(ParlorTheme.spacing.m),
+                        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                     ) {
-                        caption(true)
+                        caption()
                         if (!largeText) {
                             LibraryText(
                                 text = presentation.tagline,
                                 style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.coverScreenTextPrimary,
+                                color = ParlorTheme.colors.textSecondary,
                                 preferredLines = 2,
                             )
                             FlowRow(
@@ -359,7 +365,7 @@ private fun SetupOptionCard(
     ) {
         val cardContent = if (emphasized) {
             Modifier.background(Brush.horizontalGradient(listOf(colors.surfaceHero, colors.surfaceElevated)))
-                .border(1.dp, colors.borderAccent, shape)
+                .border(1.dp, colors.borderAccent.copy(alpha = EMPHASIZED_BORDER_ALPHA), shape)
         } else {
             Modifier
         }
@@ -525,6 +531,7 @@ private fun soloRequirement(playerCounts: IntRange): String =
     }
 
 private const val PICKER_LARGE_TYPE = 1.5f
+private const val EMPHASIZED_BORDER_ALPHA = 0.55f
 private val NarrowPickerWidth = 420.dp
 private val PickerWidth = 560.dp
 

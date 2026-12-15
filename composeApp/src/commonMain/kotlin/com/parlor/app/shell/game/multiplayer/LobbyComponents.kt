@@ -72,7 +72,12 @@ internal fun LobbyInvitation(
                 horizontalArrangement = Arrangement.spacedBy(spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                game?.let { CatalogCover(it.artwork, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))) }
+                game?.let {
+                    CatalogCover(
+                        it.artwork,
+                        Modifier.size(width = 58.dp, height = 38.dp).clip(RoundedCornerShape(10.dp)),
+                    )
+                }
                 Column {
                     EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
                     Text(

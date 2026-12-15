@@ -5,15 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
- * Solid canvas behind every game and party surface.
+ * Quiet atmospheric canvas behind every game and party surface.
  *
- * The composable is retained as a screen-level wrapper so every destination
- * receives the complete edge-to-edge viewport. Scroll containers and floating
- * controls apply safe-area spacing to their content rather than shrinking the
- * screen itself.
+ * A restrained top wash gives the obsidian and warm-paper canvases depth while
+ * keeping body contrast uniform across the full edge-to-edge viewport.
  */
 @Composable
 fun AmbientBackdrop(
@@ -21,10 +20,16 @@ fun AmbientBackdrop(
     content: @Composable () -> Unit = {},
 ) {
     val colors = ParlorTheme.colors
+    val backdrop = Brush.verticalGradient(
+        0f to colors.surfaceHero.copy(alpha = TOP_WASH_ALPHA),
+        TOP_WASH_STOP to colors.surfaceCanvas,
+        1f to colors.surfaceCanvas,
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.surfaceCanvas),
+            .background(colors.surfaceCanvas)
+            .background(backdrop),
     ) {
         content()
     }
@@ -41,3 +46,6 @@ fun HeroBackdrop(
 ) {
     AmbientBackdrop(modifier = modifier) { content() }
 }
+
+private const val TOP_WASH_ALPHA = 0.55f
+private const val TOP_WASH_STOP = 0.34f

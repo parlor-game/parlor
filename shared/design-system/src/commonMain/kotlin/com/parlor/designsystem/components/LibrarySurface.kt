@@ -24,12 +24,20 @@ import com.parlor.designsystem.tokens.neonShell
 @Composable
 fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Composable BoxWithConstraintsScope.() -> Unit) {
     val colors = ParlorTheme.colors.neonShell
+    val topWash = if (litHeader) {
+        colors.surfaceHero.copy(alpha = if (colors.isLight) 1f else DARK_HEADER_WASH_ALPHA)
+    } else {
+        colors.surfaceHero.copy(alpha = QUIET_HEADER_WASH_ALPHA)
+    }
     val background = Brush.verticalGradient(
-        0f to if (litHeader && colors.isLight) colors.surfaceHero else colors.surfaceCanvas,
-        0.38f to colors.surfaceCanvas,
+        0f to topWash,
+        HEADER_WASH_STOP to colors.surfaceCanvas,
         1f to colors.surfaceCanvas,
     )
-    BoxWithConstraints(modifier.background(background), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(
+        modifier.background(colors.surfaceCanvas).background(background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         CompositionLocalProvider(
             LocalLibraryWidth provides maxWidth,
             LocalParlorColors provides colors,
@@ -49,3 +57,7 @@ fun Modifier.libraryFocusOutline(shape: Shape): Modifier {
         },
     )
 }
+
+private const val DARK_HEADER_WASH_ALPHA = 0.65f
+private const val QUIET_HEADER_WASH_ALPHA = 0.40f
+private const val HEADER_WASH_STOP = 0.34f

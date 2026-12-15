@@ -27,7 +27,7 @@ fun ParlorCard(
 ) {
     val colors = ParlorTheme.colors
     val surfaceColor = if (hero) colors.surfaceHero else colors.surfaceElevated
-    val borderColor = if (hero) colors.borderAccent else colors.borderSubtle
+    val borderColor = if (hero) colors.borderAccent.copy(alpha = HERO_BORDER_ALPHA) else colors.borderSubtle
     val shape = RoundedCornerShape(cornerRadius)
 
     val base = modifier
@@ -45,3 +45,5 @@ fun ParlorCard(
         Box(modifier = Modifier.padding(contentPadding)) { content() }
     }
 }
+
+private const val HERO_BORDER_ALPHA = 0.48f

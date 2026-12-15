@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -52,20 +53,20 @@ fun ParlorBottomTabBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors.neonShell
-    val tabShape = RoundedCornerShape(19.dp)
+    val tabShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(top = 1.dp),
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(Modifier.fillMaxWidth().height(ParlorTheme.borders.hairline).background(colors.borderSubtle))
         Row(
             modifier = Modifier
                 .widthIn(max = DockMaxWidth)
                 .fillMaxWidth()
                 .background(colors.surfaceElevated)
                 .selectableGroup()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEachIndexed { index, tab ->

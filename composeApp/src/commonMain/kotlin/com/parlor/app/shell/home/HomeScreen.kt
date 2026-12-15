@@ -107,7 +107,6 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorMark
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -306,10 +305,11 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
         if (onOpenProfile != null) {
             OpenProfileButton(onOpenProfile)
         } else {
-            val brand = stringResource(Res.string.app_name)
-            Box(Modifier.semantics { contentDescription = brand }) {
-                ParlorMark(modifier = Modifier.size(ParlorTheme.spacing.xxl))
-            }
+            LibraryText(
+                text = stringResource(Res.string.app_name),
+                style = ParlorTheme.typography.labelLarge,
+                color = ParlorTheme.colors.accentEmber,
+            )
         }
     }
 }
@@ -455,6 +455,7 @@ private fun ResumeTile(
     ParlorCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = ParlorTheme.spacing.s,
+        hero = true,
     ) {
         val resume: @Composable () -> Unit = {
             Row(
@@ -464,8 +465,12 @@ private fun ResumeTile(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 artwork?.let {
-                    CatalogCover(it, Modifier.padding(start = ParlorTheme.spacing.xs).size(42.dp)
-                        .clip(RoundedCornerShape(10.dp)))
+                    CatalogCover(
+                        it,
+                        Modifier.padding(start = ParlorTheme.spacing.xs)
+                            .size(width = 60.dp, height = 40.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
                 }
                 Column(
                     modifier = Modifier.weight(1f).heightIn(min = ParlorTheme.spacing.xxl)
@@ -607,20 +612,20 @@ private fun GameHeroCard(
 @Composable
 private fun CompactGameRow(presentation: GameCatalogPresentation, details: String, mode: String, compatibleLocally: Boolean) {
     val colors = ParlorTheme.colors
-    val coverShape = RoundedCornerShape(13.dp)
+    val coverShape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CatalogCover(
             presentation.artwork,
-            Modifier.size(56.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
+            Modifier.size(width = 78.dp, height = 50.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryText(
                 presentation.title,
-                ParlorTheme.typography.headingMedium.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
+                ParlorTheme.typography.headingMedium.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
                 colors.textPrimary,
             )
             LibraryText(details, ParlorTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp), colors.textSecondary)
@@ -642,7 +647,7 @@ internal fun CatalogBadge(text: String, dot: androidx.compose.ui.graphics.Color?
     val colors = ParlorTheme.colors
     Row(
         modifier = Modifier.background(colors.surfaceHigher, CircleShape)
-            .border(1.dp, colors.borderSubtle, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+            .border(1.dp, colors.borderSubtle, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
