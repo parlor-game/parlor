@@ -116,7 +116,8 @@ internal fun LobbyInvitation(
             }
             Text(stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
                 color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelMedium,
-                modifier = Modifier.background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp))
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp))
         }
     }

@@ -84,7 +84,9 @@ private const val INVERTED_BORDER_ALPHA = 0.55f
 private fun ContextMarker(color: Color) {
     Box(
         modifier = Modifier
-            .size(ParlorTheme.iconSize.xxs)
+            .size(ParlorTheme.iconSize.s)
+            .background(color.copy(alpha = 0.16f), RoundedCornerShape(ParlorTheme.radii.pill))
+            .padding(ParlorTheme.spacing.xs)
             .clip(RoundedCornerShape(ParlorTheme.radii.pill))
             .background(color),
     )

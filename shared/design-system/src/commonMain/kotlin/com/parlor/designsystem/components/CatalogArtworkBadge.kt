@@ -1,9 +1,12 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -23,7 +26,28 @@ fun CatalogCover(artwork: ParlorArtwork, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(artwork.cover),
         contentDescription = null,
-        modifier = modifier.size(ParlorTheme.spacing.xxxl).clearAndSetSemantics { },
-        contentScale = ContentScale.Crop,
+        modifier = modifier.size(ParlorTheme.spacing.xxxl).clearAndSetSemantics { }
+            .background(artwork.pigment)
+            .drawWithCache {
+                // Preserve the full height of each 320 × 190 print. Feather only its outer rays
+                // into the matching pigment when the frame is wider than the illustration.
+                val margin = (size.width - size.height * PRINT_RATIO) / 2
+                val clear = artwork.pigment.copy(alpha = 0f)
+                val edge = if (margin > 0f && size.height > 0f) {
+                    val start = margin / size.width
+                    val end = start + size.height * 0.25f / size.width
+                    Brush.horizontalGradient(
+                        start to artwork.pigment, end to clear,
+                        1f - end to clear, 1f - start to artwork.pigment,
+                    )
+                } else null
+                onDrawWithContent {
+                    drawContent()
+                    if (edge != null) drawRect(edge)
+                }
+            },
+        contentScale = ContentScale.FillHeight,
     )
 }
+
+private const val PRINT_RATIO = 320f / 190f

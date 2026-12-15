@@ -36,7 +36,7 @@ fun ScreenHeader(
     val colors = ParlorTheme.colors
     Column(
         modifier = modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else ParlorTheme.spacing.m),
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else ParlorTheme.spacing.s),
     ) {
         if (onBack != null || eyebrow != null || trailing != null) {
             Row(

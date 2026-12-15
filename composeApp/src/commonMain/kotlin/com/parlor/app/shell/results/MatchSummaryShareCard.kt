@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -46,7 +48,9 @@ internal fun SummaryShareCard(content: ShareCardContent, artwork: ParlorArtwork?
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
         ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             Column(Modifier.fillMaxWidth().background(artwork?.pigment ?: colors.surfaceElevated)) {
-                artwork?.let { CatalogCover(it, Modifier.fillMaxWidth().height(96.dp)) }
+                artwork?.let {
+                    CatalogCover(it, Modifier.fillMaxWidth().padding(6.dp).height(124.dp).clip(RoundedCornerShape(14.dp)))
+                }
                 TicketPerforation()
                 Column(Modifier.padding(ParlorTheme.spacing.m), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(content.heading, Modifier.semantics { heading() }, color = ink, style = ParlorTheme.typography.headingMedium)

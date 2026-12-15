@@ -54,7 +54,7 @@ fun StickyActionBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ParlorTheme.spacing.xl)
+                .height(ParlorTheme.spacing.rowGap)
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(

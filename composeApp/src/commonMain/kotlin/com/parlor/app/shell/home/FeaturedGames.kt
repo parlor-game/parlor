@@ -81,6 +81,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
         FeaturedHeader(
+            onPrevious = { selected = (index + games.size - 1) % games.size },
             onNext = { selected = (index + 1) % games.size },
         )
         Column(
@@ -88,6 +89,8 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                 .fillMaxWidth()
                 .clip(shape)
                 .background(colors.surfaceElevated)
+                .background(Brush.radialGradient(listOf(presentation.artwork.pigment.copy(alpha = POSTER_GLOW),
+                    colors.transparent)))
                 .border(ParlorTheme.borders.hairline, colors.borderAccent.copy(alpha = FEATURED_RIM_ALPHA), shape),
         ) {
             FeaturedPoster(
@@ -101,14 +104,13 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                 games = games,
                 index = index,
                 onSelect = { selected = it },
-                onPrevious = { selected = (index + games.size - 1) % games.size },
             )
         }
     }
 }
 
 @Composable
-private fun FeaturedHeader(onNext: () -> Unit) {
+private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
     val colors = ParlorTheme.colors
     val nextLabel = stringResource(Res.string.featured_next)
     val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
@@ -118,6 +120,10 @@ private fun FeaturedHeader(onNext: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EyebrowLabel(stringResource(Res.string.featured_top))
+        Box(Modifier.weight(1f).padding(start = 14.dp).height(ParlorTheme.borders.hairline).background(colors.borderGlow))
+        IconButton(onClick = onPrevious) {
+            FeaturedChevron(stringResource(Res.string.featured_previous), forward = false)
+        }
         Row(
             modifier = Modifier
                 .heightIn(min = ParlorTheme.spacing.xxl)
@@ -213,19 +219,15 @@ private fun FeaturedSelectorStrip(
     games: List<GameShellBinding>,
     index: Int,
     onSelect: (Int) -> Unit,
-    onPrevious: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.surfaceInset)
-            .padding(horizontal = ParlorTheme.spacing.xs, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrevious) {
-            FeaturedChevron(stringResource(Res.string.featured_previous), forward = false)
-        }
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             val count = ((maxWidth + ThumbGap) / (ThumbWidth + ThumbGap)).toInt().coerceIn(1, games.size)
             val strip = rememberScrollState()
@@ -243,8 +245,7 @@ private fun FeaturedSelectorStrip(
                 modifier = Modifier
                     .width((ThumbWidth + ThumbGap) * count - ThumbGap)
                     .horizontalScroll(strip)
-                    .selectableGroup()
-                    .padding(vertical = 4.dp),
+                    .selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(ThumbGap),
             ) {
                 games.forEachIndexed { position, game ->
@@ -254,10 +255,11 @@ private fun FeaturedSelectorStrip(
                     val tile = RoundedCornerShape(ParlorTheme.radii.subtle)
                     Box(
                         modifier = Modifier
-                            .size(width = ThumbWidth, height = ThumbHeight)
-                            .clip(tile)
+                            .size(ThumbWidth)
                             .selectable(selected = active, role = Role.Tab) { onSelect(position) }
-                            .semantics { contentDescription = label },
+                            .semantics { contentDescription = label }
+                            .padding(vertical = 7.dp)
+                            .clip(tile),
                     ) {
                         CatalogCover(option.artwork, Modifier.fillMaxSize())
                         Box(
@@ -293,11 +295,11 @@ private fun FeaturedChevron(
     }
 }
 
+private const val POSTER_GLOW = 0.14f
 private const val FEATURED_RIM_ALPHA = 0.38f
 private val FeaturedCardRadius = 22.dp
 private val FeaturedArtworkHeight = 164.dp
 private val FeaturedActionOrb = 44.dp
 private const val INACTIVE_TINT = 0.22f
-private val ThumbWidth = 52.dp
-private val ThumbHeight = 36.dp
+private val ThumbWidth = 48.dp
 private val ThumbGap = 8.dp

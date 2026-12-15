@@ -1,17 +1,14 @@
 package com.parlor.app.shell.multiplayer
 
-import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,9 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.name_back_description
+import com.parlor.app.resources.name_character_count
 import com.parlor.app.resources.name_confirm_host
 import com.parlor.app.resources.name_confirm_host_description
 import com.parlor.app.resources.name_confirm_peer
@@ -31,15 +31,15 @@ import com.parlor.app.resources.name_confirm_peer_description
 import com.parlor.app.resources.name_eyebrow_host
 import com.parlor.app.resources.name_eyebrow_peer
 import com.parlor.app.resources.name_field
-import com.parlor.app.resources.name_character_count
-import com.parlor.app.resources.name_seat_preview
-import com.parlor.app.resources.name_seat_label
 import com.parlor.app.resources.name_help
+import com.parlor.app.resources.name_seat_label
+import com.parlor.app.resources.name_seat_preview
 import com.parlor.app.resources.name_title_host
 import com.parlor.app.resources.name_title_peer
+import com.parlor.app.shell.profile.LocalPreferredDisplayName
+import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
-import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.components.ScreenHeader
@@ -164,6 +164,7 @@ private fun NameSeatPreview(displayName: String, characterCount: Int) {
         SeatIdentityCard(
             name = displayName,
             caption = stringResource(Res.string.name_seat_label),
+            emblemSize = 52.dp,
             modifier = Modifier.clearAndSetSemantics { contentDescription = label },
         )
     }

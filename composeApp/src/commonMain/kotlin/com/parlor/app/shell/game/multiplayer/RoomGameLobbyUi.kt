@@ -138,7 +138,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             )
         }
         pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PlayerAvatar(request.displayName, Modifier.size(36.dp))
