@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -28,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,20 +55,23 @@ fun ParlorBottomTabBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors.neonShell
-    val tabShape = RoundedCornerShape(16.dp)
+    val tabShape = RoundedCornerShape(22.dp)
+    val dock = RoundedCornerShape(28.dp)
     Column(
         modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(ParlorTheme.borders.hairline).background(colors.borderSubtle))
         Row(
             modifier = Modifier
                 .widthIn(max = DockMaxWidth)
                 .fillMaxWidth()
-                .background(colors.surfaceElevated)
+                .shadow(6.dp, dock)
+                .background(colors.surfaceElevated, dock)
+                .border(1.dp, colors.borderSubtle, dock)
                 .selectableGroup()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEachIndexed { index, tab ->
@@ -78,7 +82,6 @@ fun ParlorBottomTabBar(
                         .heightIn(min = ParlorTheme.spacing.xxl)
                         .clip(tabShape)
                         .background(if (selected) colors.accentEmber.copy(alpha = SELECTED_WASH_ALPHA) else colors.transparent)
-                        .border(1.dp, if (selected) colors.borderGlow else colors.transparent, tabShape)
                         .libraryFocusOutline(tabShape)
                         .selectable(
                             selected = selected,
@@ -108,11 +111,8 @@ fun ParlorBottomTabBar(
                         text = tab.label,
                         style = ParlorTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
                         color = contentColor,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                    )
-                    Box(
-                        Modifier.size(14.dp, 2.dp).clip(tabShape)
-                            .background(if (selected) colors.accentEmber else colors.transparent),
                     )
                 }
             }

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +30,9 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.lobby_player_host
 import com.parlor.app.resources.lobby_player_ready
 import com.parlor.app.resources.lobby_welcome_title
+import com.parlor.app.resources.party_connected
 import com.parlor.app.resources.party_invite_players
+import com.parlor.app.resources.party_offline
 import com.parlor.app.resources.room_game_code
 import com.parlor.app.resources.room_game_host
 import com.parlor.app.resources.room_game_local
@@ -46,6 +50,7 @@ import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.RoomCodeWithCopy
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.RoomMember
@@ -57,7 +62,7 @@ internal fun LobbyInvitation(
     hostName: String,
     roomTag: String? = null,
     createLink: (suspend () -> String?)? = null,
-    onInvite: (() -> Unit)? = null,
+    party: PartyBanner? = null,
     game: GameCatalogPresentation? = null,
 ) {
     val spacing = ParlorTheme.spacing
@@ -66,12 +71,14 @@ internal fun LobbyInvitation(
         modifier = Modifier.fillMaxWidth().border(
             ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
         ),
-        contentPadding = spacing.m,
+        contentPadding = if (party == null) 12.dp else spacing.m,
         bordered = false,
         hero = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-            Row(
+            if (party != null) {
+                PartyBannerHeading(party)
+            } else Row(
                 horizontalArrangement = Arrangement.spacedBy(spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -102,13 +109,23 @@ internal fun LobbyInvitation(
                 val link by produceState<String?>(null) {
                     value = if (roomTag == null) null else createLink?.invoke()
                 }
-                InvitationCode(code, link)
+                if (party == null) {
+                    InvitationCode(code, link)
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(20.dp)).padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
+                        link?.let { InvitationQr(it, Modifier.size(132.dp).clip(RoundedCornerShape(8.dp))) }
+                    }
+                }
             }
             LobbyRoomTag(roomTag)
-            if (roomTag != null && onInvite != null) {
+            if (party != null) {
                 val label = stringResource(Res.string.party_invite_players)
                 ParlorButton(
-                    label, onInvite, label,
+                    label, party.invite, label, icon = ParlorIcons.Share, enabled = party.connected,
                     modifier = Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary,
                 )
             } else if (roomTag != null && createLink != null) {
@@ -160,5 +177,28 @@ internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
             Text(stringResource(Res.string.room_game_wait), color = ParlorTheme.colors.textSecondary,
                 style = ParlorTheme.typography.bodyMedium)
         }
+    }
+}
+
+internal data class PartyBanner(val name: String, val connected: Boolean, val invite: () -> Unit)
+
+@Composable
+private fun PartyBannerHeading(party: PartyBanner) {
+    val colors = ParlorTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(ParlorIcons.Lantern, null,
+            Modifier.size(44.dp).background(colors.accentEmber, CircleShape).padding(10.dp), tint = colors.textOnAccent)
+        Column {
+            EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
+            Text(party.name, Modifier.semantics { heading() }, color = colors.textPrimary, style = ParlorTheme.typography.headingLarge)
+        }
+    }
+    Row(
+        Modifier.background(colors.surfaceHigher, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(ParlorIcons.Wifi, null, Modifier.size(18.dp), tint = colors.accentEmber)
+        Text(stringResource(if (party.connected) Res.string.party_connected else Res.string.party_offline),
+            color = colors.textSecondary, style = ParlorTheme.typography.labelMedium)
     }
 }

@@ -6,15 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,17 +27,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.join_cancel_description
 import com.parlor.app.resources.join_change_seat
@@ -44,6 +55,9 @@ import com.parlor.app.resources.join_code_field
 import com.parlor.app.resources.join_code_help
 import com.parlor.app.resources.join_confirm
 import com.parlor.app.resources.join_confirm_description
+import com.parlor.app.resources.join_paste
+import com.parlor.app.resources.join_paste_empty
+import com.parlor.app.resources.join_pasted
 import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_steps_approval
 import com.parlor.app.resources.join_steps_network
@@ -52,11 +66,13 @@ import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorTextField
+import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
+import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.RoomInputPolicy
@@ -126,18 +142,9 @@ internal fun JoinPromptScreen(
                                 style = ParlorTheme.typography.bodySmall,
                                 color = ParlorTheme.colors.textSecondary,
                             )
-                            if (LocalDensity.current.fontScale < CODE_SLOT_FONT_SCALE) RoomCodeSlots(code)
-                            ParlorTextField(
-                                value = code,
-                                onValueChange = { input -> code = RoomInputPolicy.normalizeRoomCode(input) },
-                                label = stringResource(Res.string.join_code_field),
-                                capitalization = KeyboardCapitalization.Characters,
-                                keyboardType = KeyboardType.Ascii,
-                                autoCorrectEnabled = false,
-                                textStyle = ParlorTheme.typography.timerMedium.copy(
-                                    textAlign = TextAlign.Center,
-                                    textDirection = TextDirection.Ltr,
-                                ),
+                            RoomCodeInput(
+                                code = code,
+                                onChange = { code = it },
                                 keyboardActions = KeyboardActions(
                                     onDone = {
                                         focusManager.clearFocus()
@@ -177,36 +184,89 @@ internal fun JoinPromptScreen(
     }
 }
 
-/** The editable field owns the entire code and its accessibility semantics. */
 @Composable
-private fun RoomCodeSlots(code: String) {
+private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActions: KeyboardActions) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(12.dp)
+    val label = stringResource(Res.string.join_code_field)
+    var focused by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(RoomInputPolicy.ROOM_CODE_LENGTH) { index ->
-                if (index == RoomInputPolicy.ROOM_CODE_LENGTH / 2) {
-                    Box(Modifier.size(3.dp).background(colors.textTertiary, CircleShape))
+        BasicTextField(
+            value = TextFieldValue(code, TextRange(code.length)),
+            onValueChange = {
+                feedback = null
+                onChange(RoomInputPolicy.normalizeRoomCode(it.text))
+            },
+            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus().onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = label },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                keyboardType = KeyboardType.Ascii,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = keyboardActions,
+            textStyle = ParlorTheme.typography.timerMedium.copy(
+                textDirection = TextDirection.Ltr, fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 22.sp,
+            ),
+            decorationBox = { editor ->
+                Box(contentAlignment = Alignment.Center) {
+                    // Keep native editing, IME and one complete accessible text layout. Cells supply the visible glyphs.
+                    Box(Modifier.fillMaxWidth().alpha(0f)) { editor() }
+                    RoomCodeSlots(code, focused)
                 }
-                Box(
-                    modifier = Modifier.weight(1f).height(48.dp)
-                        .background(if (index == code.length) colors.surfaceHero else colors.surfaceInset, shape)
-                        .border(1.dp, if (index == code.length) colors.accentEmber else colors.borderSubtle, shape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = code.getOrNull(index)?.toString().orEmpty(),
-                        color = colors.textPrimary,
-                        style = ParlorTheme.typography.timerMedium,
-                    )
-                }
-            }
+            },
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            feedback ?: label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = ParlorTheme.typography.labelMedium, color = colors.textSecondary,
+        )
+        PasteCodeButton { pasted, message ->
+            if (pasted.isNotEmpty()) onChange(pasted)
+            feedback = message
         }
     }
 }
 
-private const val CODE_SLOT_FONT_SCALE = 1.7f
+@Suppress("DEPRECATION") // The common clipboard text API also works on iOS.
+@Composable
+private fun PasteCodeButton(onPaste: (String, String) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val success = stringResource(Res.string.join_pasted)
+    val empty = stringResource(Res.string.join_paste_empty)
+    ParlorIconButton(ParlorIcons.Paste, stringResource(Res.string.join_paste), onClick = {
+        val pasted = RoomInputPolicy.normalizeRoomCode(clipboard.getText()?.text.orEmpty())
+        onPaste(pasted, if (pasted.isEmpty()) empty else success)
+    }, tint = ParlorTheme.colors.accentEmber)
+}
+
+@Composable
+private fun RoomCodeSlots(code: String, focused: Boolean) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(RoomInputPolicy.ROOM_CODE_LENGTH) { index ->
+            val active = focused && index == code.length.coerceAtMost(RoomInputPolicy.ROOM_CODE_LENGTH - 1)
+            Box(
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).aspectRatio(1f)
+                    .background(if (active) colors.surfaceHero else colors.surfaceInset, shape)
+                    .border(if (active) 2.dp else 1.dp, if (active) colors.accentEmber else colors.borderElevated, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = code.getOrNull(index)?.toString().orEmpty(),
+                    color = colors.textPrimary,
+                    style = ParlorTheme.typography.timerMedium.copy(
+                        fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 22.sp,
+                    ),
+                )
+            }
+        }
+    }
+}

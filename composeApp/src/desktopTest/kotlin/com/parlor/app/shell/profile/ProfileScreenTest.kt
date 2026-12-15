@@ -8,8 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -23,25 +23,25 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
-import com.parlor.core.ids.GameId
+import androidx.compose.ui.unit.dp
 import com.parlor.app.shell.captureShellAcceptance
 import com.parlor.app.shell.multiplayer.NameInputScreen
+import com.parlor.core.ids.GameId
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastState
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.profile.InMemoryProfileStatsStore
 import com.parlor.storage.profile.MatchHistoryRecord
 import com.parlor.storage.profile.MatchParticipant
 import com.parlor.storage.profile.MatchStanding
-import kotlinx.coroutines.runBlocking
+import com.parlor.storage.settings.InMemorySettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 
 @OptIn(ExperimentalTestApi::class)
 class ProfileScreenTest {
@@ -177,7 +177,7 @@ class ProfileScreenTest {
             assertEquals("Nour", settings.preferredDisplayName.value)
             screen.value = Screen.Profile
         }
-        onNodeWithText("Clear saved name").performClick()
+        onNodeWithContentDescription("Clear saved name").performClick()
         waitUntil { settings.preferredDisplayName.value == null }
         runOnIdle { screen.value = Screen.Host }
         onNodeWithText("Nour").assertDoesNotExist()

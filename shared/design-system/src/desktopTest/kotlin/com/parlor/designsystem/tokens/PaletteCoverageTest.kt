@@ -169,6 +169,10 @@ class PaletteCoverageTest {
                 ),
                 "destructive button" to (palette.textOnAccent to palette.semanticDanger),
                 "offline banner" to (palette.textOnAccent to palette.accentBrass),
+                "inactive floating tab" to (palette.textTertiary to palette.surfaceElevated),
+                "selected floating tab" to (
+                    palette.accentEmber to palette.accentEmber.copy(alpha = 0.12f).compositedOver(palette.surfaceElevated)
+                ),
                 "inactive bottom tab" to (palette.textTertiary to palette.surfaceCanvas),
                 "info toast" to (palette.accentBrass to palette.surfaceElevated),
                 "success toast" to (palette.semanticSuccess to palette.surfaceElevated),

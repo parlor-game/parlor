@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 
 enum class ParlorIconButtonVariant { Surface, Ghost }
@@ -92,3 +95,18 @@ fun ParlorIconButton(
 }
 
 private const val PRESSED_TINT_ALPHA = 0.12f
+
+@Composable
+fun ParlorDeleteButton(contentDescription: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val danger = ParlorTheme.colors.semanticDanger
+    ParlorIconButton(
+        icon = ParlorIcons.Delete,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        enabled = enabled,
+        variant = ParlorIconButtonVariant.Ghost,
+        tint = danger,
+        modifier = Modifier.size(48.dp).background(danger.copy(alpha = 0.12f), CircleShape)
+            .border(1.dp, danger.copy(alpha = 0.35f), CircleShape).libraryFocusOutline(CircleShape),
+    )
+}

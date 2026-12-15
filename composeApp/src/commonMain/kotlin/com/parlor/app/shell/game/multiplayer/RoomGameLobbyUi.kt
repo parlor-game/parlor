@@ -188,11 +188,11 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
         val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(scrollState)
-            .parlorSafeContentPadding(ParlorTheme.spacing.m)
+            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp)
         if (keepActionsVisible) {
             StickyActionLayout(
                 modifier = Modifier.widthIn(max = 560.dp),
-                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) { body() } },
+                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) { body() } },
                 actions = actions,
             )
         } else {

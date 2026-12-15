@@ -54,13 +54,13 @@ fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
 
 /** Copies the host's displayed invitation code to the platform text clipboard. */
 @Composable
-fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier, label: String? = null) {
+fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier, label: String? = null, compact: Boolean = false) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth < 304.dp || LocalDensity.current.fontScale >= 1.2f) {
+        if (maxWidth < (if (compact) 208.dp else 304.dp) || LocalDensity.current.fontScale >= 1.2f) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 label?.let { EyebrowLabel(it) }
                 RoomCodeText(code)
-                CopyRoomCodeButton(code)
+                CopyRoomCodeButton(code, compact)
             }
         } else {
             Row(
@@ -71,7 +71,7 @@ fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier, label: String?
                     label?.let { EyebrowLabel(it) }
                     RoomCodeText(code)
                 }
-                CopyRoomCodeButton(code)
+                CopyRoomCodeButton(code, compact)
             }
         }
     }
@@ -79,19 +79,26 @@ fun RoomCodeWithCopy(code: String, modifier: Modifier = Modifier, label: String?
 
 @Suppress("DEPRECATION") // Compose 1.10 uses platform-specific ClipEntry constructors.
 @Composable
-private fun CopyRoomCodeButton(code: String) {
+private fun CopyRoomCodeButton(code: String, compact: Boolean) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(code) { mutableStateOf(false) }
     val colors = ParlorTheme.colors
     val pill = RoundedCornerShape(ParlorTheme.radii.pill)
-    TextButton(modifier = Modifier.background(colors.surfaceInset, pill).border(1.dp, colors.borderGlow, pill), onClick = {
+    val copy = {
         clipboard.setText(AnnotatedString(code))
         copied = true
-    }) {
-        Icon(if (copied) ParlorIcons.Check else ParlorIcons.Copy, null, Modifier.size(ParlorTheme.iconSize.s))
+    }
+    val icon = if (copied) ParlorIcons.Check else ParlorIcons.Copy
+    val label = stringResource(if (copied) Res.string.room_code_copied else Res.string.room_code_copy)
+    if (compact) {
+        ParlorIconButton(icon, label, copy, tint = colors.accentEmber)
+        return
+    }
+    TextButton(modifier = Modifier.background(colors.surfaceInset, pill).border(1.dp, colors.borderGlow, pill), onClick = copy) {
+        Icon(icon, null, Modifier.size(ParlorTheme.iconSize.s))
         Spacer(Modifier.width(8.dp))
         Text(
-            text = stringResource(if (copied) Res.string.room_code_copied else Res.string.room_code_copy),
+            text = label,
             style = ParlorTheme.typography.labelMedium,
             color = ParlorTheme.colors.accentEmber,
         )

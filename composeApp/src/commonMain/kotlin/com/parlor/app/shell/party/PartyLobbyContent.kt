@@ -50,6 +50,7 @@ import com.parlor.app.resources.party_start
 import com.parlor.app.resources.party_view_match
 import com.parlor.app.resources.party_waiting
 import com.parlor.app.shell.game.multiplayer.LobbyInvitation
+import com.parlor.app.shell.game.multiplayer.PartyBanner
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
@@ -63,6 +64,7 @@ import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PublicPartyLobby
+import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.session.lobby.PartyGame
 import com.parlor.session.lobby.ProcessPartySession
@@ -100,19 +102,13 @@ internal fun PartyLobbyContent(
     val connected = lifecycle == RoomLifecycleState.Active && foregroundReady && !ended
     val selected = titles.keys.firstOrNull { it.protocol == lobby?.selectedGame }
     PartyScaffold {
-        PartyHeading(lobby?.roomName?.asBidiArgument() ?: stringResource(Res.string.party_open))
-        if (ended) {
-            PartyDetail(stringResource(Res.string.party_ended))
-        } else {
-            PartyDetail(stringResource(if (connected) Res.string.party_connected else Res.string.party_offline))
-            selected?.let { game -> PartyDetail(stringResource(Res.string.party_game_selected, titles.getValue(game))) }
-        }
+        PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
+        if (!ended && selected != null) PartyDetail(stringResource(Res.string.party_game_selected, titles.getValue(selected)))
         if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
         if (lobby != null && !ended) {
             if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
             if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
                 HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
-                LobbyInvitation(info.code, info.hostDisplayName, info.roomTag, session::createInvitation, onInvite = commands.invite)
                 PartySeats(lobby, info.hostPlayerId)
                 HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
             } else {
@@ -301,5 +297,29 @@ internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
                 content = content,
             )
         }
+    }
+}
+
+@Composable
+private fun PartyLobbyHeader(
+    session: ProcessPartySession,
+    lobby: PublicPartyLobby?,
+    info: RoomInfo,
+    connected: Boolean,
+    ended: Boolean,
+    invite: () -> Unit,
+) {
+    val name = lobby?.roomName?.asBidiArgument() ?: stringResource(Res.string.party_open)
+    if (session is ProcessPartySession.Host && lobby?.phase == PartyLobbyPhase.Lobby && !ended) {
+        LobbyInvitation(info.code, info.hostDisplayName, info.roomTag, session::createInvitation,
+            party = PartyBanner(name, connected, invite))
+    } else {
+        PartyHeading(name)
+        val status = when {
+            ended -> Res.string.party_ended
+            connected -> Res.string.party_connected
+            else -> Res.string.party_offline
+        }
+        PartyDetail(stringResource(status))
     }
 }

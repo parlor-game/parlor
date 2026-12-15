@@ -430,12 +430,16 @@ private fun ModeGlyph(icon: SetupIcon, modifier: Modifier) {
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
+        if (icon == SetupIcon.Host) {
+            Icon(ParlorIcons.Wifi, null, Modifier.size(ParlorTheme.iconSize.l), tint = iconColor)
+            return@Box
+        }
         Canvas(modifier = Modifier.size(ParlorTheme.iconSize.l)) {
             val stroke = Stroke(width = size.minDimension * ICON_STROKE_RATIO)
             when (icon) {
                 SetupIcon.Solo -> drawSoloGlyph(iconColor, stroke)
                 SetupIcon.PassAndPlay -> drawPassAndPlayGlyph(iconColor, stroke)
-                SetupIcon.Host -> drawHostGlyph(iconColor, stroke)
+                SetupIcon.Host -> Unit
                 SetupIcon.Join -> drawJoinGlyph(iconColor, stroke)
             }
         }
@@ -470,32 +474,6 @@ private fun DrawScope.drawPassAndPlayGlyph(color: Color, stroke: Stroke) {
         color = color,
         radius = size.width * SECONDARY_PERSON_RADIUS,
         center = Offset(size.width * SECONDARY_PERSON_X, size.height * SECONDARY_PERSON_Y),
-    )
-}
-
-private fun DrawScope.drawHostGlyph(color: Color, stroke: Stroke) {
-    drawCircle(
-        color = color,
-        radius = size.width * HOST_NODE_RADIUS,
-        center = Offset(size.width * HOST_NODE_X, size.height * HOST_NODE_Y),
-    )
-    drawArc(
-        color = color,
-        startAngle = HOST_ARC_START_ANGLE,
-        sweepAngle = HOST_ARC_SWEEP_ANGLE,
-        useCenter = false,
-        topLeft = Offset(size.width * HOST_INNER_ARC_LEFT, size.height * HOST_INNER_ARC_TOP),
-        size = Size(size.width * HOST_INNER_ARC_WIDTH, size.height * HOST_INNER_ARC_HEIGHT),
-        style = stroke,
-    )
-    drawArc(
-        color = color,
-        startAngle = HOST_ARC_START_ANGLE,
-        sweepAngle = HOST_ARC_SWEEP_ANGLE,
-        useCenter = false,
-        topLeft = Offset(size.width * HOST_OUTER_ARC_LEFT, size.height * HOST_OUTER_ARC_TOP),
-        size = Size(size.width * HOST_OUTER_ARC_WIDTH, size.height * HOST_OUTER_ARC_HEIGHT),
-        style = stroke,
     )
 }
 
@@ -551,19 +529,6 @@ private const val PRIMARY_PERSON_Y = 0.42f
 private const val SECONDARY_PERSON_RADIUS = 0.08f
 private const val SECONDARY_PERSON_X = 0.18f
 private const val SECONDARY_PERSON_Y = 0.66f
-private const val HOST_NODE_RADIUS = 0.07f
-private const val HOST_NODE_X = 0.50f
-private const val HOST_NODE_Y = 0.76f
-private const val HOST_ARC_START_ANGLE = 220f
-private const val HOST_ARC_SWEEP_ANGLE = 100f
-private const val HOST_INNER_ARC_LEFT = 0.28f
-private const val HOST_INNER_ARC_TOP = 0.44f
-private const val HOST_INNER_ARC_WIDTH = 0.44f
-private const val HOST_INNER_ARC_HEIGHT = 0.34f
-private const val HOST_OUTER_ARC_LEFT = 0.12f
-private const val HOST_OUTER_ARC_TOP = 0.18f
-private const val HOST_OUTER_ARC_WIDTH = 0.76f
-private const val HOST_OUTER_ARC_HEIGHT = 0.60f
 private const val JOIN_LARGE_DEVICE_LEFT = 0.08f
 private const val JOIN_LARGE_DEVICE_TOP = 0.18f
 private const val JOIN_LARGE_DEVICE_WIDTH = 0.52f

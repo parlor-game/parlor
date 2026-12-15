@@ -1,6 +1,5 @@
 package com.parlor.app.shell.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,10 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,11 +83,9 @@ import com.parlor.app.resources.home_resume_tile_position
 import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
-import com.parlor.app.resources.home_saved_on_device
 import com.parlor.app.resources.home_title
 import com.parlor.app.resources.party_library_caption
 import com.parlor.app.resources.party_open
-import com.parlor.app.resources.resume_delete_action
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
@@ -107,6 +100,7 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorDeleteButton
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -330,21 +324,12 @@ private fun CatalogHeading(detail: String) {
 
 @Composable
 private fun RecoveryHeading() {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-    ) {
-        LibraryText(
-            text = stringResource(Res.string.home_continue_label),
-            style = ParlorTheme.typography.headingMedium,
-            color = ParlorTheme.colors.accentEmber,
-            modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() },
-        )
-        Box(Modifier.align(Alignment.CenterVertically)) {
-            CatalogBadge(stringResource(Res.string.home_saved_on_device))
-        }
-    }
+    LibraryText(
+        text = stringResource(Res.string.home_continue_label),
+        style = ParlorTheme.typography.headingMedium,
+        color = ParlorTheme.colors.accentEmber,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 @Composable
@@ -484,23 +469,7 @@ private fun ResumeTile(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val remove: @Composable () -> Unit = {
-                val danger = ParlorTheme.colors.semanticDanger
-                val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
-                TextButton(
-                    onClick = { onDiscard("$title — $subtitle") },
-                    enabled = enabled,
-                    shape = shape,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = danger,
-                        containerColor = danger.copy(alpha = 0.10f),
-                    ),
-                    border = BorderStroke(ParlorTheme.borders.hairline, danger.copy(alpha = 0.35f)),
-                    contentPadding = PaddingValues(horizontal = ParlorTheme.spacing.s),
-                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl)
-                        .semantics { this.contentDescription = removeDescription }.libraryFocusOutline(shape),
-                ) {
-                    Text(stringResource(Res.string.resume_delete_action), style = ParlorTheme.typography.labelLarge)
-                }
+                ParlorDeleteButton(removeDescription, { onDiscard("$title — $subtitle") }, enabled)
             }
             val resumeOutline = Modifier.libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle))
             if (maxWidth < RecoveryRowWidth || LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE) {

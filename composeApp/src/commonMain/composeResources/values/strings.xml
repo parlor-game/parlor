@@ -57,6 +57,9 @@
     <!-- Join prompt. -->
     <string name="join_title">Join with a code</string>
     <string name="join_code_help">Get the six characters from the host.</string>
+    <string name="join_paste">Paste code</string>
+    <string name="join_pasted">Code pasted</string>
+    <string name="join_paste_empty">No usable code on the clipboard</string>
     <string name="join_code_field">Room code</string>
     <string name="join_seat_label">Playing as</string>
     <string name="join_change_seat">Change name</string>
@@ -264,7 +267,7 @@
     <string name="home_profile_greeting">Hello, %1$s</string>
     <string name="profile_subtitle">Your name is saved on this device.</string>
     <string name="profile_display_name">Display name</string>
-    <string name="profile_name_help">Parlor fills in this name when you host or join a room. You can change it before sending it.</string>
+    <string name="profile_name_help">Used when you host or join. You can change it for each room.</string>
     <string name="profile_save">Save name</string>
     <string name="profile_clear">Clear saved name</string>
     <string name="profile_edit">Edit</string>
