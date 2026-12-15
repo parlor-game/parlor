@@ -1911,6 +1911,32 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertIn(call(tile), peer.click_node.call_args_list)
         peer.press.assert_called_once_with(r"Place opening tile|Place at [AB] · \d+", scroll=4)
 
+    def test_dominoes_ignores_board_tiles_and_clicks_hand_tile_after_hide_tiles(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        board_tile = {"label": "Tile 6 – 6", "role": "view", "enabled": True, "pinned_ref": "board66"}
+        hide_btn = {"label": "Hide tiles", "role": "view", "enabled": True, "pinned_ref": "h1"}
+        blocked_hand = {"label": "Tile 0 – 1", "value": "Does not fit this turn", "role": "view", "enabled": True, "pinned_ref": "hand01"}
+        playable_hand = {"label": "Tile 4 – 6", "value": "Playable tile", "role": "view", "enabled": True, "pinned_ref": "hand46"}
+        terminal_checks = iter([None, {"label": "Table champions"}])
+
+        host.tree.return_value = {"nodes": [
+            {"label": "HAND 1"}, {"label": "Your move"}, {"label": "The domino chain"}, board_tile,
+            {"label": "YOUR TILES"}, hide_btn, blocked_hand, playable_hand,
+        ]}
+        peer.tree.return_value = {"nodes": [{"label": "HAND 1"}, {"label": "TestSeat1 to play"}]}
+        host.find.side_effect = lambda pattern, **_: next(terminal_checks) if pattern == "Table champions" else None
+        peer.find.return_value = None
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.dominoes([host, peer])
+        self.assertNotIn(call(board_tile), host.click_node.call_args_list)
+        self.assertNotIn(call(blocked_hand), host.click_node.call_args_list)
+        self.assertIn(call(playable_hand), host.click_node.call_args_list)
+
     def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
         roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}
         ready_button = {"pinned_ref": "btn", "label": "Ready", "role": "view", "enabled": True}

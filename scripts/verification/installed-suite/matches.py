@@ -5,7 +5,7 @@ import time
 from xml.etree import ElementTree
 
 from lobbies import assert_covered, public_result
-from ui_driver import Device, find_in, folded_label, labels, matching
+from ui_driver import Device, actionable, find_in, folded_label, labels, matching
 
 GHAMZA_ROLE = r"You are the Winker|You are a guest"
 GHAMZA_COMPLETE = "All rounds complete"
@@ -213,6 +213,38 @@ def word(devices, words):
     raise AssertionError("Word Impostor did not complete all configured rounds")
 
 
+def _domino_hand_nodes(nodes):
+    if nodes is None:
+        return None
+    for index, node in enumerate(nodes):
+        if matching([node], r"Hide tiles|YOUR TILES"):
+            return nodes[index + 1:]
+    return []
+
+
+def _playable_domino_tile(device, nodes):
+    if nodes is None:
+        return device.find(DOMINO_TILE, enabled=True)
+    hand = _domino_hand_nodes(nodes)
+    if not hand:
+        return None
+    candidates = [
+        node for node in matching(hand, DOMINO_TILE)
+        if actionable(node) and not matching([node], r"Does not fit this turn")
+    ]
+    if not candidates:
+        return None
+    explicit = next((node for node in candidates if matching([node], r"Playable tile|Selected tile")), None)
+    return explicit or candidates[0]
+
+
+def _any_domino_hand_tile(device, nodes):
+    if nodes is None:
+        return device.find(DOMINO_TILE)
+    hand = _domino_hand_nodes(nodes)
+    return find_in(hand, DOMINO_TILE) if hand else None
+
+
 def dominoes(devices):
     host = devices[0]
     by_name = {device.name: device for device in devices}
@@ -264,11 +296,11 @@ def dominoes(devices):
                 if turn_device is not None:
                     break
         if turn_device is None:
-            # If all seats are scrolled down over DominoHand, only the active seat has playable controls.
+            # If all seats are scrolled down over DominoHand, only the active seat has playable hand controls.
             for device in devices:
                 nodes = seat_nodes.get(device.name)
                 if nodes is not None and (
-                    find_in(nodes, DOMINO_TILE, enabled=True)
+                    _playable_domino_tile(device, nodes)
                     or find_in(nodes, "Draw one tile|Pass turn", enabled=True)
                     or find_in(nodes, r"Start with your highlighted opening tile\.|Pick a tile, then choose an open end\.")
                 ):
@@ -307,7 +339,7 @@ def dominoes(devices):
             for other in devices:
                 if other is not device and other.find(r"Your tiles are covered\."):
                     other.assert_absent("Playable tile|Does not fit this turn|Selected tile")
-        if not _find_cached(device, nodes, DOMINO_TILE):
+        if not _any_domino_hand_tile(device, nodes):
             device.scroll("down")
             nodes = _seat_nodes(device)
             if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
@@ -315,7 +347,7 @@ def dominoes(devices):
                 if need_privacy:
                     _rehide(device)
                 return True
-        playable = _find_cached(device, nodes, DOMINO_TILE, enabled=True)
+        playable = _playable_domino_tile(device, nodes)
         if not playable:
             # Draw/Pass sits below the 100dp tile rack; scroll down once before swiping horizontally.
             device.scroll("down")
@@ -325,7 +357,7 @@ def dominoes(devices):
                 if need_privacy:
                     _rehide(device)
                 return True
-            playable = _find_cached(device, nodes, DOMINO_TILE, enabled=True)
+            playable = _playable_domino_tile(device, nodes)
         if playable:
             rack_swipes.pop(device.name, None)
             device.click_node(playable)
@@ -335,7 +367,7 @@ def dominoes(devices):
                 _rehide(device)
             return True
         # The playable tile can be beyond the initial horizontal rack viewport; swipe across the rack's actual y.
-        sample_tile = _find_cached(device, nodes, DOMINO_TILE)
+        sample_tile = _any_domino_hand_tile(device, nodes)
         bounds = device._node_bounds(sample_tile) if sample_tile else None
         rack_y = (bounds["y"] + bounds["height"] // 2) if isinstance(bounds, dict) and "y" in bounds and "height" in bounds else None
         step = rack_swipes.get(device.name, 0)
