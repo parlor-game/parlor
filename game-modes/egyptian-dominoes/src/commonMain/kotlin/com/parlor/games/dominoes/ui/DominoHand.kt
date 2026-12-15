@@ -53,6 +53,7 @@ import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.domain.DominoTile
 import com.parlor.games.dominoes.resources.Res
+import com.parlor.games.dominoes.resources.dom_drag_hint
 import com.parlor.games.dominoes.resources.dom_draw
 import com.parlor.games.dominoes.resources.dom_end_a
 import com.parlor.games.dominoes.resources.dom_end_b
@@ -235,7 +236,7 @@ internal fun DominoHand(
                     }
                 }
             } else if (isMyTurn) {
-                DominoBody(stringResource(if (own.requiredOpening != null) Res.string.dom_opener else Res.string.dom_pick))
+                PlacementHint(state, self)
             }
         }
         when {
@@ -246,6 +247,15 @@ internal fun DominoHand(
                 onAction(DominoAction.Pass(self, state.public.token, state.public.move))
             }
         }
+    }
+}
+
+@Composable
+private fun PlacementHint(state: DominoState, self: PlayerId) {
+    val opening = state.privatePerPlayer.getValue(self).requiredOpening
+    DominoBody(stringResource(if (opening != null) Res.string.dom_opener else Res.string.dom_pick))
+    if (state.public.chain.isNotEmpty() && DominoRules.hasMove(state, self)) {
+        DominoBody(stringResource(Res.string.dom_drag_hint))
     }
 }
 

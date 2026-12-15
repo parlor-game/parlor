@@ -81,7 +81,7 @@ internal fun PublicGameTable(
     primaryContent: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
-        TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact)
+        TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact, largeText)
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
         // Keep every hand above the play area on phones. At large text sizes, prioritize
         // the reveal/action controls before the individually scrollable full-name seats.
@@ -154,7 +154,7 @@ private fun ChallengeHelp(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun TurnHeading(view: GameView, modifier: Modifier, compact: Boolean, largeText: Boolean) {
     val ownTurn = view.viewerId != null && view.turnPlayerId == view.viewerId
     val turn = when {
         ownTurn -> stringResource(Res.string.game_your_turn)

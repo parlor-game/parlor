@@ -25,6 +25,7 @@ import com.parlor.games.whodunit.resources.postgame_replay
 import com.parlor.games.whodunit.resources.postgame_replay_description
 import com.parlor.games.whodunit.resources.postgame_try_other_mode
 import com.parlor.games.whodunit.resources.postgame_try_other_mode_description
+import com.parlor.games.whodunit.resources.reveal_stage_killer_was_label
 import com.parlor.games.whodunit.resources.solution_heading
 import com.parlor.games.whodunit.resources.solution_method
 import com.parlor.games.whodunit.resources.solution_motive

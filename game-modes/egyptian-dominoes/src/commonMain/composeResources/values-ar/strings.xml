@@ -62,4 +62,5 @@
     <string name="dom_step_three">خلّص قطعك أو اقفل الطاولة عشان تتحسب النقط. المضيف يبدأ الإيد الجاية.</string>
     <string name="dom_full_rules">القواعد كاملة</string>
     <string name="dom_hide_details">اخفي التفاصيل</string>
+    <string name="dom_drag_hint">أو اسحب قطعة مميزة للطرف أ أو ب.</string>
 </resources>

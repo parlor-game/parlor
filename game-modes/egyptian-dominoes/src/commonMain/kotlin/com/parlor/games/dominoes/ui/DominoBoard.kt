@@ -168,15 +168,17 @@ private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDra
                     pillSize.place(x.coerceIn(0, constraints.maxWidth - pillSize.width),
                         y.coerceIn(0, constraints.maxHeight - pillSize.height))
                 }
-            }
-            .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
-            .clip(pill)
-            .background(if (hovered) colors.accentEmber else colors.surfaceElevated)
-            .border(if (end in drag.legal) 3.dp else 1.dp, Color(0xFFD9B76E), pill)
-            .padding(horizontal = 6.dp, vertical = 12.dp),
+            },
     ) {
+        // Track the label itself, never the board-sized custom layout that positions it.
         Text(
             text = label,
+            modifier = Modifier
+                .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
+                .clip(pill)
+                .background(if (hovered) colors.accentEmber else colors.surfaceElevated)
+                .border(if (end in drag.legal) 3.dp else 1.dp, Color(0xFFD9B76E), pill)
+                .padding(horizontal = 6.dp, vertical = 12.dp),
             color = if (hovered) colors.textOnAccent else colors.accentEmber,
             style = ParlorTheme.typography.labelSmall,
         )
