@@ -105,17 +105,21 @@ fun TargetPickerScreen(
             }
         },
     ) {
+        if (privateSelection) {
+            ContextRibbon(
+                label = stringResource(Res.string.private_screen_label),
+                detail = stringResource(Res.string.private_do_not_pass),
+                tone = ParlorContextTone.Private,
+            )
+        }
         PhaseCard(eyebrow, headline, instructions, night = privateSelection)
-        ContextRibbon(
-            modifier = if (privateSelection) Modifier.align(Alignment.CenterHorizontally) else Modifier,
-            label = stringResource(
-                if (privateSelection) Res.string.private_screen_label else Res.string.vote_public_label,
-            ),
-            detail = stringResource(
-                if (privateSelection) Res.string.private_do_not_pass else Res.string.vote_public_detail,
-            ),
-            tone = if (privateSelection) ParlorContextTone.Private else ParlorContextTone.Public,
-        )
+        if (!privateSelection) {
+            ContextRibbon(
+                label = stringResource(Res.string.vote_public_label),
+                detail = stringResource(Res.string.vote_public_detail),
+                tone = ParlorContextTone.Public,
+            )
+        }
         footer?.invoke()
 
         Column(

@@ -17,6 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +105,26 @@ fun ParlorStepperRow(
             ParlorIconButton(ParlorIcons.Remove, decreaseDescription, { onChange(value - 1) }, enabled = enabled && value > range.first)
             Text(valueLabel, color = colors.textPrimary, style = ParlorTheme.typography.headingMedium)
             ParlorIconButton(ParlorIcons.Add, increaseDescription, { onChange(value + 1) }, enabled = enabled && value < range.last)
+        }
+    }
+}
+
+@Composable
+fun ParlorRulesPreview(
+    title: String,
+    steps: List<String>,
+    details: String,
+    showLabel: String,
+    hideLabel: String,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuickStartSteps(title, steps)
+            ParlorSettingDivider()
+            val label = if (expanded) hideLabel else showLabel
+            ParlorButton(label, { expanded = !expanded }, label, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary)
+            if (expanded) Text(details, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
         }
     }
 }

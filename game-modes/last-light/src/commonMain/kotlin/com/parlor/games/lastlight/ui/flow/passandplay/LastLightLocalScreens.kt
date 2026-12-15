@@ -107,15 +107,15 @@ internal fun LastLightLocalSetupScreen(
                 )
             }
         }
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-            Text(stringResource(Res.string.local_setup_body), style = ParlorTheme.typography.bodyMedium,
-                color = ParlorTheme.colors.textSecondary)
-        }
         LocalButton(
             Res.string.local_setup_start,
             onStart,
             actionsEnabled && names.size in 2..6 && RoomInputPolicy.areValidDistinctDisplayNames(normalized),
         )
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Text(stringResource(Res.string.local_setup_body), style = ParlorTheme.typography.bodyMedium,
+                color = ParlorTheme.colors.textSecondary)
+        }
         LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
     }
 }

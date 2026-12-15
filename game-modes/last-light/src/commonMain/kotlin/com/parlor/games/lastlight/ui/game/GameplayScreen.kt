@@ -259,7 +259,8 @@ private fun PlayingLayout(
                         largeText = false,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         // An opening claim needs room for its instruction as well as the hand.
-                        compact = compact || publicHeight < 480.dp || (view.latestClaim == null && publicHeight < 580.dp),
+                        compact = compact || publicHeight < 480.dp ||
+                            (view.latestClaim == null && publicHeight < 580.dp && (maxWidth < 392.dp || view.players.size > 3)),
                     )
                 }
                 HorizontalDivider(
@@ -320,7 +321,7 @@ private fun GameActions(
                         stringResource(Res.string.game_claim_preview, rankClaim(view.tableRank, selectedIds.size))
                     } else stringResource(Res.string.game_wild_matches),
                     style = MaterialTheme.typography.bodySmall,
-                    color = LastLightColors.Muted,
+                    color = if (selectedIds.isNotEmpty()) LastLightColors.Citron else LastLightColors.Muted,
                 )
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val stacked = largeText || maxWidth < 310.dp
@@ -395,7 +396,7 @@ private fun ChallengeButton(
         enabled = enabled,
         modifier = modifier.heightIn(min = 56.dp).testTag("game-challenge"),
         shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, Color(0xFFC97858)),
+        border = BorderStroke(1.dp, if (enabled) LastLightColors.Copper else LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color(0xFF703321),
             contentColor = Color(0xFFFFE7D2),

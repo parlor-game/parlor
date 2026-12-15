@@ -372,7 +372,8 @@ internal fun MatchResultScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PlayerAvatar(player.displayName, Modifier.size(36.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(player.displayName, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+                        Text(playerName(view, player.id), color = ParlorTheme.colors.textPrimary,
+                            style = ParlorTheme.typography.labelLarge)
                         Text(stringResource(Res.string.game_fuse_tests, player.penaltyAttempts),
                             color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
                     }

@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,8 +45,8 @@ import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.PlayerView
 import com.parlor.games.lastlight.resources.Res
 import com.parlor.games.lastlight.resources.game_card_count
-import com.parlor.games.lastlight.resources.game_fuse_tests
 import com.parlor.games.lastlight.resources.game_fuse_risk_short
+import com.parlor.games.lastlight.resources.game_fuse_tests
 import com.parlor.games.lastlight.resources.game_hands_heading
 import com.parlor.games.lastlight.resources.game_out
 import com.parlor.games.lastlight.resources.game_player_you
@@ -73,7 +72,11 @@ internal fun PublicPlayerHands(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth().testTag("game-player-hands")) {
-        val minimumSeatWidth = if (compact) 88.dp else 116.dp
+        val minimumSeatWidth = when {
+            compact -> 88.dp
+            view.players.size == 3 && view.latestClaim == null -> 112.dp
+            else -> 116.dp
+        }
         val columns = if (largeText) 1 else ((maxWidth + 8.dp) / (minimumSeatWidth + 8.dp))
             .toInt().coerceIn(1, minOf(3, view.players.size.coerceAtLeast(1)))
         val compactCards = compact && (maxWidth - 8.dp * (columns - 1)) / columns < 112.dp

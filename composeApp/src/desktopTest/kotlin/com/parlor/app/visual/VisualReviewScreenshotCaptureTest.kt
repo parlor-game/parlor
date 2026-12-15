@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -44,6 +46,8 @@ import kotlinx.serialization.json.Json
  */
 @OptIn(ExperimentalTestApi::class)
 class VisualReviewScreenshotCaptureTest {
+    private val manifestJson = Json { prettyPrint = true }
+
     @Test
     fun captureVisualReview() {
         val outputPath = System.getProperty("parlor.visualReviewOutDir") ?: return
@@ -94,6 +98,10 @@ class VisualReviewScreenshotCaptureTest {
                 }
                 for (shot in batch.screens) {
                     runOnIdle { screen = shot }
+                    if (shot == ReviewScreen.LastLight) {
+                        val claim = onNodeWithTag("game-latest-claim").assertIsDisplayed()
+                        assertEquals(claim.getUnclippedBoundsInRoot(), claim.getBoundsInRoot(), "Opening claim must clear the hand")
+                    }
                     val image = onNodeWithTag(VIEWPORT_TAG).assertIsDisplayed().captureToImage().toAwtImage()
                     assertEquals(viewport.width, image.width, shot.id)
                     assertEquals(viewport.height, image.height, shot.id)
@@ -110,7 +118,6 @@ class VisualReviewScreenshotCaptureTest {
 }
 
 private const val VIEWPORT_TAG = "visual-review-viewport"
-private val manifestJson = Json { prettyPrint = true }
 
 @Serializable
 private data class Viewport(val name: String, val width: Int, val height: Int)

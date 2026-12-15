@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -95,9 +96,17 @@ fun NightAnnouncementScreen(
         ParlorSpotlight {
             if (!compactTypography) {
                 Canvas(Modifier.size(84.dp, 58.dp)) {
-                    val sun = Offset(size.width / 2, size.height * .85f)
-                    drawCircle(Color(0xFFE49B49), size.width * .26f, sun)
-                    drawRect(Color(0xFFAA5737), Offset(0f, sun.y), Size(size.width, 3.dp.toPx()))
+                    val dawn = Color(0xFFE49B49)
+                    val sun = Offset(size.width / 2, size.height * .78f)
+                    val radius = size.width * .25f
+                    drawArc(dawn, 180f, 180f, true, sun - Offset(radius, radius), Size(radius * 2, radius * 2))
+                    for (ray in -3..3) {
+                        rotate(ray * 24f, sun) {
+                            drawLine(dawn, sun - Offset(0f, radius * 1.3f), sun - Offset(0f, radius * 1.65f), 2.dp.toPx())
+                        }
+                    }
+                    drawLine(dawn, Offset(0f, sun.y), Offset(size.width, sun.y), 2.dp.toPx())
+                    drawLine(dawn, Offset(radius, sun.y + 7.dp.toPx()), Offset(size.width - radius, sun.y + 7.dp.toPx()), 1.dp.toPx())
                 }
             }
             val headline = when {

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +80,7 @@ fun ParlorResultsHero(
     artwork: (@Composable () -> Unit)? = null,
 ) {
     val colors = ParlorTheme.colors
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     ParlorCard(modifier.fillMaxWidth(), hero = true, contentPadding = 0.dp) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
@@ -86,10 +88,11 @@ fun ParlorResultsHero(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             artwork?.invoke()
-            HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
+            if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
             eyebrow?.let { Text(it, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge, textAlign = TextAlign.Center) }
             Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
-                style = ParlorTheme.typography.displayMedium, textAlign = TextAlign.Center)
+                style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.displayMedium,
+                textAlign = TextAlign.Center)
             if (subtitle.isNotBlank()) {
                 Text(subtitle, color = colors.textSecondary, style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }

@@ -3,6 +3,7 @@ package com.parlor.games.whodunit.ui.screens.setup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,10 +18,12 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.setup_briefing_begin
@@ -91,10 +94,18 @@ fun RulesBriefingScreen(
             }
         }
         ParlorSpotlight {
-            TablePill(
-                "${(safeIndex + 1).toString().padStart(2, '0')}   /   0${cards.size}",
-                ParlorTheme.colors.accentEmber, ParlorTheme.colors.textOnAccent,
-            )
+            CatalogArtworkBadge(artwork = ParlorArtwork.CaseFile, modifier = Modifier.size(80.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cards.indices.forEach { index ->
+                    val current = index == safeIndex
+                    val colors = ParlorTheme.colors
+                    TablePill(
+                        (index + 1).toString().padStart(2, '0'),
+                        if (current) colors.accentEmber else colors.surfaceInset,
+                        if (current) colors.textOnAccent else colors.textSecondary,
+                    )
+                }
+            }
             Text(
                 modifier = Modifier.padding(vertical = 20.dp),
                 text = cards[safeIndex],

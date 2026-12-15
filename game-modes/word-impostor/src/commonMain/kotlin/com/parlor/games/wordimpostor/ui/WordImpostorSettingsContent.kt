@@ -2,27 +2,31 @@ package com.parlor.games.wordimpostor.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.parlor.core.ids.CaseId
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.games.wordimpostor.resources.Res
+import com.parlor.games.wordimpostor.resources.wi_full_rules
+import com.parlor.games.wordimpostor.resources.wi_hide_details
 import com.parlor.games.wordimpostor.resources.wi_impostor_option
 import com.parlor.games.wordimpostor.resources.wi_impostors
 import com.parlor.games.wordimpostor.resources.wi_majority
 import com.parlor.games.wordimpostor.resources.wi_need_players
+import com.parlor.games.wordimpostor.resources.wi_quick_start
 import com.parlor.games.wordimpostor.resources.wi_round_option
 import com.parlor.games.wordimpostor.resources.wi_rounds
 import com.parlor.games.wordimpostor.resources.wi_rules
 import com.parlor.games.wordimpostor.resources.wi_settings
+import com.parlor.games.wordimpostor.resources.wi_step_one
+import com.parlor.games.wordimpostor.resources.wi_step_three
+import com.parlor.games.wordimpostor.resources.wi_step_two
 import com.parlor.games.wordimpostor.resources.wi_topic
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -90,17 +94,17 @@ fun WordImpostorSettingsContent(
                 onSelect = { onChange(settings.copy(rounds = choices[it]).caseId) },
             )
         }
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ParlorTheme.radii.card,
-            contentPadding = spacing.m,
-        ) {
-            Text(
-                text = stringResource(Res.string.wi_rules),
-                color = colors.textSecondary,
-                style = ParlorTheme.typography.bodySmall,
-            )
-        }
+        ParlorRulesPreview(
+            title = stringResource(Res.string.wi_quick_start),
+            steps = listOf(
+                stringResource(Res.string.wi_step_one),
+                stringResource(Res.string.wi_step_two),
+                stringResource(Res.string.wi_step_three),
+            ),
+            details = stringResource(Res.string.wi_rules),
+            showLabel = stringResource(Res.string.wi_full_rules),
+            hideLabel = stringResource(Res.string.wi_hide_details),
+        )
     }
 }
 

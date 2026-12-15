@@ -2,23 +2,27 @@ package com.parlor.games.ghamza.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.parlor.core.ids.CaseId
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.games.ghamza.resources.Res
 import com.parlor.games.ghamza.resources.gh_attempt_option
 import com.parlor.games.ghamza.resources.gh_attempts
+import com.parlor.games.ghamza.resources.gh_full_rules
+import com.parlor.games.ghamza.resources.gh_hide_details
+import com.parlor.games.ghamza.resources.gh_quick_start
 import com.parlor.games.ghamza.resources.gh_round_option
 import com.parlor.games.ghamza.resources.gh_rounds
 import com.parlor.games.ghamza.resources.gh_rules
 import com.parlor.games.ghamza.resources.gh_settings
+import com.parlor.games.ghamza.resources.gh_step_one
+import com.parlor.games.ghamza.resources.gh_step_three
+import com.parlor.games.ghamza.resources.gh_step_two
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,16 +61,16 @@ fun GhamzaSettingsContent(
                 onSelect = { onChange(settings.copy(rounds = choices[it]).caseId) },
             )
         }
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = ParlorTheme.radii.card,
-            contentPadding = spacing.m,
-        ) {
-            Text(
-                text = stringResource(Res.string.gh_rules),
-                color = colors.textSecondary,
-                style = ParlorTheme.typography.bodySmall,
-            )
-        }
+        ParlorRulesPreview(
+            title = stringResource(Res.string.gh_quick_start),
+            steps = listOf(
+                stringResource(Res.string.gh_step_one),
+                stringResource(Res.string.gh_step_two),
+                stringResource(Res.string.gh_step_three),
+            ),
+            details = stringResource(Res.string.gh_rules),
+            showLabel = stringResource(Res.string.gh_full_rules),
+            hideLabel = stringResource(Res.string.gh_hide_details),
+        )
     }
 }

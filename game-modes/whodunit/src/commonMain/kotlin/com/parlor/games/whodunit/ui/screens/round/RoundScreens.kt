@@ -205,7 +205,10 @@ fun DiscussionScreen(
                 Text(stringResource(Res.string.case_sealed), color = ParlorTheme.colors.textSecondary)
             }
             DiscussionFolder.Evidence -> newestFirst.firstOrNull()?.let { clue ->
-                ClueCard(text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
+                ClueCard(
+                    text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
+                    showTab = suspects.isEmpty(),
+                )
             }
         }
         ContextRibbon(
@@ -216,7 +219,10 @@ fun DiscussionScreen(
         if (folder == DiscussionFolder.Evidence && newestFirst.size > 1) {
             EyebrowLabel(stringResource(Res.string.round_known_so_far))
             newestFirst.drop(1).forEach { clue ->
-                ClueCard(text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
+                ClueCard(
+                    text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
+                    showTab = suspects.isEmpty(),
+                )
             }
         }
     }

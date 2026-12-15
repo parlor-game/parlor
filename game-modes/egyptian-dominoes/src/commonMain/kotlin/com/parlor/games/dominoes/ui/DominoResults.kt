@@ -78,9 +78,12 @@ internal fun DominoResults(
         verticalArrangement = Arrangement.spacedBy(spacing.m),
     ) {
         if (match) {
+            val winners = state.players.filter { it.id in state.public.matchWinners }
+                .joinToString(" · ") { it.displayName.asBidiArgument() }
+            val title = stringResource(Res.string.dom_match_result)
             ParlorResultsHero(
-                title = state.players.filter { it.id in state.public.matchWinners }.joinToString(" · ") { it.displayName.asBidiArgument() },
-                subtitle = stringResource(Res.string.dom_match_result),
+                title = if (showAwardArt) winners else title,
+                subtitle = if (showAwardArt) title else winners,
                 stats = listOf(stringResource(Res.string.dom_award, result.points)),
             )
         } else {
