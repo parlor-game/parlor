@@ -239,7 +239,8 @@ def party_match(devices, game, root, report):
     host.press("Save playlist", scroll=8)
     host.wait(rf"Next game · {re.escape(game.title)}", scroll=8)
     for device in devices[1:]:
-        device.press("Ready", scroll=8)
+        device.press("Ready", scroll=8, exact=True)
+        device.wait("Not ready", scroll=4, exact=True)
     assert_covered(devices)
     host.press(PARTY_START, scroll=8)
     confirm_game_setup(host, game)

@@ -7,24 +7,29 @@ import time
 BIDI = dict.fromkeys([0x200E, 0x200F, *range(0x2066, 0x206A)])
 
 
-def labels(node):
-    values = (str(node.get(key) or "").translate(BIDI).strip()
-              for key in ("label", "name", "text", "value"))
-    for value in values:
+def raw_labels(node):
+    for key in ("label", "name", "text", "value"):
+        value = str(node.get(key) or "").translate(BIDI).strip()
         if value:
             yield value
-            for line in value.splitlines():
-                line = line.strip()
-                if line and line != value:
-                    yield line
-                for part in re.split(r", | · ", line):
-                    part = part.strip()
-                    if part and part != line and part != value:
-                        yield part
 
 
-def matching(nodes, pattern):
-    return [node for node in nodes if any(re.fullmatch(pattern, label, re.I) for label in labels(node))]
+def labels(node):
+    for value in raw_labels(node):
+        yield value
+        for line in value.splitlines():
+            line = line.strip()
+            if line and line != value:
+                yield line
+            for part in re.split(r", | · ", line):
+                part = part.strip()
+                if part and part != line and part != value:
+                    yield part
+
+
+def matching(nodes, pattern, *, exact=False):
+    source = raw_labels if exact else labels
+    return [node for node in nodes if any(re.fullmatch(pattern, label, re.I) for label in source(node))]
 
 
 def folded_label(text):
@@ -38,13 +43,24 @@ def actionable(node):
             and not {"disabled", "occluded", "hidden"}.intersection(node.get("states", [])))
 
 
-def find_in(nodes, pattern, enabled=False):
-    matches = matching(nodes, pattern)
+def find_in(nodes, pattern, enabled=False, *, exact=False):
+    matches = matching(nodes, pattern, exact=exact)
     if not enabled:
         return matches[0] if matches else None
     actionable_nodes = [node for node in matches if actionable(node)]
-    return next((node for node in actionable_nodes if node.get("role") == "button"),
-                actionable_nodes[0] if actionable_nodes else None)
+    if not actionable_nodes:
+        return None
+    button = next((node for node in actionable_nodes if node.get("role") == "button"), None)
+    if button is not None:
+        return button
+    if not exact:
+        exact_match = next(
+            (node for node in actionable_nodes if any(re.fullmatch(pattern, label, re.I) for label in raw_labels(node))),
+            None,
+        )
+        if exact_match is not None:
+            return exact_match
+    return actionable_nodes[0]
 
 
 IDEMPOTENT_ACTIONS = frozenset({"device.info", "app.status", "tree.snapshot", "pointer.swipe", "element.scroll"})
@@ -87,8 +103,8 @@ class Device:
         self._cached_viewport = view
         return view
 
-    def find(self, pattern, enabled=False):
-        return find_in(self.tree()["nodes"], pattern, enabled=enabled)
+    def find(self, pattern, enabled=False, *, exact=False):
+        return find_in(self.tree()["nodes"], pattern, enabled=enabled, exact=exact)
 
     def _settle(self):
         # On iOS, ui-test-actions settle="fast" polls AXe describe-ui continuously
@@ -233,7 +249,7 @@ class Device:
         except Exception as error:  # noqa: BLE001 - diagnostics must never mask the assertion
             return f"tree=unavailable:{type(error).__name__}"
 
-    def _settled(self, pattern, enabled, node, *, reads=8, interval=0.5):
+    def _settled(self, pattern, enabled, node, *, reads=8, interval=0.5, exact=False):
         """The target once the content stops moving. A swipe that ends at the content edge bounces on iOS,
         slowly under x86sim's translation; a tap during the bounce only stops it (run 49058852244's
         catalog card had moved 61 points by the time of the failure). Wait until two reads agree on the
@@ -242,7 +258,7 @@ class Device:
         latest = node
         for _ in range(reads):
             time.sleep(interval)
-            current = self.find(pattern, enabled)
+            current = self.find(pattern, enabled, exact=exact)
             if not current:
                 continue
             latest = current
@@ -268,15 +284,17 @@ class Device:
             for node in nodes
         )
 
-    def wait(self, pattern, *, enabled=False, scroll=0, timeout=30):
+    def wait(self, pattern, *, enabled=False, scroll=0, timeout=30, exact=False):
         deadline = time.monotonic() + timeout
         down_seen = []
         trace = []  # bounded, privacy-safe: direction, whether the pattern matched, and its clip side
+        find = (lambda: self.find(pattern, enabled, exact=True)) if exact else (lambda: self.find(pattern, enabled))
+        settled_find = (lambda n: self._settled(pattern, enabled, n, exact=True)) if exact else (lambda n: self._settled(pattern, enabled, n))
         if scroll > 0:
             # Brief in-place grace poll so async disk writes / route transitions settle
             # before scrolling away from the current viewport.
             for attempt in range(3):
-                node = self.find(pattern, enabled)
+                node = find()
                 if node:
                     if not enabled or not self._clipped_edge(node):
                         return node
@@ -290,7 +308,7 @@ class Device:
                 stale = 0
                 aligned_streak = 0
                 for _ in range(steps):
-                    node = self.find(pattern, enabled)
+                    node = find()
                     clip = self._edge_clip_side(node) if node and enabled else None
                     if len(trace) < 32:
                         y = (self._node_bounds(node) or {}).get("y") if node and clip else None
@@ -298,7 +316,7 @@ class Device:
                                      f"{'/' + str(int(y)) if isinstance(y, (int, float)) else ''}")
                     if node and clip is None:
                         if scrolled and enabled and self.platform == "ios":
-                            settled = self._settled(pattern, enabled, node)
+                            settled = settled_find(node)
                             clip = self._edge_clip_side(settled)
                             if clip is None:
                                 return settled
@@ -317,7 +335,7 @@ class Device:
                         if direction == "up" and clip == "bottom" and not self._offscreen(node):
                             bounds = self._node_bounds(node)
                             if bounds and bounds.get("y", 0) < int(self._viewport()["height"] * 0.72):
-                                return self._settled(pattern, enabled, node) if self.platform == "ios" else node
+                                return settled_find(node) if self.platform == "ios" else node
                         sig = self._scroll_signature()
                         node_y = (self._node_bounds(node) or {}).get("y")
                         stale = stale + 1 if prev_sig is not None and sig == prev_sig else 0
@@ -342,7 +360,7 @@ class Device:
                         if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
                             if fixed_bar:
                                 return node
-                            return self._settled(pattern, enabled, node)
+                            return settled_find(node)
                         prev_sig = sig
                         prev_y = node_y
                     else:
@@ -352,16 +370,16 @@ class Device:
                         aligned_streak = 0
                     self.scroll(direction)
                     scrolled = True
-                node = self.find(pattern, enabled)
+                node = find()
                 clip = self._edge_clip_side(node) if node and enabled else None
                 if node and (clip is None or (direction == "up" and clip == "top" and not self._offscreen(node))):
                     if scrolled and enabled and self.platform == "ios":
-                        return self._settled(pattern, enabled, node)
+                        return settled_find(node)
                     return node
                 if direction == "down":
                     down_seen = self._public_visible_sample()
         while time.monotonic() < deadline:
-            node = self.find(pattern, enabled)
+            node = find()
             if node:
                 return node
             time.sleep(0.25)

@@ -187,7 +187,8 @@ class JourneyTest(unittest.TestCase):
             call.host.press("Add Ghamza", scroll=8),
             call.host.press("Save playlist", scroll=8),
             call.host.wait("Next game · Ghamza", scroll=8),
-            call.guest.press("Ready", scroll=8),
+            call.guest.press("Ready", scroll=8, exact=True),
+            call.guest.wait("Not ready", scroll=4, exact=True),
             call.host.press(r"Start game|Start Party Night", scroll=8),
         ]
         indices = [events.mock_calls.index(event) for event in expected]
@@ -1914,3 +1915,20 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             matches.dominoes([host, peer])
         self.assertIn(call("right", y=1600), host.scroll.call_args_list)
         host.click_node.assert_called_once_with(playable)
+
+    def test_exact_press_skips_peer_ready_roster_card_and_clicks_ready_button(self):
+        roster_card = {"pinned_ref": "seat2", "label": "TestSeat2 · Ready", "role": "view", "enabled": True}
+        ready_button = {"pinned_ref": "btn", "label": "Ready", "role": "view", "enabled": True}
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat3", font=MagicMock())
+        scrolled = {"done": False}
+        device.tree = MagicMock(side_effect=lambda *a, **kw: {
+            "nodes": [roster_card, ready_button] if scrolled["done"] else [roster_card],
+        })
+        device._viewport = MagicMock(return_value={"width": 1080, "height": 2400})
+        device._node_bounds = MagicMock(return_value={"x": 40, "y": 900, "width": 1000, "height": 120})
+        device.scroll = MagicMock(side_effect=lambda direction, **kw: scrolled.__setitem__("done", True))
+        device.click_node = MagicMock()
+        with patch("ui_driver.time.sleep"):
+            device.press("Ready", scroll=8, exact=True)
+        self.assertTrue(scrolled["done"])
+        device.click_node.assert_called_once_with(ready_button)
