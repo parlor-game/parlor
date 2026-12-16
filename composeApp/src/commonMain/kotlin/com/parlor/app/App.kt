@@ -29,6 +29,7 @@ import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.game.GameShellRouter
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.game.LocalTableArt
+import com.parlor.app.shell.home.HomeCatalogScrollState
 import com.parlor.app.shell.home.HomeRecoveryAvailability
 import com.parlor.app.shell.home.HomeScreen
 import com.parlor.app.shell.home.LocalResumeFailureScreen
@@ -290,7 +291,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                         busy = localResumeBusy,
                                         resumeFailedText = resumeOpenFailedText,
                                         toastState = toastState,
-                                        onResumeLocal = ::requestLocalResume,
+                                        onResumeLocal = { requestLocalResume(it) },
                                         onRefreshRecovery = { unfinishedRefreshKey++ },
                                     ),
                                 )
@@ -402,7 +403,7 @@ private data class HomeRouteCallbacks(
 private fun AppHomeRoute(
     registry: GameShellRegistry,
     router: GameShellRouter,
-    scrollState: androidx.compose.foundation.lazy.LazyListState,
+    scrollState: HomeCatalogScrollState,
     recovery: HomeRecoveryAvailability,
     deletion: ResumeDeletionCoordinator,
     deletionState: ResumeDeletionState,
