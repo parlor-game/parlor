@@ -281,7 +281,7 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 AppHomeRoute(
                                     registry = gameShellRegistry,
                                     router = gameShellRouter,
-                                    scrollState = homeScrollState,
+                                    catalogScrollState = homeScrollState,
                                     recovery = homeRecovery,
                                     deletion = resumeDeletion,
                                     deletionState = deletionState,
@@ -403,7 +403,7 @@ private data class HomeRouteCallbacks(
 private fun AppHomeRoute(
     registry: GameShellRegistry,
     router: GameShellRouter,
-    scrollState: HomeCatalogScrollState,
+    catalogScrollState: HomeCatalogScrollState,
     recovery: HomeRecoveryAvailability,
     deletion: ResumeDeletionCoordinator,
     deletionState: ResumeDeletionState,
@@ -415,7 +415,7 @@ private fun AppHomeRoute(
     val resumable = ready?.resumableMultiplayer
     HomeScreen(
         games = registry.all,
-        catalogScrollState = scrollState,
+        catalogScrollState = catalogScrollState,
         onOpenProfile = {
             resumeCoordinator.invalidate()
             navigator.selectTopLevel(AppTopLevelDestination.Profile)
