@@ -1,9 +1,16 @@
 package com.parlor.games.wordimpostor.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorRulesPreview
@@ -82,6 +89,10 @@ fun WordImpostorSettingsContent(
                     text = stringResource(Res.string.wi_need_players, settings.impostors * 2 + 1),
                     style = ParlorTheme.typography.labelMedium,
                     color = colors.semanticDanger,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(colors.semanticDanger.copy(alpha = .08f), RoundedCornerShape(10.dp))
+                        .border(1.dp, colors.semanticDanger.copy(alpha = .32f), RoundedCornerShape(10.dp))
+                        .padding(10.dp),
                 )
             }
         }

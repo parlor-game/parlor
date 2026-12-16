@@ -11,7 +11,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -26,7 +25,6 @@ fun NetworkEmblem(connected: Boolean = false) {
             tint = colors.accentEmber,
             modifier = Modifier.size(84.dp)
                 .background(colors.surfaceInset, CircleShape)
-                .background(Brush.radialGradient(listOf(colors.accentEmber.copy(alpha = 0.16f), colors.transparent)), CircleShape)
                 .border(1.dp, colors.accentEmber.copy(alpha = 0.36f), CircleShape)
                 .padding(19.dp),
         )

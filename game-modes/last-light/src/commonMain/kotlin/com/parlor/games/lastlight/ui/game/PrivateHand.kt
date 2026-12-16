@@ -183,7 +183,8 @@ internal fun PrivateHand(
                                 isSelected = card.id in selectedIds,
                                 canSelect = canSelect,
                                 onToggle = { onToggle(card.id) },
-                                modifier = Modifier.width(cardWidth).height(cardWidth * 1.5f + 8.dp),
+                                modifier = Modifier.width(cardWidth).height(cardWidth * 1.5f + 8.dp)
+                                    .rotate((index - gapCount / 2f) * 2f),
                             )
                         }
                     }
@@ -234,7 +235,7 @@ private fun ConcealedHand(
         )
     }
     // Reserve phone space for everyone's public counts; private cards still require an explicit reveal.
-    if (compact) {
+    if (!largeText || compact) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!largeText) Box(Modifier.size(42.dp, 46.dp), contentAlignment = Alignment.Center) {
@@ -252,7 +253,7 @@ private fun ConcealedHand(
         border = BorderStroke(1.dp, LastLightColors.Divider),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (largeText) revealControl(Modifier)
+            revealControl(Modifier)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(width = 46.dp, height = 62.dp), contentAlignment = Alignment.Center) {
                     CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(-9f))
@@ -270,7 +271,6 @@ private fun ConcealedHand(
                     )
                 }
             }
-            if (!largeText) revealControl(Modifier)
         }
     }
 }

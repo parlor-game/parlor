@@ -38,18 +38,23 @@ import parlor.shared.design_system.generated.resources.room_code_copy
 /** A Latin room identifier, readable as one code in either UI direction at full text scaling. */
 @Composable
 fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
-    Text(
-        text = code,
-        modifier = modifier.fillMaxWidth(),
-        style = ParlorTheme.typography.timerMedium.copy(
-            textDirection = TextDirection.Ltr,
-            fontSize = if (LocalDensity.current.fontScale >= 1.3f) 22.sp else 28.sp,
-            letterSpacing = 1.sp,
-            lineHeight = 36.sp,
-        ),
-        color = ParlorTheme.colors.accentEmber,
-        textAlign = TextAlign.Center,
-    )
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Reserve the advance of six wide W glyphs, including tracking, at the actual text scale.
+        val available = with(LocalDensity.current) { maxWidth.toSp().value }
+        val codeSize = ((available / code.length.coerceAtLeast(1) - 2f) / 1.06f).coerceIn(1f, 28f)
+        Text(
+            text = code,
+            modifier = Modifier.fillMaxWidth(),
+            style = ParlorTheme.typography.displayMedium.copy(
+                textDirection = TextDirection.Ltr,
+                fontSize = codeSize.sp,
+                letterSpacing = 2.sp,
+                lineHeight = 36.sp,
+            ),
+            color = ParlorTheme.colors.accentEmber,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 /** Copies the host's displayed invitation code to the platform text clipboard. */

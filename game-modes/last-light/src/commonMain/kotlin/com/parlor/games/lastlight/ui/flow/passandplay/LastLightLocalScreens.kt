@@ -1,33 +1,26 @@
 package com.parlor.games.lastlight.ui.flow.passandplay
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -42,16 +35,13 @@ import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
-import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorOptionChipRow
-import com.parlor.designsystem.components.ParlorSettingDivider
+import com.parlor.designsystem.components.ParlorNumberSegments
+import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.components.ParlorSettingSection
-import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
-import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.lastlight.resources.Res
 import com.parlor.games.lastlight.resources.game_hand_hidden
@@ -94,14 +84,15 @@ internal fun LastLightLocalSetupScreen(
         }
         EyebrowLabel(stringResource(Res.string.local_setup_eyebrow))
         LocalHeading(stringResource(Res.string.local_setup_title))
+        Text(stringResource(Res.string.local_setup_body), style = ParlorTheme.typography.bodyMedium,
+            color = ParlorTheme.colors.textSecondary, textAlign = TextAlign.Center)
         ParlorSettingSection(stringResource(Res.string.local_seats)) {
-            ParlorOptionChipRow(
+            ParlorNumberSegments(
                 options = (2..6).map { it.toString() },
                 selectedIndex = names.size - 2,
                 enabled = actionsEnabled,
                 onSelect = { index -> onNamesChanged(List(index + 2) { names.getOrNull(it).orEmpty() }) },
             )
-            ParlorSettingDivider()
             names.forEachIndexed { index, name ->
                 PlayerNameField(
                     index = index,
@@ -124,10 +115,6 @@ internal fun LastLightLocalSetupScreen(
             onStart,
             actionsEnabled && names.size in 2..6 && RoomInputPolicy.areValidDistinctDisplayNames(normalized),
         )
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-            Text(stringResource(Res.string.local_setup_body), style = ParlorTheme.typography.bodyMedium,
-                color = ParlorTheme.colors.textSecondary)
-        }
         LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
     }
 }
@@ -142,7 +129,20 @@ private fun PlayerNameField(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val colors = ParlorTheme.colors
     OutlinedTextField(
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.surfaceInset,
+            unfocusedContainerColor = colors.surfaceInset,
+            unfocusedBorderColor = colors.borderSubtle,
+            focusedBorderColor = colors.accentEmber,
+        ),
+        leadingIcon = {
+            Box(Modifier.size(28.dp).background(colors.surfaceHigher, CircleShape), contentAlignment = Alignment.Center) {
+                Text((index + 1).toString(), style = ParlorTheme.typography.labelMedium, color = colors.accentEmber)
+            }
+        },
         value = value,
         onValueChange = { onValueChange(RoomInputPolicy.sanitizeDisplayNameInput(it)) },
         label = { Text(stringResource(Res.string.local_player_label, index + 1)) },
@@ -165,113 +165,20 @@ internal fun LastLightHandoffScreen(
     rejected: Boolean,
     onTakeDevice: () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
     val title = stringResource(Res.string.local_handoff_title, playerName)
-    val continueLabel = stringResource(Res.string.local_handoff_continue, playerName)
-    val cardShape = RoundedCornerShape(24.dp)
-    val largeText = LocalDensity.current.fontScale >= 1.4f
-    val lanternGlow = Brush.verticalGradient(
-        listOf(colors.accentEmber.copy(alpha = 0.18f), SealedLanternCardSurface, SealedLanternCardSurface),
+    ParlorPrivacyCover(
+        label = stringResource(Res.string.game_hand_hidden),
+        artwork = ParlorArtwork.Cards,
+        scrollModifier = Modifier.verticalScroll(rememberScrollState()),
+        title = title,
+        subtitle = stringResource(Res.string.local_handoff_body),
+        revealLabel = stringResource(Res.string.local_handoff_continue, playerName),
+        onReveal = onTakeDevice,
+        enabled = enabled,
+        error = if (rejected) stringResource(Res.string.local_action_rejected) else null,
+        modifier = Modifier.semantics { paneTitle = title },
     )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.coverScreen)
-            .semantics { paneTitle = title },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(lanternGlow)
-                    .border(1.5.dp, colors.accentEmber.copy(alpha = 0.55f), cardShape)
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.accentEmber.copy(alpha = 0.16f))
-                            .border(1.dp, colors.accentEmber.copy(alpha = 0.45f), CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(ParlorIcons.Lock, null, Modifier.size(14.dp), tint = colors.coverScreenTextPrimary)
-                        Text(
-                            text = stringResource(Res.string.game_hand_hidden).uppercase(),
-                            style = ParlorTheme.typography.labelSmall,
-                            color = colors.coverScreenTextPrimary,
-                        )
-                    }
-                    if (!largeText) {
-                        CatalogArtworkBadge(artwork = ParlorArtwork.Cards, modifier = Modifier.size(36.dp))
-                    }
-                }
-
-                if (!largeText) {
-                    PlayerAvatar(
-                        name = playerName,
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .size(68.dp)
-                            .border(1.dp, colors.accentEmber.copy(alpha = 0.35f), CircleShape)
-                            .padding(4.dp)
-                            .border(2.dp, colors.accentEmber, CircleShape)
-                            .clip(CircleShape),
-                    )
-                }
-
-                Text(
-                    text = title,
-                    style = ParlorTheme.typography.displayMedium,
-                    color = colors.coverScreenTextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(Res.string.local_handoff_body),
-                    style = ParlorTheme.typography.bodyMedium,
-                    color = colors.coverScreenTextSecondary,
-                    textAlign = TextAlign.Center,
-                )
-                if (rejected) {
-                    Text(
-                        text = stringResource(Res.string.local_action_rejected),
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = colors.semanticDanger,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                ParlorButton(
-                    label = continueLabel,
-                    onClick = onTakeDevice,
-                    contentDescription = continueLabel,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    enabled = enabled,
-                    illuminated = true,
-                )
-            }
-        }
-    }
 }
-
-private val SealedLanternCardSurface = Color(0xFF161210)
 
 @Composable
 internal fun LastLightRecoveryScreen(
@@ -316,8 +223,8 @@ private fun LocalPage(modifier: Modifier, content: @Composable ColumnScope.() ->
                 .fillMaxSize()
                 .parlorImePadding()
                 .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(ParlorTheme.spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
+                .parlorSafeContentPadding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )

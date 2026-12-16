@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
@@ -35,7 +36,6 @@ import com.parlor.games.mafia.resources.handoff_confirm_description_format
 import com.parlor.games.mafia.resources.handoff_confirm_format
 import com.parlor.games.mafia.resources.handoff_keep_hidden
 import com.parlor.games.mafia.resources.handoff_pass_to_format
-import com.parlor.games.mafia.resources.handoff_player_only_format
 import com.parlor.games.mafia.resources.handoff_private_turn
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,10 +52,10 @@ fun MafiaCandlelitCover(
 ) {
     ParlorAccentScope(ParlorAccent.Indigo) {
         ParlorPrivacyCover(
+            artwork = ParlorArtwork.Moon,
+            scrollModifier = Modifier.verticalScroll(rememberScrollState()),
             label = stringResource(Res.string.handoff_private_turn),
-            detail = stringResource(Res.string.handoff_player_only_format, playerName),
-            title = playerName,
-            eyebrow = stringResource(Res.string.handoff_pass_to_format, playerName),
+            title = stringResource(Res.string.handoff_pass_to_format, playerName).uppercase(),
             subtitle = stringResource(Res.string.handoff_keep_hidden),
             revealLabel = stringResource(Res.string.handoff_confirm_format, playerName),
             revealDescription = stringResource(Res.string.handoff_confirm_description_format, playerName),
@@ -74,7 +74,7 @@ private fun PrivacyGlyph() {
         modifier = Modifier
             .size(ParlorTheme.spacing.xxxl)
             .clip(pillShape)
-            .background(glyphColor.copy(alpha = PRIVACY_GLYPH_BACKGROUND_ALPHA))
+            .background(Color(0xFF1D1929))
             .border(
                 ParlorTheme.borders.hairline,
                 glyphColor.copy(alpha = PRIVACY_GLYPH_BORDER_ALPHA),
@@ -144,6 +144,5 @@ fun MafiaHideScreen(
     }
 }
 
-private const val PRIVACY_GLYPH_BACKGROUND_ALPHA = 0.12f
 private const val PRIVACY_GLYPH_BORDER_ALPHA = 0.38f
 private const val PRIVACY_GLYPH_STROKE_RATIO = 0.055f

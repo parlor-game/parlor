@@ -20,6 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -75,7 +76,7 @@ internal fun LobbyInvitation(
         bordered = false,
         hero = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (party == null) 4.dp else spacing.s)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (party != null) {
                 PartyBannerHeading(party)
             } else {
@@ -113,21 +114,17 @@ internal fun LobbyInvitation(
                     }
                 }
             }
+            Text(
+                stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
+                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelMedium,
+                modifier = Modifier.background(ParlorTheme.colors.surfaceHigher, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
             key(code, roomTag, createLink) {
                 val link by produceState<String?>(null) {
                     value = if (roomTag == null) null else createLink?.invoke()
                 }
-                if (party == null) {
-                    InvitationCode(code, link)
-                } else {
-                    Column(
-                        Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceInset, RoundedCornerShape(20.dp)).padding(6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
-                        link?.let { InvitationQr(it, Modifier.size(132.dp).clip(RoundedCornerShape(8.dp))) }
-                    }
-                }
+                InvitationCode(code, link)
             }
             LobbyRoomTag(roomTag)
             if (party != null) {
@@ -139,11 +136,6 @@ internal fun LobbyInvitation(
             } else if (roomTag != null && createLink != null) {
                 InviteToLobbyButton(createLink)
             }
-            Text(stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
-                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelMedium,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-                    .background(ParlorTheme.colors.surfaceHigher, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 3.dp))
         }
     }
 }
@@ -155,9 +147,11 @@ private fun InvitationCode(code: String, link: String?) {
         Modifier
             .fillMaxWidth()
             .clip(insetShape)
-            .background(ParlorTheme.colors.surfaceInset)
-            .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderSubtle, insetShape)
-            .padding(horizontal = 10.dp, vertical = 2.dp),
+            .background(Brush.horizontalGradient(listOf(
+                ParlorTheme.colors.accentEmber.copy(alpha = .14f), ParlorTheme.colors.accentEmber.copy(alpha = .04f),
+            )))
+            .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = .45f), insetShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         val roomCode: @Composable () -> Unit = {
             RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)

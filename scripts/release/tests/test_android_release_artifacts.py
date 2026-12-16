@@ -231,7 +231,7 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
                 entries[artifacts.LAST_LIGHT_PREFIX + "/font/extra.ttf"] = b"not reviewed"
             if mutation == "font_license":
                 entries[artifacts.LAST_LIGHT_PREFIX + "/files/licenses/manrope_ofl.txt"] = b"changed"
-            shared_license = "files/licenses/noto_sans_arabic_ofl.txt"
+            shared_license = "files/licenses/ibmplexsansarabic.txt"
             if mutation == "shared_font_source":
                 (root / artifacts.SHARED_RESOURCES / shared_license).write_bytes(b"changed at source")
                 entries[artifacts.SHARED_PREFIX + "/" + shared_license] = b"changed at source"
@@ -261,7 +261,7 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
             self.assertEqual("PASS", value["status"])
             self.assertEqual(27, value["notices"]["package"]["resource_count"])
             self.assertEqual(4, len(value["native_images"]))
-            self.assertEqual(19, len(value["raw_resources"]))
+            self.assertEqual(25, len(value["raw_resources"]))
             self.assertEqual(3, len(calls))
             self.assertNotIn("-i", calls[-1])  # Never ignore a DEX checksum failure.
             self.assertNotIn("-j", calls[-1])  # Never disable DEX verification.

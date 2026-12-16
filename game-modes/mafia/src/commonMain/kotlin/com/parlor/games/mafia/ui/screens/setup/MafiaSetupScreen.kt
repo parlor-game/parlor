@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
@@ -130,19 +131,19 @@ fun MafiaSetupScreen(
                 contentDescription = stringResource(Res.string.settings_start_description),
                 onClick = { onStart(settings) },
                 enabled = canStart,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
         },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!compactTypography) {
                 CatalogArtworkBadge(
                     artwork = ParlorArtwork.Moon,
-                    modifier = Modifier.size(ParlorTheme.spacing.xxl),
+                    modifier = Modifier.size(44.dp),
                 )
             }
             Column(

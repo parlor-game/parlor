@@ -43,13 +43,23 @@ LAST_LIGHT_FONTS = {"fraunces_semibold.ttf", "manrope_regular.ttf", "manrope_med
 LAST_LIGHT_LICENSES = {"fraunces_ofl.txt", "manrope_ofl.txt"}
 SHARED_RESOURCES = "shared/design-system/src/commonMain/composeResources"
 SHARED_PREFIX = "base/assets/composeResources/parlor.shared.design_system.generated.resources"
-SHARED_FONTS = {"inter.ttf", "jetbrains_mono.ttf", "bricolage_grotesque.ttf", "noto_sans_arabic_ui.ttf"}
-SHARED_LICENSES = {"bricolage_grotesque_ofl.txt", "noto_sans_arabic_ofl.txt"}
+SHARED_FONTS = {
+    "inter.ttf", "jetbrains_mono.ttf",
+    "jakarta_medium.ttf", "jakarta_semibold.ttf", "jakarta_bold.ttf", "jakarta_extrabold.ttf",
+    "plex_arabic_regular.ttf", "plex_arabic_medium.ttf", "plex_arabic_semibold.ttf", "plex_arabic_bold.ttf",
+}
+SHARED_LICENSES = {"plusjakartasans.txt", "ibmplexsansarabic.txt"}
 SHARED_TYPOGRAPHY_SHA256 = {
-    "font/bricolage_grotesque.ttf": "413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682",
-    "font/noto_sans_arabic_ui.ttf": "0a327f4d47b47ffbd81d82505179c49d820de1fff77036166cbc07080fa575f1",
-    "files/licenses/bricolage_grotesque_ofl.txt": "4b5a7d8f37f5602621c8a8d7358a6a2e71317e6c231c661e15aef0275d3e07ba",
-    "files/licenses/noto_sans_arabic_ofl.txt": "a7a5a25eb188bf1cd96982030d53e23c33485c69b1044a562254226857ee13af",
+    "files/licenses/ibmplexsansarabic.txt": "d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f",
+    "files/licenses/plusjakartasans.txt": "f9a8e776b4b048227f2f046b8716083eb04b1539d9ad1d4b87e81c1df28f86e3",
+    "font/jakarta_bold.ttf": "0314920805e1885be21b47e77b7b41ef0513517bcbe443ba1a482c7e4f1a81a1",
+    "font/jakarta_extrabold.ttf": "c89c68f1d921f957fbdcc7180c3c4f1b05c2c5492356ca46e4281e4bedda2581",
+    "font/jakarta_medium.ttf": "d5517719412eea22c20c43b04dab93472ff43c6c49e891917733a1ed5b76fcaf",
+    "font/jakarta_semibold.ttf": "31d2d78613bab7599e03034ead5d9c04ea91d0212ea743d15ce187b521a87ce9",
+    "font/plex_arabic_bold.ttf": "691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f",
+    "font/plex_arabic_medium.ttf": "b8363ab9f733dfa4f8e96b8b2102c24b5cf4110fb96d1d3d9a9412f6fb49cf74",
+    "font/plex_arabic_regular.ttf": "6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9",
+    "font/plex_arabic_semibold.ttf": "597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467",
 }
 
 
@@ -216,7 +226,7 @@ def expected_resources(root):
             require(path.suffix == extension, "Unreviewed raw resource type")
             path = regular(path, MAX_ENTRY)
             result[prefix + "/" + path.name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
-    require(len(result) == 13, "Bundled story/font catalog changed; artifact review required")
+    require(len(result) == 19, "Bundled story/font catalog changed; artifact review required")
     for relative, sha in SHARED_TYPOGRAPHY_SHA256.items():
         require(result[SHARED_PREFIX + "/" + relative]["sha256"] == sha,
                 "Shared font or license differs from its reviewed upstream bytes")
@@ -236,7 +246,7 @@ def expected_resources(root):
                 and all(entry.get(key) == value for key, value in actual.items()),
                 "Last Light font/license provenance mismatch")
         result[LAST_LIGHT_PREFIX + "/" + relative] = actual
-    require(len(result) == 19, "Bundled story/font/license catalog changed; artifact review required")
+    require(len(result) == 25, "Bundled story/font/license catalog changed; artifact review required")
     return result
 
 

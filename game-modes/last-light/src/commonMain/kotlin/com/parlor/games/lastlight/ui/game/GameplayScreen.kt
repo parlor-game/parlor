@@ -2,6 +2,8 @@
 package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -117,7 +118,7 @@ fun GameplayScreen(
         limitReached = false
     }
 
-    TableBackdrop(modifier.fillMaxSize()) {
+    TableBackdrop(modifier.fillMaxSize(), felt = view.phase != GamePhase.FINISHED) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().testTag("game-table").semantics { isTraversalGroup = true },
             contentAlignment = Alignment.TopCenter,
@@ -217,8 +218,8 @@ private fun PlayingLayout(
     actions: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = maxWidth >= 720.dp && maxHeight >= 260.dp && !largeText
-        val scrollEverything = largeText || maxHeight < 480.dp
+        val split = maxWidth >= 720.dp && maxHeight in 260.dp..519.dp && !largeText
+        val scrollEverything = largeText || maxHeight < 520.dp
         val compact = maxHeight < 660.dp
         when {
             split -> Row(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
@@ -257,18 +258,21 @@ private fun PlayingLayout(
                     PublicGameTable(
                         view,
                         largeText = false,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .heightIn(min = publicHeight).padding(vertical = 6.dp),
                         // An opening claim needs room for its instruction as well as the hand.
                         compact = compact || publicHeight < 480.dp ||
                             (view.latestClaim == null && publicHeight < 580.dp && (maxWidth < 392.dp || view.players.size > 3)),
                     )
                 }
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    color = LastLightColors.Divider,
-                )
-                hand()
-                actions()
+                val ledge = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF190F0D), ledge)
+                        .border(1.dp, Color(0x66D9A066), ledge).padding(top = 8.dp),
+                ) {
+                    hand()
+                    actions()
+                }
             }
         }
     }

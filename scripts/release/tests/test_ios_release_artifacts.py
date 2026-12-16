@@ -218,7 +218,7 @@ class ReleaseArtifactTest(unittest.TestCase):
             artifacts.raw_resource_path(artifacts.LAST_LIGHT_ROOT + "font/unreviewed.ttf")
 
     def test_shared_font_licenses_are_required_in_their_shipping_namespace(self):
-        for suffix in ("files/licenses/bricolage_grotesque_ofl.txt", "files/licenses/noto_sans_arabic_ofl.txt"):
+        for suffix in ("files/licenses/plusjakartasans.txt", "files/licenses/ibmplexsansarabic.txt"):
             with self.subTest(license=suffix):
                 relative = artifacts.SHARED_ROOT + suffix
                 self.source_paths.append(relative)

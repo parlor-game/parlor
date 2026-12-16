@@ -79,28 +79,43 @@ jobs:
             --tests 'com.parlor.app.shell.home.HomeCatalogVisualEvidenceTest'
             --tests 'com.parlor.app.shell.NeonShellVisualEvidenceTest'
             --dependency-verification=strict
+            --continue
             --no-daemon
             --console=plain
           )
           if [ "$CAPTURE_SCOPE" = "full-visual" ]; then
             ARGS+=(
               --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
+              --tests '*ProductionUiAccessibilityContractTest'
+              --tests '*RoomGameLobbyRenderingTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
+              :shared:design-system:desktopTest
+              --tests '*RoomCodeLayoutTest'
+              --tests '*CatalogArtworkRenderingTest'
+              --tests '*ActiveTextContrastCallSiteTest'
               :game-modes:whodunit:desktopTest
               --tests 'com.parlor.games.whodunit.ui.WhodunitShowcaseTest'
+              --tests '*PeerPausedCoverContrastTest'
               :game-modes:mafia:desktopTest
               --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
+              --tests '*MafiaSetupStepperLayoutTest'
+              --tests '*MafiaCoverContrastTest'
               :game-modes:last-light:desktopTest
               --tests 'com.parlor.games.lastlight.ui.game.LastLightShowcaseTest'
+              --tests '*GameplayLayoutTest'
+              --tests '*GameplayHandCountsTest'
+              --tests '*GameplayResultDesignTest'
+              --tests '*GameplayPrivacyTest'
               :game-modes:egyptian-dominoes:desktopTest
               --tests 'com.parlor.games.dominoes.ui.DominoShowcaseTest'
+              --tests '*DominoSettingsTest'
               :game-modes:ghamza:desktopTest
               --tests 'com.parlor.games.ghamza.ui.GhamzaShowcaseTest'
               :game-modes:word-impostor:desktopTest
               --tests 'com.parlor.games.wordimpostor.ui.WordImpostorShowcaseTest'
             )
           fi
-          ./gradlew "${ARGS[@]}"
+          ./gradlew "${ARGS[@]}" verifyGameShellDispatch
 
       - name: Upload UI screen screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

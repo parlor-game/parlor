@@ -1,7 +1,7 @@
 <resources>
     <string name="local_setup_eyebrow">النور الأخير · جهاز واحد</string>
     <string name="local_setup_title">اجتمعوا حول جهاز واحد</string>
-    <string name="local_setup_body">أضف من لاعبين إلى ستة لاعبين بترتيب جلوسهم مع عقارب الساعة. يأخذ كل لاعب الجهاز عند دوره ويكشف أوراقه وحده.</string>
+    <string name="local_setup_body">أضف من لاعبين إلى ستة لاعبين بترتيب جلوسهم مع عقارب الساعة.</string>
     <string name="local_player_label">اللاعب %1$d</string>
     <string name="local_player_add">إضافة لاعب</string>
     <string name="local_player_remove">إزالة آخر لاعب</string>

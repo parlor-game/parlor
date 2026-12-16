@@ -1,6 +1,7 @@
 package com.parlor.games.whodunit.ui.screens.round
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -231,9 +232,10 @@ fun DiscussionScreen(
 @Composable
 private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFolder) -> Unit) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(14.dp)
     FlowRow(
-        Modifier.fillMaxWidth().background(colors.surfaceInset, shape).padding(4.dp).selectableGroup(),
+        Modifier.fillMaxWidth().background(colors.surfaceInset, shape)
+            .border(1.dp, colors.borderSubtle, shape).padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         DiscussionFolder.entries.forEach { tab ->
@@ -245,8 +247,13 @@ private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFol
             }
             Text(
                 stringResource(title),
-                Modifier.weight(1f).clip(shape).background(if (active) colors.accentEmber else colors.surfaceInset)
-                    .selectable(active, role = Role.Tab) { onSelect(tab) }.padding(horizontal = 4.dp, vertical = 14.dp),
+                Modifier.weight(when (tab) {
+                    DiscussionFolder.Suspects -> .87f
+                    DiscussionFolder.Dossier -> 1f
+                    DiscussionFolder.Evidence -> 1.35f
+                }).clip(RoundedCornerShape(10.dp))
+                    .background(if (active) colors.accentEmber else colors.surfaceInset)
+                    .selectable(active, role = Role.Tab) { onSelect(tab) }.padding(horizontal = 6.dp, vertical = 10.dp),
                 color = if (active) colors.textOnAccent else colors.textPrimary,
                 style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center,
             )

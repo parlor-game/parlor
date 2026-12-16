@@ -3,6 +3,7 @@ package com.parlor.games.lastlight.ui.flow.common
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,10 +87,10 @@ private fun TableControl(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = LastLightColors.Surface.copy(alpha = 0.85f),
+            containerColor = LastLightColors.Surface.copy(alpha = 0.58f),
             contentColor = LastLightColors.Paper,
         ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),

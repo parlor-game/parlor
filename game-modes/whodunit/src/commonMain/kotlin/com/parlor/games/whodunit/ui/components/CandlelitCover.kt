@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_screen_label
@@ -33,6 +34,8 @@ fun CandlelitCover(
     modifier: Modifier = Modifier,
 ) {
     ParlorPrivacyCover(
+        artwork = ParlorArtwork.CaseFile,
+        scrollModifier = Modifier.verticalScroll(rememberScrollState()),
         label = stringResource(Res.string.private_screen_label),
         title = title,
         subtitle = subtitle,

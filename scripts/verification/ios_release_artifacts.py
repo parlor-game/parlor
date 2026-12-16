@@ -31,7 +31,7 @@ MAX_REPORT_BYTES = 8 * 1024 * 1024
 REQUIRED_NATIVE = {"Parlor", "Frameworks/ComposeApp.framework/ComposeApp"}
 UUID = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
 SHARED_ROOT = "shared/design-system/src/commonMain/composeResources/"
-SHARED_FONT_LICENSES = {"files/licenses/bricolage_grotesque_ofl.txt", "files/licenses/noto_sans_arabic_ofl.txt"}
+SHARED_FONT_LICENSES = {"files/licenses/plusjakartasans.txt", "files/licenses/ibmplexsansarabic.txt"}
 RAW_ROOTS = {
     "game-modes/whodunit/src/commonMain/composeResources/": "com.parlor.games.whodunit.resources",
     SHARED_ROOT: "parlor.shared.design_system.generated.resources",

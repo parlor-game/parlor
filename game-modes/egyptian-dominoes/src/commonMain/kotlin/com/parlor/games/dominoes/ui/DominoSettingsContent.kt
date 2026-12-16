@@ -1,23 +1,11 @@
 package com.parlor.games.dominoes.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CaseId
+import com.parlor.designsystem.components.ParlorNumberSegments
 import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingDivider
@@ -94,26 +82,11 @@ fun DominoSettingsContent(
         }
         ParlorSettingSection(stringResource(Res.string.dom_target)) {
             val choices = DominoSettings.TARGETS
-            FlowRow(
-                Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                choices.forEach { target ->
-                    val selected = settings.target == target
-                    val shape = RoundedCornerShape(16.dp)
-                    val label = stringResource(Res.string.dom_target_value, target)
-                    Text(
-                        label,
-                        Modifier.weight(1f).widthIn(min = 80.dp).clip(shape)
-                            .background(if (selected) colors.accentEmber else colors.surfaceInset)
-                            .selectable(selected, enabled, Role.RadioButton) { onChange(settings.copy(target = target).caseId) }
-                            .padding(horizontal = 6.dp, vertical = 14.dp),
-                        color = if (selected) colors.textOnAccent else colors.textPrimary,
-                        textAlign = TextAlign.Center, style = ParlorTheme.typography.labelLarge,
-                    )
-                }
-            }
+            ParlorNumberSegments(
+                choices.map { stringResource(Res.string.dom_target_value, it) },
+                choices.indexOf(settings.target),
+                enabled,
+            ) { onChange(settings.copy(target = choices[it]).caseId) }
         }
         ParlorRulesPreview(
             title = stringResource(Res.string.dom_quick_start),

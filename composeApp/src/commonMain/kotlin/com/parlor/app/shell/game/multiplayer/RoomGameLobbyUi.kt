@@ -1,10 +1,12 @@
 package com.parlor.app.shell.game.multiplayer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,8 +27,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,8 +61,6 @@ import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
-import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.PlayerAvatar
@@ -145,10 +149,14 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             )
         }
         pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    AdmissionHeading(request.displayName)
-                    AdmissionCountdown(request.approvalDeadline)
+            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val heading: @Composable () -> Unit = {
+                        Column {
+                            AdmissionHeading(request.displayName)
+                            AdmissionCountdown(request.approvalDeadline)
+                        }
+                    }
                     val act: (Boolean) -> Unit = { approve ->
                         if (enabled && request.playerId !in admitting) {
                             admitting = admitting + request.playerId
@@ -161,7 +169,18 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                             }
                         }
                     }
-                    AdmissionActions(request.displayName, enabled && request.playerId !in admitting, act)
+                    val available = enabled && request.playerId !in admitting
+                    if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
+                        Column {
+                            heading()
+                            AdmissionActions(request.displayName, available, act)
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { heading() }
+                            AdmissionActions(request.displayName, available, act)
+                        }
+                    }
                 }
             }
         }
@@ -236,29 +255,39 @@ private fun AdmissionHeading(name: String) {
 
 @Composable
 private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -> Unit) {
-    FlowRow(
-        maxItemsInEachRow = if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE) 1 else 2,
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-    ) {
-        val isolated = name.asBidiArgument()
-        ParlorButton(
-            label = stringResource(Res.string.room_game_approve_button),
-            contentDescription = stringResource(Res.string.room_game_approve, isolated),
-            onClick = { action(true) },
-            enabled = enabled,
-            icon = ParlorIcons.Check,
-            modifier = Modifier.weight(1f).libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
-            illuminated = true,
-        )
-        ParlorButton(
-            label = stringResource(Res.string.room_game_decline_button),
-            contentDescription = stringResource(Res.string.room_game_decline, isolated),
-            onClick = { action(false) },
-            enabled = enabled,
-            variant = ParlorButtonVariant.Secondary,
-            modifier = Modifier.weight(1f).libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
-        )
+    val colors = ParlorTheme.colors
+    Row {
+        for (approve in listOf(true, false)) {
+            val description = stringResource(
+                if (approve) Res.string.room_game_approve else Res.string.room_game_decline, name.asBidiArgument(),
+            )
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.size(52.dp, 48.dp).libraryFocusOutline(shape)
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = stringResource(
+                            if (approve) Res.string.room_game_approve_button else Res.string.room_game_decline_button,
+                        ),
+                    ) { action(approve) }
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.Center,
+            ) {
+                val filled = approve && enabled
+                Icon(
+                    if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
+                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.accentEmber else colors.surfaceInset, shape)
+                        .border(1.dp, if (filled) colors.accentEmber else colors.borderElevated, shape)
+                        .padding(7.dp).rotate(if (approve) 0f else 45f),
+                    tint = when {
+                        !enabled -> colors.textTertiary
+                        filled -> colors.textOnAccent
+                        else -> colors.textPrimary
+                    },
+                )
+            }
+        }
     }
 }
 

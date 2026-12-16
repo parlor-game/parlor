@@ -173,8 +173,7 @@ internal fun DominoBoard(
 @Composable
 private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDrag, end: DominoEnd) {
     val hovered = drag.target() == end
-    val colors = ParlorTheme.colors
-    val pill = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pill = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
             .layout { measurable, constraints ->
@@ -198,10 +197,10 @@ private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDra
             modifier = Modifier
                 .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
                 .clip(pill)
-                .background(if (hovered) colors.accentEmber else colors.surfaceElevated)
-                .border(if (end in drag.legal) 3.dp else 1.dp, Color(0xFFD9B76E), pill)
-                .padding(horizontal = 6.dp, vertical = 12.dp),
-            color = if (hovered) colors.textOnAccent else colors.accentEmber,
+                .background(if (hovered) Color(0xFFFFDB8F) else Color(0xB8061C16))
+                .border(if (end in drag.legal) 2.dp else 1.dp, Color(0xFFD9B76E), pill)
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            color = if (hovered) Color(0xFF061C16) else Color(0xFFFFDB8F),
             style = ParlorTheme.typography.labelSmall,
         )
     }

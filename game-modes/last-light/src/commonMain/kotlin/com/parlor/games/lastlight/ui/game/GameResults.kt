@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -116,15 +117,16 @@ internal fun RoundResultScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp).testTag("game-round-result"),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp).testTag("game-round-result"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val outcome = view.roundOutcome
-        if (outcome != null) {
-            ChallengeResult(view, outcome, largeText)
-        } else {
-            Text(stringResource(Res.string.game_result_unavailable), style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (outcome != null) {
+                ChallengeResult(view, outcome, largeText)
+            } else {
+                Text(stringResource(Res.string.game_result_unavailable), style = MaterialTheme.typography.headlineSmall)
+            }
         }
         if (isHost) {
             DeckButton(
@@ -156,7 +158,7 @@ internal fun ChallengeResult(
     val verdict = stringResource(if (outcome.truthful) Res.string.game_truth_title else Res.string.game_bluff_title)
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TablePanel(Modifier.fillMaxWidth(), accent = accent.copy(alpha = 0.5f)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
             Text(
                 verdict,
@@ -169,11 +171,6 @@ internal fun ChallengeResult(
                 },
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!largeText) {
-                    Box(Modifier.size(58.dp).clearAndSetSemantics { }) {
-                        FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.fillMaxSize())
-                    }
-                }
                 Text(
                     text = stringResource(
                         if (outcome.burnedOut) Res.string.game_result_out_summary else Res.string.game_result_safe_summary,
@@ -187,7 +184,7 @@ internal fun ChallengeResult(
             }
         }
 
-        TablePanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!largeText) TableRankSeal(outcome.tableRank, Modifier.size(40.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -199,6 +196,7 @@ internal fun ChallengeResult(
                     )
                 }
             }
+            RevealedCards(outcome, largeText)
             Text(
                 stringResource(Res.string.game_challenged_sentence, challenger, claimant),
                 style = MaterialTheme.typography.bodyMedium,
@@ -209,7 +207,6 @@ internal fun ChallengeResult(
                 style = MaterialTheme.typography.bodySmall,
                 color = LastLightColors.Muted,
             )
-            RevealedCards(outcome, largeText)
             Text(
                 stringResource(if (outcome.truthful) Res.string.game_truth_detail else Res.string.game_bluff_detail, penalized),
                 style = MaterialTheme.typography.bodyMedium,
@@ -251,7 +248,7 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = minOf(80.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
+                val cardWidth = minOf(98.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -268,11 +265,15 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
                             CardFace(
                                 card.rank,
                                 Modifier.size(width = cardWidth, height = cardWidth * 1.5f)
-                                    .rotate((index - (outcome.revealedCards.size - 1) / 2f) * 5f)
+                                    .rotate((index - (outcome.revealedCards.size - 1) / 2f) * 9f)
                                     .shadow(5.dp, RoundedCornerShape(8.dp)),
                             )
                             Text(
                                 status,
+                                modifier = Modifier.background(
+                                    (if (matches) LastLightColors.Safe else LastLightColors.Copper).copy(alpha = .13f),
+                                    RoundedCornerShape(10.dp),
+                                ).padding(horizontal = 6.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (matches) LastLightColors.Safe else LastLightColors.Copper,
                                 textAlign = TextAlign.Center,
@@ -297,7 +298,8 @@ private fun revealStatus(rank: CardRank, matches: Boolean): String = stringResou
 @Composable
 private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Boolean) {
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
-    TablePanel(Modifier.fillMaxWidth().testTag("game-fuse-result"), accent = accent.copy(alpha = 0.5f)) {
+    Column(Modifier.fillMaxWidth().testTag("game-fuse-result"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha = .46f)))
         SectionLabel(stringResource(Res.string.game_fuse_label), color = accent)
         val result: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -332,7 +334,7 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
             result()
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(94.dp))
+                FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(72.dp))
                 Box(Modifier.weight(1f)) { result() }
             }
         }
@@ -508,7 +510,6 @@ private fun WinnerEmblem(winnerId: String?, diameter: Dp = 152.dp) {
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(citron.copy(alpha = 0.07f), size.minDimension * 0.5f)
             drawCircle(
                 citron.copy(alpha = 0.35f), size.minDimension * 0.4f,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),

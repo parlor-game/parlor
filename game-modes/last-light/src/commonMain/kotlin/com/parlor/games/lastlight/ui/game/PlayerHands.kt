@@ -28,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,7 +81,7 @@ internal fun PublicPlayerHands(
             .toInt().coerceIn(1, minOf(3, view.players.size.coerceAtLeast(1)))
         val compactCards = compact && (maxWidth - 8.dp * (columns - 1)) / columns < 112.dp
         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)) {
-            if (!compact) {
+            if (largeText) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionLabel(stringResource(Res.string.game_hands_heading), Modifier.semantics { heading() })
                     Box(Modifier.weight(1f).height(1.dp).background(LastLightColors.Divider.copy(alpha = 0.6f)))
@@ -92,9 +92,11 @@ internal fun PublicPlayerHands(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    row.forEach { player ->
+                    row.forEachIndexed { index, player ->
                         key(player.id) {
-                            PublicSeat(view, player, largeText, compact, compactCards, Modifier.weight(1f).fillMaxHeight())
+                            val arc = if (!compact && row.size == 3 && index != 1) 10.dp else 0.dp
+                            PublicSeat(view, player, largeText, compact, compactCards,
+                                Modifier.weight(1f).fillMaxHeight().padding(top = arc))
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -147,15 +149,6 @@ private fun PublicSeat(
     Column(
         modifier = modifier.testTag("game-player-${player.id}")
             .clearAndSetSemantics { contentDescription = description }
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (active) LastLightColors.Citron.copy(alpha = 0.12f) else LastLightColors.Transparent,
-                        LastLightColors.Transparent,
-                    ),
-                ),
-                RoundedCornerShape(16.dp),
-            )
             .padding(vertical = if (compact) 2.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
@@ -183,9 +176,9 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
     }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("game-player-nameplate-${player.id}"),
-        color = if (active) LastLightColors.Citron else LastLightColors.Surface,
+        color = if (active) LastLightColors.Citron else Color(0x99201310),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (active) LastLightColors.Citron else LastLightColors.Divider),
+        border = BorderStroke(1.dp, if (active) LastLightColors.Citron else Color(0x55D9A066)),
     ) {
         Row(
             // Wrapped Arabic/English labels need space inside the rounded edge,

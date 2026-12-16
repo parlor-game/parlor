@@ -41,9 +41,12 @@ import com.parlor.designsystem.theme.ParlorTheme
 @Composable
 fun ParlorSettingSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EyebrowLabel(title, Modifier.semantics { heading() })
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(3.dp, 14.dp).background(ParlorTheme.colors.accentEmber, CircleShape))
+            EyebrowLabel(title, Modifier.semantics { heading() })
+        }
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
 }
@@ -64,26 +67,26 @@ fun ParlorOptionChipRow(
     optionEnabled: (Int) -> Boolean = { true },
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     FlowRow(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         options.forEachIndexed { index, label ->
             val available = enabled && optionEnabled(index)
             val selected = index == selectedIndex
             Row(
-                Modifier.clip(shape)
-                    .background(if (selected) colors.accentEmber.copy(alpha = 0.10f) else colors.surfaceInset)
-                    .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
-                    .libraryFocusOutline(shape)
+                Modifier.libraryFocusOutline(shape)
                     .selectable(selected = selected, enabled = available, role = Role.RadioButton) { onSelect(index) }
-                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(vertical = 6.dp)
+                    .background(if (selected) colors.accentEmber.copy(alpha = 0.13f) else colors.surfaceInset, shape)
+                    .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
+                    .heightIn(min = 36.dp).widthIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (selected) Icon(ParlorIcons.Check, null, Modifier.size(16.dp), tint = colors.accentEmber)
-                Text(label, style = ParlorTheme.typography.labelLarge, color = if (available) colors.textPrimary else colors.textTertiary)
+                if (selected) Icon(ParlorIcons.Check, null, Modifier.size(14.dp), tint = colors.accentEmber)
+                Text(label, style = ParlorTheme.typography.labelMedium, color = if (available) colors.textPrimary else colors.textTertiary)
             }
         }
     }
@@ -150,13 +153,13 @@ private fun CompactStepperButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) colors.textPrimary else colors.textTertiary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(14.dp),
             )
         }
     }
 }
 
-private val StepperVisualSize = 32.dp
+private val StepperVisualSize = 29.dp
 
 @Composable
 fun ParlorRulesPreview(
@@ -167,13 +170,40 @@ fun ParlorRulesPreview(
     hideLabel: String,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickStartSteps(title, steps)
             ParlorSettingDivider()
             val label = if (expanded) hideLabel else showLabel
-            ParlorButton(label, { expanded = !expanded }, label, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary)
+            ParlorButton(label, { expanded = !expanded }, label, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Ghost)
             if (expanded) Text(details, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Equal segments for short numeric choices. The inset is visual only, keeping the entire row interactive. */
+@Composable
+fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().background(colors.surfaceInset, shape).border(1.dp, colors.borderSubtle, shape)
+            .padding(horizontal = 5.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                Modifier.weight(1f).libraryFocusOutline(shape)
+                    .selectable(selected, enabled, Role.RadioButton) { onSelect(index) }
+                    .padding(vertical = 6.dp)
+                    .background(if (selected) colors.accentEmber else colors.surfaceInset, RoundedCornerShape(9.dp))
+                    .heightIn(min = 36.dp).padding(4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (selected) colors.textOnAccent else colors.textPrimary,
+                    style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+            }
         }
     }
 }
