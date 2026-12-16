@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -139,7 +140,10 @@ private fun PlayerNameField(
             focusedBorderColor = colors.accentEmber,
         ),
         leadingIcon = {
-            Box(Modifier.size(28.dp).background(colors.surfaceHigher, CircleShape), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(28.dp).background(colors.surfaceHigher, CircleShape).clearAndSetSemantics { },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text((index + 1).toString(), style = ParlorTheme.typography.labelMedium, color = colors.accentEmber)
             }
         },
