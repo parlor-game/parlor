@@ -1,0 +1,279 @@
+name: Install Physical iOS Debug (Tailscale)
+
+on:
+  workflow_dispatch:
+    inputs:
+      launch_after_install:
+        description: Launch Parlor Debug on iPhone after install
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: parlor-install-physical-ios
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  install-to-iphone:
+    name: Build & Install Parlor Debug (Linux darwinkit -> Tailscale iPhone)
+    runs-on: ubuntu-24.04
+    environment: physical-devices
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          check-latest: false
+          problem-matcher: true
+
+      - name: Prepare Linux Apple toolchain (darwinkit)
+        uses: ./.github/actions/linux-apple-setup
+        with:
+          compilers: 'true'
+          actool: 'true'
+          link-swap: 'true'
+          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
+          token: ${{ github.token }}
+          gradle-cache-scope: ios_arm64
+
+      - name: Install pinned rcodesign
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/parlor-rcodesign.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          url="https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          sha="dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --retry 4 --retry-all-errors -o "$work/rcodesign.tar.gz" "$url"
+          printf '%s  %s\n' "$sha" "$work/rcodesign.tar.gz" | sha256sum -c -
+          tar -xzf "$work/rcodesign.tar.gz" -C "$work"
+          mkdir -p "$RUNNER_TEMP/rcodesign-bin"
+          install -m 755 "$work/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign" "$RUNNER_TEMP/rcodesign-bin/rcodesign"
+          echo "$RUNNER_TEMP/rcodesign-bin" >> "$GITHUB_PATH"
+
+      - name: Build unsigned Parlor Debug iPhoneOS app with xtool
+        env:
+          IOS_DEV_BUNDLE_ID: ${{ vars.IOS_DEV_BUNDLE_ID || 'me.parlor.ios.debug' }}
+        run: |
+          set -euo pipefail
+          restore_overlay() {
+            local rc=$?
+            ./gradlew --stop || true
+            python3 -B scripts/apple-linux/overlay-restore.py || rc=1
+            exit "$rc"
+          }
+          trap restore_overlay EXIT
+
+          # Pre-link the Debug iosArm64 Kotlin/Native framework in a bounded single-use JVM.
+          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:linkDebugFrameworkIosArm64
+          ./gradlew --stop
+
+          # shellcheck source=scripts/apple-linux/kotlin-apple-env.sh
+          source scripts/apple-linux/kotlin-apple-env.sh ios_arm64
+
+          python3 -B - "$DARWINKIT/qualification/integrations/option-a/parlor/xtool.yml" xtool.yml "$IOS_DEV_BUNDLE_ID" <<'PY'
+          import sys, yaml
+          from pathlib import Path
+          src, dst, bundle_id = sys.argv[1:4]
+          spec = yaml.safe_load(Path(src).read_bytes())
+          spec["bundleID"] = bundle_id
+          host = spec["host"]
+          overrides = host.setdefault("infoOverrides", {})
+          overrides["CFBundleIdentifier"] = bundle_id
+          overrides["CFBundleDisplayName"] = "Parlor Debug"
+          for fw in spec.get("frameworks", []):
+              fw["bundleID"] = f"{bundle_id}.ComposeApp"
+              for key in ("preLinkGradleArgs", "linkGradleArgs"):
+                  args = list(fw.get(key) or [])
+                  if "--no-daemon" not in args:
+                      args.insert(0, "--no-daemon")
+                  fw[key] = args
+          Path(dst).write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
+          PY
+
+          rm -rf xtool/Parlor.app xtool/Parlor.app.dSYM
+          xtool dev build --configuration debug --triple arm64-apple-ios \
+            --receipt .option-a/receipt-debug-device.json
+
+          app="xtool/Parlor.app"
+          test -x "$app/Parlor"
+          /usr/lib/llvm-20/bin/llvm-lipo "$app/Parlor" -verify_arch arm64
+          mkdir -p "$RUNNER_TEMP/parlor-debug"
+          rm -rf "$RUNNER_TEMP/parlor-debug/Parlor.app"
+          cp -a "$app" "$RUNNER_TEMP/parlor-debug/Parlor.app"
+
+      - name: Sign Parlor Debug IPA with Apple Development identity
+        env:
+          IOS_DEV_CERTIFICATE_P12_B64: ${{ secrets.IOS_DEV_CERTIFICATE_P12_B64 }}
+          IOS_DEV_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DEV_CERTIFICATE_PASSWORD }}
+          IOS_DEV_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_DEV_PROVISIONING_PROFILE_B64 }}
+          IOS_DEV_BUNDLE_ID: ${{ vars.IOS_DEV_BUNDLE_ID || 'me.parlor.ios.debug' }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/parlor-dev-sign.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+
+          python3 - "$work" <<'PY'
+          import base64, os, plistlib, subprocess, sys
+          from pathlib import Path
+
+          work = Path(sys.argv[1])
+          p12 = work / "dev.p12"
+          pw = work / "dev.pass"
+          prof = work / "dev.mobileprovision"
+
+          p12.write_bytes(base64.b64decode("".join(os.environ["IOS_DEV_CERTIFICATE_P12_B64"].split()), validate=True))
+          pw.write_text(os.environ["IOS_DEV_CERTIFICATE_PASSWORD"], encoding="utf-8")
+          prof.write_bytes(base64.b64decode("".join(os.environ["IOS_DEV_PROVISIONING_PROFILE_B64"].split()), validate=True))
+          for f in (p12, pw, prof):
+              os.chmod(f, 0o600)
+
+          cms = subprocess.run(
+              ["openssl", "cms", "-verify", "-noverify", "-inform", "DER", "-in", str(prof)],
+              capture_output=True,
+              check=True,
+          )
+          pl = plistlib.loads(cms.stdout)
+          ent = pl["Entitlements"]
+          team = pl["TeamIdentifier"][0]
+          bundle_id = os.environ["IOS_DEV_BUNDLE_ID"].strip()
+          expected_app_id = f"{team}.{bundle_id}"
+          assert ent.get("application-identifier") == expected_app_id, f"Profile AppID mismatch: {ent.get('application-identifier')}"
+          assert ent.get("get-task-allow") is True, "Provisioning profile must grant get-task-allow=true"
+
+          dev_ent = {
+              "application-identifier": expected_app_id,
+              "com.apple.developer.team-identifier": team,
+              "get-task-allow": True,
+              "keychain-access-groups": [expected_app_id],
+          }
+          (work / "entitlements.plist").write_bytes(plistlib.dumps(dev_ent, fmt=plistlib.FMT_XML, sort_keys=True))
+          (work / "team.txt").write_text(team, encoding="utf-8")
+          print(f"Verified Development profile for {expected_app_id} (team {team}, get-task-allow=true)")
+          PY
+
+          team_id="$(cat "$work/team.txt")"
+          app="$RUNNER_TEMP/parlor-debug/Parlor.app"
+
+          python3 - "$app/Info.plist" "$IOS_DEV_BUNDLE_ID" <<'PY'
+          import plistlib, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          bundle_id = sys.argv[2]
+          info = plistlib.loads(p.read_bytes())
+          info["CFBundleIdentifier"] = bundle_id
+          info["CFBundleDisplayName"] = "Parlor Debug"
+          p.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+          PY
+
+          install -m 644 "$work/dev.mobileprovision" "$app/embedded.mobileprovision"
+
+          rcodesign sign \
+            --p12-file "$work/dev.p12" \
+            --p12-password-file "$work/dev.pass" \
+            --timestamp-url none \
+            --team-name "$team_id" \
+            --entitlements-xml-file "Parlor:$work/entitlements.plist" \
+            "$app"
+
+          rcodesign verify "$app/Parlor" >/dev/null
+
+          mkdir -p "$work/ipa/Payload"
+          cp -a "$app" "$work/ipa/Payload/Parlor.app"
+          out_ipa="$RUNNER_TEMP/Parlor-Debug-signed.ipa"
+          rm -f "$out_ipa"
+          (cd "$work/ipa" && zip -qr -X "$out_ipa" Payload)
+          echo "PARLOR_SIGNED_IPA=$out_ipa" >> "$GITHUB_ENV"
+          echo "Signed Parlor Debug IPA ($IOS_DEV_BUNDLE_ID, team $team_id)"
+
+      - name: Check out pinned ui-test-actions (v5.4.3)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88
+          path: .uita
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+
+      - name: Install pymobiledevice3
+        run: python3 -m pip install --no-cache-dir 'pymobiledevice3==11.69.1'
+
+      - name: Join Tailscale tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: ${{ vars.TS_OAUTH_TAGS }}
+
+      - name: Install Parlor Debug onto physical iPhone over Tailscale
+        env:
+          IOS_DEVICE_IP: ${{ vars.IOS_DEVICE_IP }}
+          UITA_IOS_PAIRING_BUNDLE: ${{ secrets.UITA_IOS_PAIRING_BUNDLE }}
+          IOS_DEV_BUNDLE_ID: ${{ vars.IOS_DEV_BUNDLE_ID || 'me.parlor.ios.debug' }}
+          LAUNCH_AFTER_INSTALL: ${{ inputs.launch_after_install }}
+        run: |
+          set +x
+          set -euo pipefail
+          echo "::add-mask::$IOS_DEVICE_IP"
+          python3 -B - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, os.path.abspath(".uita"))
+          from ios_physical_driver import RemotePhysicalIosDriver
+
+          bundle_id = os.environ["IOS_DEV_BUNDLE_ID"].strip()
+          ipa_path = os.environ["PARLOR_SIGNED_IPA"].strip()
+          launch = os.environ.get("LAUNCH_AFTER_INSTALL", "true").lower() == "true"
+
+          driver = RemotePhysicalIosDriver(
+              remote_host=os.environ["IOS_DEVICE_IP"].strip(),
+              pairing_bundle=os.environ["UITA_IOS_PAIRING_BUNDLE"].strip(),
+              backend_mode="native",
+              app_ids={bundle_id},
+              app_installs={bundle_id: ipa_path},
+              transport_label="tailscale",
+              wan_tuning=True,
+          )
+          try:
+              driver.start()
+              info = driver.execute("device.info", {})
+              print("Connected iPhone:", json.dumps({
+                  "model": info.get("model"),
+                  "os_version": info.get("os_version"),
+                  "device_id": info.get("device_id"),
+              }))
+              install_res = driver.execute("app.install", {"id": bundle_id})
+              print("Install result:", json.dumps(install_res))
+              if launch:
+                  launch_res = driver.execute("app.launch", {"id": bundle_id})
+                  print("Launch result:", json.dumps(launch_res))
+          finally:
+              driver.close()
+          PY
+
+      - name: Remove decrypted Apple inputs and temporary IPA
+        if: always()
+        run: |
+          sudo rm -rf /mnt/apple-linux
+          rm -rf -- "$RUNNER_TEMP/parlor-debug" "$RUNNER_TEMP/Parlor-Debug-signed.ipa"
