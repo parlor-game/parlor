@@ -148,6 +148,33 @@ internal fun DominoButton(
     }
 }
 
+private data class DominoTopActionPalette(
+    val container: Color,
+    val border: Color,
+    val content: Color,
+)
+
+@Composable
+private fun dominoTopActionPalette(onFelt: Boolean, enabled: Boolean, accented: Boolean): DominoTopActionPalette {
+    val colors = ParlorTheme.colors
+    if (onFelt) {
+        return when {
+            !enabled -> DominoTopActionPalette(Color(0x66061A15), Color(0x33FFFFFF), Color(0x88E8EFEA))
+            accented -> DominoTopActionPalette(Color(0x33D9B76E), Color(0xFFD9B76E), Color(0xFFF3D58D))
+            else -> DominoTopActionPalette(Color(0x99061A15), Color(0x55D9B76E), Color(0xFFF6F2E7))
+        }
+    }
+    return when {
+        !enabled -> DominoTopActionPalette(colors.surfaceInset, colors.borderSubtle, colors.textTertiary)
+        accented -> DominoTopActionPalette(
+            colors.accentEmber.copy(alpha = 0.14f),
+            colors.accentEmber.copy(alpha = 0.55f),
+            colors.accentEmber,
+        )
+        else -> DominoTopActionPalette(colors.surfaceElevated, colors.borderSubtle, colors.textPrimary)
+    }
+}
+
 @Composable
 internal fun DominoTopAction(
     text: String,
@@ -157,47 +184,23 @@ internal fun DominoTopAction(
     onFelt: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
-    val container = when {
-        onFelt && !enabled -> Color(0x66061A15)
-        onFelt && accented -> Color(0x33D9B76E)
-        onFelt -> Color(0x99061A15)
-        !enabled -> colors.surfaceInset
-        accented -> colors.accentEmber.copy(alpha = 0.14f)
-        else -> colors.surfaceElevated
-    }
-    val border = when {
-        onFelt && !enabled -> Color(0x33FFFFFF)
-        onFelt && accented -> Color(0xFFD9B76E)
-        onFelt -> Color(0x55D9B76E)
-        !enabled -> colors.borderSubtle
-        accented -> colors.accentEmber.copy(alpha = 0.55f)
-        else -> colors.borderSubtle
-    }
-    val content = when {
-        onFelt && !enabled -> Color(0x88E8EFEA)
-        onFelt && accented -> Color(0xFFF3D58D)
-        onFelt -> Color(0xFFF6F2E7)
-        !enabled -> colors.textTertiary
-        accented -> colors.accentEmber
-        else -> colors.textPrimary
-    }
+    val palette = dominoTopActionPalette(onFelt = onFelt, enabled = enabled, accented = accented)
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(container)
-            .border(ParlorTheme.borders.hairline, border, shape)
+            .background(palette.container)
+            .border(ParlorTheme.borders.hairline, palette.border, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, null, Modifier.size(18.dp), content)
+            if (icon != null) Icon(icon, null, Modifier.size(18.dp), palette.content)
             Text(
                 text = text,
-                color = content,
+                color = palette.content,
                 style = ParlorTheme.typography.labelLarge,
             )
         }

@@ -304,27 +304,12 @@ private fun GameActions(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when {
-            forced -> {
-                Text(
-                    stringResource(Res.string.game_forced_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = LastLightColors.Copper,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(Res.string.game_forced_instruction, claimantName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LastLightColors.Paper,
-                )
-                DeckButton(
-                    text = if (pendingAction == PendingAction.CHALLENGE) stringResource(Res.string.game_sending_challenge)
-                    else stringResource(Res.string.game_challenge_player, claimantName),
-                    onClick = onChallenge,
-                    enabled = canSendAction,
-                    accent = LastLightColors.Copper,
-                    modifier = Modifier.fillMaxWidth().testTag("game-challenge"),
-                )
-            }
+            forced -> ForcedChallengeActions(
+                claimantName = claimantName,
+                canSendAction = canSendAction,
+                pendingChallenge = pendingAction == PendingAction.CHALLENGE,
+                onChallenge = onChallenge,
+            )
             canPlay || canChallenge -> {
                 if (!compact) Text(
                     text = if (selectedIds.isNotEmpty()) {
@@ -333,52 +318,18 @@ private fun GameActions(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selectedIds.isNotEmpty()) LastLightColors.Citron else Color(0xFFB59680),
                 )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val stacked = largeText || maxWidth < 310.dp
-                    val play: @Composable (Modifier) -> Unit = { buttonModifier ->
-                        if (canPlay) {
-                            val label = when {
-                                pendingAction == PendingAction.PLAY_CARDS -> stringResource(Res.string.game_sending_play)
-                                selectedIds.isEmpty() -> stringResource(Res.string.game_select_to_play)
-                                else -> pluralStringResource(Res.plurals.game_play_cards, selectedIds.size, selectedIds.size)
-                            }
-                            DeckButton(
-                                text = label,
-                                onClick = onPlay,
-                                enabled = canSendAction && selectedIds.isNotEmpty() &&
-                                    selectedIds.size <= view.availableActions.maxPlayableCards,
-                                modifier = buttonModifier.testTag("game-play"),
-                            )
-                        }
-                    }
-                    val challenge: @Composable (Modifier) -> Unit = { buttonModifier ->
-                        if (canChallenge) {
-                            ChallengeButton(
-                                text = if (pendingAction == PendingAction.CHALLENGE) stringResource(Res.string.game_sending_challenge)
-                                else stringResource(Res.string.game_challenge_player, claimantName),
-                                enabled = canSendAction,
-                                onClick = onChallenge,
-                                maxLabelLines = if (stacked) Int.MAX_VALUE else 2,
-                                modifier = buttonModifier,
-                            )
-                        }
-                    }
-                    if (stacked) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            play(Modifier.fillMaxWidth())
-                            challenge(Modifier.fillMaxWidth())
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            play(Modifier.weight(1f).fillMaxHeight())
-                            challenge(Modifier.weight(1f).fillMaxHeight())
-                        }
-                    }
-                }
+                PlayAndChallengeBar(
+                    canPlay = canPlay,
+                    canChallenge = canChallenge,
+                    selectedCount = selectedIds.size,
+                    maxPlayableCards = view.availableActions.maxPlayableCards,
+                    claimantName = claimantName,
+                    canSendAction = canSendAction,
+                    pendingAction = pendingAction,
+                    largeText = largeText,
+                    onPlay = onPlay,
+                    onChallenge = onChallenge,
+                )
             }
             else -> {
                 val ownTurn = view.viewerId != null && view.turnPlayerId == view.viewerId
@@ -388,6 +339,94 @@ private fun GameActions(
                     style = MaterialTheme.typography.bodyMedium,
                     color = LastLightColors.Muted,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForcedChallengeActions(
+    claimantName: String,
+    canSendAction: Boolean,
+    pendingChallenge: Boolean,
+    onChallenge: () -> Unit,
+) {
+    Text(
+        stringResource(Res.string.game_forced_title),
+        style = MaterialTheme.typography.headlineSmall,
+        color = LastLightColors.Copper,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(
+        stringResource(Res.string.game_forced_instruction, claimantName),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LastLightColors.Paper,
+    )
+    DeckButton(
+        text = if (pendingChallenge) stringResource(Res.string.game_sending_challenge)
+        else stringResource(Res.string.game_challenge_player, claimantName),
+        onClick = onChallenge,
+        enabled = canSendAction,
+        accent = LastLightColors.Copper,
+        modifier = Modifier.fillMaxWidth().testTag("game-challenge"),
+    )
+}
+
+@Composable
+private fun PlayAndChallengeBar(
+    canPlay: Boolean,
+    canChallenge: Boolean,
+    selectedCount: Int,
+    maxPlayableCards: Int,
+    claimantName: String,
+    canSendAction: Boolean,
+    pendingAction: PendingAction?,
+    largeText: Boolean,
+    onPlay: () -> Unit,
+    onChallenge: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = largeText || maxWidth < 310.dp
+        val play: @Composable (Modifier) -> Unit = { buttonModifier ->
+            if (canPlay) {
+                val label = when {
+                    pendingAction == PendingAction.PLAY_CARDS -> stringResource(Res.string.game_sending_play)
+                    selectedCount == 0 -> stringResource(Res.string.game_select_to_play)
+                    else -> pluralStringResource(Res.plurals.game_play_cards, selectedCount, selectedCount)
+                }
+                DeckButton(
+                    text = label,
+                    onClick = onPlay,
+                    enabled = canSendAction && selectedCount in 1..maxPlayableCards,
+                    modifier = buttonModifier.testTag("game-play"),
+                )
+            }
+        }
+        val challenge: @Composable (Modifier) -> Unit = { buttonModifier ->
+            if (canChallenge) {
+                ChallengeButton(
+                    text = if (pendingAction == PendingAction.CHALLENGE) stringResource(Res.string.game_sending_challenge)
+                    else stringResource(Res.string.game_challenge_player, claimantName),
+                    enabled = canSendAction,
+                    onClick = onChallenge,
+                    maxLabelLines = if (stacked) Int.MAX_VALUE else 2,
+                    modifier = buttonModifier,
+                )
+            }
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                play(Modifier.fillMaxWidth())
+                challenge(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                play(Modifier.weight(1f).fillMaxHeight())
+                challenge(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }

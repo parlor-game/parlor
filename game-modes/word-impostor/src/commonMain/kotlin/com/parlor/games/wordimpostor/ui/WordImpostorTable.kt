@@ -115,56 +115,17 @@ fun WordImpostorTable(
         }
     }
     WordFrame(modifier, "${state.phase.id}:${state.public.token}:$help:${state.public.questionIndex}", confirmVote) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WordHeaderAction(
-                    label = if (compact) stringResource(Res.string.wi_leave_compact) else leaveDescription,
-                    contentDescription = leaveDescription,
-                    onClick = onLeave,
-                )
-                if (!compact) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Conversation,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
-                            .border(
-                                ParlorTheme.borders.hairline,
-                                ParlorTheme.colors.borderSubtle,
-                                RoundedCornerShape(ParlorTheme.radii.subtle),
-                            ),
-                    )
-                }
-            }
-            WordHeaderAction(
-                label = if (compact) {
-                    stringResource(if (help) Res.string.wi_close_help_compact else Res.string.wi_help_compact)
-                } else {
-                    helpDescription
-                },
-                contentDescription = helpDescription,
-                onClick = { help = !help },
-                accent = help,
-            )
-        }
+        WordImpostorHeader(
+            compact = compact,
+            help = help,
+            leaveDescription = leaveDescription,
+            helpDescription = helpDescription,
+            onLeave = onLeave,
+            onToggleHelp = { help = !help },
+        )
 
-        if (!compact) {
-            WordStatusPill(
-                text = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
-            )
-        } else {
-            EyebrowLabel(
-                text = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
-            )
-        }
+        val roundLabel = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds)
+        if (!compact) WordStatusPill(text = roundLabel) else EyebrowLabel(text = roundLabel)
 
         val step = state.phase.ordinal.coerceAtMost(5)
         val label = when (state.phase) {
@@ -178,31 +139,7 @@ fun WordImpostorTable(
         WordPhaseTrack(step, stringResource(Res.string.wi_phase_progress, step + 1, stringResource(label)))
 
         if (help) {
-            WordTitle(stringResource(Res.string.wi_title))
-            ParlorCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = ParlorTheme.radii.elevated,
-                contentPadding = ParlorTheme.spacing.m,
-            ) {
-                QuickStartSteps(
-                    title = stringResource(Res.string.wi_quick_start),
-                    steps = listOf(
-                        stringResource(Res.string.wi_step_one),
-                        stringResource(Res.string.wi_step_two),
-                        stringResource(Res.string.wi_step_three),
-                    ),
-                )
-            }
-            WordButton(
-                text = stringResource(if (fullRules) Res.string.wi_hide_details else Res.string.wi_full_rules),
-                secondary = true,
-                onClick = { fullRules = !fullRules },
-            )
-            if (fullRules) {
-                WordPanel {
-                    WordBody(stringResource(Res.string.wi_rules))
-                }
-            }
+            WordImpostorHelp(fullRules = fullRules, onToggleRules = { fullRules = !fullRules })
         } else {
             when (state.phase) {
                 WordImpostorPhase.Reveal -> WordSecretCard(state, self, enabled, privacyEpoch, true, onAction)
@@ -216,6 +153,86 @@ fun WordImpostorTable(
             if (state.phase in listOf(WordImpostorPhase.Questions, WordImpostorPhase.Discussion, WordImpostorPhase.Voting)) {
                 WordSecretCard(state, self, enabled, privacyEpoch, false, onAction)
             }
+        }
+    }
+}
+
+@Composable
+private fun WordImpostorHeader(
+    compact: Boolean,
+    help: Boolean,
+    leaveDescription: String,
+    helpDescription: String,
+    onLeave: () -> Unit,
+    onToggleHelp: () -> Unit,
+) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WordHeaderAction(
+                label = if (compact) stringResource(Res.string.wi_leave_compact) else leaveDescription,
+                contentDescription = leaveDescription,
+                onClick = onLeave,
+            )
+            if (!compact) {
+                CatalogArtworkBadge(
+                    artwork = ParlorArtwork.Conversation,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
+                        .border(
+                            ParlorTheme.borders.hairline,
+                            ParlorTheme.colors.borderSubtle,
+                            RoundedCornerShape(ParlorTheme.radii.subtle),
+                        ),
+                )
+            }
+        }
+        WordHeaderAction(
+            label = if (compact) {
+                stringResource(if (help) Res.string.wi_close_help_compact else Res.string.wi_help_compact)
+            } else {
+                helpDescription
+            },
+            contentDescription = helpDescription,
+            onClick = onToggleHelp,
+            accent = help,
+        )
+    }
+}
+
+@Composable
+private fun WordImpostorHelp(fullRules: Boolean, onToggleRules: () -> Unit) {
+    WordTitle(stringResource(Res.string.wi_title))
+    ParlorCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = ParlorTheme.radii.elevated,
+        contentPadding = ParlorTheme.spacing.m,
+    ) {
+        QuickStartSteps(
+            title = stringResource(Res.string.wi_quick_start),
+            steps = listOf(
+                stringResource(Res.string.wi_step_one),
+                stringResource(Res.string.wi_step_two),
+                stringResource(Res.string.wi_step_three),
+            ),
+        )
+    }
+    WordButton(
+        text = stringResource(if (fullRules) Res.string.wi_hide_details else Res.string.wi_full_rules),
+        secondary = true,
+        onClick = onToggleRules,
+    )
+    if (fullRules) {
+        WordPanel {
+            WordBody(stringResource(Res.string.wi_rules))
         }
     }
 }
