@@ -81,6 +81,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val LOBBY_REFLOW_FONT_SCALE = 1.5f
+private const val DECLINE_ROTATION = 45f
 private val LobbyStickyMinimumHeight = 480.dp
 
 @Composable
@@ -279,7 +280,7 @@ private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -
                     if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
                     Modifier.size(44.dp, 34.dp).background(if (filled) colors.accentEmber else colors.surfaceInset, shape)
                         .border(1.dp, if (filled) colors.accentEmber else colors.borderElevated, shape)
-                        .padding(7.dp).rotate(if (approve) 0f else 45f),
+                        .padding(7.dp).rotate(if (approve) 0f else DECLINE_ROTATION),
                     tint = when {
                         !enabled -> colors.textTertiary
                         filled -> colors.textOnAccent

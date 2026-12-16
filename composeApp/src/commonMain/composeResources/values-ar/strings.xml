@@ -106,7 +106,6 @@
         <item quantity="many">%1$d لعبة</item>
         <item quantity="other">%1$d لعبة</item>
     </plurals>
-    <string name="home_saved_on_device">محفوظة على هذا الجهاز</string>
     <string name="home_players_exact_format">%1$d لاعبين</string>
     <string name="home_players_range_format">من %1$d إلى %2$d لاعبين</string>
     <string name="home_local_lan_meta">هاتف واحد أو هواتف قريبة</string>
@@ -239,7 +238,6 @@
     <string name="settings_language_help">اختر لغة جميع الألعاب والشاشات.</string>
     <string name="settings_appearance_help">اتبع إعداد الجهاز أو اختر المظهر الذي تفضّله.</string>
     <string name="settings_accessibility_help">اجعل اللعب أكثر راحة لك.</string>
-    <string name="resume_delete_action">حذف</string>
     <string name="resume_delete_description">حذف: %1$s</string>
     <string name="resume_delete_title">حذف الجلسة المحفوظة؟</string>
     <string name="resume_delete_local_body">سيُحذف هذا اللعب المحفوظ من هذا الجهاز فقط. لن تتأثر الألعاب المحفوظة الأخرى أو الإعدادات. لا يمكن التراجع عن الحذف.</string>

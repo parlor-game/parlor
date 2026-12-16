@@ -20,7 +20,6 @@
     <string name="handoff_reveal_description_format">Reveal private screen for %1$s</string>
     <string name="handoff_private_turn">PRIVATE TURN</string>
     <string name="handoff_player_only_format">%1$s ONLY</string>
-    <string name="handoff_cover_title">Make sure you’re alone with the screen.</string>
     <string name="handoff_confirm_format">I’m %1$s · continue</string>
     <string name="handoff_confirm_description_format">Confirm that you are %1$s and continue to the private reveal.</string>
     <string name="private_screen_label">PRIVATE SCREEN</string>

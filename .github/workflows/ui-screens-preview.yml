@@ -117,6 +117,19 @@ jobs:
           fi
           ./gradlew "${ARGS[@]}" verifyGameShellDispatch
 
+      - name: Report failed desktop assertions
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for report in Path(".").glob("**/build/test-results/desktopTest/TEST-*.xml"):
+              for case in ET.parse(report).iter("testcase"):
+                  failure = case.find("failure")
+                  if failure is not None:
+                      print(report.stem, case.get("name"), failure.get("message", "")[:600])
+          PY
+
       - name: Upload UI screen screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

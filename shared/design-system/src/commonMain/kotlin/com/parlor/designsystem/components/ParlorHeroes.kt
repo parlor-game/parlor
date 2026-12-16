@@ -46,9 +46,9 @@ fun ParlorPrivacyCover(
     subtitle: String,
     revealLabel: String,
     onReveal: () -> Unit,
-    modifier: Modifier = Modifier,
     artwork: ParlorArtwork,
     scrollModifier: Modifier,
+    modifier: Modifier = Modifier,
     detail: String = "",
     enabled: Boolean = true,
     revealDescription: String = revealLabel,
@@ -88,7 +88,9 @@ fun ParlorPrivacyCover(
                     Text(it.uppercase(), color = colors.coverScreenTextSecondary,
                         style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
-                Text(title, Modifier.semantics { heading() }, style = ParlorTheme.typography.displayMedium,
+                Text(title, Modifier.fillMaxWidth().semantics { heading() },
+                    style = if (LocalDensity.current.fontScale >= 1.3f) ParlorTheme.typography.headingLarge
+                        else ParlorTheme.typography.displayMedium,
                     color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
                 Text(subtitle, color = colors.coverScreenTextSecondary,
                     style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)

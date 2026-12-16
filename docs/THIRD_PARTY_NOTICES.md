@@ -3,7 +3,12 @@
 ## Shared interface fonts
 
 Parlor bundles static TrueType fonts for English display and Arabic
-interface text. Plus Jakarta Sans instances use fontTools 4.69.1 with updateFontNames at weights 500 through 800. IBM Plex Sans Arabic uses upstream static weights 400 through 700. Their SIL Open Font License 1.1 notices ship in
+interface text. The Plus Jakarta Sans instances were generated with fontTools
+4.69.1 using `updateFontNames=True` at weights 500 through 800 from
+`PlusJakartaSans[wght].ttf` (SHA-256
+`89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8`).
+IBM Plex Sans Arabic uses upstream static weights 400 through 700.
+Their SIL Open Font License 1.1 notices ship in
 `shared/design-system/src/commonMain/composeResources/files/licenses/`.
 
 | Resource | Pinned source | SHA-256 |

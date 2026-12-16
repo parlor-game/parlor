@@ -195,7 +195,7 @@ fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boo
             val selected = index == selectedIndex
             Box(
                 Modifier.weight(1f).libraryFocusOutline(shape)
-                    .selectable(selected, enabled, Role.RadioButton) { onSelect(index) }
+                    .selectable(selected, enabled, role = Role.RadioButton) { onSelect(index) }
                     .padding(vertical = 6.dp)
                     .background(if (selected) colors.accentEmber else colors.surfaceInset, RoundedCornerShape(9.dp))
                     .heightIn(min = 36.dp).padding(4.dp),
