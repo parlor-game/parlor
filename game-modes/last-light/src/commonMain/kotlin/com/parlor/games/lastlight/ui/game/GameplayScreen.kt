@@ -260,9 +260,9 @@ private fun PlayingLayout(
                         largeText = false,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                             .heightIn(min = publicHeight).padding(vertical = 6.dp),
-                        // An opening claim needs room for its instruction as well as the hand.
+                        // Reserve space for the claim and help below two rows of public card fans.
                         compact = compact || publicHeight < 480.dp ||
-                            (view.latestClaim == null && publicHeight < 580.dp && (maxWidth < 392.dp || view.players.size > 3)),
+                            (publicHeight < 580.dp && (view.players.size > 3 || (view.latestClaim == null && maxWidth < 392.dp))),
                     )
                 }
                 val ledge = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)

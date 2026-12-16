@@ -74,6 +74,8 @@ internal fun PublicPlayerHands(
     BoxWithConstraints(modifier.fillMaxWidth().testTag("game-player-hands")) {
         val minimumSeatWidth = when {
             compact -> 88.dp
+            // Three 108dp fans plus gaps fit the 390dp phone, keeping six seats in two rows.
+            view.players.size > 3 -> 108.dp
             view.players.size == 3 && view.latestClaim == null -> 112.dp
             else -> 116.dp
         }

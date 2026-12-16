@@ -8,7 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -18,9 +21,10 @@ import com.parlor.games.lastlight.domain.model.AvailableActions
 import com.parlor.games.lastlight.domain.model.PublicClaim
 import com.parlor.games.lastlight.ui.flow.passandplay.LastLightHandoffScreen
 import com.parlor.games.lastlight.ui.flow.passandplay.LastLightLocalSetupScreen
-import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.jetbrains.skia.Image
 
 @OptIn(ExperimentalTestApi::class)
 class LastLightShowcaseTest {
@@ -86,6 +90,10 @@ class LastLightShowcaseTest {
             }
         }
         waitForIdle()
+        for (tag in listOf("game-latest-claim", "game-challenge-help")) {
+            val node = onNodeWithTag(tag).assertIsDisplayed()
+            assertEquals(node.getUnclippedBoundsInRoot(), node.getBoundsInRoot(), "$tag must clear the hand ledge")
+        }
         capturePublicLastLightFrame("table-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle { currentView = roundResultView() }
