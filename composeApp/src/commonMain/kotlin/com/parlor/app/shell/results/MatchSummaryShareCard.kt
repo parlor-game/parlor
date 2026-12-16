@@ -39,6 +39,7 @@ internal fun SummaryShareCard(content: ShareCardContent, artwork: ParlorArtwork?
         ParlorResultsHero(
             title = content.details.firstOrNull() ?: content.heading,
             eyebrow = content.heading.takeIf { content.details.isNotEmpty() },
+            eyebrowHeading = true,
             subtitle = content.details.getOrNull(1).orEmpty(),
             stats = content.details.drop(2),
             artwork = {

@@ -57,7 +57,7 @@ fun ContextRibbon(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, null, Modifier.size(16.dp), tint = if (inverted) ink else marker)
-            Text(label.uppercase(), Modifier.weight(1f, fill = large), color = ink,
+            Text(label, Modifier.weight(1f, fill = large), color = ink,
                 style = ParlorTheme.typography.labelSmall, textAlign = TextAlign.Center)
         }
         if (detail.isNotBlank()) {

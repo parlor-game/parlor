@@ -2,7 +2,9 @@ package com.parlor.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -271,82 +273,26 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                         .fillMaxSize()
                         .background(ParlorTheme.colors.surfaceCanvas),
                 ) {
-                    AppNavDisplay(
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        AppNavDisplay(
                             navigator = navigator,
                             homeContent = {
-                                HomeScreen(
-                                    games = gameShellRegistry.all,
-                                    catalogScrollState = homeScrollState,
-                                    onOpenProfile = {
-                                        localResumeCoordinator.invalidate()
-                                        navigator.selectTopLevel(AppTopLevelDestination.Profile)
-                                    },
-                                    onParty = {
-                                        resumeDeletion.invalidate()
-                                        localResumeCoordinator.invalidate()
-                                        navigator.openParty()
-                                    },
-                                    onGameSelected = { gameId ->
-                                        resumeDeletion.invalidate()
-                                        localResumeCoordinator.invalidate()
-                                        gameShellRouter.newGame(gameId)?.let { launch ->
-                                            navigator.openGame(launch)
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxSize(),
-                                    unfinishedSessions =
-                                        (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                            ?.unfinishedSessions.orEmpty(),
-                                    onResume = { sessionId ->
-                                        if (deletionState.request == null) requestLocalResume(sessionId)
-                                    },
-                                    recoveryActionsEnabled = !localResumeBusy && deletionState.request == null,
-                                    onDiscardLocal = { sessionId, label ->
-                                        if (!localResumeBusy) {
-                                            resumeDeletion.request(ResumeDeletionTarget.Local(sessionId), label)
-                                        }
-                                    },
-                                    onDiscardMultiplayer = { label ->
-                                        val selection = (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                            ?.resumableMultiplayer?.deletionSelection
-                                        if (!localResumeBusy) {
-                                            resumeDeletion.request(ResumeDeletionTarget.Multiplayer(selection), label)
-                                        }
-                                    },
-                                    hasResumableMultiplayer =
-                                        (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                            ?.resumableMultiplayer != null,
-                                    resumableMultiplayerGameId =
-                                        (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                            ?.resumableMultiplayer?.gameId,
-                                    recoveryLoading =
-                                        homeRecovery is HomeRecoveryAvailability.Loading,
-                                    recoveryUnavailable =
-                                        (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                            ?.hasUnavailableSource == true,
-                                    onRetryRecovery = { unfinishedRefreshKey++ },
-                                    onResumeMultiplayer = {
-                                        localResumeCoordinator.invalidate()
-                                        val info =
-                                            (homeRecovery as? HomeRecoveryAvailability.Ready)
-                                                ?.resumableMultiplayer
-                                        val launch = info?.let {
-                                            gameShellRouter.resumeMultiplayer(
-                                                gameId = it.gameId,
-                                                gameVersion = it.gameVersion,
-                                                displayName = it.displayName,
-                                                selection = it.deletionSelection,
-                                            )
-                                        }
-                                        if (launch == null) {
-                                            toastState.show(
-                                                text = resumeOpenFailedText,
-                                                severity = ParlorToastSeverity.Danger,
-                                            )
-                                        } else {
-                                            navigator.openGame(launch)
-                                        }
-                                    },
+                                AppHomeRoute(
+                                    registry = gameShellRegistry,
+                                    router = gameShellRouter,
+                                    scrollState = homeScrollState,
+                                    recovery = homeRecovery,
+                                    deletion = resumeDeletion,
+                                    deletionState = deletionState,
+                                    navigator = navigator,
+                                    resumeCoordinator = localResumeCoordinator,
+                                    callbacks = HomeRouteCallbacks(
+                                        busy = localResumeBusy,
+                                        resumeFailedText = resumeOpenFailedText,
+                                        toastState = toastState,
+                                        onResumeLocal = ::requestLocalResume,
+                                        onRefreshRecovery = { unfinishedRefreshKey++ },
+                                    ),
                                 )
                             },
                             recoveryContent = { route ->
@@ -378,21 +324,13 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 )
                             },
                             gameContent = { route ->
-                                val launch = navigator.launchFor(route)
-                                val binding = launch?.let(gameShellRouter::bindingFor)
-                                if (launch == null || binding == null) {
-                                    LaunchedEffect(route) { backToHome(route) }
-                                    Box(modifier = Modifier.fillMaxSize())
-                                } else {
-                                    CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[launch.gameId]) {
-                                        binding.Content(
-                                            launch = launch,
-                                            onExit = { backToHome(route) },
-                                            backRequest = gameBackRequest,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
-                                }
+                                AppGameRoute(
+                                    route = route,
+                                    navigator = navigator,
+                                    gameShellRouter = gameShellRouter,
+                                    gameBackRequest = gameBackRequest,
+                                    onExit = { backToHome(route) },
+                                )
                             },
                             settingsContent = {
                                 SettingsScreen(
@@ -420,8 +358,18 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 localResumeCoordinator.invalidate()
                                 navigateShellBack(navigator, route) { gameBackRequest = gameBackRequest.next() }
                             },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
+                        if (currentRoute.isTopLevel) {
+                            AppNavigationBar(
+                                selectedDestination = navigator.selectedDestination,
+                                onDestinationSelected = { destination ->
+                                    localResumeCoordinator.invalidate()
+                                    navigator.selectTopLevel(destination)
+                                },
+                            )
+                        }
+                    }
                     if (currentRoute == AppRoute.Home) {
                         val request = deletionState.request
                         ResumeDeletionDialog(
@@ -436,18 +384,112 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                             .align(Alignment.BottomCenter)
                             .padding(bottom = if (currentRoute.isTopLevel) 84.dp else 0.dp),
                     )
-                    if (currentRoute.isTopLevel) {
-                        AppNavigationBar(
-                            selectedDestination = navigator.selectedDestination,
-                            onDestinationSelected = { destination ->
-                                localResumeCoordinator.invalidate()
-                                navigator.selectTopLevel(destination)
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
                 }
             }
+        }
+    }
+}
+
+private data class HomeRouteCallbacks(
+    val busy: Boolean,
+    val resumeFailedText: String,
+    val toastState: ParlorToastState,
+    val onResumeLocal: (SessionId) -> Unit,
+    val onRefreshRecovery: () -> Unit,
+)
+
+@Composable
+private fun AppHomeRoute(
+    registry: GameShellRegistry,
+    router: GameShellRouter,
+    scrollState: androidx.compose.foundation.lazy.LazyListState,
+    recovery: HomeRecoveryAvailability,
+    deletion: ResumeDeletionCoordinator,
+    deletionState: ResumeDeletionState,
+    navigator: AppNavigator,
+    resumeCoordinator: LocalResumeCoordinator,
+    callbacks: HomeRouteCallbacks,
+) {
+    val ready = recovery as? HomeRecoveryAvailability.Ready
+    val resumable = ready?.resumableMultiplayer
+    HomeScreen(
+        games = registry.all,
+        catalogScrollState = scrollState,
+        onOpenProfile = {
+            resumeCoordinator.invalidate()
+            navigator.selectTopLevel(AppTopLevelDestination.Profile)
+        },
+        onParty = {
+            deletion.invalidate()
+            resumeCoordinator.invalidate()
+            navigator.openParty()
+        },
+        onGameSelected = { gameId ->
+            deletion.invalidate()
+            resumeCoordinator.invalidate()
+            router.newGame(gameId)?.let(navigator::openGame)
+        },
+        modifier = Modifier.fillMaxSize(),
+        unfinishedSessions = ready?.unfinishedSessions.orEmpty(),
+        onResume = { sessionId ->
+            if (deletionState.request == null) callbacks.onResumeLocal(sessionId)
+        },
+        recoveryActionsEnabled = !callbacks.busy && deletionState.request == null,
+        onDiscardLocal = { sessionId, label ->
+            if (!callbacks.busy) {
+                deletion.request(ResumeDeletionTarget.Local(sessionId), label)
+            }
+        },
+        onDiscardMultiplayer = { label ->
+            if (!callbacks.busy) {
+                deletion.request(ResumeDeletionTarget.Multiplayer(resumable?.deletionSelection), label)
+            }
+        },
+        hasResumableMultiplayer = resumable != null,
+        resumableMultiplayerGameId = resumable?.gameId,
+        recoveryLoading = recovery is HomeRecoveryAvailability.Loading,
+        recoveryUnavailable = ready?.hasUnavailableSource == true,
+        onRetryRecovery = callbacks.onRefreshRecovery,
+        onResumeMultiplayer = {
+            resumeCoordinator.invalidate()
+            val launch = resumable?.let {
+                router.resumeMultiplayer(
+                    gameId = it.gameId,
+                    gameVersion = it.gameVersion,
+                    displayName = it.displayName,
+                    selection = it.deletionSelection,
+                )
+            }
+            if (launch == null) {
+                callbacks.toastState.show(text = callbacks.resumeFailedText, severity = ParlorToastSeverity.Danger)
+            } else {
+                navigator.openGame(launch)
+            }
+        },
+    )
+}
+
+@Composable
+private fun AppGameRoute(
+    route: AppRoute.Game,
+    navigator: AppNavigator,
+    gameShellRouter: GameShellRouter,
+    gameBackRequest: GameShellBackRequest,
+    onExit: () -> Unit,
+) {
+    val launch = navigator.launchFor(route)
+    val binding = launch?.let(gameShellRouter::bindingFor)
+    if (launch == null || binding == null) {
+        LaunchedEffect(route) { onExit() }
+        Box(modifier = Modifier.fillMaxSize())
+    } else {
+        CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[launch.gameId]) {
+            binding.Content(
+                launch = launch,
+                onExit = onExit,
+                backRequest = gameBackRequest,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

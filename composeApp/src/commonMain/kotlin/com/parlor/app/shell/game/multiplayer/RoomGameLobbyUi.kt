@@ -74,6 +74,7 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.room.LocalRoom
+import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomMember
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.launch
@@ -105,31 +106,21 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val admissionInProgress = admitting.isNotEmpty() || pending.isNotEmpty()
     val settingsAccepted = spec.acceptsSettings(state.caseId.raw, count)
     val canStart = enabled && !admissionInProgress && settingsAccepted
-    val startHint = when {
-        !foregroundReady -> stringResource(Res.string.room_game_wait_for_connection)
-        admissionInProgress -> stringResource(Res.string.room_game_wait_for_admission)
-        count !in spec.definition.supportedPlayerCounts -> requiredPlayersHint(spec.definition.supportedPlayerCounts)
-        !settingsAccepted -> stringResource(Res.string.room_game_cannot_start)
-        else -> null
-    }
+    val startHint = hostStartHint(foregroundReady, admissionInProgress, count, settingsAccepted, spec.definition.supportedPlayerCounts)
+    val feedback = state.error?.let { roomGameError(it) } ?: startHint
     val actions: @Composable () -> Unit = {
-        val feedback = state.error?.let { roomGameError(it) } ?: startHint
-        if (feedback != null) {
-            Text(
-                feedback, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-        LobbyActions(
-            start = {
-                RoomButton(pluralStringResource(Res.plurals.room_game_start, count, count), {
-                    val currentCount = room.members.value.count(RoomMember::connected) + 1
-                    if (canStart && room.foregroundReady.value && admitting.isEmpty() &&
-                        room.pendingAdmissions.value.isEmpty() && spec.acceptsSettings(setup.state.value.caseId.raw, currentCount)
-                    ) onStart()
-                }, canStart)
+        HostLobbyActions(
+            feedback = feedback,
+            count = count,
+            canStart = canStart,
+            leaveEnabled = !operationInFlight,
+            onStart = {
+                val currentCount = room.members.value.count(RoomMember::connected) + 1
+                if (canStart && room.foregroundReady.value && admitting.isEmpty() &&
+                    room.pendingAdmissions.value.isEmpty() && spec.acceptsSettings(setup.state.value.caseId.raw, currentCount)
+                ) onStart()
             },
-            leave = { RoomButton(stringResource(Res.string.room_game_leave), onLeave, !operationInFlight, secondary = true) },
+            onLeave = onLeave,
         )
     }
     val scrollState = rememberScrollState()
@@ -138,53 +129,23 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             info.code, info.hostDisplayName, info.roomTag,
             createLink = room::createJoinLink, game = presentation,
         )
-        if (pending.isNotEmpty()) {
-            Text(
-                text = stringResource(Res.string.lobby_requests_heading),
-                color = ParlorTheme.colors.textPrimary,
-                style = ParlorTheme.typography.headingMedium,
-                modifier = Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
-            )
-        }
-        pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val heading: @Composable () -> Unit = {
-                        Column {
-                            AdmissionHeading(request.displayName)
-                            AdmissionCountdown(request.approvalDeadline)
-                        }
-                    }
-                    val act: (Boolean) -> Unit = { approve ->
-                        if (enabled && request.playerId !in admitting) {
-                            admitting = admitting + request.playerId
-                            scope.launch {
-                                try {
-                                    val result = if (approve) room.approveAdmission(request.playerId)
-                                        else room.rejectAdmission(request.playerId)
-                                    if (result is Result.Failure) toast.show(failed, ParlorToastSeverity.Warning)
-                                } finally { admitting = admitting - request.playerId }
-                            }
-                        }
-                    }
-                    val available = enabled && request.playerId !in admitting
-                    if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
-                        Column {
-                            heading()
-                            AdmissionActions(request.displayName, available, act)
-                        }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { heading() }
-                            AdmissionActions(request.displayName, available, act)
-                        }
+        PendingAdmissionsSection(
+            pending = pending,
+            admitting = admitting,
+            enabled = enabled,
+            onDecision = { playerId, approve ->
+                if (enabled && playerId !in admitting) {
+                    admitting = admitting + playerId
+                    scope.launch {
+                        try {
+                            val result = if (approve) room.approveAdmission(playerId)
+                                else room.rejectAdmission(playerId)
+                            if (result is Result.Failure) toast.show(failed, ParlorToastSeverity.Warning)
+                        } finally { admitting = admitting - playerId }
                     }
                 }
-            }
-        }
+            },
+        )
         LobbyRoster(info.hostDisplayName, connected)
         ParlorCard(Modifier.fillMaxWidth().padding(top = 24.dp), contentPadding = ParlorTheme.spacing.rowGap) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
@@ -204,7 +165,6 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 secondary = true,
             )
         }
-
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
@@ -220,6 +180,86 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) {
                 body()
                 actions()
+            }
+        }
+    }
+}
+
+@Composable
+private fun hostStartHint(
+    foregroundReady: Boolean,
+    admissionInProgress: Boolean,
+    count: Int,
+    settingsAccepted: Boolean,
+    supportedPlayerCounts: IntRange,
+): String? = when {
+    !foregroundReady -> stringResource(Res.string.room_game_wait_for_connection)
+    admissionInProgress -> stringResource(Res.string.room_game_wait_for_admission)
+    count !in supportedPlayerCounts -> requiredPlayersHint(supportedPlayerCounts)
+    !settingsAccepted -> stringResource(Res.string.room_game_cannot_start)
+    else -> null
+}
+
+@Composable
+private fun HostLobbyActions(
+    feedback: String?,
+    count: Int,
+    canStart: Boolean,
+    leaveEnabled: Boolean,
+    onStart: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    if (feedback != null) {
+        Text(
+            feedback, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    LobbyActions(
+        start = { RoomButton(pluralStringResource(Res.plurals.room_game_start, count, count), onStart, canStart) },
+        leave = { RoomButton(stringResource(Res.string.room_game_leave), onLeave, leaveEnabled, secondary = true) },
+    )
+}
+
+@Composable
+private fun PendingAdmissionsSection(
+    pending: List<PendingAdmission>,
+    admitting: Set<PlayerId>,
+    enabled: Boolean,
+    onDecision: (PlayerId, Boolean) -> Unit,
+) {
+    if (pending.isEmpty()) return
+    Text(
+        text = stringResource(Res.string.lobby_requests_heading),
+        color = ParlorTheme.colors.textPrimary,
+        style = ParlorTheme.typography.headingMedium,
+        modifier = Modifier.semantics {
+            heading()
+            liveRegion = LiveRegionMode.Polite
+        },
+    )
+    pending.forEach { request ->
+        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val heading: @Composable () -> Unit = {
+                    Column {
+                        AdmissionHeading(request.displayName)
+                        AdmissionCountdown(request.approvalDeadline)
+                    }
+                }
+                val available = enabled && request.playerId !in admitting
+                val act: (Boolean) -> Unit = { approve -> onDecision(request.playerId, approve) }
+                if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
+                    Column {
+                        heading()
+                        AdmissionActions(request.displayName, available, act)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { heading() }
+                        AdmissionActions(request.displayName, available, act)
+                    }
+                }
             }
         }
     }

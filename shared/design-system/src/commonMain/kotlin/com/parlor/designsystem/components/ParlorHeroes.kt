@@ -114,6 +114,7 @@ fun ParlorResultsHero(
     modifier: Modifier = Modifier,
     stats: List<String> = emptyList(),
     eyebrow: String? = null,
+    eyebrowHeading: Boolean = false,
     artwork: (@Composable () -> Unit)? = null,
 ) {
     val colors = ParlorTheme.colors
@@ -126,7 +127,11 @@ fun ParlorResultsHero(
         ) {
             artwork?.invoke()
             if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
-            eyebrow?.let { Text(it, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+            eyebrow?.let {
+                val eyebrowModifier = if (eyebrowHeading) Modifier.semantics { heading() } else Modifier
+                Text(it, eyebrowModifier, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center)
+            }
             Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
                 style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.displayMedium,
                 textAlign = TextAlign.Center)
