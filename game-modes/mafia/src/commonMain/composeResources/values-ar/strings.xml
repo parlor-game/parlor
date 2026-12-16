@@ -71,6 +71,7 @@
     <string name="settings_title">حرامية وظباط</string>
     <string name="settings_player_count_format">%1$d لاعبين</string>
     <string name="settings_roles_card">الأدوار</string>
+    <string name="settings_rules_card">القواعد</string>
     <string name="settings_toggle_reveal_role">إظهار دور اللاعب عند موته</string>
     <string name="settings_toggle_doctor_self_heal">يستطيع الدكتور حماية نفسه</string>
     <string name="settings_toggle_doctor_repeat">يستطيع الدكتور حماية نفس اللاعب في ليالٍ متتالية</string>

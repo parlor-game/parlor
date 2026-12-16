@@ -71,6 +71,7 @@
     <string name="settings_title">Mafia</string>
     <string name="settings_player_count_format">%1$d players</string>
     <string name="settings_roles_card">Roles</string>
+    <string name="settings_rules_card">Rules</string>
     <string name="settings_toggle_reveal_role">Reveal role on death</string>
     <string name="settings_toggle_doctor_self_heal">Doctor can self-heal</string>
     <string name="settings_toggle_doctor_repeat">Doctor can protect the same player on consecutive nights</string>

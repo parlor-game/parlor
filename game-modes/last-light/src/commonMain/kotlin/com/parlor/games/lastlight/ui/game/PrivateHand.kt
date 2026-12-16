@@ -4,6 +4,7 @@ package com.parlor.games.lastlight.ui.game
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,8 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,7 +52,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.games.lastlight.domain.model.Card
 import com.parlor.games.lastlight.domain.model.CardId
 import com.parlor.games.lastlight.resources.Res
@@ -88,38 +95,40 @@ internal fun PrivateHand(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.testTag("game-hand")) {
-        val heading: @Composable () -> Unit = {
-            Column {
+        val countLabel = if (shown && canSelect) {
+            stringResource(Res.string.game_selected_count, selectedIds.size, selectionLimit)
+        } else {
+            pluralStringResource(Res.plurals.game_card_count, cards.size, cards.size)
+        }
+        val countShape = RoundedCornerShape(999.dp)
+        val hide: @Composable () -> Unit = {
+            if (shown) {
+                TextButton(
+                    onClick = onHide,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("game-hide-hand"),
+                    shape = countShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.game_hide_hand),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFFF3CFA6),
+                    )
+                }
+            }
+        }
+        if (largeText) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Text(
                     stringResource(Res.string.game_your_hand),
                     style = MaterialTheme.typography.titleSmall,
                     color = LastLightColors.Paper,
                 )
                 Text(
-                    text = if (shown && canSelect) {
-                        stringResource(Res.string.game_selected_count, selectedIds.size, selectionLimit)
-                    } else {
-                        pluralStringResource(Res.plurals.game_card_count, cards.size, cards.size)
-                    },
+                    text = countLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = LastLightColors.Muted,
                 )
-            }
-        }
-        val hide: @Composable () -> Unit = {
-            if (shown) {
-                TextButton(
-                    onClick = onHide,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("game-hide-hand"),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                ) {
-                    Text(stringResource(Res.string.game_hide_hand), color = LastLightColors.Paper)
-                }
-            }
-        }
-        if (largeText) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                heading()
                 hide()
             }
         } else {
@@ -128,7 +137,27 @@ internal fun PrivateHand(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(Modifier.weight(1f)) { heading() }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.game_your_hand),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = LastLightColors.Paper,
+                    )
+                    Text(
+                        text = countLabel,
+                        modifier = Modifier
+                            .clip(countShape)
+                            .background(Color(0xFF2D1B14))
+                            .border(1.dp, Color(0x4DD9A066), countShape)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFF3CFA6),
+                    )
+                }
                 hide()
             }
         }
@@ -139,7 +168,7 @@ internal fun PrivateHand(
                 onShow = onShow,
                 largeText = largeText,
                 compact = compact,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 8.dp),
             )
         } else if (largeText) {
             Column(
@@ -225,35 +254,77 @@ private fun ConcealedHand(
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val revealControl: @Composable (Modifier) -> Unit = { buttonModifier ->
-        DeckButton(
-            text = stringResource(Res.string.game_show_hand),
-            onClick = onShow,
-            enabled = canReveal,
-            secondary = true,
-            modifier = buttonModifier.fillMaxWidth().testTag("game-reveal-hand"),
-        )
-    }
+    val label = stringResource(Res.string.game_show_hand)
     // Reserve phone space for everyone's public counts; private cards still require an explicit reveal.
     if (!largeText || compact) {
-        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!largeText) Box(Modifier.size(42.dp, 46.dp), contentAlignment = Alignment.Center) {
-                CardBack(Modifier.size(26.dp, 39.dp).rotate(-16f))
-                CardBack(Modifier.size(26.dp, 39.dp).rotate(9f))
+        val sleeveShape = RoundedCornerShape(18.dp)
+        val sleeveBrush = Brush.horizontalGradient(
+            listOf(
+                if (canReveal) Color(0xFF331D14) else Color(0xFF21130E),
+                if (canReveal) Color(0xFF26150E) else Color(0xFF1B100C),
+            ),
+        )
+        Surface(
+            onClick = onShow,
+            enabled = canReveal,
+            shape = sleeveShape,
+            color = Color.Transparent,
+            border = BorderStroke(
+                1.dp,
+                if (canReveal) Color(0x88E5AA70) else Color(0x33D9A066),
+            ),
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .testTag("game-reveal-hand"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(sleeveBrush, sleeveShape)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!largeText) {
+                    Box(Modifier.size(38.dp, 40.dp), contentAlignment = Alignment.Center) {
+                        CardBack(Modifier.size(22.dp, 33.dp).rotate(-14f))
+                        CardBack(Modifier.size(22.dp, 33.dp).rotate(9f))
+                    }
+                }
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (canReveal) Color(0xFFFFF1E2) else LastLightColors.Muted,
+                    textAlign = if (largeText) TextAlign.Center else TextAlign.Start,
+                )
+                if (!largeText) {
+                    Icon(
+                        imageVector = ParlorIcons.Eye,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (canReveal) Color(0xFFF3B374) else LastLightColors.Muted,
+                    )
+                }
             }
-            revealControl(Modifier.weight(1f))
         }
         return
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = LastLightColors.Surface,
-        border = BorderStroke(1.dp, LastLightColors.Divider),
+        color = Color(0xFF22140F),
+        border = BorderStroke(1.dp, Color(0x4DD9A066)),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            revealControl(Modifier)
+            DeckButton(
+                text = label,
+                onClick = onShow,
+                enabled = canReveal,
+                secondary = true,
+                modifier = Modifier.fillMaxWidth().testTag("game-reveal-hand"),
+            )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(width = 46.dp, height = 62.dp), contentAlignment = Alignment.Center) {
                     CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(-9f))

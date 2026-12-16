@@ -1,13 +1,16 @@
 package com.parlor.games.mafia.ui.screens.setup
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -19,19 +22,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorNumberSegments
 import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
@@ -76,6 +81,7 @@ import com.parlor.games.mafia.resources.settings_player_count_format
 import com.parlor.games.mafia.resources.settings_role_count_decrement_description_format
 import com.parlor.games.mafia.resources.settings_role_count_increment_description_format
 import com.parlor.games.mafia.resources.settings_roles_card
+import com.parlor.games.mafia.resources.settings_rules_card
 import com.parlor.games.mafia.resources.settings_start
 import com.parlor.games.mafia.resources.settings_start_description
 import com.parlor.games.mafia.resources.settings_title
@@ -135,9 +141,11 @@ fun MafiaSetupScreen(
             )
         },
     ) {
+        val colors = ParlorTheme.colors
+        val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!compactTypography) {
@@ -148,33 +156,61 @@ fun MafiaSetupScreen(
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 EyebrowLabel(text = stringResource(Res.string.setup_eyebrow), accent = false)
                 Text(
                     text = stringResource(Res.string.settings_title),
                     style = ParlorTheme.typography.headingLarge,
-                    color = ParlorTheme.colors.textPrimary,
+                    color = colors.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
+                if (compactTypography) {
+                    Text(
+                        text = stringResource(Res.string.settings_player_count_format, playerCount),
+                        style = ParlorTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+            if (!compactTypography) {
                 Text(
                     text = stringResource(Res.string.settings_player_count_format, playerCount),
-                    style = ParlorTheme.typography.bodyMedium,
-                    color = ParlorTheme.colors.textSecondary,
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(colors.surfaceElevated)
+                        .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.accentEmber,
                 )
             }
         }
 
         val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
         val presets = listOf(standard, standard.copy(doctor = 0, detective = 0))
-        ParlorOptionChipRow(
-            listOf(stringResource(Res.string.setup_standard), stringResource(Res.string.setup_classic)),
-            presets.indexOf(draft.roleCounts),
-            { draft = draft.copy(roleCounts = presets[it]) },
+        val presetLabels = listOf(
+            stringResource(Res.string.setup_standard),
+            stringResource(Res.string.setup_classic),
         )
+        if (compactTypography) {
+            ParlorOptionChipRow(
+                options = presetLabels,
+                selectedIndex = presets.indexOf(draft.roleCounts),
+                onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+            )
+        } else {
+            ParlorNumberSegments(
+                options = presetLabels,
+                selectedIndex = presets.indexOf(draft.roleCounts),
+                enabled = true,
+                onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+            )
+        }
         RoleCountsEditorCard(
             playerCount = playerCount,
             roleCounts = draft.roleCounts,
+            compactTypography = compactTypography,
             onMafiaChange = { count ->
                 draft = draft.copy(roleCounts = draft.roleCounts.copy(mafia = count))
             },
@@ -229,49 +265,44 @@ private fun RuleTogglesCard(
     draft: MafiaSetupDraft,
     onDraftChange: (MafiaSetupDraft) -> Unit,
 ) {
-    ParlorCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_reveal_role),
-                checked = draft.revealRoleOnDeath,
-                onCheckedChange = { onDraftChange(draft.copy(revealRoleOnDeath = it)) },
-            )
-            HorizontalDivider(color = ParlorTheme.colors.borderSubtle, thickness = ParlorTheme.borders.hairline)
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_doctor_self_heal),
-                checked = draft.doctorCanSelfHeal,
-                onCheckedChange = { onDraftChange(draft.copy(doctorCanSelfHeal = it)) },
-            )
-            HorizontalDivider(color = ParlorTheme.colors.borderSubtle, thickness = ParlorTheme.borders.hairline)
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_doctor_repeat),
-                checked = draft.doctorCanProtectSamePlayerConsecutively,
-                onCheckedChange = {
-                    onDraftChange(draft.copy(doctorCanProtectSamePlayerConsecutively = it))
-                },
-            )
-            HorizontalDivider(color = ParlorTheme.colors.borderSubtle, thickness = ParlorTheme.borders.hairline)
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_detective_self_inspect),
-                checked = draft.detectiveCanInspectSelf,
-                onCheckedChange = { onDraftChange(draft.copy(detectiveCanInspectSelf = it)) },
-            )
-            HorizontalDivider(color = ParlorTheme.colors.borderSubtle, thickness = ParlorTheme.borders.hairline)
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_allow_self_vote),
-                checked = draft.allowSelfVote,
-                onCheckedChange = { onDraftChange(draft.copy(allowSelfVote = it)) },
-            )
-            HorizontalDivider(color = ParlorTheme.colors.borderSubtle, thickness = ParlorTheme.borders.hairline)
-            ToggleRow(
-                label = stringResource(Res.string.settings_toggle_mafia_target_mafia),
-                checked = draft.mafiaCanTargetMafia,
-                onCheckedChange = { onDraftChange(draft.copy(mafiaCanTargetMafia = it)) },
-            )
-        }
+    ParlorSettingSection(stringResource(Res.string.settings_rules_card)) {
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_reveal_role),
+            checked = draft.revealRoleOnDeath,
+            onCheckedChange = { onDraftChange(draft.copy(revealRoleOnDeath = it)) },
+        )
+        ParlorSettingDivider()
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_doctor_self_heal),
+            checked = draft.doctorCanSelfHeal,
+            onCheckedChange = { onDraftChange(draft.copy(doctorCanSelfHeal = it)) },
+        )
+        ParlorSettingDivider()
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_doctor_repeat),
+            checked = draft.doctorCanProtectSamePlayerConsecutively,
+            onCheckedChange = {
+                onDraftChange(draft.copy(doctorCanProtectSamePlayerConsecutively = it))
+            },
+        )
+        ParlorSettingDivider()
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_detective_self_inspect),
+            checked = draft.detectiveCanInspectSelf,
+            onCheckedChange = { onDraftChange(draft.copy(detectiveCanInspectSelf = it)) },
+        )
+        ParlorSettingDivider()
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_allow_self_vote),
+            checked = draft.allowSelfVote,
+            onCheckedChange = { onDraftChange(draft.copy(allowSelfVote = it)) },
+        )
+        ParlorSettingDivider()
+        ToggleRow(
+            label = stringResource(Res.string.settings_toggle_mafia_target_mafia),
+            checked = draft.mafiaCanTargetMafia,
+            onCheckedChange = { onDraftChange(draft.copy(mafiaCanTargetMafia = it)) },
+        )
     }
 }
 
@@ -306,6 +337,7 @@ private fun killTieLabel(value: MafiaKillTie): String = when (value) {
 private fun RoleCountsEditorCard(
     playerCount: Int,
     roleCounts: MafiaRoleCounts,
+    compactTypography: Boolean,
     onMafiaChange: (Int) -> Unit,
     onDetectiveChange: (Int) -> Unit,
     onDoctorChange: (Int) -> Unit,
@@ -328,13 +360,25 @@ private fun RoleCountsEditorCard(
             { onMafiaChange(roleCounts.mafia + 1) }, roleCounts.mafia > 1, canIncrement,
         )
         ParlorSettingDivider()
-        OptionalRole(detectiveLabel, stringResource(Res.string.role_detective_brief), ParlorIcons.Eye,
-            roleCounts.detective, canIncrement, onDetectiveChange)
+        OptionalRole(
+            detectiveLabel,
+            stringResource(Res.string.role_detective_brief),
+            ParlorIcons.Eye,
+            roleCounts.detective,
+            canIncrement,
+            onDetectiveChange,
+        )
         ParlorSettingDivider()
-        OptionalRole(doctorLabel, stringResource(Res.string.role_doctor_brief), ParlorIcons.Add,
-            roleCounts.doctor, canIncrement, onDoctorChange)
+        OptionalRole(
+            doctorLabel,
+            stringResource(Res.string.role_doctor_brief),
+            ParlorIcons.Add,
+            roleCounts.doctor,
+            canIncrement,
+            onDoctorChange,
+        )
         ParlorSettingDivider()
-        RoleCountReadOnlyRow(civilianLabel, roleCounts.civilians(playerCount))
+        RoleCountReadOnlyRow(civilianLabel, roleCounts.civilians(playerCount), compactTypography)
     }
 }
 
@@ -347,14 +391,31 @@ private fun OptionalRole(
     canIncrement: Boolean,
     onChange: (Int) -> Unit,
 ) {
-    RoleCountStepperRow(label, count, { onChange(count - 1) }, { onChange(count + 1) }, count > 0, canIncrement && count == 0)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, null, tint = ParlorTheme.colors.accentEmber)
-        Text(power, Modifier.weight(1f), color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
-        Switch(
-            checked = count > 0, enabled = count > 0 || canIncrement,
-            onCheckedChange = { onChange(if (it) 1 else 0) },
-            modifier = Modifier.semantics { contentDescription = label },
+    val colors = ParlorTheme.colors
+    RoleCountStepperRow(
+        label,
+        count,
+        { onChange(count - 1) },
+        { onChange(count + 1) },
+        count > 0,
+        canIncrement && count == 0,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.padding(top = 2.dp).size(14.dp),
+            tint = if (count > 0) colors.accentEmber else colors.textTertiary,
+        )
+        Text(
+            text = power,
+            modifier = Modifier.weight(1f),
+            color = if (count > 0) colors.textSecondary else colors.textTertiary,
+            style = ParlorTheme.typography.bodySmall,
         )
     }
 }
@@ -379,21 +440,25 @@ private fun RoleCountStepperRow(
 }
 
 @Composable
-private fun RoleCountReadOnlyRow(name: String, count: Int) {
+private fun RoleCountReadOnlyRow(name: String, count: Int, compactTypography: Boolean) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = name,
-            style = ParlorTheme.typography.bodyLarge,
+            style = ParlorTheme.typography.labelLarge,
             color = ParlorTheme.colors.textPrimary,
         )
         Text(
             text = count.toString(),
-            style = ParlorTheme.typography.bodyLarge,
+            modifier = Modifier
+                .padding(end = if (compactTypography) 12.dp else 52.dp)
+                .widthIn(min = 24.dp),
+            style = ParlorTheme.typography.headingMedium,
             color = ParlorTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -483,6 +548,7 @@ private fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val colors = ParlorTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -497,17 +563,19 @@ private fun ToggleRow(
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            style = ParlorTheme.typography.bodyLarge,
-            color = ParlorTheme.colors.textPrimary,
+            style = ParlorTheme.typography.bodyMedium,
+            color = colors.textPrimary,
         )
         Switch(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ParlorTheme.colors.accentEmber,
-                checkedTrackColor = ParlorTheme.colors.accentEmber.copy(alpha = 0.4f),
-                uncheckedThumbColor = ParlorTheme.colors.textSecondary,
-                uncheckedTrackColor = ParlorTheme.colors.surfaceElevated,
+                checkedThumbColor = colors.textOnAccent,
+                checkedTrackColor = colors.accentEmber,
+                checkedBorderColor = colors.accentEmber,
+                uncheckedThumbColor = colors.textSecondary,
+                uncheckedTrackColor = colors.surfaceInset,
+                uncheckedBorderColor = colors.borderElevated,
             ),
         )
     }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -265,10 +266,15 @@ private fun PlayingLayout(
                             (publicHeight < 580.dp && (view.players.size > 3 || (view.latestClaim == null && maxWidth < 392.dp))),
                     )
                 }
-                val ledge = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                val ledge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                val dockBrush = Brush.verticalGradient(
+                    listOf(Color(0xFF21130E), Color(0xFF140B08)),
+                )
                 Column(
-                    Modifier.fillMaxWidth().background(Color(0xFF190F0D), ledge)
-                        .border(1.dp, Color(0x66D9A066), ledge).padding(top = 8.dp),
+                    Modifier.fillMaxWidth()
+                        .background(dockBrush, ledge)
+                        .border(1.dp, Color(0x5CE2A66E), ledge)
+                        .padding(top = 12.dp),
                 ) {
                     hand()
                     actions()
@@ -294,8 +300,8 @@ private fun GameActions(
     val forced = view.forcedChallenge && canChallenge
     val claimantName = playerName(view, view.latestClaim?.playerId).asBidiArgument()
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when {
             forced -> {
@@ -324,8 +330,8 @@ private fun GameActions(
                     text = if (selectedIds.isNotEmpty()) {
                         stringResource(Res.string.game_claim_preview, rankClaim(view.tableRank, selectedIds.size))
                     } else stringResource(Res.string.game_wild_matches),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selectedIds.isNotEmpty()) LastLightColors.Citron else LastLightColors.Muted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selectedIds.isNotEmpty()) LastLightColors.Citron else Color(0xFFB59680),
                 )
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val stacked = largeText || maxWidth < 310.dp

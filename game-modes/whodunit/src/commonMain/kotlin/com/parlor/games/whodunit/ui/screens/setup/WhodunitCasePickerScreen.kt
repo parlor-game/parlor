@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,14 +42,12 @@ import com.parlor.core.result.DataError
 import com.parlor.core.result.Result
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.CandleFlame
-import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.WhodunitIds
@@ -315,7 +312,6 @@ private fun CaseRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val languageName = when (caseLanguageLabel(summary.language)) {
         CaseLanguageLabel.English -> stringResource(Res.string.case_picker_language_english)
         CaseLanguageLabel.Arabic -> stringResource(Res.string.case_picker_language_arabic)
@@ -323,10 +319,8 @@ private fun CaseRow(
     }
     val languageLabel = stringResource(Res.string.case_picker_language_format, languageName)
     val playersLabel = stringResource(Res.string.case_picker_players_format, casePlayerRange(summary))
-    val modesLabel = stringResource(
-        Res.string.case_picker_modes_format,
-        localizedModeNames(summary.supportedModes),
-    )
+    val modeNames = localizedModeNames(summary.supportedModes)
+    val modesLabel = stringResource(Res.string.case_picker_modes_format, modeNames)
     val offlineLabel = stringResource(Res.string.case_picker_offline)
     val cardDescription = listOfNotNull(
         languageLabel,
@@ -338,13 +332,7 @@ private fun CaseRow(
     ).joinToString(", ")
     val colors = ParlorTheme.colors
     val cardShape = RoundedCornerShape(ParlorTheme.radii.card)
-    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
-    val bannerWash = Brush.horizontalGradient(
-        listOf(
-            if (selected) colors.accentEmber.copy(alpha = 0.16f) else colors.surfaceHigher,
-            colors.transparent,
-        ),
-    )
+    val tagShape = RoundedCornerShape(8.dp)
     ParlorCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -362,59 +350,54 @@ private fun CaseRow(
                 onClick = onClick,
             ),
         cornerRadius = ParlorTheme.radii.card,
-        contentPadding = 0.dp,
+        contentPadding = 16.dp,
         bordered = false,
         hero = selected,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(bannerWash)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!compactTypography) {
-                    CatalogCover(
-                        artwork = ParlorArtwork.CaseFile,
-                        modifier = Modifier
-                            .size(width = 58.dp, height = 40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = languageLabel,
-                        style = ParlorTheme.typography.labelSmall,
-                        color = if (selected) colors.accentEmber else colors.textTertiary,
-                    )
-                    Text(
-                        text = summary.title,
-                        style = ParlorTheme.typography.headingMedium,
-                        color = colors.textPrimary,
-                    )
-                }
+                Text(
+                    text = languageName,
+                    modifier = Modifier
+                        .clip(tagShape)
+                        .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                    style = ParlorTheme.typography.labelSmall,
+                    color = if (selected) colors.accentEmber else colors.textSecondary,
+                )
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
                         .background(if (selected) colors.accentEmber else colors.surfaceInset)
-                        .border(1.dp, if (selected) colors.accentEmber else colors.borderElevated, CircleShape),
+                        .border(
+                            width = if (selected) 1.dp else 1.5.dp,
+                            color = if (selected) colors.accentEmber else colors.borderElevated,
+                            shape = CircleShape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) {
-                        Icon(ParlorIcons.Check, null, Modifier.size(14.dp), tint = colors.textOnAccent)
+                        Icon(ParlorIcons.Check, null, Modifier.size(13.dp), tint = colors.textOnAccent)
                     }
                 }
             }
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                Text(
+                    text = summary.title,
+                    style = ParlorTheme.typography.headingMedium,
+                    color = colors.textPrimary,
+                )
                 summary.subtitle?.let { subtitle ->
                     Text(
                         text = subtitle,
@@ -422,56 +405,53 @@ private fun CaseRow(
                         color = colors.textSecondary,
                     )
                 }
-                SectionDivider()
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            }
+            SectionDivider()
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = playersLabel,
+                    style = ParlorTheme.typography.labelMedium,
+                    color = if (selected) colors.accentEmber else colors.textPrimary,
+                )
+                Text(
+                    text = "·",
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textTertiary,
+                )
+                Text(
+                    text = modeNames,
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = "·",
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textTertiary,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    CaseMetaChip(
-                        text = playersLabel,
-                        background = colors.accentEmber.copy(alpha = 0.14f),
-                        border = colors.accentEmber.copy(alpha = 0.35f),
-                        contentColor = colors.accentEmber,
-                        shape = pillShape,
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.semanticSuccess),
                     )
-                    CaseMetaChip(
-                        text = modesLabel,
-                        background = colors.surfaceHigher,
-                        border = colors.borderSubtle,
-                        contentColor = colors.textSecondary,
-                        shape = pillShape,
-                    )
-                    CaseMetaChip(
+                    Text(
                         text = offlineLabel,
-                        background = colors.semanticSuccess.copy(alpha = 0.12f),
-                        border = colors.semanticSuccess.copy(alpha = 0.32f),
-                        contentColor = colors.semanticSuccess,
-                        shape = pillShape,
+                        style = ParlorTheme.typography.labelSmall,
+                        color = colors.semanticSuccess,
                     )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun CaseMetaChip(
-    text: String,
-    background: androidx.compose.ui.graphics.Color,
-    border: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
-    shape: RoundedCornerShape,
-) {
-    Text(
-        text = text,
-        modifier = Modifier
-            .clip(shape)
-            .background(background)
-            .border(ParlorTheme.borders.hairline, border, shape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        style = ParlorTheme.typography.labelSmall,
-        color = contentColor,
-    )
 }
 
 private fun casePlayerRange(summary: CaseSummary): String =

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.isLight
 
 @Composable
 fun DeckButton(
@@ -29,17 +30,35 @@ fun DeckButton(
     accent: Color = LastLightColors.Citron,
 ) {
     val colors = ParlorTheme.colors
+    val light = colors.isLight
+    val shape = RoundedCornerShape(28.dp)
+    val borderColor = when {
+        secondary && !light -> Color(0x70D9A066)
+        secondary -> colors.borderElevated
+        !enabled && !light -> Color(0x40D9A066)
+        else -> null
+    }
+    val containerColor = when {
+        secondary && !light -> Color(0xFF2B1A13)
+        secondary -> colors.surfaceElevated
+        else -> accent
+    }
+    val contentColor = when {
+        secondary && !light -> Color(0xFFFFF1E2)
+        secondary -> colors.textPrimary
+        else -> colors.textOnAccent
+    }
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 56.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(ParlorTheme.radii.card),
-        border = if (secondary) BorderStroke(ParlorTheme.borders.hairline, colors.borderElevated) else null,
+        shape = shape,
+        border = borderColor?.let { BorderStroke(ParlorTheme.borders.hairline, it) },
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (secondary) colors.surfaceElevated else accent,
-            contentColor = if (secondary) colors.textPrimary else colors.textOnAccent,
-            disabledContainerColor = colors.surfaceHigher,
-            disabledContentColor = colors.textTertiary,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = if (light) colors.surfaceHigher else Color(0xFF231510),
+            disabledContentColor = if (light) colors.textTertiary else Color(0xFFB79982),
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
