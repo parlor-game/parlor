@@ -22,6 +22,7 @@ EXPECTED = {
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
     "apple-linux-inputs.yml",
+    "install-physical-ios.yml",
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
@@ -124,8 +125,12 @@ def verify_action_pins(name: str, text: str) -> None:
         })
         apple_linux_action = (name in APPLE_LINUX_WORKFLOWS | {"production-verification.yml"} and
                               reference in APPLE_LINUX_EXTRA_ACTIONS)
+        physical_ios_action = (name == "install-physical-ios.yml" and reference in {
+            "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+            "tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c",
+        })
         if (action not in ALLOWED_ACTIONS and not android_receipt_download and not installed_lab_action
-                and not apple_linux_action):
+                and not apple_linux_action and not physical_ios_action):
             fail(f"{name}:{line_number}: Action {action!r} is outside the reviewed allowlist")
 
 
