@@ -1,0 +1,139 @@
+name: UI screens preview
+
+on:
+  pull_request:
+    paths:
+      - "shared/design-system/**"
+      - "composeApp/src/**"
+      - ".github/workflows/ui-screens-preview.yml"
+  workflow_dispatch:
+    inputs:
+      capture_scope:
+        description: "Screens to render: full-visual (default, every shell + Party Night + Results + 6 games ~3 min) or shell (Home + Setup + Shell ~2 min)"
+        required: false
+        default: "full-visual"
+        type: choice
+        options:
+          - full-visual
+          - shell
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ui-screens-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-screens:
+    name: Render Compose Desktop UI screens
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          check-latest: false
+          problem-matcher: true
+
+      - name: Restore reviewed Gradle dependencies
+        id: dependency_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+
+      - name: Hydrate Gradle dependencies from GHCR OCI cache
+        if: steps.dependency_cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/gradle_oci_cache.sh restore linux-arm64
+
+      - name: Render Compose Desktop UI screenshots
+        shell: bash
+        env:
+          CAPTURE_SCOPE: ${{ inputs.capture_scope || 'full-visual' }}
+          PARLOR_UI_SCREENSHOT_DIR: ${{ runner.temp }}/ui-screens
+        run: |
+          set -euo pipefail
+          mkdir -p "$PARLOR_UI_SCREENSHOT_DIR"
+          ARGS=(
+            :composeApp:desktopTest
+            --tests 'com.parlor.app.shell.home.HomeCatalogVisualEvidenceTest'
+            --tests 'com.parlor.app.shell.NeonShellVisualEvidenceTest'
+            --dependency-verification=strict
+            --continue
+            --no-daemon
+            --console=plain
+          )
+          if [ "$CAPTURE_SCOPE" = "full-visual" ]; then
+            ARGS+=(
+              --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
+              --tests '*ProductionUiAccessibilityContractTest'
+              --tests '*RoomGameLobbyRenderingTest'
+              "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
+              :shared:design-system:desktopTest
+              --tests '*RoomCodeLayoutTest'
+              --tests '*CatalogArtworkRenderingTest'
+              --tests '*ActiveTextContrastCallSiteTest'
+              :game-modes:whodunit:desktopTest
+              --tests 'com.parlor.games.whodunit.ui.WhodunitShowcaseTest'
+              --tests '*PeerPausedCoverContrastTest'
+              :game-modes:mafia:desktopTest
+              --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
+              --tests '*MafiaSetupStepperLayoutTest'
+              --tests '*MafiaCoverContrastTest'
+              :game-modes:last-light:desktopTest
+              --tests 'com.parlor.games.lastlight.ui.game.LastLightShowcaseTest'
+              --tests '*GameplayLayoutTest'
+              --tests '*GameplayHandCountsTest'
+              --tests '*GameplayResultDesignTest'
+              --tests '*GameplayPrivacyTest'
+              :game-modes:egyptian-dominoes:desktopTest
+              --tests 'com.parlor.games.dominoes.ui.DominoShowcaseTest'
+              --tests '*DominoSettingsTest'
+              :game-modes:ghamza:desktopTest
+              --tests 'com.parlor.games.ghamza.ui.GhamzaShowcaseTest'
+              :game-modes:word-impostor:desktopTest
+              --tests 'com.parlor.games.wordimpostor.ui.WordImpostorShowcaseTest'
+            )
+          fi
+          ./gradlew "${ARGS[@]}" verifyGameShellDispatch
+
+      - name: Report failed desktop assertions
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for report in Path(".").glob("**/build/test-results/desktopTest/TEST-*.xml"):
+              for case in ET.parse(report).iter("testcase"):
+                  failure = case.find("failure")
+                  if failure is not None:
+                      print(report.stem, case.get("name"), failure.get("message", "")[:600])
+          PY
+
+      - name: Upload UI screen screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screens-preview-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 7
+          path: ${{ runner.temp }}/ui-screens

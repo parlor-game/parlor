@@ -13,7 +13,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
@@ -87,10 +86,10 @@ class ResumeDeletionRenderingTest {
         onNodeWithContentDescription(resume).performScrollTo().performClick()
         runOnIdle { assertEquals(1, resumed); assertEquals(0, confirmed) }
         val remove = if (language == AppLanguage.Arabic) "حذف" else "Remove"
-        onNodeWithText(remove).performScrollTo().performClick()
+        onNodeWithContentDescription("$remove: $resume").performScrollTo().performClick()
         onNodeWithTag("resume-delete-cancel").performClick()
         runOnIdle { assertEquals(1, cancelled); assertEquals(0, confirmed) }
-        onNodeWithText(remove).performScrollTo().performClick()
+        onNodeWithContentDescription("$remove: $resume").performScrollTo().performClick()
         onNodeWithTag("resume-delete-confirm").performClick()
         onNodeWithTag("resume-delete-confirm").assertIsNotEnabled()
         onNodeWithTag("resume-delete-cancel").assertIsNotEnabled()

@@ -1,5 +1,7 @@
 package com.parlor.designsystem.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -105,13 +108,22 @@ fun ParlorButton(
         colors.transparent
     }
 
-    val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
+    val shape = RoundedCornerShape(ParlorButtonCornerRadius)
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && interactive && !ParlorTheme.reducedMotion) BUTTON_PRESS_SCALE else 1f,
+        animationSpec = spring(dampingRatio = BUTTON_SPRING_DAMPING),
+        label = "parlor-button-scale",
+    )
 
     Box(
         modifier = modifier
             // 52dp is the design-system primitive's intrinsic touch target,
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .then(if (raisedAction) Modifier.shadow(if (isPressed && !ParlorTheme.reducedMotion) 0.dp else 2.dp, shape) else Modifier)
             .clip(shape)
             .background(containerColor)
@@ -160,6 +172,9 @@ fun ParlorButton(
 }
 
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
+private const val BUTTON_PRESS_SCALE: Float = 0.97f
+private const val BUTTON_SPRING_DAMPING: Float = 0.72f
+private val ParlorButtonCornerRadius = 14.dp
 
 private data class ParlorButtonVariantStyle(
     val background: Color,
@@ -179,7 +194,7 @@ private data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
                 background = colors.surfaceElevated,
                 foreground = colors.textPrimary,
-                border = colors.borderSubtle,
+                border = colors.borderElevated,
             )
             ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
                 background = colors.transparent,

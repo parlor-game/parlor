@@ -54,7 +54,7 @@
     <string name="game_spectating_title">ابقَ حتى المواجهة الأخيرة.</string>
     <string name="game_spectating_detail">خرجت من هذه المباراة. تابع لترى من سيحافظ على ضوئه الأخير.</string>
     <string name="game_unknown_spectator">تابع الادّعاءات واكتشف من يحافظ على رباطة جأشه.</string>
-    <string name="game_next_round">الجولة التالية</string>
+    <string name="game_next_round">وزّع أوراق الجولة التالية</string>
     <string name="game_waiting_host">بانتظار المضيف</string>
     <string name="game_return_lobby">العودة إلى الغرفة</string>
     <string name="game_challenge_heading">انكشفت الأوراق.</string>

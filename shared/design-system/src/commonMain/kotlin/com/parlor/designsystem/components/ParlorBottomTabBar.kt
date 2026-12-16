@@ -1,6 +1,7 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,23 +54,33 @@ fun ParlorBottomTabBar(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = true,
 ) {
     val colors = ParlorTheme.colors.neonShell
-    val tabShape = RoundedCornerShape(19.dp)
+    val tabShape = RoundedCornerShape(22.dp)
+    val dock = RoundedCornerShape(28.dp)
+    val enlarged = LocalDensity.current.fontScale >= 1.5f
+    val containerBackdrop = if (floating) Modifier else Modifier.background(colors.surfaceCanvas)
+    val dockSurface = if (floating) colors.surfaceElevated.copy(alpha = FLOATING_DOCK_ALPHA) else colors.surfaceElevated
+    val dockBorder = if (floating) colors.borderElevated.copy(alpha = FLOATING_BORDER_ALPHA) else colors.borderSubtle
     Column(
-        modifier = modifier.fillMaxWidth().background(colors.surfaceCanvas)
+        modifier = modifier.fillMaxWidth().then(containerBackdrop)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(top = 1.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
             modifier = Modifier
                 .widthIn(max = DockMaxWidth)
                 .fillMaxWidth()
-                .background(colors.surfaceElevated)
+                .shadow(if (floating) 10.dp else 6.dp, dock, ambientColor = colors.surfaceCanvas, spotColor = colors.surfaceCanvas)
+                .clip(dock)
+                .background(dockSurface, dock)
+                .border(1.dp, dockBorder, dock)
                 .selectableGroup()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (enlarged) 0.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
                 val selected = index == selectedIndex
@@ -93,7 +107,7 @@ fun ParlorBottomTabBar(
                 ) {
                     val contentColor = if (selected) colors.accentEmber else colors.textTertiary
                     Box {
-                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
                         if (tab.hasBadge) {
                             Box(
                                 Modifier.align(Alignment.TopEnd).offset(x = 5.dp)
@@ -103,13 +117,13 @@ fun ParlorBottomTabBar(
                     }
                     Text(
                         text = tab.label,
-                        style = ParlorTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                        style = ParlorTheme.typography.labelMedium.copy(
+                            fontSize = if (enlarged) 10.sp else 11.sp,
+                            lineHeight = if (enlarged) 14.sp else 13.sp,
+                        ),
                         color = contentColor,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                    )
-                    Box(
-                        Modifier.size(18.dp, 2.dp).clip(tabShape)
-                            .background(if (selected) colors.accentEmber else colors.transparent),
                     )
                 }
             }
@@ -118,4 +132,6 @@ fun ParlorBottomTabBar(
 }
 
 private val DockMaxWidth = 480.dp
-private const val SELECTED_WASH_ALPHA = 0.12f
+private const val SELECTED_WASH_ALPHA = 0.14f
+private const val FLOATING_DOCK_ALPHA = 0.78f
+private const val FLOATING_BORDER_ALPHA = 0.72f

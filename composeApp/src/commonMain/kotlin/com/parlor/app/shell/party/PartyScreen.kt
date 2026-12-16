@@ -2,6 +2,7 @@ package com.parlor.app.shell.party
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +41,7 @@ import com.parlor.core.ids.SessionId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.InvitationContent
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
 import com.parlor.networking.protocol.CommandStatus
@@ -334,7 +336,9 @@ private fun PartyInvitationContent(host: ProcessPartySession.Host, onBack: () ->
         if (loaded == null) {
             PartyDetail(stringResource(Res.string.party_invite_loading))
         } else {
-            InvitationContent(loaded.link)
+            ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
+                InvitationContent(loaded.link)
+            }
         }
         PartyButton(Res.string.party_rules_back, variant = ParlorButtonVariant.Secondary, onClick = onBack)
     }

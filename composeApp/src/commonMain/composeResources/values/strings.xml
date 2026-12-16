@@ -57,6 +57,9 @@
     <!-- Join prompt. -->
     <string name="join_title">Join with a code</string>
     <string name="join_code_help">Get the six characters from the host.</string>
+    <string name="join_paste">Paste code</string>
+    <string name="join_pasted">Code pasted</string>
+    <string name="join_paste_empty">No usable code on the clipboard</string>
     <string name="join_code_field">Room code</string>
     <string name="join_seat_label">Playing as</string>
     <string name="join_change_seat">Change name</string>
@@ -101,7 +104,6 @@
         <item quantity="one">%1$d game</item>
         <item quantity="other">%1$d games</item>
     </plurals>
-    <string name="home_saved_on_device">Saved on this device</string>
     <string name="home_players_exact_format">%1$d players</string>
     <string name="home_players_range_format">%1$d–%2$d players</string>
     <string name="home_local_lan_meta">One phone or nearby</string>
@@ -232,7 +234,6 @@
     <string name="settings_language_help">Choose the language for every game and screen.</string>
     <string name="settings_appearance_help">Follow your device, or choose your favourite look.</string>
     <string name="settings_accessibility_help">Make play more comfortable for you.</string>
-    <string name="resume_delete_action">Remove</string>
     <string name="resume_delete_description">Remove: %1$s</string>
     <string name="resume_delete_title">Remove saved session?</string>
     <string name="resume_delete_local_body">This deletes this saved game from this device. Other saved games and settings are not affected. This cannot be undone.</string>
@@ -264,7 +265,7 @@
     <string name="home_profile_greeting">Hello, %1$s</string>
     <string name="profile_subtitle">Your name is saved on this device.</string>
     <string name="profile_display_name">Display name</string>
-    <string name="profile_name_help">Parlor fills in this name when you host or join a room. You can change it before sending it.</string>
+    <string name="profile_name_help">Used when you host or join. You can change it for each room.</string>
     <string name="profile_save">Save name</string>
     <string name="profile_clear">Clear saved name</string>
     <string name="profile_edit">Edit</string>

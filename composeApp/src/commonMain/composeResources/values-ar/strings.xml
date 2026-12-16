@@ -57,6 +57,9 @@
     <!-- نافذة الانضمام. -->
     <string name="join_title">الانضمام برمز</string>
     <string name="join_code_help">خذ الرمز من المضيف (٦ خانات).</string>
+    <string name="join_paste">لصق الرمز</string>
+    <string name="join_pasted">تم لصق الرمز</string>
+    <string name="join_paste_empty">لا يوجد رمز صالح في الحافظة</string>
     <string name="join_code_field">رمز الغرفة</string>
     <string name="join_confirm">العثور على الغرفة</string>
     <string name="join_confirm_description">الاتصال بالمضيف باستخدام الرمز المُدخل.</string>
@@ -103,7 +106,6 @@
         <item quantity="many">%1$d لعبة</item>
         <item quantity="other">%1$d لعبة</item>
     </plurals>
-    <string name="home_saved_on_device">محفوظة على هذا الجهاز</string>
     <string name="home_players_exact_format">%1$d لاعبين</string>
     <string name="home_players_range_format">من %1$d إلى %2$d لاعبين</string>
     <string name="home_local_lan_meta">هاتف واحد أو هواتف قريبة</string>
@@ -236,7 +238,6 @@
     <string name="settings_language_help">اختر لغة جميع الألعاب والشاشات.</string>
     <string name="settings_appearance_help">اتبع إعداد الجهاز أو اختر المظهر الذي تفضّله.</string>
     <string name="settings_accessibility_help">اجعل اللعب أكثر راحة لك.</string>
-    <string name="resume_delete_action">حذف</string>
     <string name="resume_delete_description">حذف: %1$s</string>
     <string name="resume_delete_title">حذف الجلسة المحفوظة؟</string>
     <string name="resume_delete_local_body">سيُحذف هذا اللعب المحفوظ من هذا الجهاز فقط. لن تتأثر الألعاب المحفوظة الأخرى أو الإعدادات. لا يمكن التراجع عن الحذف.</string>
@@ -268,7 +269,7 @@
     <string name="home_profile_greeting">أهلًا، %1$s</string>
     <string name="profile_subtitle">يُحفظ اسمك على هذا الجهاز.</string>
     <string name="profile_display_name">اسم العرض</string>
-    <string name="profile_name_help">يملأ بارلور هذا الاسم عند استضافة غرفة أو الانضمام إليها. يمكنك تغييره قبل إرساله.</string>
+    <string name="profile_name_help">يظهر عند الاستضافة أو الانضمام. يمكنك تغييره لكل غرفة.</string>
     <string name="profile_save">احفظ الاسم</string>
     <string name="profile_clear">امسح الاسم المحفوظ</string>
     <string name="profile_saved">تم حفظ الاسم.</string>

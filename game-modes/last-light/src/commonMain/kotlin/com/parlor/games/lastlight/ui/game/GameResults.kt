@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -48,13 +51,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.ParlorSettingSection
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
-import com.parlor.games.lastlight.ui.PendingAction
-import com.parlor.games.lastlight.ui.theme.DeckButton
-import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
-import com.parlor.games.lastlight.ui.theme.LastLightColors
-import com.parlor.games.lastlight.ui.theme.SectionLabel
+import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.RoundOutcome
@@ -67,24 +70,24 @@ import com.parlor.games.lastlight.resources.game_challenged_sentence
 import com.parlor.games.lastlight.resources.game_claimed_sentence
 import com.parlor.games.lastlight.resources.game_dealing
 import com.parlor.games.lastlight.resources.game_final_reveal
+import com.parlor.games.lastlight.resources.game_fuse_burnout
 import com.parlor.games.lastlight.resources.game_fuse_label
 import com.parlor.games.lastlight.resources.game_fuse_out
 import com.parlor.games.lastlight.resources.game_fuse_out_detail
 import com.parlor.games.lastlight.resources.game_fuse_safe
-import com.parlor.games.lastlight.resources.game_fuse_tests
-import com.parlor.games.lastlight.resources.game_fuse_burnout
 import com.parlor.games.lastlight.resources.game_fuse_safe_test
+import com.parlor.games.lastlight.resources.game_fuse_tests
 import com.parlor.games.lastlight.resources.game_hide_final_reveal
 import com.parlor.games.lastlight.resources.game_next_round
-import com.parlor.games.lastlight.resources.game_result_unavailable
-import com.parlor.games.lastlight.resources.game_result_safe_summary
+import com.parlor.games.lastlight.resources.game_rank_table
 import com.parlor.games.lastlight.resources.game_result_out_summary
+import com.parlor.games.lastlight.resources.game_result_safe_summary
+import com.parlor.games.lastlight.resources.game_result_unavailable
 import com.parlor.games.lastlight.resources.game_return_lobby
 import com.parlor.games.lastlight.resources.game_returning
 import com.parlor.games.lastlight.resources.game_revealed_card_description
 import com.parlor.games.lastlight.resources.game_revealed_cards
 import com.parlor.games.lastlight.resources.game_round_label
-import com.parlor.games.lastlight.resources.game_rank_table
 import com.parlor.games.lastlight.resources.game_truth_detail
 import com.parlor.games.lastlight.resources.game_truth_title
 import com.parlor.games.lastlight.resources.game_waiting_host
@@ -93,9 +96,15 @@ import com.parlor.games.lastlight.resources.game_winner_eyebrow
 import com.parlor.games.lastlight.resources.game_winner_name
 import com.parlor.games.lastlight.resources.game_winner_support
 import com.parlor.games.lastlight.resources.game_you_won
-import org.jetbrains.compose.resources.stringResource
+import com.parlor.games.lastlight.resources.local_seats
+import com.parlor.games.lastlight.ui.PendingAction
+import com.parlor.games.lastlight.ui.theme.DeckButton
+import com.parlor.games.lastlight.ui.theme.LastLightColors
+import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
+import com.parlor.games.lastlight.ui.theme.SectionLabel
 import kotlin.math.cos
 import kotlin.math.sin
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RoundResultScreen(
@@ -109,15 +118,16 @@ internal fun RoundResultScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp).testTag("game-round-result"),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp).testTag("game-round-result"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val outcome = view.roundOutcome
-        if (outcome != null) {
-            ChallengeResult(view, outcome, largeText)
-        } else {
-            Text(stringResource(Res.string.game_result_unavailable), style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (outcome != null) {
+                ChallengeResult(view, outcome, largeText)
+            } else {
+                Text(stringResource(Res.string.game_result_unavailable), style = MaterialTheme.typography.headlineSmall)
+            }
         }
         if (isHost) {
             DeckButton(
@@ -148,66 +158,78 @@ internal fun ChallengeResult(
     val penalized = playerName(view, outcome.penalizedPlayerId).asBidiArgument()
     val verdict = stringResource(if (outcome.truthful) Res.string.game_truth_title else Res.string.game_bluff_title)
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TablePanel(Modifier.fillMaxWidth(), accent = accent.copy(alpha = 0.5f)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 10.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
             Text(
                 verdict,
                 // Keep long translated words intact without clamping the user's font scale.
-                style = if (largeText) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+                style = if (largeText) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                 color = accent,
                 modifier = Modifier.semantics {
                     heading()
                     if (announceVerdict) liveRegion = LiveRegionMode.Polite
                 },
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!largeText) {
-                    Box(Modifier.size(58.dp).clearAndSetSemantics { }) {
-                        FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.fillMaxSize())
-                    }
-                }
-                Text(
-                    text = stringResource(
-                        if (outcome.burnedOut) Res.string.game_result_out_summary else Res.string.game_result_safe_summary,
-                        penalized,
-                        outcome.penaltyAttempt,
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = LastLightColors.Paper,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            Text(
+                text = stringResource(
+                    if (outcome.burnedOut) Res.string.game_result_out_summary else Res.string.game_result_safe_summary,
+                    penalized,
+                    outcome.penaltyAttempt,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LastLightColors.Paper,
+            )
         }
 
-        TablePanel(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!largeText) TableRankSeal(outcome.tableRank, Modifier.size(40.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!largeText) TableRankSeal(outcome.tableRank, Modifier.size(28.dp))
+                if (largeText) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SectionLabel(stringResource(Res.string.game_revealed_cards))
+                        Text(
+                            stringResource(Res.string.game_rank_table, rankName(outcome.tableRank)),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = LastLightColors.Paper,
+                        )
+                    }
+                } else {
                     SectionLabel(stringResource(Res.string.game_revealed_cards))
+                    Text("·", style = MaterialTheme.typography.labelSmall, color = LastLightColors.Muted)
                     Text(
                         stringResource(Res.string.game_rank_table, rankName(outcome.tableRank)),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = LastLightColors.Paper,
                     )
                 }
             }
-            Text(
-                stringResource(Res.string.game_challenged_sentence, challenger, claimant),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LastLightColors.Paper,
-            )
-            Text(
-                stringResource(Res.string.game_claimed_sentence, claimant, rankClaim(outcome.tableRank, outcome.revealedCards.size)),
-                style = MaterialTheme.typography.bodySmall,
-                color = LastLightColors.Muted,
-            )
             RevealedCards(outcome, largeText)
-            Text(
-                stringResource(if (outcome.truthful) Res.string.game_truth_detail else Res.string.game_bluff_detail, penalized),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LastLightColors.Paper,
-            )
+            val summaryShape = RoundedCornerShape(14.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF21130E), summaryShape)
+                    .border(1.dp, Color(0x38D9A066), summaryShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.game_challenged_sentence, challenger, claimant),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LastLightColors.Paper,
+                )
+                Text(
+                    stringResource(Res.string.game_claimed_sentence, claimant, rankClaim(outcome.tableRank, outcome.revealedCards.size)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LastLightColors.Muted,
+                )
+                Text(
+                    stringResource(if (outcome.truthful) Res.string.game_truth_detail else Res.string.game_bluff_detail, penalized),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LastLightColors.Paper,
+                )
+            }
         }
         FuseResult(outcome, penalized, largeText)
     }
@@ -244,7 +266,7 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = minOf(80.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
+                val cardWidth = minOf(78.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -256,17 +278,21 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
                         Column(
                             modifier = Modifier.width(cardWidth).clearAndSetSemantics { contentDescription = description },
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             CardFace(
                                 card.rank,
-                                Modifier.size(width = cardWidth, height = cardWidth * 1.5f)
-                                    .rotate((index - (outcome.revealedCards.size - 1) / 2f) * 5f)
-                                    .shadow(5.dp, RoundedCornerShape(8.dp)),
+                                Modifier.size(width = cardWidth, height = cardWidth * 1.44f)
+                                    .rotate((index - (outcome.revealedCards.size - 1) / 2f) * 7f)
+                                    .shadow(4.dp, RoundedCornerShape(8.dp)),
                             )
                             Text(
                                 status,
-                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.background(
+                                    (if (matches) LastLightColors.Safe else LastLightColors.Copper).copy(alpha = .14f),
+                                    RoundedCornerShape(8.dp),
+                                ).padding(horizontal = 6.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (matches) LastLightColors.Safe else LastLightColors.Copper,
                                 textAlign = TextAlign.Center,
                             )
@@ -290,47 +316,67 @@ private fun revealStatus(rank: CardRank, matches: Boolean): String = stringResou
 @Composable
 private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Boolean) {
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
-    TablePanel(Modifier.fillMaxWidth().testTag("game-fuse-result"), accent = accent.copy(alpha = 0.5f)) {
-        SectionLabel(stringResource(Res.string.game_fuse_label), color = accent)
+    val cardShape = RoundedCornerShape(16.dp)
+    val badgeShape = RoundedCornerShape(999.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1F120E), cardShape)
+            .border(1.dp, accent.copy(alpha = 0.36f), cardShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("game-fuse-result"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel(stringResource(Res.string.game_fuse_label), color = accent)
+            Text(
+                text = stringResource(if (outcome.burnedOut) Res.string.game_fuse_burnout else Res.string.game_fuse_safe_test),
+                modifier = Modifier
+                    .background(accent.copy(alpha = 0.14f), badgeShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+            )
+        }
         val result: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel(
-                    stringResource(if (outcome.burnedOut) Res.string.game_fuse_burnout else Res.string.game_fuse_safe_test),
-                    color = accent,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = stringResource(
                         if (outcome.burnedOut) Res.string.game_fuse_out else Res.string.game_fuse_safe,
                         penalized,
                     ),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = LastLightColors.Paper,
                 )
                 Text(
                     text = stringResource(Res.string.game_fuse_tests, outcome.penaltyAttempt),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = LastLightColors.Paper,
                 )
                 if (outcome.burnedOut) {
                     Text(
                         stringResource(Res.string.game_fuse_out_detail),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = LastLightColors.Muted,
                     )
                 }
             }
         }
         if (largeText) {
-            FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(88.dp).align(Alignment.CenterHorizontally))
+            FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(72.dp).align(Alignment.CenterHorizontally))
             result()
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(94.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FuseCylinder(outcome.penaltyAttempt, outcome.burnedOut, Modifier.size(56.dp))
                 Box(Modifier.weight(1f)) { result() }
             }
         }
-        FuseLegend()
-        FuseExplanation()
+        FuseLegend(compact = !largeText)
+        FuseExplanation(compact = !largeText)
     }
 }
 
@@ -347,7 +393,6 @@ internal fun MatchResultScreen(
 ) {
     var showReveal by rememberSaveable(view.winnerId, view.roundNumber) { mutableStateOf(false) }
     val continuation: @Composable () -> Unit = {
-        PublicMatchSummary(view.completedMatchOutcome())
         if (isHost) {
             DeckButton(
                 text = stringResource(
@@ -361,6 +406,23 @@ internal fun MatchResultScreen(
         } else {
             WaitingForHost()
         }
+        ParlorSettingSection(stringResource(Res.string.local_seats)) {
+            view.players.forEach { player ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PlayerAvatar(player.displayName, Modifier.size(36.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(playerName(view, player.id), color = ParlorTheme.colors.textPrimary,
+                            style = ParlorTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.game_fuse_tests, player.penaltyAttempts),
+                            color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
+                    }
+                    if (player.id == view.winnerId) {
+                        Icon(ParlorIcons.Lantern, null, tint = ParlorTheme.colors.accentEmber)
+                    }
+                }
+            }
+        }
+        PublicMatchSummary(view.completedMatchOutcome())
         view.roundOutcome?.let { outcome ->
             DeckButton(
                 text = stringResource(if (showReveal) Res.string.game_hide_final_reveal else Res.string.game_final_reveal),
@@ -401,17 +463,15 @@ internal fun MatchResultScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (largeText) 16.dp else 20.dp),
             ) {
-                TablePanel(Modifier.fillMaxWidth(), accent = LastLightColors.Citron.copy(alpha = 0.4f), padding = 20.dp) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        SectionLabel(stringResource(Res.string.game_winner_eyebrow), color = LastLightColors.Citron)
-                        if (!largeText) WinnerEmblem(view.winnerId)
-                        WinnerSummary(view, largeText, shortLandscape = false)
-                    }
-                }
+                ParlorResultsHero(
+                    title = stringResource(Res.string.game_winner_name, playerName(view, view.winnerId).asBidiArgument()),
+                    subtitle = stringResource(
+                        if (view.winnerId == view.viewerId) Res.string.game_you_won else Res.string.game_winner_support,
+                    ),
+                    eyebrow = stringResource(Res.string.game_winner_eyebrow),
+                    stats = listOf(stringResource(Res.string.game_round_label, view.roundNumber)),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 continuation()
             }
         }
@@ -487,7 +547,6 @@ private fun WinnerEmblem(winnerId: String?, diameter: Dp = 152.dp) {
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(citron.copy(alpha = 0.07f), size.minDimension * 0.5f)
             drawCircle(
                 citron.copy(alpha = 0.35f), size.minDimension * 0.4f,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),

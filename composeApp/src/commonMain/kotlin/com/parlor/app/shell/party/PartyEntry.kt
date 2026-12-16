@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
+import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
+import com.parlor.app.resources.party_approval_pending
 import com.parlor.app.resources.party_cancel
 import com.parlor.app.resources.party_code
 import com.parlor.app.resources.party_create
@@ -19,24 +21,22 @@ import com.parlor.app.resources.party_entry_detail
 import com.parlor.app.resources.party_invitation
 import com.parlor.app.resources.party_join
 import com.parlor.app.resources.party_joining
-import com.parlor.app.resources.party_approval_pending
 import com.parlor.app.resources.party_name
+import com.parlor.app.resources.party_network_settings
 import com.parlor.app.resources.party_open
-import com.parlor.app.resources.party_resume
 import com.parlor.app.resources.party_restore_host
+import com.parlor.app.resources.party_resume
 import com.parlor.app.resources.party_room_name
 import com.parlor.app.resources.party_settings_game
-import com.parlor.app.resources.party_network_settings
-import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
-import com.parlor.core.result.Result
 import com.parlor.core.ids.PartyId
+import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorTextField
-import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.localization.asBidiArgument
+import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInputPolicy
@@ -121,7 +121,7 @@ internal fun PartyEntry(
             stringResource(Res.string.party_name))
         ParlorTextField(code, { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
             stringResource(Res.string.party_code), capitalization = KeyboardCapitalization.Characters,
-            textStyle = ParlorTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+            textStyle = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
             autoCorrectEnabled = false)
         PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
             open(true) { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }

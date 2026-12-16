@@ -1,13 +1,18 @@
 package com.parlor.app.shell.game.multiplayer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +21,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -26,7 +32,9 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.lobby_player_host
 import com.parlor.app.resources.lobby_player_ready
 import com.parlor.app.resources.lobby_welcome_title
+import com.parlor.app.resources.party_connected
 import com.parlor.app.resources.party_invite_players
+import com.parlor.app.resources.party_offline
 import com.parlor.app.resources.room_game_code
 import com.parlor.app.resources.room_game_host
 import com.parlor.app.resources.room_game_local
@@ -44,6 +52,7 @@ import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.RoomCodeWithCopy
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.RoomMember
@@ -55,7 +64,7 @@ internal fun LobbyInvitation(
     hostName: String,
     roomTag: String? = null,
     createLink: (suspend () -> String?)? = null,
-    onInvite: (() -> Unit)? = null,
+    party: PartyBanner? = null,
     game: GameCatalogPresentation? = null,
 ) {
     val spacing = ParlorTheme.spacing
@@ -64,32 +73,12 @@ internal fun LobbyInvitation(
         modifier = Modifier.fillMaxWidth().border(
             ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
         ),
-        contentPadding = spacing.m,
+        contentPadding = if (party == null) 10.dp else spacing.m,
         bordered = false,
+        hero = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                game?.let { CatalogCover(it.artwork, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))) }
-                Column {
-                    EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
-                    Text(
-                        game?.title ?: stringResource(Res.string.room_game_local),
-                        color = ParlorTheme.colors.textPrimary,
-                        style = ParlorTheme.typography.headingMedium,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    if (game != null) {
-                        Text(
-                            stringResource(Res.string.room_game_local),
-                            color = ParlorTheme.colors.textSecondary,
-                            style = ParlorTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            InvitationHeading(game, party, hostName)
             key(code, roomTag, createLink) {
                 val link by produceState<String?>(null) {
                     value = if (roomTag == null) null else createLink?.invoke()
@@ -97,39 +86,44 @@ internal fun LobbyInvitation(
                 InvitationCode(code, link)
             }
             LobbyRoomTag(roomTag)
-            if (roomTag != null && onInvite != null) {
+            if (party != null) {
                 val label = stringResource(Res.string.party_invite_players)
                 ParlorButton(
-                    label, onInvite, label,
+                    label, party.invite, label, icon = ParlorIcons.Share, enabled = party.connected,
                     modifier = Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary,
                 )
             } else if (roomTag != null && createLink != null) {
                 InviteToLobbyButton(createLink)
             }
-            Text(stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
-                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
 private fun InvitationCode(code: String, link: String?) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val insetShape = RoundedCornerShape(16.dp)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(insetShape)
+            .background(Brush.horizontalGradient(listOf(
+                ParlorTheme.colors.accentEmber.copy(alpha = .14f), ParlorTheme.colors.accentEmber.copy(alpha = .04f),
+            )))
+            .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = .45f), insetShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
         val roomCode: @Composable () -> Unit = {
-            Column {
-                EyebrowLabel(stringResource(Res.string.room_game_code))
-                RoomCodeWithCopy(code)
-            }
+            RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
         }
         if (link != null && maxWidth >= 290.dp && LocalDensity.current.fontScale < INVITE_STACK_SCALE) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { roomCode() }
-                InvitationQr(link, Modifier.size(104.dp))
+                InvitationQr(link, Modifier.size(112.dp).clip(RoundedCornerShape(8.dp)))
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 roomCode()
-                link?.let { InvitationQr(it, Modifier.size(120.dp)) }
+                link?.let { InvitationQr(it, Modifier.size(132.dp).clip(RoundedCornerShape(8.dp))) }
             }
         }
     }
@@ -151,6 +145,53 @@ internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
         if (connected.isEmpty()) {
             Text(stringResource(Res.string.room_game_wait), color = ParlorTheme.colors.textSecondary,
                 style = ParlorTheme.typography.bodyMedium)
+        }
+    }
+}
+
+internal data class PartyBanner(val name: String, val connected: Boolean, val invite: () -> Unit)
+
+@Composable
+private fun InvitationHeading(game: GameCatalogPresentation?, party: PartyBanner?, hostName: String) {
+    val colors = ParlorTheme.colors
+    val connection = when {
+        party == null -> Res.string.room_game_local
+        party.connected -> Res.string.party_connected
+        else -> Res.string.party_offline
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (party != null) {
+                Icon(ParlorIcons.Lantern, null, Modifier.size(46.dp)
+                    .background(colors.accentEmber, RoundedCornerShape(14.dp)).padding(10.dp), tint = colors.textOnAccent)
+            } else if (game != null) {
+                CatalogCover(game.artwork, Modifier.size(60.dp, 46.dp).clip(RoundedCornerShape(12.dp)))
+            }
+            Column {
+                EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
+                Text(
+                    party?.name ?: game?.title ?: stringResource(Res.string.room_game_local),
+                    Modifier.semantics { heading() }, color = colors.textPrimary,
+                    style = ParlorTheme.typography.headingMedium,
+                )
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(Res.string.room_game_host, hostName.asBidiArgument()),
+                color = colors.textPrimary, style = ParlorTheme.typography.labelMedium,
+                modifier = Modifier.background(colors.surfaceHigher, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+            if (party != null || game != null) {
+                Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(ParlorIcons.Wifi, null, Modifier.size(14.dp), tint = colors.accentEmber)
+                    Text(stringResource(connection), color = colors.textSecondary, style = ParlorTheme.typography.bodySmall)
+                }
+            }
         }
     }
 }

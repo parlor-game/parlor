@@ -1,14 +1,22 @@
 package com.parlor.app.shell.game.multiplayer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,9 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -49,10 +61,9 @@ import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
-import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -63,6 +74,7 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.room.LocalRoom
+import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomMember
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.launch
@@ -70,6 +82,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val LOBBY_REFLOW_FONT_SCALE = 1.5f
+private const val DECLINE_ROTATION = 45f
 private val LobbyStickyMinimumHeight = 480.dp
 
 @Composable
@@ -93,28 +106,22 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val admissionInProgress = admitting.isNotEmpty() || pending.isNotEmpty()
     val settingsAccepted = spec.acceptsSettings(state.caseId.raw, count)
     val canStart = enabled && !admissionInProgress && settingsAccepted
-    val startHint = when {
-        !foregroundReady -> stringResource(Res.string.room_game_wait_for_connection)
-        admissionInProgress -> stringResource(Res.string.room_game_wait_for_admission)
-        count !in spec.definition.supportedPlayerCounts -> requiredPlayersHint(spec.definition.supportedPlayerCounts)
-        !settingsAccepted -> stringResource(Res.string.room_game_cannot_start)
-        else -> null
-    }
+    val startHint = hostStartHint(foregroundReady, admissionInProgress, count, settingsAccepted, spec.definition.supportedPlayerCounts)
+    val feedback = state.error?.let { roomGameError(it) } ?: startHint
     val actions: @Composable () -> Unit = {
-        val feedback = state.error?.let { roomGameError(it) } ?: startHint
-        if (feedback != null) {
-            Text(
-                feedback, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-        RoomButton(pluralStringResource(Res.plurals.room_game_start, count, count), {
-            val currentCount = room.members.value.count(RoomMember::connected) + 1
-            if (canStart && room.foregroundReady.value && admitting.isEmpty() &&
-                room.pendingAdmissions.value.isEmpty() && spec.acceptsSettings(setup.state.value.caseId.raw, currentCount)
-            ) onStart()
-        }, canStart)
-        RoomButton(stringResource(Res.string.room_game_leave), onLeave, !operationInFlight, secondary = true)
+        HostLobbyActions(
+            feedback = feedback,
+            count = count,
+            canStart = canStart,
+            leaveEnabled = !operationInFlight,
+            onStart = {
+                val currentCount = room.members.value.count(RoomMember::connected) + 1
+                if (canStart && room.foregroundReady.value && admitting.isEmpty() &&
+                    room.pendingAdmissions.value.isEmpty() && spec.acceptsSettings(setup.state.value.caseId.raw, currentCount)
+                ) onStart()
+            },
+            onLeave = onLeave,
+        )
     }
     val scrollState = rememberScrollState()
     val body: @Composable () -> Unit = {
@@ -122,44 +129,25 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             info.code, info.hostDisplayName, info.roomTag,
             createLink = room::createJoinLink, game = presentation,
         )
-        if (pending.isNotEmpty()) {
-            Text(
-                text = stringResource(Res.string.lobby_requests_heading),
-                color = ParlorTheme.colors.textPrimary,
-                style = ParlorTheme.typography.headingMedium,
-                modifier = Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
-            )
-        }
-        pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    Text(
-                        stringResource(Res.string.room_game_request, request.displayName.asBidiArgument()),
-                        color = ParlorTheme.colors.textPrimary,
-                        style = ParlorTheme.typography.labelLarge,
-                    )
-                    AdmissionCountdown(request.approvalDeadline)
-                    val act: (Boolean) -> Unit = { approve ->
-                        if (enabled && request.playerId !in admitting) {
-                            admitting = admitting + request.playerId
-                            scope.launch {
-                                try {
-                                    val result = if (approve) room.approveAdmission(request.playerId)
-                                        else room.rejectAdmission(request.playerId)
-                                    if (result is Result.Failure) toast.show(failed, ParlorToastSeverity.Warning)
-                                } finally { admitting = admitting - request.playerId }
-                            }
-                        }
+        PendingAdmissionsSection(
+            pending = pending,
+            admitting = admitting,
+            enabled = enabled,
+            onDecision = { playerId, approve ->
+                if (enabled && playerId !in admitting) {
+                    admitting = admitting + playerId
+                    scope.launch {
+                        try {
+                            val result = if (approve) room.approveAdmission(playerId)
+                                else room.rejectAdmission(playerId)
+                            if (result is Result.Failure) toast.show(failed, ParlorToastSeverity.Warning)
+                        } finally { admitting = admitting - playerId }
                     }
-                    AdmissionActions(request.displayName, enabled && request.playerId !in admitting, act)
                 }
-            }
-        }
+            },
+        )
         LobbyRoster(info.hostDisplayName, connected)
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
+        ParlorCard(Modifier.fillMaxWidth().padding(top = 24.dp), contentPadding = ParlorTheme.spacing.rowGap) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                 Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
                     style = ParlorTheme.typography.headingMedium)
@@ -177,16 +165,15 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 secondary = true,
             )
         }
-
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
         val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(scrollState)
-            .parlorSafeContentPadding(ParlorTheme.spacing.m)
+            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp)
         if (keepActionsVisible) {
             StickyActionLayout(
                 modifier = Modifier.widthIn(max = 560.dp),
-                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) { body() } },
+                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) { body() } },
                 actions = actions,
             )
         } else {
@@ -199,30 +186,149 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
 }
 
 @Composable
+private fun hostStartHint(
+    foregroundReady: Boolean,
+    admissionInProgress: Boolean,
+    count: Int,
+    settingsAccepted: Boolean,
+    supportedPlayerCounts: IntRange,
+): String? = when {
+    !foregroundReady -> stringResource(Res.string.room_game_wait_for_connection)
+    admissionInProgress -> stringResource(Res.string.room_game_wait_for_admission)
+    count !in supportedPlayerCounts -> requiredPlayersHint(supportedPlayerCounts)
+    !settingsAccepted -> stringResource(Res.string.room_game_cannot_start)
+    else -> null
+}
+
+@Composable
+private fun HostLobbyActions(
+    feedback: String?,
+    count: Int,
+    canStart: Boolean,
+    leaveEnabled: Boolean,
+    onStart: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    if (feedback != null) {
+        Text(
+            feedback, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    LobbyActions(
+        start = { RoomButton(pluralStringResource(Res.plurals.room_game_start, count, count), onStart, canStart) },
+        leave = { RoomButton(stringResource(Res.string.room_game_leave), onLeave, leaveEnabled, secondary = true) },
+    )
+}
+
+@Composable
+private fun PendingAdmissionsSection(
+    pending: List<PendingAdmission>,
+    admitting: Set<PlayerId>,
+    enabled: Boolean,
+    onDecision: (PlayerId, Boolean) -> Unit,
+) {
+    if (pending.isEmpty()) return
+    Text(
+        text = stringResource(Res.string.lobby_requests_heading),
+        color = ParlorTheme.colors.textPrimary,
+        style = ParlorTheme.typography.headingMedium,
+        modifier = Modifier.semantics {
+            heading()
+            liveRegion = LiveRegionMode.Polite
+        },
+    )
+    pending.forEach { request ->
+        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val heading: @Composable () -> Unit = {
+                    Column {
+                        AdmissionHeading(request.displayName)
+                        AdmissionCountdown(request.approvalDeadline)
+                    }
+                }
+                val available = enabled && request.playerId !in admitting
+                val act: (Boolean) -> Unit = { approve -> onDecision(request.playerId, approve) }
+                if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
+                    Column {
+                        heading()
+                        AdmissionActions(request.displayName, available, act)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { heading() }
+                        AdmissionActions(request.displayName, available, act)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LobbyActions(start: @Composable () -> Unit, leave: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 334.dp && LocalDensity.current.fontScale <= 1f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(2f)) { start() }
+                Box(Modifier.weight(1f)) { leave() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                start()
+                leave()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdmissionHeading(name: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlayerAvatar(name, Modifier.size(36.dp))
+        Text(
+            stringResource(Res.string.room_game_request, name.asBidiArgument()),
+            color = ParlorTheme.colors.textPrimary,
+            style = ParlorTheme.typography.labelLarge,
+        )
+    }
+}
+
+@Composable
 private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -> Unit) {
-    FlowRow(
-        maxItemsInEachRow = if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE) 1 else 2,
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-    ) {
-        val isolated = name.asBidiArgument()
-        ParlorButton(
-            label = stringResource(Res.string.room_game_approve_button),
-            contentDescription = stringResource(Res.string.room_game_approve, isolated),
-            onClick = { action(true) },
-            enabled = enabled,
-            icon = ParlorIcons.Check,
-            modifier = Modifier.weight(1f).libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
-            illuminated = true,
-        )
-        ParlorButton(
-            label = stringResource(Res.string.room_game_decline_button),
-            contentDescription = stringResource(Res.string.room_game_decline, isolated),
-            onClick = { action(false) },
-            enabled = enabled,
-            variant = ParlorButtonVariant.Secondary,
-            modifier = Modifier.weight(1f).libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
-        )
+    val colors = ParlorTheme.colors
+    Row {
+        for (approve in listOf(true, false)) {
+            val description = stringResource(
+                if (approve) Res.string.room_game_approve else Res.string.room_game_decline, name.asBidiArgument(),
+            )
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.size(52.dp, 48.dp).libraryFocusOutline(shape)
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = stringResource(
+                            if (approve) Res.string.room_game_approve_button else Res.string.room_game_decline_button,
+                        ),
+                    ) { action(approve) }
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.Center,
+            ) {
+                val filled = approve && enabled
+                Icon(
+                    if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
+                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.accentEmber else colors.surfaceInset, shape)
+                        .border(1.dp, if (filled) colors.accentEmber else colors.borderElevated, shape)
+                        .padding(7.dp).rotate(if (approve) 0f else DECLINE_ROTATION),
+                    tint = when {
+                        !enabled -> colors.textTertiary
+                        filled -> colors.textOnAccent
+                        else -> colors.textPrimary
+                    },
+                )
+            }
+        }
     }
 }
 

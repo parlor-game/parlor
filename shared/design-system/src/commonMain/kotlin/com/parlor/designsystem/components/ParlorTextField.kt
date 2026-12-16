@@ -1,27 +1,36 @@
 package com.parlor.designsystem.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
-/**
- * Themed text input. Replaces every screen's per-screen `OutlinedTextField` +
- * `TextFieldDefaults.colors(...)` blob with one consistent treatment.
- *
- * Colors / typography / shape all come from tokens. Light + dark modes both
- * resolve the right surface and text colour without per-screen branching.
- */
 @Composable
 fun ParlorTextField(
     value: String,
@@ -35,15 +44,28 @@ fun ParlorTextField(
     textStyle: TextStyle = ParlorTheme.typography.bodyLarge,
     keyboardType: KeyboardType = KeyboardType.Text,
     autoCorrectEnabled: Boolean? = null,
+    placeholder: String? = null,
+    errorMessage: String? = null,
 ) {
     val colors = ParlorTheme.colors
-    OutlinedTextField(
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(14.dp)
+    val target = when {
+        errorMessage != null -> colors.semanticDanger
+        focused -> colors.accentEmber
+        else -> colors.borderSubtle
+    }
+    val duration = if (ParlorTheme.reducedMotion) 0 else 150
+    val edge by animateColorAsState(target, tween(duration))
+    val width by animateDpAsState(if (focused) 1.5.dp else 1.dp, tween(duration))
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, style = ParlorTheme.typography.labelMedium) },
+        interactionSource = interaction,
         singleLine = singleLine,
-        textStyle = textStyle,
-        shape = RoundedCornerShape(ParlorTheme.radii.card),
+        textStyle = textStyle.copy(color = colors.textPrimary),
+        cursorBrush = SolidColor(colors.accentEmber),
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             imeAction = imeAction,
@@ -51,17 +73,24 @@ fun ParlorTextField(
             autoCorrectEnabled = autoCorrectEnabled,
         ),
         keyboardActions = keyboardActions,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = colors.surfaceElevated,
-            unfocusedContainerColor = colors.surfaceElevated,
-            focusedTextColor = colors.textPrimary,
-            unfocusedTextColor = colors.textPrimary,
-            cursorColor = colors.accentEmber,
-            focusedBorderColor = colors.accentEmber,
-            unfocusedBorderColor = colors.borderElevated,
-            focusedLabelColor = colors.accentEmber,
-            unfocusedLabelColor = colors.textSecondary,
-        ),
-        modifier = modifier.fillMaxWidth().bringIntoViewOnFocus(),
+        modifier = modifier.fillMaxWidth().bringIntoViewOnFocus().semantics {
+            if (errorMessage != null) error(errorMessage)
+        },
+        decorationBox = { input ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(label, style = ParlorTheme.typography.labelMedium, color = colors.textSecondary)
+                Box(
+                    Modifier.fillMaxWidth().background(colors.surfaceInset, shape).border(width, edge, shape).padding(16.dp),
+                ) {
+                    if (placeholder != null && value.isEmpty()) {
+                        Text(placeholder, style = textStyle, color = colors.textTertiary)
+                    }
+                    input()
+                }
+                if (errorMessage != null) {
+                    Text(errorMessage, style = ParlorTheme.typography.bodySmall, color = colors.semanticDanger)
+                }
+            }
+        },
     )
 }

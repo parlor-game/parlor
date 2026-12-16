@@ -8,13 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.ModeId
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.games.whodunit.resources.setup_back
 import com.parlor.games.whodunit.resources.setup_back_description
 import com.parlor.games.whodunit.resources.setup_choose_mode_eyebrow
 import com.parlor.games.whodunit.resources.setup_choose_mode_headline
@@ -41,19 +39,10 @@ fun ModeSelectionScreen(
         caseSupportedModes = caseSupportedModes,
         caseSupportedPlayerCounts = caseSupportedPlayerCounts,
     )
-    WhodunitTable(
-        modifier = modifier,
-        actions = {
-            ParlorButton(
-                label = stringResource(Res.string.setup_back),
-                contentDescription = stringResource(Res.string.setup_back_description),
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth(),
-                variant = ParlorButtonVariant.Ghost,
-            )
-        },
-    ) {
+    WhodunitTable(modifier = modifier) {
         ScreenHeader(
+            onBack = onBack,
+            backContentDescription = stringResource(Res.string.setup_back_description),
             title = stringResource(Res.string.setup_choose_mode_headline),
             eyebrow = stringResource(Res.string.setup_choose_mode_eyebrow),
         )

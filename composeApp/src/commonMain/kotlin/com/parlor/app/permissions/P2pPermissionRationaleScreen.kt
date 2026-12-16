@@ -1,8 +1,8 @@
 package com.parlor.app.permissions
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -34,8 +34,9 @@ import com.parlor.app.resources.permission_title
 import com.parlor.app.resources.profile_saved_seat
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
-import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.LibrarySurface
+import com.parlor.designsystem.components.NetworkEmblem
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -156,6 +157,7 @@ private fun PermissionExplanation(status: PermissionStatus) {
     }
     ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+            NetworkEmblem()
             EyebrowLabel(stringResource(eyebrow))
             Text(
                 text = stringResource(Res.string.permission_title),

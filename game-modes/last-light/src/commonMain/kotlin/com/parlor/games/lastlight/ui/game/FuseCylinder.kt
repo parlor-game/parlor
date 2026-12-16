@@ -156,12 +156,12 @@ private fun DrawScope.drawFuseChamber(
 }
 
 @Composable
-internal fun FuseLegend(modifier: Modifier = Modifier) {
+internal fun FuseLegend(modifier: Modifier = Modifier, compact: Boolean = false) {
     val palette = ParlorTheme.colors.toFusePalette()
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
     ) {
         FuseChamberState.entries.forEach { state ->
             val label = stringResource(
@@ -171,27 +171,31 @@ internal fun FuseLegend(modifier: Modifier = Modifier) {
                     FuseChamberState.Burnout -> Res.string.game_fuse_burnout
                 },
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Canvas(Modifier.size(14.dp).clearAndSetSemantics { }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Canvas(Modifier.size(if (compact) 12.dp else 14.dp).clearAndSetSemantics { }) {
                     drawFuseChamber(state, center, size.minDimension * 0.44f, palette)
                 }
-                Text(label, style = MaterialTheme.typography.bodySmall, color = LastLightColors.Muted)
+                Text(
+                    label,
+                    style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                    color = LastLightColors.Muted,
+                )
             }
         }
     }
 }
 
 @Composable
-internal fun FuseExplanation(modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun FuseExplanation(modifier: Modifier = Modifier, compact: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
         Text(
             stringResource(Res.string.game_fuse_explainer_title),
-            style = MaterialTheme.typography.titleSmall,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
             color = LastLightColors.Paper,
         )
         Text(
             stringResource(Res.string.game_fuse_hidden_point),
-            style = MaterialTheme.typography.bodySmall,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
             color = LastLightColors.Muted,
         )
     }

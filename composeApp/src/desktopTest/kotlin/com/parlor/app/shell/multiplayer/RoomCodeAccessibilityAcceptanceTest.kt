@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import com.parlor.app.shell.ShellAcceptanceFrame
 import com.parlor.app.shell.assertPhoneTouchTarget
@@ -50,6 +54,39 @@ class RoomCodeAccessibilityAcceptanceTest {
                 verifyJoin(language, theme)
             }
         }
+    }
+
+    @Suppress("DEPRECATION") // Substitute an in-memory text clipboard, never the machine clipboard.
+    @Test
+    fun paste_normalizes_without_submitting_or_erasing_a_draft_on_empty_clipboard() = runComposeUiTest {
+        var clipboardValue: AnnotatedString? = null
+        val clipboard = object : ClipboardManager {
+            override fun setText(annotatedString: AnnotatedString) {
+                clipboardValue = annotatedString
+            }
+            override fun getText(): AnnotatedString? = clipboardValue
+        }
+        val submitted = mutableListOf<String>()
+        setContent {
+            CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                ShellAcceptanceFrame(AppLanguage.English, ThemeMode.Dark) {
+                    JoinPromptScreen(onConfirm = { code, _ -> submitted.add(code) }, onCancel = {})
+                }
+            }
+        }
+        val field = onNode(hasSetTextAction())
+        val paste = onNodeWithContentDescription("Paste code")
+        field.performTextReplacement("wx2")
+        paste.performScrollTo().performClick()
+        field.assertTextContains("WX2")
+        onNodeWithText("No usable code on the clipboard").assertExists()
+        runOnIdle { clipboardValue = AnnotatedString(" w-x2 y3z EXTRA") }
+        paste.performScrollTo().performClick()
+        field.assertTextContains(CODE)
+        onNodeWithText("Code pasted").assertExists()
+        runOnIdle { assertTrue(submitted.isEmpty()) }
+        onNodeWithContentDescription("Connect to the host using the entered room code.").assertIsEnabled().performClick()
+        runOnIdle { assertEquals(listOf(CODE), submitted) }
     }
 
     private fun verifyInvitation(language: AppLanguage, theme: ThemeMode) = runComposeUiTest {

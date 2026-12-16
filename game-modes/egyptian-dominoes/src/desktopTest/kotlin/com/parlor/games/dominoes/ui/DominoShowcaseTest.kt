@@ -10,13 +10,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipe
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoCompetition
+import com.parlor.games.dominoes.domain.DominoEnd
 import com.parlor.games.dominoes.domain.DominoPhase
 import com.parlor.games.dominoes.domain.DominoProjection
 import com.parlor.games.dominoes.domain.DominoReducer
@@ -24,6 +32,8 @@ import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.domain.DominoState
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DominoShowcaseTest {
@@ -33,6 +43,45 @@ class DominoShowcaseTest {
             for (themeMode in listOf(ThemeMode.Dark, ThemeMode.Light)) {
                 captureSetup(language, themeMode)
                 captureMatchJourney(language, themeMode)
+            }
+        }
+    }
+
+    @Test
+    fun rack_drag_rejects_off_board_drops_and_distinguishes_both_open_ends() = runComposeUiTest {
+        val reducer = DominoReducer()
+        val midGame = (1L..64L).asSequence().map { seed ->
+            advanceMoves(reducer, reducer.initial(uiPlayers(4), DominoSettings(), seed), 1)
+        }.first { state ->
+            val self = checkNotNull(state.public.turn)
+            state.privatePerPlayer.getValue(self).hand.any { DominoRules.playableEnds(state, self, it).size == 2 }
+        }
+        val self = checkNotNull(midGame.public.turn)
+        val state = DominoProjection.toPlayer(midGame, self).state
+        val tile = state.privatePerPlayer.getValue(self).hand.first { DominoRules.playableEnds(state, self, it).size == 2 }
+        val actions = mutableListOf<DominoAction>()
+        setContent {
+            GameUiFrame(width = 390, height = 844) {
+                DominoTable(state, self, true, true, 0, { actions.add(it) }, {})
+            }
+        }
+        onNodeWithText("Show my tiles").performScrollTo().performClick()
+        val source = onNodeWithContentDescription("Tile ${tile.low} – ${tile.high}").performScrollTo()
+        val from = source.fetchSemanticsNode().boundsInRoot.center
+        source.performTouchInput { swipe(center, center - Offset(0f, 64f)) }
+        runOnIdle { assertTrue(actions.isEmpty()) }
+        val first = state.public.chain.single()
+        listOf("A · ${first.left}" to DominoEnd.Left, "B · ${first.right}" to DominoEnd.Right).forEach { (label, end) ->
+            val target = onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            source.performTouchInput {
+                down(center)
+                moveTo(center - Offset(0f, 36f))
+                moveTo(center + (target - from))
+                up()
+            }
+            runOnIdle {
+                assertEquals(DominoAction.Place(self, state.public.token, state.public.move, tile.id, end), actions.single())
+                actions.clear()
             }
         }
     }

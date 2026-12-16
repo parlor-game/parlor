@@ -2,7 +2,6 @@
 package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,8 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.PlayerId
@@ -79,7 +79,7 @@ internal fun PublicGameTable(
     primaryContent: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
-        TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact)
+        TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact, largeText)
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
         // Keep every hand above the play area on phones. At large text sizes, prioritize
         // the reveal/action controls before the individually scrollable full-name seats.
@@ -91,10 +91,11 @@ internal fun PublicGameTable(
             PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
         } else {
             PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
-            Spacer(Modifier.height(if (compact) 4.dp else 20.dp))
+            Spacer(Modifier.weight(1f).height(if (compact) 4.dp else 20.dp))
             LatestClaim(view, largeText, Modifier.padding(horizontal = 20.dp), compact)
         }
         ChallengeHelp(Modifier.padding(horizontal = 20.dp))
+        if (!largeText) Spacer(Modifier.weight(1f))
         view.roundOutcome?.takeIf { it.roundNumber < view.roundNumber }?.let { outcome ->
             var showHistory by rememberSaveable(outcome.roundNumber) { mutableStateOf(false) }
             TextButton(
@@ -127,17 +128,19 @@ internal fun PublicGameTable(
 @Composable
 private fun ChallengeHelp(modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TextButton(
             onClick = { expanded = !expanded },
             modifier = Modifier.heightIn(min = 48.dp).testTag("game-challenge-help"),
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(0.dp),
         ) {
             Text(
                 text = stringResource(
                     if (expanded) Res.string.game_challenge_help_hide else Res.string.game_challenge_help,
                 ),
-                color = LastLightColors.Copper,
+                color = LastLightColors.Citron,
+                modifier = Modifier.background(Color(0x4D593124), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
             )
         }
         if (expanded) {
@@ -152,7 +155,7 @@ private fun ChallengeHelp(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun TurnHeading(view: GameView, modifier: Modifier, compact: Boolean, largeText: Boolean) {
     val ownTurn = view.viewerId != null && view.turnPlayerId == view.viewerId
     val turn = when {
         ownTurn -> stringResource(Res.string.game_your_turn)
@@ -169,14 +172,15 @@ private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: 
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(7.dp).background(LastLightColors.Citron, CircleShape))
                 Text(
                     text = turn,
                     style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     color = if (ownTurn) LastLightColors.Citron else LastLightColors.Muted,
-                    modifier = Modifier.weight(1f).background(LastLightColors.Surface, RoundedCornerShape(9.dp))
-                        .padding(horizontal = 7.dp, vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.weight(1f)
+                        .padding(vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                if (compact) SectionLabel(
+                if (!largeText) SectionLabel(
                     stringResource(Res.string.game_round_label, view.roundNumber),
                     Modifier.background(LastLightColors.Surface, RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 1.dp),
@@ -188,9 +192,12 @@ private fun TurnHeading(view: GameView, modifier: Modifier = Modifier, compact: 
                 color = LastLightColors.Paper,
                 modifier = Modifier.semantics { heading() },
             )
-            if (!compact) SectionLabel(stringResource(Res.string.game_round_label, view.roundNumber))
+            if (largeText) SectionLabel(stringResource(Res.string.game_round_label, view.roundNumber))
         }
         view.players.firstOrNull { it.id == view.turnPlayerId }?.let { player ->
+            if (view.latestClaim == null && !largeText) {
+                Icon(ParlorIcons.Lantern, null, Modifier.size(28.dp), tint = LastLightColors.Citron)
+            }
             FlameFuse(player.penaltyAttempts, player.eliminated, Modifier.size(width = 76.dp, height = 24.dp))
         }
     }
@@ -207,23 +214,19 @@ private fun LatestClaim(
     val roomyArtwork = !compact || view.players.size <= 3
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF4A2828), Color(0xFF2D1A22))))
-            .border(
-                width = 1.dp,
-                color = if (claim != null) LastLightColors.Citron.copy(alpha = 0.35f) else LastLightColors.Divider,
-                shape = RoundedCornerShape(20.dp),
-            )
-            .padding(if (compact) 8.dp else 14.dp),
+            .padding(vertical = if (compact) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact || largeText) 12.dp else 18.dp),
     ) {
         if (!largeText) Box(contentAlignment = Alignment.Center) {
             ClaimPile(
-            claim?.cardCount ?: 0,
-            Modifier.size(width = if (roomyArtwork) 102.dp else 56.dp, height = if (roomyArtwork) 96.dp else 48.dp),
-        )
-            TableRankSeal(view.tableRank, Modifier.size(if (compact) 26.dp else 36.dp))
+                claim?.cardCount ?: 0,
+                Modifier.size(if (compact) 68.dp else 116.dp, if (compact) 54.dp else 102.dp),
+            )
+            val sealSize = if (claim == null) {
+                if (compact) 48.dp else 84.dp
+            } else if (compact) 24.dp else 34.dp
+            TableRankSeal(view.tableRank, Modifier.size(sealSize))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (claim == null) {

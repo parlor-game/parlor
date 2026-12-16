@@ -110,6 +110,7 @@
 
     <!-- Setup: player count -->
     <string name="setup_player_count_eyebrow">HOW MANY PLAYERS</string>
+    <string name="setup_player_count_fixed">This case has a fixed cast. Enter one name per role.</string>
     <string name="setup_player_count_headline">Tap a number.</string>
     <string name="setup_player_count_case_cap_format">This case supports up to %1$d players.</string>
 
@@ -382,4 +383,7 @@
     <string name="case_dossier">My dossier</string>
     <string name="case_sealed">Your dossier is sealed during public discussion.</string>
     <string name="case_public_evidence">Public evidence</string>
+    <string name="solution_heading">Case solution</string>
+    <string name="solution_motive">Motive</string>
+    <string name="solution_method">Method</string>
 </resources>

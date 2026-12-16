@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,20 +37,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.ParlorColors
+import com.parlor.designsystem.theme.ThemeMode
+import com.parlor.designsystem.tokens.isLight
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.ui.theme.LastLightColors
+import com.parlor.games.lastlight.ui.theme.LastLightTheme
 
 private val LocalTableBackdropPresent = staticCompositionLocalOf { false }
 
 /** One edge-to-edge painting for chrome, private handoff, play and results. */
 @Composable
-internal fun TableBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun TableBackdrop(modifier: Modifier = Modifier, felt: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    if (felt && ParlorTheme.colors.isLight) {
+        ParlorTheme(themeMode = ThemeMode.Dark, reducedMotion = ParlorTheme.reducedMotion) {
+            LastLightTheme { TableBackdrop(modifier, felt = true, content = content) }
+        }
+        return
+    }
     val colors = ParlorTheme.colors
     val backdrop = if (LocalTableBackdropPresent.current) {
         modifier
     } else {
-        modifier.tableAtmosphere(colors).testTag("game-table-backdrop")
+        (if (felt) modifier.tableAtmosphere() else modifier.background(colors.surfaceCanvas)).testTag("game-table-backdrop")
     }
     Box(backdrop) {
         CompositionLocalProvider(
@@ -87,7 +98,20 @@ internal fun TablePanel(
 }
 
 /** Static lighting, not an infinite animation or a clock-driven composition. */
-internal fun Modifier.tableAtmosphere(colors: ParlorColors): Modifier = background(colors.surfaceCanvas)
+private fun Modifier.tableAtmosphere(): Modifier = drawWithCache {
+    val felt = Brush.radialGradient(
+        listOf(Color(0xFF2E1814), Color(0xFF1A0D0B), Color(0xFF0C0605)),
+        radius = size.maxDimension.coerceAtLeast(1f) * .62f,
+    )
+    val rail = 6.dp.toPx()
+    val corner = CornerRadius(22.dp.toPx())
+    val stroke = Stroke(1.dp.toPx())
+    onDrawBehind {
+        drawRect(felt)
+        drawRoundRect(Color(0x47D9A066), Offset(rail, rail),
+            Size(size.width - rail * 2, size.height - rail * 2), corner, style = stroke)
+    }
+}
 
 @Composable
 internal fun TableRankSeal(rank: CardRank, modifier: Modifier = Modifier) {
@@ -96,7 +120,6 @@ internal fun TableRankSeal(rank: CardRank, modifier: Modifier = Modifier) {
     Box(modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
-            drawCircle(accent.copy(alpha = 0.14f), radius)
             drawCircle(accent.copy(alpha = 0.55f), radius - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
             drawCircle(accent, radius * 0.78f)
             drawCircle(onAccent.copy(alpha = 0.22f), radius * 0.68f, style = Stroke(1.dp.toPx()))
@@ -112,14 +135,6 @@ internal fun ClaimPile(count: Int, modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
     BoxWithConstraints(modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         val cardWidth = maxWidth * 0.42f
-        Canvas(Modifier.fillMaxSize()) {
-            drawOval(colors.surfaceInset.copy(alpha = 0.85f))
-            drawOval(colors.accentEmber.copy(alpha = 0.28f), style = Stroke(1.dp.toPx()))
-            if (count == 0) {
-                drawCircle(colors.accentEmber.copy(alpha = 0.6f), radius = 3.dp.toPx())
-                drawCircle(colors.accentEmber.copy(alpha = 0.18f), radius = 9.dp.toPx(), style = Stroke(1.dp.toPx()))
-            }
-        }
         repeat(count) { index ->
             val position = index - (count - 1) / 2f
             CardBack(

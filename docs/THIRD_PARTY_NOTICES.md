@@ -2,14 +2,25 @@
 
 ## Shared interface fonts
 
-Parlor bundles unchanged variable TrueType fonts for English display and Arabic
-interface text. Their original SIL Open Font License 1.1 notices ship in
+Parlor bundles static TrueType fonts for English display and Arabic
+interface text. The Plus Jakarta Sans instances were generated with fontTools
+4.69.1 using `updateFontNames=True` at weights 500 through 800 from
+`PlusJakartaSans[wght].ttf` (SHA-256
+`89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8`).
+IBM Plex Sans Arabic uses upstream static weights 400 through 700.
+Their SIL Open Font License 1.1 notices ship in
 `shared/design-system/src/commonMain/composeResources/files/licenses/`.
 
 | Resource | Pinned source | SHA-256 |
 | --- | --- | --- |
-| `bricolage_grotesque.ttf` | [Google Fonts commit 6ce172f](https://github.com/google/fonts/tree/6ce172f74aa355ea43eb964fa4a91570a4d3064d/ofl/bricolagegrotesque) | `413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682` |
-| `noto_sans_arabic_ui.ttf` | [Noto Sans Arabic UI 2.011](https://github.com/notofonts/arabic/releases/tag/NotoSansArabicUI-v2.011), `NotoSansArabicUI/full/slim-variable-ttf/NotoSansArabicUI[wght].ttf` | `0a327f4d47b47ffbd81d82505179c49d820de1fff77036166cbc07080fa575f1` |
+| `jakarta_bold.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans) | `0314920805e1885be21b47e77b7b41ef0513517bcbe443ba1a482c7e4f1a81a1` |
+| `jakarta_extrabold.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans) | `c89c68f1d921f957fbdcc7180c3c4f1b05c2c5492356ca46e4281e4bedda2581` |
+| `jakarta_medium.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans) | `d5517719412eea22c20c43b04dab93472ff43c6c49e891917733a1ed5b76fcaf` |
+| `jakarta_semibold.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans) | `31d2d78613bab7599e03034ead5d9c04ea91d0212ea743d15ce187b521a87ce9` |
+| `plex_arabic_bold.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/ibmplexsansarabic) | `691e0c891a38637ae6bbdb69700f8042cb0724a137bee615068ffdb92244f61f` |
+| `plex_arabic_medium.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/ibmplexsansarabic) | `b8363ab9f733dfa4f8e96b8b2102c24b5cf4110fb96d1d3d9a9412f6fb49cf74` |
+| `plex_arabic_regular.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/ibmplexsansarabic) | `6f611412270a132bbac838da9259d4c68569b4175f3b3b8fa3fa36a30b56dab9` |
+| `plex_arabic_semibold.ttf` | [Google Fonts](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/ibmplexsansarabic) | `597bd5502e5997be4414e4c9c88834b30ff3784250c84f20bce2b20e53ebd467` |
 
 ## Last Light fonts
 

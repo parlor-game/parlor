@@ -1,9 +1,5 @@
 package com.parlor.games.whodunit.ui
 
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.assertIsSelected
-import kotlin.test.assertEquals
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -14,8 +10,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -42,6 +41,7 @@ import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.domain.event.Verdict
 import com.parlor.games.whodunit.domain.state.PublicTimerState
 import com.parlor.games.whodunit.domain.state.RevealedClue
+import com.parlor.games.whodunit.ui.screens.postgame.CaseSolution
 import com.parlor.games.whodunit.ui.screens.postgame.PostGameScreen
 import com.parlor.games.whodunit.ui.screens.reveal.RevealStageScreen
 import com.parlor.games.whodunit.ui.screens.round.ClueRevealScreen
@@ -54,6 +54,7 @@ import com.parlor.games.whodunit.ui.screens.vote.VoteBallotScreen
 import com.parlor.games.whodunit.ui.screens.vote.VoteHandoffScreen
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.skia.Image
@@ -115,9 +116,11 @@ class WhodunitShowcaseTest {
                 PublicIntroScreen(
                     title = if (arabic) "قصر النيل في منتصف الليل" else "Midnight at the Conservatory",
                     intro = if (arabic) {
-                        "انقطعت الكهرباء عن القاعة الكبرى عند دقّ الساعة الحادية عشرة، وعند عودة الأنوار كان جامع التحف قد سقط بجوار الخزنة المفتوحة."
+                        "انقطعت الكهرباء عن القاعة الكبرى عند دقّ الساعة الحادية عشرة، وعند " +
+                            "عودة الأنوار كان جامع التحف قد سقط بجوار الخزنة المفتوحة."
                     } else {
-                        "When the chandelier dimmed at eleven, the estate collector collapsed beside the unlocked vitrine with every exit latched from within."
+                        "When the chandelier dimmed at eleven, the estate collector collapsed " +
+                            "beside the unlocked vitrine with every exit latched from within."
                     },
                     bedrockClues = if (arabic) {
                         listOf(
@@ -260,7 +263,8 @@ class WhodunitShowcaseTest {
                     revealNarrative = if (arabic) {
                         "تسلل نديم عبر الشرفة الشرقية قبل عودة الأضواء، لكنه ترك أثر الشمع الدافئ الذي كشف خط سيره."
                     } else {
-                        "Nadim slipped across the east terrace during the blackout, leaving warm wax along the balustrade that broke his alibi."
+                        "Nadim slipped across the east terrace during the blackout, leaving " +
+                            "warm wax along the balustrade that broke his alibi."
                     },
                     onAcknowledge = {},
                 )
@@ -274,6 +278,11 @@ class WhodunitShowcaseTest {
         setContent {
             WhodunitShowcaseFrame(language, themeMode) {
                 PostGameScreen(
+                    solution = if (language == AppLanguage.Arabic) {
+                        CaseSolution("نديم", "إخفاء رسالة مفقودة", "عبر الشرفة أثناء انقطاع الكهرباء.")
+                    } else {
+                        CaseSolution("Nadim", "To conceal a missing letter", "Crossed the terrace during the blackout.")
+                    },
                     onReplaySameCase = {},
                     onTryOtherMode = {},
                     onBackToLibrary = {},

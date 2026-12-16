@@ -54,7 +54,7 @@
     <string name="game_spectating_title">Stay for the showdown.</string>
     <string name="game_spectating_detail">You’re out of this match. Keep watching to see who keeps their last light.</string>
     <string name="game_unknown_spectator">Watch the claims. See who holds their nerve.</string>
-    <string name="game_next_round">Next round</string>
+    <string name="game_next_round">Deal next round</string>
     <string name="game_waiting_host">Waiting for the host</string>
     <string name="game_return_lobby">Back to room</string>
     <string name="game_challenge_heading">The cards are on the table.</string>

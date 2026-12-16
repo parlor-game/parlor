@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -148,22 +150,125 @@ private fun DominoBackFan(count: Int) {
 }
 
 @Composable
-internal fun DominoStock(count: Int, motion: DominoMotion) {
+internal fun DominoFeltSeat(
+    state: DominoState,
+    playerId: PlayerId,
+    motion: DominoMotion,
+    modifier: Modifier = Modifier,
+) {
+    val player = state.players.first { it.id == playerId }
+    val count = state.public.handCounts.getValue(player.id)
+    val selected = state.public.turn == player.id
+    val team = DominoScoring.teamNumber(state, player.id)
+    val pillShape = RoundedCornerShape(16.dp)
+    val teamBadgeColor = if (team == 2) Color(0xFF6BE0B8) else Color(0xFFF3D58D)
+    val label = stringResource(
+        Res.string.dom_seat,
+        player.displayName.asBidiArgument(),
+        count,
+        DominoScoring.scoreFor(state, player.id),
+    ) + if (team == null) "" else " · " + dominoSideName(state, player.id)
+
+    Column(
+        modifier = modifier
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .onGloballyPositioned {
+                motion.seats[player.id] = DominoFlightPose(
+                    it.localToRoot(Offset(it.size.width / 2f, it.size.height * .35f)),
+                    it.size.height * .32f,
+                    90f,
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        DominoCompactBackFan(count)
+        Row(
+            modifier = Modifier
+                .clip(pillShape)
+                .background(if (selected) Color(0xE6183028) else Color(0xB8061B15))
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) Color(0xFFF3D58D) else teamBadgeColor.copy(alpha = 0.45f),
+                    shape = pillShape,
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (team != null) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(teamBadgeColor))
+            }
+            Text(
+                text = player.displayName,
+                color = if (selected) Color(0xFFF3D58D) else Color(0xFFF6F2E7),
+                style = ParlorTheme.typography.labelMedium,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x44FFFFFF))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = count.toString(),
+                    color = Color(0xFFF6F2E7),
+                    style = ParlorTheme.typography.labelSmall,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DominoCompactBackFan(count: Int) {
+    val shown = count.coerceAtMost(7)
+    val step = (36f / (shown - 1).coerceAtLeast(1)).coerceAtMost(6f)
+    Box(
+        Modifier
+            .width((14 + step * (shown - 1).coerceAtLeast(0)).dp)
+            .height(30.dp)
+            .clearAndSetSemantics {},
+        contentAlignment = AbsoluteAlignment.TopLeft,
+    ) {
+        repeat(shown) { index ->
+            DominoTileFace(
+                left = 0,
+                right = 0,
+                modifier = Modifier
+                    .size(14.dp, 26.dp)
+                    .graphicsLayer {
+                        translationX = (index * step).dp.toPx()
+                        translationY = (kotlin.math.abs(index - (shown - 1) / 2f) * .35f).dp.toPx()
+                        rotationZ = (index - (shown - 1) / 2f) * 1.6f
+                    },
+                covered = true,
+                vertical = true,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DominoStock(count: Int, motion: DominoMotion, onFelt: Boolean = false) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(if (onFelt) ParlorTheme.radii.pill else ParlorTheme.radii.card)
     Row(
         Modifier
-            .fillMaxWidth()
+            .then(if (onFelt) Modifier else Modifier.fillMaxWidth())
             .clip(shape)
-            .background(colors.surfaceElevated)
-            .border(ParlorTheme.borders.hairline, colors.borderSubtle, shape)
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
+            .background(if (onFelt) Color(0xB8061B15) else colors.surfaceElevated)
+            .border(ParlorTheme.borders.hairline, if (onFelt) Color(0x55D9B76E) else colors.borderSubtle, shape)
+            .padding(horizontal = if (onFelt) 12.dp else ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(62.dp, 40.dp)
+                .size(if (onFelt) 44.dp else 62.dp, if (onFelt) 28.dp else 40.dp)
                 .onGloballyPositioned {
                     motion.stock = DominoFlightPose(
                         it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)),
@@ -180,10 +285,10 @@ internal fun DominoStock(count: Int, motion: DominoMotion) {
                         left = 0,
                         right = 0,
                         modifier = Modifier
-                            .size(48.dp, 24.dp)
+                            .size(if (onFelt) 34.dp else 48.dp, if (onFelt) 18.dp else 24.dp)
                             .graphicsLayer {
                                 translationX = (index * 3).dp.toPx()
-                                translationY = (index * 3).dp.toPx()
+                                translationY = (index * 2).dp.toPx()
                                 rotationZ = index * 4f
                             },
                         covered = true,
@@ -191,6 +296,14 @@ internal fun DominoStock(count: Int, motion: DominoMotion) {
                 }
             }
         }
-        DominoBody(stringResource(Res.string.dom_stock, count))
+        if (onFelt) {
+            Text(
+                text = stringResource(Res.string.dom_stock, count),
+                color = Color(0xFFF6F2E7),
+                style = ParlorTheme.typography.labelMedium,
+            )
+        } else {
+            DominoBody(stringResource(Res.string.dom_stock, count))
+        }
     }
 }

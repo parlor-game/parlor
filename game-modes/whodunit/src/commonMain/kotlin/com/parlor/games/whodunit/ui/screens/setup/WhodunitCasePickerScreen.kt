@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,13 +42,13 @@ import com.parlor.core.result.DataError
 import com.parlor.core.result.Result
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.CandleFlame
-import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ScreenHeader
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.resources.Res
@@ -310,7 +312,6 @@ private fun CaseRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val languageName = when (caseLanguageLabel(summary.language)) {
         CaseLanguageLabel.English -> stringResource(Res.string.case_picker_language_english)
         CaseLanguageLabel.Arabic -> stringResource(Res.string.case_picker_language_arabic)
@@ -318,10 +319,8 @@ private fun CaseRow(
     }
     val languageLabel = stringResource(Res.string.case_picker_language_format, languageName)
     val playersLabel = stringResource(Res.string.case_picker_players_format, casePlayerRange(summary))
-    val modesLabel = stringResource(
-        Res.string.case_picker_modes_format,
-        localizedModeNames(summary.supportedModes),
-    )
+    val modeNames = localizedModeNames(summary.supportedModes)
+    val modesLabel = stringResource(Res.string.case_picker_modes_format, modeNames)
     val offlineLabel = stringResource(Res.string.case_picker_offline)
     val cardDescription = listOfNotNull(
         languageLabel,
@@ -331,10 +330,17 @@ private fun CaseRow(
         modesLabel,
         offlineLabel,
     ).joinToString(", ")
-    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val colors = ParlorTheme.colors
+    val cardShape = RoundedCornerShape(ParlorTheme.radii.card)
+    val tagShape = RoundedCornerShape(8.dp)
     ParlorCard(
         modifier = Modifier
             .fillMaxWidth()
+            .border(
+                width = if (selected) 1.5.dp else ParlorTheme.borders.hairline,
+                color = if (selected) colors.accentEmber else colors.borderSubtle,
+                shape = cardShape,
+            )
             .semantics(mergeDescendants = true) {
                 contentDescription = cardDescription
             }
@@ -344,79 +350,106 @@ private fun CaseRow(
                 onClick = onClick,
             ),
         cornerRadius = ParlorTheme.radii.card,
-        contentPadding = ParlorTheme.spacing.m,
+        contentPadding = 16.dp,
+        bordered = false,
         hero = selected,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
+                Text(
+                    text = languageName,
+                    modifier = Modifier
+                        .clip(tagShape)
+                        .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                    style = ParlorTheme.typography.labelSmall,
+                    color = if (selected) colors.accentEmber else colors.textSecondary,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) colors.accentEmber else colors.surfaceInset)
+                        .border(
+                            width = if (selected) 1.dp else 1.5.dp,
+                            color = if (selected) colors.accentEmber else colors.borderElevated,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (!compactTypography) {
-                        CatalogArtworkBadge(
-                            artwork = ParlorArtwork.CaseFile,
-                            modifier = Modifier.size(ParlorTheme.iconSize.l),
-                        )
+                    if (selected) {
+                        Icon(ParlorIcons.Check, null, Modifier.size(13.dp), tint = colors.textOnAccent)
                     }
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = summary.title,
+                    style = ParlorTheme.typography.headingMedium,
+                    color = colors.textPrimary,
+                )
+                summary.subtitle?.let { subtitle ->
                     Text(
-                        text = languageLabel,
-                        modifier = Modifier
-                            .clip(pillShape)
-                            .background(ParlorTheme.colors.surfaceHigher)
-                            .border(
-                                ParlorTheme.borders.hairline,
-                                if (selected) ParlorTheme.colors.accentEmber else ParlorTheme.colors.borderSubtle,
-                                pillShape,
-                            )
-                            .padding(
-                                horizontal = ParlorTheme.spacing.s,
-                                vertical = ParlorTheme.spacing.xs,
-                            ),
-                        style = ParlorTheme.typography.labelSmall,
-                        color = ParlorTheme.colors.textSecondary,
+                        text = subtitle,
+                        style = ParlorTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
                     )
                 }
-                if (selected) {
+            }
+            SectionDivider()
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = playersLabel,
+                    style = ParlorTheme.typography.labelMedium,
+                    color = if (selected) colors.accentEmber else colors.textPrimary,
+                )
+                Text(
+                    text = "·",
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textTertiary,
+                )
+                Text(
+                    text = modeNames,
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = "·",
+                    style = ParlorTheme.typography.labelMedium,
+                    color = colors.textTertiary,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(ParlorTheme.iconSize.xs)
-                            .clip(pillShape)
-                            .background(ParlorTheme.colors.accentEmber),
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.semanticSuccess),
+                    )
+                    Text(
+                        text = offlineLabel,
+                        style = ParlorTheme.typography.labelSmall,
+                        color = colors.semanticSuccess,
                     )
                 }
             }
-            Text(
-                text = summary.title,
-                style = ParlorTheme.typography.headingMedium,
-                color = ParlorTheme.colors.textPrimary,
-            )
-            summary.subtitle?.let { subtitle ->
-                Text(
-                    text = subtitle,
-                    style = ParlorTheme.typography.bodyMedium,
-                    color = ParlorTheme.colors.textSecondary,
-                )
-            }
-            Text(
-                text = playersLabel,
-                style = ParlorTheme.typography.labelMedium,
-                color = ParlorTheme.colors.accentEmber,
-            )
-            Text(
-                text = modesLabel,
-                style = ParlorTheme.typography.bodySmall,
-                color = ParlorTheme.colors.textSecondary,
-            )
-            Text(
-                text = offlineLabel,
-                style = ParlorTheme.typography.labelSmall,
-                color = ParlorTheme.colors.semanticSuccess,
-            )
         }
     }
 }

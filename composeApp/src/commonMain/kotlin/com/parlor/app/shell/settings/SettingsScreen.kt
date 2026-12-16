@@ -1,5 +1,6 @@
 package com.parlor.app.shell.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -7,19 +8,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,11 +35,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
@@ -64,6 +79,9 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
+import com.parlor.designsystem.tokens.CozyNoirPalette
+import com.parlor.designsystem.tokens.LightCozyNoirPalette
+import com.parlor.designsystem.tokens.ParlorColors
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
@@ -103,57 +121,33 @@ fun SettingsScreen(
 
     LibrarySurface(modifier = modifier.fillMaxSize(), litHeader = false) {
         Column(
-            modifier = Modifier
+            modifier = Modifier.widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             SettingsHeading(onOpenProfile)
 
             SettingsSection(
                 label = stringResource(Res.string.settings_appearance_label),
                 description = stringResource(Res.string.settings_appearance_help),
-                selectableGroup = true,
             ) {
-                SettingsChoices(
-                    listOf(
-                        SettingsChoice(stringResource(Res.string.settings_appearance_system), currentThemeMode == ThemeMode.System) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.System.tag) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_appearance_light), currentThemeMode == ThemeMode.Light) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.Light.tag) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_appearance_dark), currentThemeMode == ThemeMode.Dark) {
-                            mutations.submit { settings.setThemeMode(ThemeMode.Dark.tag) }
-                        },
-                    ),
-                )
+                ThemePicker(currentThemeMode) { mode ->
+                    mutations.submit { settings.setThemeMode(mode.tag) }
+                }
             }
 
             SettingsSection(
                 label = stringResource(Res.string.settings_language_label),
                 description = stringResource(Res.string.settings_language_help),
-                selectableGroup = true,
             ) {
-                SettingsChoices(
-                    listOf(
-                        SettingsChoice(
-                            label = stringResource(Res.string.settings_language_system),
-                            selected = currentLanguage == null,
-                            compactLabel = stringResource(Res.string.settings_appearance_system),
-                        ) {
-                            mutations.submit { settings.setLanguageOverride(null) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_language_english), currentLanguage == AppLanguage.English) {
-                            mutations.submit { settings.setLanguageOverride(AppLanguage.English.tag) }
-                        },
-                        SettingsChoice(stringResource(Res.string.settings_language_arabic), currentLanguage == AppLanguage.Arabic) {
-                            mutations.submit { settings.setLanguageOverride(AppLanguage.Arabic.tag) }
-                        },
-                    ),
-                    fullWidth = true,
-                )
+                LanguagePicker(currentLanguage) { language ->
+                    mutations.submit {
+                        if (language == null) settings.setLanguageOverride(null)
+                        else settings.setLanguageOverride(language.tag)
+                    }
+                }
             }
 
             SettingsSection(
@@ -172,6 +166,7 @@ fun SettingsScreen(
                 )
             }
 
+            Spacer(Modifier.height(SettingsFloatingDockClearance))
         }
     }
 }
@@ -182,7 +177,7 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
     val summary = stringResource(Res.string.settings_subtitle)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
@@ -204,84 +199,37 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
 private fun SettingsSection(
     label: String,
     description: String?,
-    selectableGroup: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val largeText = LocalDensity.current.fontScale >= SETTINGS_STACKED_FONT_SCALE
-    ParlorCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ParlorTheme.radii.card,
-        contentPadding = if (largeText) ParlorTheme.spacing.l else ParlorTheme.spacing.m,
-    ) {
-        Column(
-            modifier = if (selectableGroup) Modifier.selectableGroup() else Modifier,
-            verticalArrangement = Arrangement.spacedBy(if (largeText) ParlorTheme.spacing.m else ParlorTheme.spacing.s),
-        ) {
-            if (largeText) {
-                EyebrowLabel(text = label, accent = false, modifier = Modifier.semantics { heading() })
-            } else {
-                Text(
-                    text = label, style = ParlorTheme.typography.labelLarge, color = ParlorTheme.colors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            EyebrowLabel(label, Modifier.semantics { heading() })
             if (description != null) {
-                Text(
-                    text = description,
-                    style = if (largeText) ParlorTheme.typography.bodyMedium else ParlorTheme.typography.bodySmall,
-                    color = ParlorTheme.colors.textSecondary,
-                )
+                Text(description, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary)
             }
-            content()
         }
+        content()
     }
 }
 
-private data class SettingsChoice(
-    val label: String,
-    val selected: Boolean,
-    val compactLabel: String = label,
-    val select: () -> Unit,
-)
-
 @Composable
-private fun SettingsChoices(options: List<SettingsChoice>, fullWidth: Boolean = false) {
-    val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
-    val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (fullWidth || maxWidth < SegmentsMinimumWidth || fontScale >= SETTINGS_STACKED_FONT_SCALE) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
-                options.forEach { OptionRow(it.label, it.selected, it.select) }
+private fun ThemePicker(current: ThemeMode, select: (ThemeMode) -> Unit) {
+    val options = listOf(
+        ThemeMode.System to stringResource(Res.string.settings_appearance_system),
+        ThemeMode.Light to stringResource(Res.string.settings_appearance_light),
+        ThemeMode.Dark to stringResource(Res.string.settings_appearance_dark),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+        if (maxWidth / LocalDensity.current.fontScale < 270.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (mode, label) ->
+                    ThemeTile(mode, label, current == mode, Modifier.fillMaxWidth(), compact = true) { select(mode) }
+                }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(shape).background(colors.surfaceHigher)
-                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, shape)
-                    .padding(horizontal = ParlorTheme.spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-            ) {
-                options.forEach { option ->
-                    Box(
-                        modifier = Modifier.weight(1f).heightIn(min = ParlorTheme.spacing.xxl)
-                            .clip(shape)
-                            .selectable(selected = option.selected, role = Role.RadioButton, onClick = option.select),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(shape)
-                                .then(if (option.selected) Modifier.background(colors.accentEmber) else Modifier)
-                                .padding(horizontal = ParlorTheme.spacing.xs),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = option.compactLabel,
-                                style = ParlorTheme.typography.labelMedium,
-                                color = if (option.selected) colors.textOnAccent else colors.textSecondary,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                options.forEach { (mode, label) ->
+                    ThemeTile(mode, label, current == mode, Modifier.weight(1f), compact = false) { select(mode) }
                 }
             }
         }
@@ -289,53 +237,147 @@ private fun SettingsChoices(options: List<SettingsChoice>, fullWidth: Boolean = 
 }
 
 @Composable
-private fun ToggleOption(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
+private fun ThemeTile(mode: ThemeMode, label: String, selected: Boolean, modifier: Modifier, compact: Boolean, select: () -> Unit) {
     val colors = ParlorTheme.colors
-    val fontScale = LocalDensity.current.fontScale
-    val enlarged = fontScale >= SETTINGS_STACKED_FONT_SCALE
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    val container = if (enlarged) {
-        Modifier.clip(shape).background(colors.surfaceHigher)
-            .border(ParlorTheme.borders.hairline, colors.borderElevated, shape)
-    } else Modifier
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ParlorTheme.spacing.xxl)
-            .then(container)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(
-                horizontal = if (enlarged) ParlorTheme.spacing.l else 0.dp,
-                vertical = if (enlarged) ParlorTheme.spacing.m else ParlorTheme.spacing.xs,
-            ),
-    ) {
-        // A fixed switch must not squeeze enlarged text into a narrow column.
-        // Keep one whole-card toggle action; the visual switch is not a second target.
-        if (maxWidth / fontScale < ToggleRowMinimumWidth) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
-                ToggleText(title, description, Modifier.fillMaxWidth())
-                SettingsSwitchTrack(checked, Modifier.align(Alignment.End))
+    val shape = RoundedCornerShape(16.dp)
+    val rim = if (selected) colors.accentEmber else colors.borderElevated
+    val tile = modifier.clip(shape).background(colors.surfaceElevated)
+        .border(if (selected) 2.dp else 1.dp, rim, shape)
+        .selectable(selected, role = Role.RadioButton, onClick = select).padding(8.dp)
+    val ink = if (selected) colors.accentEmber else colors.textPrimary
+    if (compact) {
+        Row(tile, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Miniature(mode, Modifier.size(68.dp, 54.dp))
+            Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelMedium, color = ink)
+            if (selected) SelectionBadge()
+        }
+    } else {
+        Box(tile) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Miniature(mode, Modifier.fillMaxWidth().height(62.dp))
+                Text(label, style = ParlorTheme.typography.labelLarge, color = ink)
             }
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToggleText(title, description, Modifier.weight(1f))
-                SettingsSwitchTrack(checked)
+            if (selected) SelectionBadge(Modifier.align(Alignment.TopEnd))
+        }
+    }
+}
+
+@Composable
+private fun SelectionBadge(modifier: Modifier = Modifier) {
+    val colors = ParlorTheme.colors
+    Icon(ParlorIcons.Check, null, modifier.size(22.dp).background(colors.accentEmber, CircleShape).padding(4.dp),
+        tint = colors.textOnAccent)
+}
+
+@Composable
+private fun Miniature(mode: ThemeMode, modifier: Modifier) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.clip(RoundedCornerShape(9.dp)).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
+        drawPreview(if (mode == ThemeMode.Light) LightCozyNoirPalette else CozyNoirPalette)
+        if (mode == ThemeMode.System) {
+            clipRect(right = size.width / 2) { drawPreview(LightCozyNoirPalette) }
+        }
+    }
+}
+
+private fun DrawScope.drawPreview(palette: ParlorColors) {
+    val inset = 8.dp.toPx()
+    val radius = CornerRadius(4.dp.toPx())
+    drawRect(palette.surfaceCanvas)
+    drawCircle(palette.accentEmber, 3.dp.toPx(), Offset(11.dp.toPx(), 11.dp.toPx()))
+    drawRoundRect(palette.textPrimary, Offset(18.dp.toPx(), 9.dp.toPx()), Size(24.dp.toPx(), 4.dp.toPx()), radius)
+    drawRoundRect(palette.surfaceHigher, Offset(inset, 20.dp.toPx()), Size(size.width - 2 * inset, size.height - 26.dp.toPx()), radius)
+    drawRoundRect(palette.textSecondary, Offset(14.dp.toPx(), 26.dp.toPx()), Size(size.width - 28.dp.toPx(), 3.dp.toPx()), radius)
+    drawRoundRect(palette.accentEmber, Offset(14.dp.toPx(), size.height - 18.dp.toPx()), Size(28.dp.toPx(), 7.dp.toPx()), radius)
+}
+
+@Composable
+private fun LanguagePicker(current: AppLanguage?, select: (AppLanguage?) -> Unit) {
+    val options = listOf(
+        null to stringResource(Res.string.settings_language_system),
+        AppLanguage.English to stringResource(Res.string.settings_language_english),
+        AppLanguage.Arabic to stringResource(Res.string.settings_language_arabic),
+    )
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+        Column(Modifier.selectableGroup()) {
+            options.forEachIndexed { index, (language, label) ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 58.dp), 1.dp, ParlorTheme.colors.borderSubtle)
+                LanguageRow(language, label, current == language) { select(language) }
             }
         }
     }
 }
 
 @Composable
-private fun SettingsSwitchTrack(checked: Boolean, modifier: Modifier = Modifier) {
-    Switch(checked = checked, onCheckedChange = null, modifier = modifier)
+private fun LanguageRow(language: AppLanguage?, label: String, selected: Boolean, select: () -> Unit) {
+    val colors = ParlorTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .background(if (selected) colors.accentEmber.copy(alpha = SELECTED_SURFACE_ALPHA) else colors.transparent)
+            .selectable(selected, role = Role.RadioButton, onClick = select).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OptionBadge {
+            if (language == null) {
+                Icon(ParlorIcons.Phone, null, Modifier.size(18.dp), tint = colors.accentEmber)
+            } else {
+                Text(if (language == AppLanguage.English) "EN" else "ع", color = colors.accentEmber,
+                    style = ParlorTheme.typography.labelMedium.copy(
+                        fontSize = with(LocalDensity.current) { 12.dp.toSp() },
+                        lineHeight = with(LocalDensity.current) { 16.dp.toSp() },
+                    ))
+            }
+        }
+        Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
+        if (selected) Icon(ParlorIcons.Check, null, tint = colors.accentEmber)
+    }
+}
+
+@Composable
+private fun OptionBadge(content: @Composable () -> Unit) {
+    Box(Modifier.size(32.dp).background(ParlorTheme.colors.surfaceHigher, CircleShape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun ToggleOption(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = ParlorTheme.colors
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(14.dp)) {
+            val stacked = maxWidth / LocalDensity.current.fontScale < 270.dp
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OptionBadge { Icon(ParlorIcons.Pause, null, Modifier.size(18.dp), tint = colors.accentEmber) }
+                    if (stacked) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SettingsSwitchTrack(checked) }
+                    } else {
+                        ToggleText(title, description, Modifier.weight(1f))
+                        SettingsSwitchTrack(checked)
+                    }
+                }
+                if (stacked) ToggleText(title, description, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchTrack(checked: Boolean) {
+    val colors = ParlorTheme.colors
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = colors.textOnAccent,
+            checkedTrackColor = colors.accentEmber,
+            checkedBorderColor = colors.accentEmber,
+            uncheckedThumbColor = colors.textSecondary,
+            uncheckedTrackColor = colors.surfaceCanvas,
+            uncheckedBorderColor = colors.borderElevated,
+        ),
+    )
 }
 
 @Composable
@@ -351,48 +393,6 @@ private fun ToggleText(title: String, description: String, modifier: Modifier) {
     }
 }
 
-@Composable
-private fun OptionRow(
-    label: String,
-    selected: Boolean,
-    onSelected: () -> Unit,
-) {
-    val colors = ParlorTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(ParlorTheme.radii.card))
-            .background(colors.surfaceHigher)
-            .background(
-                if (selected) colors.accentEmber.copy(alpha = SELECTED_SURFACE_ALPHA)
-                else colors.transparent,
-            )
-            .border(
-                ParlorTheme.borders.hairline,
-                if (selected) colors.accentEmber else colors.borderElevated,
-                RoundedCornerShape(ParlorTheme.radii.card),
-            )
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onSelected,
-            )
-            .padding(horizontal = ParlorTheme.spacing.l, vertical = ParlorTheme.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = ParlorTheme.typography.bodyLarge,
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) Icon(ParlorIcons.Check, contentDescription = null, tint = colors.accentEmber)
-    }
-}
-
-private const val SELECTED_SURFACE_ALPHA = 0.12f
-
-private val ToggleRowMinimumWidth = 240.dp
-
+private const val SELECTED_SURFACE_ALPHA = 0.08f
+private val SettingsFloatingDockClearance = 88.dp
 private const val SETTINGS_STACKED_FONT_SCALE = 1.4f
-private val SegmentsMinimumWidth = 252.dp

@@ -207,7 +207,7 @@ final class IOSAppLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["parlor-home-brand"].waitForExistence(timeout: 30))
         try tapSetupButton(app, prefix: "Open Last Light and choose local or nearby play")
         try tapSetupButton(app, prefix: "Start a pass-and-play session on this device.")
-        for _ in 0..<4 { try tapSetupButton(app, prefix: "Add a player") }
+        try tapSetupButton(app, prefix: "6")
         let first = app.textViews["Player 1"]
         for _ in 0..<12 {
             if first.exists, first.isHittable { break }

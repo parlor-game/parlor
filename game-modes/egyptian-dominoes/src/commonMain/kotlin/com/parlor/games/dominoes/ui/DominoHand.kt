@@ -2,6 +2,8 @@ package com.parlor.games.dominoes.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,20 +18,26 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,7 +53,9 @@ import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoEnd
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoState
+import com.parlor.games.dominoes.domain.DominoTile
 import com.parlor.games.dominoes.resources.Res
+import com.parlor.games.dominoes.resources.dom_drag_hint
 import com.parlor.games.dominoes.resources.dom_draw
 import com.parlor.games.dominoes.resources.dom_end_a
 import com.parlor.games.dominoes.resources.dom_end_b
@@ -72,6 +82,8 @@ internal fun DominoHand(
     motion: DominoMotion,
     onVisibility: (Boolean) -> Unit,
     onAction: (DominoAction) -> Unit,
+    drag: DominoDrag = remember { DominoDrag() },
+    dockedOnFelt: Boolean = false,
 ) {
     val own = state.privatePerPlayer.getValue(self)
     var selected by remember(state.public.token, state.public.move, visible, motion) { mutableStateOf<Int?>(null) }
@@ -84,7 +96,22 @@ internal fun DominoHand(
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     val isMyTurn = state.public.turn == self
-    val rackShape = RoundedCornerShape(ParlorTheme.radii.card)
+    val rackShape = if (dockedOnFelt) {
+        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+    } else {
+        RoundedCornerShape(ParlorTheme.radii.card)
+    }
+    val rackBackground = when {
+        dockedOnFelt -> Color(0xCC061C16)
+        isMyTurn -> colors.surfaceInset
+        else -> colors.surfaceElevated
+    }
+    val rackBorder = when {
+        dockedOnFelt && isMyTurn -> Color(0xFFD9B76E)
+        dockedOnFelt -> Color(0xFFD9B76E).copy(alpha = 0.42f)
+        isMyTurn -> colors.accentEmber.copy(alpha = 0.45f)
+        else -> colors.borderSubtle
+    }
 
     LaunchedEffect(own.hand.size, visible) {
         val drew = own.hand.size > previousHandSize
@@ -103,13 +130,13 @@ internal fun DominoHand(
         Modifier
             .fillMaxWidth()
             .clip(rackShape)
-            .background(if (isMyTurn) colors.surfaceHero else colors.surfaceElevated)
+            .background(rackBackground)
             .border(
-                width = ParlorTheme.borders.hairline,
-                color = if (isMyTurn) colors.accentEmber.copy(alpha = 0.45f) else colors.borderSubtle,
+                width = if (dockedOnFelt && isMyTurn) 1.5.dp else ParlorTheme.borders.hairline,
+                color = rackBorder,
                 shape = rackShape,
             )
-            .padding(spacing.m)
+            .padding(horizontal = spacing.m, vertical = if (dockedOnFelt) 12.dp else spacing.m)
             .onGloballyPositioned {
                 motion.rack = DominoFlightPose(
                     it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)),
@@ -119,25 +146,16 @@ internal fun DominoHand(
             },
         verticalArrangement = Arrangement.spacedBy(spacing.s),
     ) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            EyebrowLabel(
-                text = stringResource(Res.string.dom_hand),
-            )
-            DominoTopAction(
-                text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
-                icon = ParlorIcons.Eye,
-                accented = !visible,
-                enabled = enabled || visible,
-                onClick = { onVisibility(!visible) },
-            )
-        }
+        DominoHandHeader(
+            visible = visible,
+            enabled = enabled,
+            dockedOnFelt = dockedOnFelt,
+            onVisibility = onVisibility,
+        )
         if (!visible) {
-            DominoBody(stringResource(Res.string.dom_private))
+            if (!dockedOnFelt) {
+                DominoBody(stringResource(Res.string.dom_private))
+            }
         } else {
             val slotShape = RoundedCornerShape(ParlorTheme.radii.subtle)
             Row(
@@ -149,82 +167,34 @@ internal fun DominoHand(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 own.hand.forEach { tile ->
-                    val playable = DominoRules.playableEnds(state, self, tile).isNotEmpty()
-                    val isSelected = selected == tile.id
-                    val label = stringResource(Res.string.dom_tile, tile.low, tile.high)
-                    val status = stringResource(
-                        when {
-                            isSelected -> Res.string.dom_tile_selected
-                            playable -> Res.string.dom_tile_available
-                            else -> Res.string.dom_tile_blocked
+                    DominoTileSlot(
+                        tile = tile,
+                        state = state,
+                        self = self,
+                        isSelected = selected == tile.id,
+                        isMyTurn = isMyTurn,
+                        enabled = enabled,
+                        slotShape = slotShape,
+                        drag = drag,
+                        motion = motion,
+                        onSelect = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selected = tile.id
+                        },
+                        onPlace = { end ->
+                            onAction(DominoAction.Place(self, state.public.token, state.public.move, tile.id, end))
                         },
                     )
-                    val slotBackground = when {
-                        isSelected -> colors.accentEmber.copy(alpha = 0.18f)
-                        playable -> colors.surfaceHigher.copy(alpha = 0.65f)
-                        else -> colors.surfaceInset.copy(alpha = 0.55f)
-                    }
-                    val slotBorder = when {
-                        isSelected -> colors.accentEmber
-                        playable -> colors.accentEmber.copy(alpha = 0.55f)
-                        else -> colors.borderSubtle.copy(alpha = 0.45f)
-                    }
-                    Box(
-                        Modifier
-                            .size(52.dp, 100.dp)
-                            .clip(slotShape)
-                            .background(slotBackground)
-                            .border(if (isSelected) 2.dp else 1.dp, slotBorder, slotShape)
-                            .selectable(isSelected, enabled = enabled && playable, role = Role.RadioButton) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                selected = tile.id
-                            }
-                            .semantics {
-                                contentDescription = label
-                                stateDescription = status
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DominoTileFace(
-                            left = tile.low,
-                            right = tile.high,
-                            modifier = Modifier
-                                .size(42.dp, 84.dp)
-                                .onGloballyPositioned {
-                                    motion.hand[tile.id] = DominoFlightPose(
-                                        it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)),
-                                        it.size.height.toFloat(),
-                                        90f,
-                                    )
-                                }
-                                .graphicsLayer {
-                                    translationY = if (isSelected) -4.dp.toPx() else 0f
-                                    alpha = when {
-                                        motion.hiddenHandTile == tile.id -> 0f
-                                        !playable && isMyTurn -> 0.55f
-                                        else -> 1f
-                                    }
-                                },
-                            vertical = true,
-                        )
-                    }
                 }
             }
-            val chosen = own.hand.firstOrNull { it.id == selected }
-            if (chosen != null) {
-                DominoRules.playableEnds(state, self, chosen).forEach { end ->
-                    val label = when {
-                        state.public.chain.isEmpty() -> stringResource(Res.string.dom_open_tile)
-                        end == DominoEnd.Left -> stringResource(Res.string.dom_end_a, state.public.chain.first().left)
-                        else -> stringResource(Res.string.dom_end_b, state.public.chain.last().right)
-                    }
-                    DominoButton(label, enabled, tile = "${chosen.low}–${chosen.high}") {
-                        onAction(DominoAction.Place(self, state.public.token, state.public.move, chosen.id, end))
-                    }
-                }
-            } else if (isMyTurn) {
-                DominoBody(stringResource(if (own.requiredOpening != null) Res.string.dom_opener else Res.string.dom_pick))
-            }
+            DominoPlacementControls(
+                chosen = own.hand.firstOrNull { it.id == selected },
+                state = state,
+                self = self,
+                isMyTurn = isMyTurn,
+                enabled = enabled,
+                onAction = onAction,
+            )
         }
         when {
             DominoRules.canDraw(state, self) -> DominoButton(stringResource(Res.string.dom_draw), enabled) {
@@ -234,5 +204,202 @@ internal fun DominoHand(
                 onAction(DominoAction.Pass(self, state.public.token, state.public.move))
             }
         }
+    }
+}
+
+@Composable
+private fun DominoHandHeader(
+    visible: Boolean,
+    enabled: Boolean,
+    dockedOnFelt: Boolean,
+    onVisibility: (Boolean) -> Unit,
+) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dockedOnFelt) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(Res.string.dom_hand).uppercase(),
+                    style = ParlorTheme.typography.labelSmall,
+                    color = Color(0xFFD9B76E),
+                )
+                if (!visible) {
+                    Text(
+                        text = stringResource(Res.string.dom_private),
+                        style = ParlorTheme.typography.bodySmall,
+                        color = Color(0xFFD6E5DF),
+                    )
+                }
+            }
+        } else {
+            EyebrowLabel(text = stringResource(Res.string.dom_hand))
+        }
+        DominoTopAction(
+            text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
+            icon = ParlorIcons.Eye,
+            accented = !visible,
+            enabled = enabled || visible,
+            onFelt = dockedOnFelt,
+            onClick = { onVisibility(!visible) },
+        )
+    }
+}
+
+@Composable
+private fun DominoTileSlot(
+    tile: DominoTile,
+    state: DominoState,
+    self: PlayerId,
+    isSelected: Boolean,
+    isMyTurn: Boolean,
+    enabled: Boolean,
+    slotShape: RoundedCornerShape,
+    drag: DominoDrag,
+    motion: DominoMotion,
+    onSelect: () -> Unit,
+    onPlace: (DominoEnd) -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val ends = DominoRules.playableEnds(state, self, tile)
+    val playable = ends.isNotEmpty()
+    val label = stringResource(Res.string.dom_tile, tile.low, tile.high)
+    val status = stringResource(
+        when {
+            isSelected -> Res.string.dom_tile_selected
+            playable -> Res.string.dom_tile_available
+            else -> Res.string.dom_tile_blocked
+        },
+    )
+    val slotBackground = when {
+        isSelected -> colors.accentEmber.copy(alpha = 0.18f)
+        playable -> colors.surfaceHigher.copy(alpha = 0.65f)
+        else -> colors.surfaceInset.copy(alpha = 0.55f)
+    }
+    val slotBorder = when {
+        isSelected -> colors.accentEmber
+        playable -> colors.accentEmber.copy(alpha = 0.55f)
+        else -> colors.borderSubtle.copy(alpha = 0.45f)
+    }
+    Box(
+        Modifier
+            .size(52.dp, 100.dp)
+            .clip(slotShape)
+            .background(slotBackground)
+            .border(if (isSelected) 2.dp else 1.dp, slotBorder, slotShape)
+            .tileDrag(drag, tile, ends, enabled, onPlace)
+            .selectable(isSelected, enabled = enabled && playable, role = Role.RadioButton, onClick = onSelect)
+            .semantics {
+                contentDescription = label
+                stateDescription = status
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        DominoTileFace(
+            left = tile.low,
+            right = tile.high,
+            modifier = Modifier
+                .size(42.dp, 84.dp)
+                .onGloballyPositioned {
+                    motion.hand[tile.id] = DominoFlightPose(
+                        it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)),
+                        it.size.height.toFloat(),
+                        90f,
+                    )
+                }
+                .graphicsLayer {
+                    translationY = if (playable) -4.dp.toPx() else 0f
+                    alpha = when {
+                        motion.hiddenHandTile == tile.id || drag.tile == tile -> 0f
+                        !playable && isMyTurn -> 0.55f
+                        else -> 1f
+                    }
+                },
+            vertical = true,
+        )
+    }
+}
+
+@Composable
+private fun DominoPlacementControls(
+    chosen: DominoTile?,
+    state: DominoState,
+    self: PlayerId,
+    isMyTurn: Boolean,
+    enabled: Boolean,
+    onAction: (DominoAction) -> Unit,
+) {
+    if (chosen != null) {
+        DominoRules.playableEnds(state, self, chosen).forEach { end ->
+            val label = when {
+                state.public.chain.isEmpty() -> stringResource(Res.string.dom_open_tile)
+                end == DominoEnd.Left -> stringResource(Res.string.dom_end_a, state.public.chain.first().left)
+                else -> stringResource(Res.string.dom_end_b, state.public.chain.last().right)
+            }
+            DominoButton(label, enabled, tile = "${chosen.low}–${chosen.high}") {
+                onAction(DominoAction.Place(self, state.public.token, state.public.move, chosen.id, end))
+            }
+        }
+    } else if (isMyTurn) {
+        PlacementHint(state, self)
+    }
+}
+
+@Composable
+private fun PlacementHint(state: DominoState, self: PlayerId) {
+    val opening = state.privatePerPlayer.getValue(self).requiredOpening
+    DominoBody(stringResource(if (opening != null) Res.string.dom_opener else Res.string.dom_pick))
+    if (state.public.chain.isNotEmpty() && DominoRules.hasMove(state, self)) {
+        DominoBody(stringResource(Res.string.dom_drag_hint))
+    }
+}
+
+@Composable
+private fun Modifier.tileDrag(
+    drag: DominoDrag,
+    tile: DominoTile,
+    ends: Set<DominoEnd>,
+    enabled: Boolean,
+    onPlace: (DominoEnd) -> Unit,
+): Modifier {
+    if (!enabled || ends.isEmpty()) return this
+    var origin by remember(tile) { mutableStateOf(Offset.Zero) }
+    val place by rememberUpdatedState(onPlace)
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(drag, tile) {
+        // Leave horizontal swipes to the scrollable rack. After lift, track both axes.
+        detectDragGestures(
+            orientationLock = Orientation.Vertical,
+            onDragStart = { _, change, _ ->
+                drag.tile = tile
+                drag.legal = ends
+                drag.finger = origin + change.position
+            },
+            onDragCancel = drag::clear,
+            onDragEnd = {
+                val end = drag.target()
+                drag.clear()
+                if (end != null) place(end)
+            },
+        ) { change, _ ->
+            change.consume()
+            drag.finger = origin + change.position
+        }
+    }
+}
+
+internal class DominoDrag {
+    var tile by mutableStateOf<DominoTile?>(null)
+    var finger by mutableStateOf(Offset.Zero)
+    var legal by mutableStateOf(emptySet<DominoEnd>())
+    val zones = mutableMapOf<DominoEnd, Rect>()
+
+    fun target(): DominoEnd? = legal.firstOrNull { zones[it]?.contains(finger) == true }
+
+    fun clear() {
+        tile = null
+        legal = emptySet()
     }
 }

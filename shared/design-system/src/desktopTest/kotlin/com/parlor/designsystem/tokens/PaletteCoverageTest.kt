@@ -43,10 +43,10 @@ class PaletteCoverageTest {
 
     @Test
     fun dark_canvas_and_elevations_use_the_neutral_shell_stock() {
-        assertThat(dark.surfaceCanvas).isEqualTo(Color.Black)
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF141417))
-        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF1C1C21))
-        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF2A2A32))
+        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF0E0E10))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF18181C))
+        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF202026))
+        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF2B2B33))
     }
 
     @Test
@@ -169,6 +169,10 @@ class PaletteCoverageTest {
                 ),
                 "destructive button" to (palette.textOnAccent to palette.semanticDanger),
                 "offline banner" to (palette.textOnAccent to palette.accentBrass),
+                "inactive floating tab" to (palette.textTertiary to palette.surfaceElevated),
+                "selected floating tab" to (
+                    palette.accentEmber to palette.accentEmber.copy(alpha = 0.12f).compositedOver(palette.surfaceElevated)
+                ),
                 "inactive bottom tab" to (palette.textTertiary to palette.surfaceCanvas),
                 "info toast" to (palette.accentBrass to palette.surfaceElevated),
                 "success toast" to (palette.semanticSuccess to palette.surfaceElevated),

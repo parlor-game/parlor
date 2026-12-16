@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,12 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.BallotSeat
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
@@ -50,6 +56,7 @@ import com.parlor.games.wordimpostor.resources.wi_rematch
 import com.parlor.games.wordimpostor.resources.wi_result
 import com.parlor.games.wordimpostor.resources.wi_reveal
 import com.parlor.games.wordimpostor.resources.wi_reveal_hint
+import com.parlor.games.wordimpostor.resources.wi_round
 import com.parlor.games.wordimpostor.resources.wi_score
 import com.parlor.games.wordimpostor.resources.wi_scoreboard
 import com.parlor.games.wordimpostor.resources.wi_vote_confirm
@@ -113,9 +120,10 @@ internal fun WordGuessing(
     InPlaceBackHandler(revealed || selected != null) {
         if (selected != null) selected = null else revealed = false
     }
-    WordTitle(stringResource(Res.string.wi_guessing))
-    WordBody(stringResource(Res.string.wi_guess_count, state.public.guessCount, state.public.settings.impostors))
-    WordPanel(hero = revealed) {
+    ParlorSpotlight {
+        Icon(ParlorIcons.Eye, null, Modifier.size(44.dp), tint = ParlorTheme.colors.accentEmber)
+        WordTitle(stringResource(Res.string.wi_guessing))
+        WordStatusPill(stringResource(Res.string.wi_guess_count, state.public.guessCount, state.public.settings.impostors))
         when {
             !revealed -> {
                 WordBody(stringResource(Res.string.wi_reveal_hint))
@@ -173,15 +181,13 @@ internal fun WordResults(
 ) {
     val result = checkNotNull(state.public.result)
     val matchFinished = state.phase == WordImpostorPhase.MatchResult
-    PublicMatchSummary(state.completedMatchOutcome())
     val winners = state.matchWinners()
-    if (winners != null) {
-        WordTitle(stringResource(Res.string.wi_champions, state.names(winners)))
-    } else {
-        WordTitle(stringResource(Res.string.wi_result))
-    }
-
-    WordPanel(hero = true) {
+    ParlorResultsHero(
+        title = if (winners != null) stringResource(Res.string.wi_champions, state.names(winners))
+            else stringResource(Res.string.wi_result),
+        subtitle = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
+    )
+    ParlorSpotlight {
         EyebrowLabel(text = stringResource(Res.string.wi_word_was), accent = true)
         Text(
             text = stringResource(WordContentResources.word(result.wordId)),
@@ -245,4 +251,5 @@ internal fun WordResults(
             }
         }
     }
+    PublicMatchSummary(state.completedMatchOutcome())
 }

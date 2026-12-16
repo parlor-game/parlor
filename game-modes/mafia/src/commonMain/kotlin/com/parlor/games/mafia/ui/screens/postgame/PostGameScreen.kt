@@ -13,11 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import com.parlor.designsystem.components.CatalogArtworkBadge
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.results.PublicMatchOutcome
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
@@ -26,10 +27,10 @@ import com.parlor.games.mafia.domain.state.Team
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.postgame_ended_without_winner
 import com.parlor.games.mafia.resources.postgame_exit
-import com.parlor.games.mafia.resources.postgame_party_exit
 import com.parlor.games.mafia.resources.postgame_exit_description
 import com.parlor.games.mafia.resources.postgame_eyebrow
 import com.parlor.games.mafia.resources.postgame_mafia_wins
+import com.parlor.games.mafia.resources.postgame_party_exit
 import com.parlor.games.mafia.resources.postgame_roles_card
 import com.parlor.games.mafia.resources.postgame_town_wins
 import com.parlor.games.mafia.ui.components.MafiaTable
@@ -46,11 +47,6 @@ fun PostGameScreen(
     summary: PublicMatchOutcome? = null,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
-    val winnerColor = when (winner) {
-        Team.Mafia -> ParlorTheme.colors.semanticDanger
-        Team.Town -> ParlorTheme.colors.semanticSuccess
-        null -> ParlorTheme.colors.textPrimary
-    }
     MafiaTable(
         modifier = modifier,
         actions = {
@@ -64,32 +60,7 @@ fun PostGameScreen(
             )
         },
     ) {
-        PublicMatchSummary(summary)
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
-                if (!compactTypography) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Moon,
-                        modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                    )
-                }
-                EyebrowLabel(
-                    text = stringResource(Res.string.postgame_eyebrow),
-                )
-                Text(
-                    text = winLine(winner),
-                    style = ParlorTheme.typography.headingLarge,
-                    color = winnerColor,
-                )
-            }
-        }
-
+        ParlorResultsHero(title = winLine(winner), subtitle = stringResource(Res.string.postgame_eyebrow))
         ParlorCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -107,6 +78,7 @@ fun PostGameScreen(
                 }
             }
         }
+        PublicMatchSummary(summary)
     }
 }
 
@@ -140,6 +112,7 @@ private fun RoleRow(name: String, role: Role, largeText: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            PlayerAvatar(name, Modifier.size(36.dp))
             nameLine(Modifier.weight(1f))
             roleLine(Modifier.weight(0.38f), TextAlign.End)
         }

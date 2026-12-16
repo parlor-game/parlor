@@ -1,22 +1,35 @@
 package com.parlor.games.mafia.ui.screens.announce
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import com.parlor.designsystem.components.CatalogArtworkBadge
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
-import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
@@ -88,19 +101,24 @@ fun NightAnnouncementScreen(
             detail = stringResource(Res.string.night_announcement_public),
             tone = ParlorContextTone.Public,
         )
-        ParlorCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = ParlorTheme.spacing.l,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
+        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (!compactTypography) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Moon,
-                        modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                    )
+                    Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                        val dawn = Color(0xFFE49B49)
+                        val sun = Offset(size.width / 2, size.height * .78f)
+                        val radius = size.height * .40f
+                        drawArc(dawn, 180f, 180f, false, sun - Offset(radius, radius),
+                            Size(radius * 2, radius * 2), style = Stroke(2.dp.toPx()))
+                        for (ray in -3..3) {
+                            rotate(ray * 24f, sun) {
+                                drawLine(dawn, sun - Offset(0f, radius * 1.3f), sun - Offset(0f, radius * 1.65f), 2.dp.toPx())
+                            }
+                        }
+                        drawLine(dawn, Offset(0f, sun.y), Offset(size.width, sun.y), 2.dp.toPx())
+                        drawLine(dawn, Offset(radius, sun.y + 7.dp.toPx()), Offset(size.width - radius, sun.y + 7.dp.toPx()), 1.dp.toPx())
+                    }
                 }
                 val headline = when {
                     killedPlayerName != null -> stringResource(
@@ -112,19 +130,26 @@ fun NightAnnouncementScreen(
                 }
                 Text(
                     text = headline,
-                    style = ParlorTheme.typography.headingLarge,
+                    style = ParlorTheme.typography.displayLarge,
+                    textAlign = TextAlign.Center,
                     color = headlineColor,
                     modifier = Modifier.semantics { heading() },
                 )
                 if (killedPlayerName != null && revealedRole != null) {
-                    Text(
-                        text = stringResource(
-                            Res.string.night_announcement_revealed_role_format,
-                            roleDisplayName(revealedRole),
-                        ),
-                        style = ParlorTheme.typography.bodyMedium,
-                        color = ParlorTheme.colors.textSecondary,
-                    )
+                    SectionDivider()
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PlayerAvatar(killedPlayerName, Modifier.size(40.dp))
+                            Text(killedPlayerName, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.headingMedium)
+                        }
+                        Box(Modifier.align(Alignment.CenterVertically)) {
+                            TablePill(
+                                stringResource(Res.string.night_announcement_revealed_role_format, roleDisplayName(revealedRole)),
+                                ParlorTheme.colors.surfaceInset, ParlorTheme.colors.textPrimary,
+                            )
+                        }
+                    }
                 }
             }
         }

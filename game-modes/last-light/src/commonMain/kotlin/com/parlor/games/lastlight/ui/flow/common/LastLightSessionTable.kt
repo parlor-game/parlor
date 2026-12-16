@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.games.lastlight.domain.model.CardId
-import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.GamePhase
+import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.ui.LocalLastLightProcessVisibility
 import com.parlor.games.lastlight.ui.LocalLastLightVisibilityReader
 import com.parlor.games.lastlight.ui.PendingAction
@@ -85,7 +85,7 @@ internal fun LastLightSessionTable(
         celebrateAnyWinner = celebrateAnyWinner,
     )
     LastLightTheme {
-        TableBackdrop(modifier = modifier.fillMaxSize()) {
+        TableBackdrop(modifier.fillMaxSize(), felt = cover == null && view.phase != GamePhase.FINISHED) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)) {
                     LastLightTableToolbar(

@@ -20,7 +20,6 @@
     <string name="handoff_reveal_description_format">Reveal private screen for %1$s</string>
     <string name="handoff_private_turn">PRIVATE TURN</string>
     <string name="handoff_player_only_format">%1$s ONLY</string>
-    <string name="handoff_cover_title">Make sure you’re alone with the screen.</string>
     <string name="handoff_confirm_format">I’m %1$s · continue</string>
     <string name="handoff_confirm_description_format">Confirm that you are %1$s and continue to the private reveal.</string>
     <string name="private_screen_label">PRIVATE SCREEN</string>
@@ -72,6 +71,7 @@
     <string name="settings_title">Mafia</string>
     <string name="settings_player_count_format">%1$d players</string>
     <string name="settings_roles_card">Roles</string>
+    <string name="settings_rules_card">Rules</string>
     <string name="settings_toggle_reveal_role">Reveal role on death</string>
     <string name="settings_toggle_doctor_self_heal">Doctor can self-heal</string>
     <string name="settings_toggle_doctor_repeat">Doctor can protect the same player on consecutive nights</string>
@@ -315,4 +315,6 @@
     <string name="vote_public_detail">Your vote is visible to everyone.</string>
     <string name="md_net_error_approval_expired">This join request expired. Ask the player to join again.</string>
     <string name="md_net_error_stale_room">This room has closed or been replaced. Ask the host for a new invitation.</string>
+    <string name="setup_standard">Recommended</string>
+    <string name="setup_classic">Mafia only</string>
 </resources>

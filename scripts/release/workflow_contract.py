@@ -22,6 +22,7 @@ EXPECTED = {
     "installed-app-suite.yml",
     "android-runtime-benchmark.yml",
     "apple-linux-inputs.yml",
+    "ui-screens-preview.yml",
     "install-physical-ios.yml",
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
@@ -152,6 +153,24 @@ def verify_installed_app_suite(text: str) -> None:
     verify_common("installed-app-suite.yml", text)
     if hashlib.sha256(text.encode("utf-8")).hexdigest() != INSTALLED_APP_SUITE_SHA256:
         fail("Installed app suite must retain its reviewed manual, read-only hosted workflow")
+
+
+def verify_ui_screens_preview(text: str) -> None:
+    verify_common("ui-screens-preview.yml", text)
+    permission_values = re.findall(
+        r"^\s+(?:contents|packages|actions|id-token|attestations|checks|deployments|"
+        r"issues|pull-requests|statuses|security-events|pages):\s*(\S+)",
+        text,
+        re.MULTILINE,
+    )
+    if not permission_values or any(value != "read" for value in permission_values):
+        fail("ui-screens-preview.yml may only hold read permissions")
+    if "secrets." in text:
+        fail("ui-screens-preview.yml must not consume repository secrets")
+    if "persist-credentials: false" not in text:
+        fail("ui-screens-preview.yml must disable persisted checkout credentials")
+    if "--dependency-verification=strict" not in text:
+        fail("ui-screens-preview.yml must keep strict Gradle dependency verification")
 
 
 def _yaml_blocks(text: str, indent: int) -> list[str]:
@@ -2007,6 +2026,7 @@ def main() -> int:
         verify_common(name, text)
     verify_validation(files["production-verification.yml"])
     verify_installed_app_suite(files["installed-app-suite.yml"])
+    verify_ui_screens_preview(files["ui-screens-preview.yml"])
     if hashlib.sha256(files["android-runtime-benchmark.yml"].encode("utf-8")).hexdigest() != ANDROID_RUNTIME_BENCHMARK_SHA256:
         fail("Android runtime benchmark must retain the reviewed read-only benchmark workflow")
     for name in STORE_WORKFLOWS:

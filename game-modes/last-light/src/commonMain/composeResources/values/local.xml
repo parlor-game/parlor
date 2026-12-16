@@ -1,7 +1,7 @@
 <resources>
     <string name="local_setup_eyebrow">LAST LIGHT · PASS &amp; PLAY</string>
     <string name="local_setup_title">Gather around one device</string>
-    <string name="local_setup_body">Add two to six players in clockwise seat order. Each player takes the device for their turn and reveals only their own hand.</string>
+    <string name="local_setup_body">Add two to six players in clockwise seat order.</string>
     <string name="local_player_label">Player %1$d</string>
     <string name="local_player_add">Add a player</string>
     <string name="local_player_remove">Remove last player</string>
@@ -23,4 +23,5 @@
     <string name="local_options_sound">Sound</string>
     <string name="local_options_haptics">Haptics</string>
     <string name="local_options_close">Done</string>
+    <string name="local_seats">Players · clockwise</string>
 </resources>

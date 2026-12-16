@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoScoring
@@ -54,7 +56,7 @@ internal fun DominoTeams(state: DominoState, self: PlayerId) {
                     .clip(shape)
                     .background(if (isMyTeam) colors.surfaceHero else colors.surfaceElevated)
                     .border(ParlorTheme.borders.hairline, teamColor.copy(alpha = if (isMyTeam) 0.65f else 0.35f), shape)
-                    .padding(spacing.m),
+                    .padding(spacing.s),
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs),
             ) {
                 val title = if (!teams) state.name(side) else stringResource(
@@ -68,13 +70,18 @@ internal fun DominoTeams(state: DominoState, self: PlayerId) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                         Text(dominoSideName(state, side), Modifier.weight(1f), color = teamColor, style = ParlorTheme.typography.labelLarge)
                         Text(state.public.scores.getValue(side).toString(), color = colors.textPrimary,
-                            style = ParlorTheme.typography.displayMedium)
+                            style = ParlorTheme.typography.headingMedium)
                     }
                 } else {
                     Text(label, color = teamColor, style = ParlorTheme.typography.labelLarge)
                 }
-                if (teams) DominoBody(members.joinToString(" · ") { state.name(it) })
-                else DominoBody(stringResource(Res.string.dom_score, state.public.scores.getValue(side)))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    if (!teams) DominoBody(stringResource(Res.string.dom_score, state.public.scores.getValue(side)))
+                    members.forEach { id ->
+                        val name = if (teams) state.name(id) else ""
+                        TablePill("$name ▥ ${state.public.handCounts.getValue(id)}", colors.surfaceInset, colors.textPrimary)
+                    }
+                }
             }
         }
     }

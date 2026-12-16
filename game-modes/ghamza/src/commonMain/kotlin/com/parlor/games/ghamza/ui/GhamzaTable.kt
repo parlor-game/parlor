@@ -27,13 +27,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
+import com.parlor.designsystem.components.BallotSeat
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorResultsHero
+import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
@@ -344,12 +349,11 @@ private fun GhamzaFinalGuess(
             )
         } else {
             val target = selected
-            if (target == null) {
-                GhamzaBody(stringResource(Res.string.gh_final_you), emphasized = true)
-                state.players.filter { it.id != self }.forEach { player ->
-                    GhamzaButton(player.displayName, enabled, true) { selected = player.id }
-                }
-            } else {
+            GhamzaBody(stringResource(Res.string.gh_final_you), emphasized = true)
+            state.players.filter { it.id != self }.forEach { player ->
+                BallotSeat(player.displayName, target == player.id, { selected = player.id }, enabled)
+            }
+            if (target != null) {
                 GhamzaTitle(stringResource(Res.string.gh_guess_confirm, state.name(target)))
                 GhamzaButton(stringResource(Res.string.gh_guess_submit), enabled) {
                     onAction(GhamzaAction.Guess(self, state.public.token, target))
@@ -368,17 +372,16 @@ private fun GhamzaResults(
     onAction: (GhamzaAction) -> Unit,
 ) {
     val result = checkNotNull(state.public.result)
-    PublicMatchSummary(state.completedMatchOutcome())
     val matchFinished = state.phase == GhamzaPhase.MatchResult
-
-    GhamzaPanel(hero = true) {
-        GhamzaStatusPill(
-            text = stringResource(if (matchFinished) Res.string.gh_match_complete else Res.string.gh_result),
-            accent = true,
-        )
-        GhamzaTitle(stringResource(Res.string.gh_winner, state.name(result.winner)))
+    ParlorResultsHero(
+        title = stringResource(Res.string.gh_winner, state.name(result.winner)),
+        subtitle = stringResource(if (matchFinished) Res.string.gh_match_complete else Res.string.gh_result),
+    )
+    ParlorSpotlight {
+        GhamzaEye(open = true, modifier = Modifier.size(48.dp))
+        GhamzaTitle(stringResource(Res.string.gh_revealed, state.name(result.winker)))
+        GhamzaBody(stringResource(Res.string.gh_guess_result, state.name(result.guesser), state.name(result.guessed)))
     }
-
     if (host) {
         GhamzaButton(stringResource(if (matchFinished) Res.string.gh_rematch else Res.string.gh_next), enabled) {
             onAction(
@@ -390,13 +393,28 @@ private fun GhamzaResults(
         GhamzaStatusPill(text = stringResource(Res.string.gh_wait_host), accent = false)
     }
 
+    // Only the final duel has a winner. Earlier eliminations may be absent from the bounded feed.
+    val order = listOf(result.winner, result.loser) + state.public.recentReports.asReversed()
+        .filter { it.attempt == state.public.settings.attempts }.map { it.player }
     GhamzaPanel {
-        GhamzaBody(stringResource(Res.string.gh_guess_result, state.name(result.guesser), state.name(result.guessed)), emphasized = true)
-        SectionDivider()
-        GhamzaBody(stringResource(Res.string.gh_revealed, state.name(result.winker)))
+        val colors = ParlorTheme.colors
+        (order + state.players.map { it.id }).distinct().forEachIndexed { index, id ->
+            if (index > 0) SectionDivider()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlayerAvatar(state.name(id), Modifier.size(36.dp))
+                GhamzaBody(state.name(id), emphasized = index == 0)
+                val label = when (id) {
+                    result.winner -> "★  1"
+                    result.loser -> "2"
+                    else -> stringResource(Res.string.gh_eliminated)
+                }
+                TablePill(label, colors.surfaceInset, if (index == 0) colors.accentEmber else colors.textPrimary)
+            }
+        }
         GhamzaBody(stringResource(Res.string.gh_loser, state.name(result.loser)))
         if (!matchFinished) GhamzaBody(stringResource(Res.string.gh_next_lives))
     }
+    PublicMatchSummary(state.completedMatchOutcome())
 }
 
 private fun GhamzaState.name(id: PlayerId): String = players.first { it.id == id }.displayName.asBidiArgument()

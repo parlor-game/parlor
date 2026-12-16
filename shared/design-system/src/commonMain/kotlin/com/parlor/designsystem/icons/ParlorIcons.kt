@@ -229,7 +229,19 @@ object ParlorIcons {
     val Lock = outlineIcon("Lock", "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3")
     val Share = outlineIcon("Share", "M12 16V2m-5 5 5-5 5 5 M4 12v9h16v-9")
     val Copy = outlineIcon("Copy", "M8 8h12v13H8z M4 16V3h11")
-    val Wifi = outlineIcon("Wifi", "M2 8q10-10 20 0 M5 12q7-7 14 0 M8 16q4-4 8 0 M12 20h.1")
+    val Shuffle = outlineIcon("Shuffle", "M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3 M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3")
+    val Delete = outlineIcon("Delete", "M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7")
+    val Edit = outlineIcon("Edit", "M4 16L17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4")
+    val Paste = outlineIcon("Paste", "M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4")
+    val Trophy = outlineIcon("Trophy", "M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5m-5 1h10")
+    // Three concentric quarter circles around (12, 18.5), with a solid hub.
+    val Wifi = ImageVector.Builder("Parlor.Wifi", 24.dp, 24.dp, ICON_VIEWPORT, ICON_VIEWPORT).apply {
+        addPath(
+            pathData = addPathNodes("M2.1 8.6a14 14 0 0 1 19.8 0 M5.28 11.78a9.5 9.5 0 0 1 13.44 0 M8.46 14.96a5 5 0 0 1 7.08 0"),
+            stroke = SolidColor(Color.Black), strokeLineWidth = 2.1f, strokeLineCap = StrokeCap.Round,
+        )
+        addPath(pathData = addPathNodes("M10.3 18.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0"), fill = SolidColor(Color.Black))
+    }.build()
     val Phone = outlineIcon("Phone", "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2z M10 18h4")
     val Home = outlineIcon("Home", "M3 20V8l9-5 9 5v12H3z M9 20v-7h6v7")
 

@@ -1,10 +1,11 @@
 package com.parlor.app.shell.home
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -84,10 +85,8 @@ class HomeCatalogVisualEvidenceTest {
                 ProvideAppLanguage(language) {
                     ParlorTheme(themeMode = theme, reducedMotion = true) {
                         Box(Modifier.size(width.dp, 740.dp).testTag("shell-preview")) {
-                            Column {
-                                HomeScreen(games, onGameSelected = {}, modifier = Modifier.weight(1f), onOpenProfile = {})
-                                AppNavigationBar(AppTopLevelDestination.Games, {})
-                            }
+                            HomeScreen(games, onGameSelected = {}, modifier = Modifier.fillMaxSize(), onOpenProfile = {})
+                            AppNavigationBar(AppTopLevelDestination.Games, {}, modifier = Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }

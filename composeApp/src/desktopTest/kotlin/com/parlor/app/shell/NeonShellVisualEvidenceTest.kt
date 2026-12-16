@@ -1,20 +1,25 @@
 package com.parlor.app.shell
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -26,9 +31,9 @@ import com.parlor.app.permissions.PermissionStatus
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.setup_host_title
 import com.parlor.app.shell.game.DominoGameShellBinding
+import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.multiplayer.GameHostSetupCheckpoint
 import com.parlor.app.shell.game.multiplayer.HostRoomControls
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.multiplayer.RoomOpeningPhase
 import com.parlor.app.shell.game.multiplayer.RoomOpeningStatus
 import com.parlor.app.shell.game.multiplayer.kind
@@ -46,7 +51,6 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.whodunit.WhodunitDefinition
-import kotlinx.serialization.json.Json
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomInfo
@@ -55,12 +59,14 @@ import com.parlor.networking.testing.InMemoryHostRoom
 import com.parlor.networking.testing.InMemoryRoomBus
 import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.settings.SettingsStore
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
-import kotlin.test.Test
 
 /** Composes production surfaces with public comparison fixtures only. */
 @OptIn(ExperimentalTestApi::class)
@@ -126,13 +132,13 @@ class NeonShellVisualEvidenceTest {
                                 Box(Modifier.size(width.dp, 740.dp).testTag("acceptance-viewport")) {
                                     val gameTitle = if (english) "Whodunit" else "من القاتل"
                                     when (screen.value) {
-                                        "settings" -> Column {
-                                            SettingsScreen(rememberCoroutineScope(), Modifier.weight(1f), onOpenProfile = {})
-                                            AppNavigationBar(AppTopLevelDestination.Settings, {})
+                                        "settings" -> Box(Modifier.fillMaxSize()) {
+                                            SettingsScreen(rememberCoroutineScope(), Modifier.fillMaxSize(), onOpenProfile = {})
+                                            AppNavigationBar(AppTopLevelDestination.Settings, {}, Modifier.align(Alignment.BottomCenter))
                                         }
-                                        "profile" -> Column {
-                                            ProfileScreen(settings, rememberCoroutineScope(), Modifier.weight(1f))
-                                            AppNavigationBar(AppTopLevelDestination.Profile, {})
+                                        "profile" -> Box(Modifier.fillMaxSize()) {
+                                            ProfileScreen(settings, rememberCoroutineScope(), Modifier.fillMaxSize())
+                                            AppNavigationBar(AppTopLevelDestination.Profile, {}, Modifier.align(Alignment.BottomCenter))
                                         }
                                         "permission" -> P2pPermissionRationaleScreen(
                                             gate, {}, {}, gameTitle = gameTitle,
@@ -164,6 +170,17 @@ class NeonShellVisualEvidenceTest {
                     if (state == "profile") {
                         onNodeWithText(if (english) "Edit" else "تعديل").performClick()
                         captureShellAcceptance("profile-edit-$suffix")
+                    }
+                    if (state == "room-code") {
+                        val input = onNode(hasSetTextAction())
+                        input.performTextReplacement("wx-2y 3z")
+                        input.assertTextContains("WX2Y3Z")
+                        input.performImeAction()
+                        captureShellAcceptance("room-code-filled-$suffix")
+                    }
+                    if (state == "lobby" && width == 390) {
+                        val seat = onNodeWithText(if (english) "Salma" else "سلمى").assertIsDisplayed().fetchSemanticsNode()
+                        assertEquals(seat.size.height.toFloat(), seat.boundsInRoot.height, "The final seat must be fully visible")
                     }
                     if (state == "lobby" && !english && theme == ThemeMode.Dark && fontScale == 2f) {
                         onNodeWithText("خروج").performScrollTo().assertIsDisplayed()

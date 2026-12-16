@@ -7,23 +7,22 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.FontResource
 import parlor.shared.design_system.generated.resources.Res
-import parlor.shared.design_system.generated.resources.bricolage_grotesque
 import parlor.shared.design_system.generated.resources.inter
+import parlor.shared.design_system.generated.resources.jakarta_bold
+import parlor.shared.design_system.generated.resources.jakarta_extrabold
+import parlor.shared.design_system.generated.resources.jakarta_medium
+import parlor.shared.design_system.generated.resources.jakarta_semibold
 import parlor.shared.design_system.generated.resources.jetbrains_mono
-import parlor.shared.design_system.generated.resources.noto_sans_arabic_ui
+import parlor.shared.design_system.generated.resources.plex_arabic_bold
+import parlor.shared.design_system.generated.resources.plex_arabic_medium
+import parlor.shared.design_system.generated.resources.plex_arabic_regular
+import parlor.shared.design_system.generated.resources.plex_arabic_semibold
 
-/**
- * Bricolage Grotesque for English titles, Inter for English controls and copy,
- * and Noto Sans Arabic UI for the Arabic interface. Timers and codes use JetBrains Mono.
- */
 @Immutable
 data class ParlorTypography(
     val displayHero: TextStyle,
@@ -45,13 +44,17 @@ data class ParlorTypography(
 @Composable
 fun rememberParlorTypography(): ParlorTypography {
     val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val arabicSans = if (arabic) variableSansFamily(
-        Res.font.noto_sans_arabic_ui,
-        FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold,
+    val arabicSans = if (arabic) FontFamily(
+        Font(Res.font.plex_arabic_regular, weight = FontWeight.Normal),
+        Font(Res.font.plex_arabic_medium, weight = FontWeight.Medium),
+        Font(Res.font.plex_arabic_semibold, weight = FontWeight.SemiBold),
+        Font(Res.font.plex_arabic_bold, weight = FontWeight.Bold),
     ) else null
-    val displaySans = arabicSans ?: variableSansFamily(
-        Res.font.bricolage_grotesque,
-        FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold,
+    val displaySans = arabicSans ?: FontFamily(
+        Font(Res.font.jakarta_medium, weight = FontWeight.Medium),
+        Font(Res.font.jakarta_semibold, weight = FontWeight.SemiBold),
+        Font(Res.font.jakarta_bold, weight = FontWeight.Bold),
+        Font(Res.font.jakarta_extrabold, weight = FontWeight.ExtraBold),
     )
     val bodySans = arabicSans ?: bodySansFamily()
     val timerMono = timerMonoFamily()
@@ -59,13 +62,6 @@ fun rememberParlorTypography(): ParlorTypography {
         buildParlorTypography(displaySans, bodySans, timerMono, arabic)
     }
 }
-
-@Composable
-@OptIn(ExperimentalResourceApi::class)
-private fun variableSansFamily(resource: FontResource, vararg weights: FontWeight): FontFamily =
-    FontFamily(weights.map { weight ->
-        Font(resource, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-    })
 
 @Composable
 private fun bodySansFamily(): FontFamily = FontFamily(
@@ -93,35 +89,35 @@ private fun buildParlorTypography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 48.sp,
         lineHeight = if (arabic) 58.sp else 52.sp,
-        letterSpacing = if (arabic) 0.sp else (-1.0).sp,
+        letterSpacing = if (arabic) 0.sp else (-0.25).sp,
     ),
     displayLarge = TextStyle(
         fontFamily = displaySans,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 36.sp,
         lineHeight = if (arabic) 45.sp else 41.sp,
-        letterSpacing = if (arabic) 0.sp else (-0.8).sp,
+        letterSpacing = if (arabic) 0.sp else (-0.25).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = displaySans,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = if (arabic) 37.sp else 34.sp,
-        letterSpacing = if (arabic) 0.sp else (-0.4).sp,
+        letterSpacing = if (arabic) 0.sp else (-0.25).sp,
     ),
     headingLarge = TextStyle(
         fontFamily = displaySans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = if (arabic) 0.sp else (-0.2).sp,
+        lineHeight = if (arabic) 33.sp else 28.sp,
+        letterSpacing = if (arabic) 0.sp else (-0.25).sp,
     ),
     headingMedium = TextStyle(
         fontFamily = displaySans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = if (arabic) 29.sp else 24.sp,
-        letterSpacing = if (arabic) 0.sp else (-0.1).sp,
+        letterSpacing = if (arabic) 0.sp else (-0.25).sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = bodySans,
@@ -163,7 +159,7 @@ private fun buildParlorTypography(
         fontFamily = bodySans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
+        lineHeight = if (arabic) 19.sp else 15.sp,
         letterSpacing = if (arabic) 0.sp else 1.8.sp,
     ),
     timerLarge = TextStyle(

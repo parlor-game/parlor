@@ -1,6 +1,5 @@
 package com.parlor.app.shell.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,10 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,11 +83,9 @@ import com.parlor.app.resources.home_resume_tile_position
 import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
-import com.parlor.app.resources.home_saved_on_device
 import com.parlor.app.resources.home_title
 import com.parlor.app.resources.party_library_caption
 import com.parlor.app.resources.party_open
-import com.parlor.app.resources.resume_delete_action
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
@@ -107,7 +100,7 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorMark
+import com.parlor.designsystem.components.ParlorDeleteButton
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -306,10 +299,11 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
         if (onOpenProfile != null) {
             OpenProfileButton(onOpenProfile)
         } else {
-            val brand = stringResource(Res.string.app_name)
-            Box(Modifier.semantics { contentDescription = brand }) {
-                ParlorMark(modifier = Modifier.size(ParlorTheme.spacing.xxl))
-            }
+            LibraryText(
+                text = stringResource(Res.string.app_name),
+                style = ParlorTheme.typography.labelLarge,
+                color = ParlorTheme.colors.accentEmber,
+            )
         }
     }
 }
@@ -330,21 +324,12 @@ private fun CatalogHeading(detail: String) {
 
 @Composable
 private fun RecoveryHeading() {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-    ) {
-        LibraryText(
-            text = stringResource(Res.string.home_continue_label),
-            style = ParlorTheme.typography.headingMedium,
-            color = ParlorTheme.colors.accentEmber,
-            modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() },
-        )
-        Box(Modifier.align(Alignment.CenterVertically)) {
-            CatalogBadge(stringResource(Res.string.home_saved_on_device))
-        }
-    }
+    LibraryText(
+        text = stringResource(Res.string.home_continue_label),
+        style = ParlorTheme.typography.headingMedium,
+        color = ParlorTheme.colors.accentEmber,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 @Composable
@@ -455,6 +440,7 @@ private fun ResumeTile(
     ParlorCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = ParlorTheme.spacing.s,
+        hero = true,
     ) {
         val resume: @Composable () -> Unit = {
             Row(
@@ -464,8 +450,12 @@ private fun ResumeTile(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 artwork?.let {
-                    CatalogCover(it, Modifier.padding(start = ParlorTheme.spacing.xs).size(42.dp)
-                        .clip(RoundedCornerShape(10.dp)))
+                    CatalogCover(
+                        it,
+                        Modifier.padding(start = ParlorTheme.spacing.xs)
+                            .size(width = 64.dp, height = 44.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
                 }
                 Column(
                     modifier = Modifier.weight(1f).heightIn(min = ParlorTheme.spacing.xxl)
@@ -479,23 +469,7 @@ private fun ResumeTile(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val remove: @Composable () -> Unit = {
-                val danger = ParlorTheme.colors.semanticDanger
-                val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
-                TextButton(
-                    onClick = { onDiscard("$title — $subtitle") },
-                    enabled = enabled,
-                    shape = shape,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = danger,
-                        containerColor = danger.copy(alpha = 0.10f),
-                    ),
-                    border = BorderStroke(ParlorTheme.borders.hairline, danger.copy(alpha = 0.35f)),
-                    contentPadding = PaddingValues(horizontal = ParlorTheme.spacing.s),
-                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl)
-                        .semantics { this.contentDescription = removeDescription }.libraryFocusOutline(shape),
-                ) {
-                    Text(stringResource(Res.string.resume_delete_action), style = ParlorTheme.typography.labelLarge)
-                }
+                ParlorDeleteButton(removeDescription, { onDiscard("$title — $subtitle") }, enabled)
             }
             val resumeOutline = Modifier.libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle))
             if (maxWidth < RecoveryRowWidth || LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
@@ -560,7 +534,7 @@ private fun GameHeroCard(
             if (!compact) {
                 CatalogCover(
                     presentation.artwork,
-                    Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
+                    Modifier.fillMaxWidth().padding(5.dp).aspectRatio(COVER_ASPECT_RATIO).clip(RoundedCornerShape(12.dp)),
                 )
             }
             Column(
@@ -607,20 +581,20 @@ private fun GameHeroCard(
 @Composable
 private fun CompactGameRow(presentation: GameCatalogPresentation, details: String, mode: String, compatibleLocally: Boolean) {
     val colors = ParlorTheme.colors
-    val coverShape = RoundedCornerShape(13.dp)
+    val coverShape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CatalogCover(
             presentation.artwork,
-            Modifier.size(56.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
+            Modifier.size(width = 84.dp, height = 54.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
         )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryText(
                 presentation.title,
-                ParlorTheme.typography.headingMedium.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
+                ParlorTheme.typography.headingMedium.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
                 colors.textPrimary,
             )
             LibraryText(details, ParlorTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp), colors.textSecondary)
@@ -642,7 +616,7 @@ internal fun CatalogBadge(text: String, dot: androidx.compose.ui.graphics.Color?
     val colors = ParlorTheme.colors
     Row(
         modifier = Modifier.background(colors.surfaceHigher, CircleShape)
-            .border(1.dp, colors.borderSubtle, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+            .border(1.dp, colors.borderSubtle, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

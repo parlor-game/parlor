@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -175,45 +176,51 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val largeText = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-        val caption: @Composable (Boolean) -> Unit = { printed ->
+        val caption: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
                 LibraryText(
                     text = presentation.title,
                     modifier = Modifier.semantics { heading() },
-                    style = ParlorTheme.typography.headingLarge.copy(fontSize = 22.sp, lineHeight = 27.sp),
-                    color = if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textPrimary,
+                    style = ParlorTheme.typography.headingLarge.copy(fontSize = 24.sp, lineHeight = 29.sp),
+                    color = ParlorTheme.colors.textPrimary,
                 )
                 if (largeText) {
-                    LibraryText(playerRangeLabel(players), ParlorTheme.typography.bodyMedium,
-                        if (printed) ParlorTheme.colors.coverScreenTextPrimary else ParlorTheme.colors.textSecondary)
+                    LibraryText(
+                        playerRangeLabel(players),
+                        ParlorTheme.typography.bodyMedium,
+                        ParlorTheme.colors.textSecondary,
+                    )
                 }
             }
         }
         if (largeText && maxWidth < NarrowPickerWidth) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                CatalogCover(presentation.artwork, Modifier.size(ParlorTheme.spacing.xxl).clip(coverShape))
-                caption(false)
+                CatalogCover(
+                    presentation.artwork,
+                    Modifier.size(width = 88.dp, height = 56.dp).clip(coverShape),
+                )
+                caption()
             }
         } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp, contentPadding = 0.dp) {
-                Row(Modifier.fillMaxWidth().background(presentation.artwork.pigment).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                ) {
-                    CatalogCover(
-                        presentation.artwork,
-                        Modifier.size(68.dp).clip(coverShape).border(1.dp, ParlorTheme.colors.borderSubtle, coverShape),
-                    )
+            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, hero = true, contentPadding = 0.dp) {
+                Column(Modifier.fillMaxWidth()) {
+                    if (!largeText) {
+                        CatalogCover(
+                            presentation.artwork,
+                            Modifier.fillMaxWidth().padding(6.dp).height(152.dp).clip(coverShape)
+                                .border(1.dp, ParlorTheme.colors.borderGlow, coverShape),
+                        )
+                    }
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.fillMaxWidth().padding(ParlorTheme.spacing.m),
+                        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                     ) {
-                        caption(true)
+                        caption()
                         if (!largeText) {
                             LibraryText(
                                 text = presentation.tagline,
                                 style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.coverScreenTextPrimary,
+                                color = ParlorTheme.colors.textSecondary,
                                 preferredLines = 2,
                             )
                             FlowRow(
@@ -243,7 +250,7 @@ private fun NearbyPlayOptions(availability: PlayModePickerAvailability, onHost: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         ) {
-            ModeGlyph(SetupIcon.Host, Modifier.size(ParlorTheme.spacing.l))
+            ModeGlyph(SetupIcon.Host, Modifier.size(32.dp))
             LibraryText(
                 text = stringResource(Res.string.setup_lan_note),
                 style = ParlorTheme.typography.bodySmall,
@@ -359,7 +366,7 @@ private fun SetupOptionCard(
     ) {
         val cardContent = if (emphasized) {
             Modifier.background(Brush.horizontalGradient(listOf(colors.surfaceHero, colors.surfaceElevated)))
-                .border(1.dp, colors.borderAccent, shape)
+                .border(1.dp, colors.borderAccent.copy(alpha = EMPHASIZED_BORDER_ALPHA), shape)
         } else {
             Modifier
         }
@@ -423,12 +430,16 @@ private fun ModeGlyph(icon: SetupIcon, modifier: Modifier) {
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
+        if (icon == SetupIcon.Host) {
+            Icon(ParlorIcons.Wifi, null, Modifier.size(ParlorTheme.iconSize.l), tint = iconColor)
+            return@Box
+        }
         Canvas(modifier = Modifier.size(ParlorTheme.iconSize.l)) {
             val stroke = Stroke(width = size.minDimension * ICON_STROKE_RATIO)
             when (icon) {
                 SetupIcon.Solo -> drawSoloGlyph(iconColor, stroke)
                 SetupIcon.PassAndPlay -> drawPassAndPlayGlyph(iconColor, stroke)
-                SetupIcon.Host -> drawHostGlyph(iconColor, stroke)
+                SetupIcon.Host -> Unit
                 SetupIcon.Join -> drawJoinGlyph(iconColor, stroke)
             }
         }
@@ -466,32 +477,6 @@ private fun DrawScope.drawPassAndPlayGlyph(color: Color, stroke: Stroke) {
     )
 }
 
-private fun DrawScope.drawHostGlyph(color: Color, stroke: Stroke) {
-    drawCircle(
-        color = color,
-        radius = size.width * HOST_NODE_RADIUS,
-        center = Offset(size.width * HOST_NODE_X, size.height * HOST_NODE_Y),
-    )
-    drawArc(
-        color = color,
-        startAngle = HOST_ARC_START_ANGLE,
-        sweepAngle = HOST_ARC_SWEEP_ANGLE,
-        useCenter = false,
-        topLeft = Offset(size.width * HOST_INNER_ARC_LEFT, size.height * HOST_INNER_ARC_TOP),
-        size = Size(size.width * HOST_INNER_ARC_WIDTH, size.height * HOST_INNER_ARC_HEIGHT),
-        style = stroke,
-    )
-    drawArc(
-        color = color,
-        startAngle = HOST_ARC_START_ANGLE,
-        sweepAngle = HOST_ARC_SWEEP_ANGLE,
-        useCenter = false,
-        topLeft = Offset(size.width * HOST_OUTER_ARC_LEFT, size.height * HOST_OUTER_ARC_TOP),
-        size = Size(size.width * HOST_OUTER_ARC_WIDTH, size.height * HOST_OUTER_ARC_HEIGHT),
-        style = stroke,
-    )
-}
-
 private fun DrawScope.drawJoinGlyph(color: Color, stroke: Stroke) {
     drawRoundRect(
         color = color,
@@ -525,6 +510,7 @@ private fun soloRequirement(playerCounts: IntRange): String =
     }
 
 private const val PICKER_LARGE_TYPE = 1.5f
+private const val EMPHASIZED_BORDER_ALPHA = 0.55f
 private val NarrowPickerWidth = 420.dp
 private val PickerWidth = 560.dp
 
@@ -543,19 +529,6 @@ private const val PRIMARY_PERSON_Y = 0.42f
 private const val SECONDARY_PERSON_RADIUS = 0.08f
 private const val SECONDARY_PERSON_X = 0.18f
 private const val SECONDARY_PERSON_Y = 0.66f
-private const val HOST_NODE_RADIUS = 0.07f
-private const val HOST_NODE_X = 0.50f
-private const val HOST_NODE_Y = 0.76f
-private const val HOST_ARC_START_ANGLE = 220f
-private const val HOST_ARC_SWEEP_ANGLE = 100f
-private const val HOST_INNER_ARC_LEFT = 0.28f
-private const val HOST_INNER_ARC_TOP = 0.44f
-private const val HOST_INNER_ARC_WIDTH = 0.44f
-private const val HOST_INNER_ARC_HEIGHT = 0.34f
-private const val HOST_OUTER_ARC_LEFT = 0.12f
-private const val HOST_OUTER_ARC_TOP = 0.18f
-private const val HOST_OUTER_ARC_WIDTH = 0.76f
-private const val HOST_OUTER_ARC_HEIGHT = 0.60f
 private const val JOIN_LARGE_DEVICE_LEFT = 0.08f
 private const val JOIN_LARGE_DEVICE_TOP = 0.18f
 private const val JOIN_LARGE_DEVICE_WIDTH = 0.52f

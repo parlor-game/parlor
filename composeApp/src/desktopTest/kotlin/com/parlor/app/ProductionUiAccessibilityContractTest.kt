@@ -372,8 +372,12 @@ class ProductionUiAccessibilityContractTest {
             "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/" +
                 "ui/screens/setup/MafiaSetupScreen.kt",
         )
-        assertContains(mafiaSetup, "icon = ParlorIcons.Remove")
-        assertContains(mafiaSetup, "icon = ParlorIcons.Add")
+        assertContains(mafiaSetup, "ParlorStepperRow(")
+        val stepper = read(
+            "shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ParlorSettings.kt",
+        )
+        assertContains(stepper, "CompactStepperButton(ParlorIcons.Remove, decreaseDescription")
+        assertContains(stepper, "CompactStepperButton(ParlorIcons.Add, increaseDescription")
         assertContains(
             read(
                 "shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/" +
