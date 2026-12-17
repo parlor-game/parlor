@@ -126,10 +126,11 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
-    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = false
+            export(libs.nativecmpkit.ui)
             if (buildType == NativeBuildType.RELEASE) {
                 if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
                     freeCompilerArgs += "-Xprofile-phases"
@@ -172,6 +173,7 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
                 implementation(libs.compose.resources)
+                api(libs.nativecmpkit.ui)
                 implementation(libs.androidx.navigation3.runtime)
                 implementation(libs.jetbrains.navigation3.ui)
 
@@ -279,16 +281,10 @@ tasks.named("desktopTest") {
 // Release Kotlin/Native LTO is memory intensive. With Gradle parallelism
 // enabled, linking multiple Compose frameworks in one JVM can exhaust even the
 // configured 6 GiB heap although every target links successfully in isolation.
-// Keep compilation parallel, but serialize only the three release link tasks
+// Keep compilation parallel, but serialize the two release link tasks
 // that form the production Apple gate.
 tasks.named("linkReleaseFrameworkIosSimulatorArm64") {
     mustRunAfter("linkReleaseFrameworkIosArm64")
-}
-tasks.named("linkReleaseFrameworkIosX64") {
-    mustRunAfter(
-        "linkReleaseFrameworkIosArm64",
-        "linkReleaseFrameworkIosSimulatorArm64",
-    )
 }
 
 android {
@@ -484,7 +480,7 @@ tasks.withType<com.android.build.gradle.internal.lint.AndroidLintAnalysisTask>()
         inputs.files(releaseLintRepositoryInputs).withPathSensitivity(PathSensitivity.RELATIVE)
         val preparedIndexes = releaseLintRepositoryInputs.map { it.asFile }
         doFirst {
-            check(lintTool.versionKey.get() == "32.1.1") { "Re-review pinned lint repository-cache API" }
+            check(lintTool.versionKey.get().startsWith("32.4.0")) { "Re-review pinned lint repository-cache API" }
             // Use AGP's version marker/initialization; do not forge one or rewrite
             // a report. Lint consumes precisely these newly fetched live bytes.
             val cache = lintTool.lintCacheDirectory.get().asFile.toPath()

@@ -82,9 +82,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
       - name: Restore managed-device UTP dependencies
         if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation')
         id: utp_dependency_cache
@@ -93,9 +93,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
       - name: Hydrate Gradle dependencies from GHCR OCI cache
         if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && (((matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation') && steps.utp_dependency_cache.outputs.cache-hit != 'true') || (matrix.lane != 'managed-release' && matrix.lane != 'managed-navigation' && steps.dependency_cache.outputs.cache-hit != 'true'))
         env:
@@ -471,9 +471,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
       - name: Hydrate Gradle dependencies from GHCR OCI cache
         if: (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && steps.dependency_cache.outputs.cache-hit != 'true'
         env:
@@ -609,9 +609,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
       - name: Claim fresh verification output ownership
         id: verification_ownership
         shell: python
@@ -1630,182 +1630,10 @@ jobs:
             ~/.gradle/wrapper/dists
           key: ${{ steps.setup.outputs.gradle-cache-key }}
 
-  ios-release-x64:
-    if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
-    name: iOS Release simulator x64
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: read
-      packages: read
-    outputs:
-      source_sha: ${{ steps.apple_lane.outputs.source_sha }}
-      source_tree: ${{ steps.apple_lane.outputs.source_tree }}
-      evidence_id: ${{ steps.apple_lane.outputs.evidence_id }}
-      evidence_sha256: ${{ steps.apple_lane.outputs.evidence_sha256 }}
-      cleanup_sha256: ${{ steps.apple_lane.outputs.cleanup_sha256 }}
-    env:
-      PYTHONDONTWRITEBYTECODE: '1'
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-          check-latest: false
-          problem-matcher: true
-
-      # Pinned darwinkit (xtool, kotlin-linux-apple, x86sim when needed), LLVM 20 and Swift; the private
-      # Xcode SDK inputs arrive age-encrypted from GHCR and are deleted before any upload.
-      - name: Prepare the Linux Apple toolchain
-        id: setup
-        uses: ./.github/actions/linux-apple-setup
-        with:
-          compilers: 'true'
-          link-swap: 'true'
-          gradle-cache-scope: release-ios_x64
-          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}
-          token: ${{ github.token }}
-
-      - name: Claim fresh verification output ownership
-        id: verification_ownership
-        shell: python
-        run: |
-          import runpy, sys
-          sys.argv = ["verification_hygiene.py", "prepare"]
-          runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
-
-      - name: Record Linux Apple toolchain and exact source
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/ci-evidence
-          uname -sm | tee build/ci-evidence/host.txt
-          test "$(cat build/ci-evidence/host.txt)" = "Linux x86_64"
-          test "$ImageOS" = ubuntu24
-          jq -r .toolchains.apple_linux.executor config/release-policy.json | tee build/ci-evidence/executor.txt
-          test "$(cat build/ci-evidence/executor.txt)" = x86sim-translated-linux-x86_64
-          jq -er .xcode_build "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/xcode-inputs-build.txt
-          test "$(cat build/ci-evidence/xcode-inputs-build.txt)" = "$(jq -r .toolchains.apple_linux.xcode_inputs_build config/release-policy.json)"
-          jq -er .xcode_version "$APPLE_INPUTS_DIR/manifest.json" | tee build/ci-evidence/iphoneos-sdk.txt
-          test "$(cut -d. -f1 build/ci-evidence/iphoneos-sdk.txt)" -ge "$(jq -r .toolchains.apple.minimum_ios_sdk_major config/release-policy.json)"
-          git rev-parse HEAD | tee build/ci-evidence/commit.txt
-          test -z "$(git status --porcelain)"
-
-      - name: Validate iOS plist and privacy manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/Info.plist
-          python3 -B scripts/apple-linux/plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy
-
-      - name: Claim apple-aggregate native resource ownership
-        id: apple_aggregate_prepare
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene prepare apple-aggregate
-
-      - name: Link optimized IosX64 Release framework
-        id: apple_aggregate_run
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Link-only on Linux: x86sim executes arm64 simulator binaries only.
-          log=build/ci-evidence/gradle-compile.log
-          bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee "$log"
-          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!compileKotlinIosX64' detektIosX64Main detektIosX64Test
-          # Return the compile JVM heap to Linux before the optimized link JVM starts.
-          ./gradlew --stop
-          log=build/ci-evidence/gradle-release-link.log
-          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:linkReleaseFrameworkIosX64 2>&1 | tee "$log"
-          bash scripts/apple-linux/assert-gradle-tasks-ran.sh "$log" '!linkReleaseFrameworkIosX64'
-          binary="composeApp/build/bin/iosX64/releaseFramework/ComposeApp.framework/ComposeApp"
-          test -s "$binary"
-          /usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch x86_64
-          file "$binary" | tee build/ci-evidence/release-framework-binary.txt
-          sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256
-
-      - name: Stop Gradle after apple-aggregate and retire owned Apple resources
-        id: apple_aggregate_finish
-        if: always()
-        env:
-          PARLOR_APPLE_PREPARE_OUTCOME: ${{ steps.apple_aggregate_prepare.outcome }}
-          PARLOR_APPLE_RUN_OUTCOME: ${{ steps.apple_aggregate_run.outcome }}
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene finish apple-aggregate
-
-      # Decrypted Xcode SDK material and Apple simulator support never reach an artifact or cache.
-      - name: Remove decrypted Apple inputs
-        if: always()
-        shell: bash
-        run: sudo rm -rf /mnt/apple-linux "${X86SIM_APPLESIM:-/mnt/x86sim/data/applesim}"
-
-      - name: Upload Apple verification evidence
-        id: verification_artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-release-x64-verification
-          if-no-files-found: warn
-          retention-days: 14
-          path: |
-            build/ci-evidence/
-            **/build/reports/detekt/
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-ownership.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-stop-*.json
-            ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-apple-*-ownership.json
-            !remediation-runs/**
-            !docs/archives/**
-
-      # A successful nonempty upload must precede deletion of the last local evidence copy.
-      - name: Clean only attested verification outputs
-        if: always()
-        env:
-          PARLOR_VERIFICATION_PREPARE_OUTCOME: ${{ steps.verification_ownership.outcome }}
-          PARLOR_APPLE_CYCLE_OUTCOMES: >-
-            {"apple-aggregate":{"prepare":"${{ steps.apple_aggregate_prepare.outcome }}","run":"${{ steps.apple_aggregate_run.outcome }}","finish":"${{ steps.apple_aggregate_finish.outcome }}"}}
-          PARLOR_VERIFICATION_UPLOAD_OUTCOME: ${{ steps.verification_artifact.outcome }}
-          PARLOR_VERIFICATION_ARTIFACT_ID: ${{ steps.verification_artifact.outputs.artifact-id }}
-          PARLOR_VERIFICATION_ARTIFACT_DIGEST: ${{ steps.verification_artifact.outputs.artifact-digest }}
-        shell: python
-        run: |
-          import runpy, sys
-          sys.argv = ["verification_hygiene.py", "cleanup"]
-          runpy.run_path("scripts/ci/verification_hygiene.py", run_name="__main__")
-
-      - name: Upload verification cleanup receipt
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verification-cleanup-${{ github.job }}
-          if-no-files-found: warn
-          retention-days: 14
-          path: ${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-cleanup.json
-
-      - name: Publish qualified Apple lane identity
-        if: success()
-        id: apple_lane
-        shell: bash
-        run: /usr/bin/python3 -B -m scripts.ci.apple_release_gate lane
-
-      - name: Save Apple dependencies from trusted main only
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.gradle-cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: ${{ steps.setup.outputs.gradle-cache-key }}
-
   ios-release:
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
     name: iOS release frameworks and Swift wrapper
-    needs: [ios-release-simulator, ios-release-device, ios-release-x64]
+    needs: [ios-release-simulator, ios-release-device]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1832,7 +1660,7 @@ jobs:
   seed-gradle-deps:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Seed GHCR Gradle dependency cache
-    needs: [desktop-android, desktop-linux-arm64, ios-kmp, ios, ios-release-simulator, ios-release-device, ios-release-x64]
+    needs: [desktop-android, desktop-linux-arm64, ios-kmp, ios, ios-release-simulator, ios-release-device]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1843,11 +1671,11 @@ jobs:
       matrix:
         include:
           - scope: linux-x64
-            cache_prefix: parlor-deps-v2-Linux-X64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+            cache_prefix: parlor-deps-v2-Linux-X64-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3
           - scope: android-utp
-            cache_prefix: parlor-utp-deps-v1-Linux-X64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+            cache_prefix: parlor-utp-deps-v1-Linux-X64-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3
           - scope: linux-arm64
-            cache_prefix: parlor-deps-v2-Linux-ARM64-jdk21-gradle8.13-kotlin2.4.10-xcode26.3
+            cache_prefix: parlor-deps-v2-Linux-ARM64-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3
           - scope: tests-ios_simulator_arm64
             cache_prefix: parlor-apple-deps-v1-tests-ios_simulator_arm64
           - scope: app-ios_simulator_arm64
@@ -1856,8 +1684,6 @@ jobs:
             cache_prefix: parlor-apple-deps-v1-release-ios_simulator_arm64
           - scope: release-ios_arm64
             cache_prefix: parlor-apple-deps-v1-release-ios_arm64
-          - scope: release-ios_x64
-            cache_prefix: parlor-apple-deps-v1-release-ios_x64
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

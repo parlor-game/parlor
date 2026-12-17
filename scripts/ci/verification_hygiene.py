@@ -26,7 +26,6 @@ APPLE_JOB_CYCLES = {
     "ios": ("apple-ui",),
     "ios-release-simulator": ("apple-wrapper",),
     "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
-    "ios-release-x64": ("apple-aggregate",),
 }
 APPLE_LINUX_HOST = sys.platform.startswith("linux")
 APPLE_CYCLES = tuple(dict.fromkeys(cycle for cycles in APPLE_JOB_CYCLES.values() for cycle in cycles))

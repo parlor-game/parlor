@@ -41,7 +41,7 @@ gradle.projectsEvaluated {
             def app = root.project(':composeApp')
             def kotlin = app.extensions.getByName('kotlin')
             def graphs = [androidRelease: app.configurations.getByName('releaseRuntimeClasspath')]
-            ['iosArm64', 'iosSimulatorArm64', 'iosX64'].each { target ->
+            ['iosArm64', 'iosSimulatorArm64'].each { target ->
                 def compilation = kotlin.targets.getByName(target).compilations.getByName('main')
                 graphs[target] = app.configurations.getByName(compilation.compileDependencyConfigurationName)
             }

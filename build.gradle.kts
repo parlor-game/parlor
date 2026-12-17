@@ -102,8 +102,6 @@ val appleTypeAwareDetektTasks = setOf(
     "detektIosArm64Test",
     "detektIosSimulatorArm64Main",
     "detektIosSimulatorArm64Test",
-    "detektIosX64Main",
-    "detektIosX64Test",
 )
 
 val typeAwareStaticAnalysis = tasks.register("typeAwareStaticAnalysis") {
@@ -138,7 +136,6 @@ tasks.register("productionAppleCheck") {
         productionAppleStaticAnalysis,
         ":composeApp:linkReleaseFrameworkIosArm64",
         ":composeApp:linkReleaseFrameworkIosSimulatorArm64",
-        ":composeApp:linkReleaseFrameworkIosX64",
     )
 }
 

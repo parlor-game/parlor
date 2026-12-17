@@ -52,7 +52,7 @@ def canonical(root: ET.Element) -> str:
 
 
 def main() -> int:
-    version = os.environ.get("KOTLIN_VERSION", "2.4.10")
+    version = os.environ.get("KOTLIN_VERSION", "2.4.20")
     path = Path(PATH)
     original = committed()
     current = path.read_bytes()

@@ -98,7 +98,7 @@ runs:
         key: parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
         restore-keys: |
           parlor-apple-deps-v1-${{ inputs.gradle-cache-scope || 'none' }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
-          parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+          parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
     - name: Hydrate Gradle dependencies from GHCR OCI cache
       if: inputs.compilers == 'true' && steps.gradle_deps.outputs.cache-hit != 'true'
       shell: bash
@@ -112,7 +112,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/parlor-kotlin-native-archives
-        key: parlor-kn-archives-v1-${{ hashFiles('.deps/darwinkit/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256') }}
+        key: parlor-kn-archives-v1-${{ hashFiles('.deps/darwinkit/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.20.sha256') }}
     - name: Download and verify Kotlin/Native release archives
       if: inputs.compilers == 'true'
       shell: bash
@@ -128,7 +128,7 @@ runs:
             curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 --retry-max-time 900 "$url" -o "$dir/$name"
           fi
           printf '%s  %s\n' "$digest" "$dir/$name" | sha256sum -c -
-        done < "$DARWINKIT/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.10.sha256"
+        done < "$DARWINKIT/integrations/kotlin-linux-apple/public-tool-inputs/kotlin-2.4.20.sha256"
         echo "KOTLIN_RELEASE_ARCHIVES=$dir" >> "$GITHUB_ENV"
     - name: Save verified Kotlin/Native release archives
       if: inputs.compilers == 'true' && steps.kn_archives.outputs.cache-hit != 'true'

@@ -153,7 +153,7 @@ class FreeHostedCIContractTest(unittest.TestCase):
         self.assertNotIn("smallBinary", self.workflow)
 
     def test_required_gate_cannot_drop_architectures_or_accept_optional_results(self):
-        for old, new in (("needs: [ios-release-simulator, ios-release-device, ios-release-x64]", "needs: [ios-release-simulator]"),
+        for old, new in (("needs: [ios-release-simulator, ios-release-device]", "needs: [ios-release-simulator]"),
                          ("run: python3 -B -m scripts.ci.apple_release_gate aggregate", "run: true"),
                          ("PARLOR_APPLE_RELEASE_NEEDS: ${{ toJSON(needs) }}", "PARLOR_APPLE_RELEASE_NEEDS: '{}'")):
             changed = self.workflow.replace(old, new)
@@ -162,8 +162,7 @@ class FreeHostedCIContractTest(unittest.TestCase):
                 contract.verify_validation(changed)
 
     def test_release_binary_checks_require_valid_lipo_order_correct_target_and_custody(self):
-        for job_id, target, architecture in (("ios-release-device", "iosArm64", "arm64"),
-                                             ("ios-release-x64", "iosX64", "x86_64")):
+        for job_id, target, architecture in (("ios-release-device", "iosArm64", "arm64"),):
             job = contract.validation_job(self.workflow, job_id)
             run = contract.validation_step(job, "Link optimized " + target[0].upper() + target[1:] + " Release framework")
             lipo = '/usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch ' + architecture
@@ -174,7 +173,7 @@ class FreeHostedCIContractTest(unittest.TestCase):
                 (lipo, lipo + " || true"),
                 (lipo, "true"),
                 ('test -s "$binary"', 'test -e "$binary"'),
-                ('build/bin/' + target, 'build/bin/' + ("iosX64" if target == "iosArm64" else "iosArm64")),
+                ('build/bin/' + target, 'build/bin/iosSimulatorArm64'),
                 ('file "$binary" | tee build/ci-evidence/release-framework-binary.txt', "true"),
                 ('sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256', "true"),
                 ('GRADLE_APPLE_PROFILE="link" ', ""),
@@ -206,7 +205,7 @@ class FreeHostedCIContractTest(unittest.TestCase):
 
     def test_cache_fallback_requires_the_same_platform_toolchain_and_dependency_pins(self):
         prefix, = set(re.findall(r"(?m)^            (parlor-deps-v2-.*)$", self.workflow))
-        for token in ("runner.arch", "kotlin2.4.10", "gradle/verification-metadata.xml", "gradle/libs.versions.toml"):
+        for token in ("runner.arch", "kotlin2.4.20", "gradle/verification-metadata.xml", "gradle/libs.versions.toml"):
             self.assertIn(token, prefix)
             changed = self.workflow.replace("            " + prefix, "            " + prefix.replace(token, ""), 1)
             with self.subTest(token=token), self.assertRaisesRegex(RuntimeError, "dependency-only cache"):

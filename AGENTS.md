@@ -14,15 +14,15 @@ original paths; historical results do not certify a newer checkout.
 
 ## Toolchain
 
-- JDK 21 and `./gradlew` (Gradle 8.13). Never a system Gradle.
+- JDK 21 and `./gradlew` (Gradle 9.7.1). Never a system Gradle.
 - P2pKit `0.7.0-rc3` from Maven Central only; keep `p2p-core` and
   `p2p-transport-lan` on the same version. Do not add `mavenLocal()`, a sibling
   composite build, or a repository override.
 - Strict dependency verification is the default. Do not regenerate
   `gradle/verification-metadata.xml` to silence a failure; review the graph
   first (`docs/P2PKIT_MAVEN_PROVENANCE.md`).
-- AGP stays 8.13.2. Lint `9.1.1` and R8 `9.1.41` are independent pins so
-  analyzers understand Kotlin 2.4 metadata — do not drop them.
+- AGP 9.4.0 (`compileSdk 37`) with Lint `9.4.0` and R8 `9.4.38` explicitly
+  pinned for Kotlin 2.4.20 metadata and Compose Multiplatform 1.12.0.
 - Version name/build number live in `config/parlor-version.xcconfig` (Xcode +
   Gradle). Do not hardcode versions in Gradle or Info.plist.
 - iOS: no CocoaPods. Open `iosApp/iosApp.xcodeproj` or the `.run/iOS App`

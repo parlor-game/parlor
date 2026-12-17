@@ -26,8 +26,8 @@ EXPECTED = {
     "install-physical-ios.yml",
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
-ANDROID_RUNTIME_BENCHMARK_SHA256 = "cbdf379a8192d6b8ee8dbb3305fbf5ab61238c378fe1e07cd052271a3429784a"
-INSTALLED_APP_SUITE_SHA256 = "d24a74f798d9cf1490f70f6238d7de075e9a76ea2c281e17cc4b2e9469408ea6"
+ANDROID_RUNTIME_BENCHMARK_SHA256 = "8d5c7709faedec7893eee7a50e1393b3302a7ff3ba362315a3ef8eaf2f4d2f10"
+INSTALLED_APP_SUITE_SHA256 = "8e78c9b8e77dcf484b55b6e2cee43f662a1ed17e6558e215115c70dbb6a142c5"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 # Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). The operational input-staging
@@ -84,7 +84,6 @@ VERIFICATION_JOBS = {
     "ios-ui-flows": "iOS UI flows in x86sim (ui-test-actions)",
     "ios-release-simulator": "iOS Release simulator and Swift wrapper",
     "ios-release-device": "iOS Release device arm64",
-    "ios-release-x64": "iOS Release simulator x64",
     "ios-release": "iOS release frameworks and Swift wrapper",
     "seed-gradle-deps": "Seed GHCR Gradle dependency cache",
 }
@@ -682,8 +681,6 @@ LINUX_APPLE_LANES = {
     "ios-release-device": ([("apple-static-analysis", "Run Apple static analysis for IosArm64 and shared Apple source sets"),
                             ("apple-aggregate", "Link optimized IosArm64 Release framework")],
                            "ios-release-device-verification", ("actool",), "release-ios_arm64", "apple_release_gate"),
-    "ios-release-x64": ([("apple-aggregate", "Link optimized IosX64 Release framework")],
-                        "ios-release-x64-verification", (), "release-ios_x64", "apple_release_gate"),
 }
 LINUX_APPLE_SOURCE_SCRIPT = '''          set -euo pipefail
           mkdir -p build/ci-evidence
@@ -736,18 +733,6 @@ LINUX_APPLE_LANE_RUNS = {
         "bash scripts/apple-linux/build-ios-device-release.sh build/ci-evidence",
         "python3 -B scripts/release/ios_candidate_linux.py rehearse --app xtool/Parlor.app --dsym xtool/Parlor.app.dSYM \\",
         "  --evidence build/ci-evidence",
-    ),
-    ("ios-release-x64", "apple-aggregate"): (
-        "bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee \"$log\"",
-        "bash scripts/apple-linux/assert-gradle-tasks-ran.sh \"$log\" '!compileKotlinIosX64' detektIosX64Main detektIosX64Test",
-        "./gradlew --stop",
-        "GRADLE_APPLE_PROFILE=\"link\" bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:linkReleaseFrameworkIosX64 2>&1 | tee \"$log\"",
-        "bash scripts/apple-linux/assert-gradle-tasks-ran.sh \"$log\" '!linkReleaseFrameworkIosX64'",
-        'binary="composeApp/build/bin/iosX64/releaseFramework/ComposeApp.framework/ComposeApp"',
-        'test -s "$binary"',
-        '/usr/lib/llvm-20/bin/llvm-lipo "$binary" -verify_arch x86_64',
-        'file "$binary" | tee build/ci-evidence/release-framework-binary.txt',
-        'sha256sum "$binary" | tee build/ci-evidence/release-framework-binary.sha256',
     ),
 }
 
@@ -980,7 +965,7 @@ def verify_linux_apple_jobs(text: str) -> None:
              "Require the x86sim KMP runtime and the complete Swift suite", "Upload aggregate Apple runtime qualification",
              "apple_runtime_gate"),
             ("ios-release", "iOS release frameworks and Swift wrapper",
-             "[ios-release-simulator, ios-release-device, ios-release-x64]",
+             "[ios-release-simulator, ios-release-device]",
              "Require all Apple Release architectures and wrapper", "Upload aggregate Apple Release qualification",
              "apple_release_gate")):
         body = validation_job(text, job_id)
@@ -1025,7 +1010,7 @@ def verify_free_ci_dependency_cache(text: str) -> None:
     # Apple lanes restore their own target-scoped caches through the Linux setup action
     # (verify_linux_apple_jobs checks their protected-main-only save).
     lanes = ("desktop-android", "desktop-linux-arm64", "desktop-windows-x64")
-    prefix = ("parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-"
+    prefix = ("parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-"
               "${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-")
     key = prefix + "${{ hashFiles('**/*.gradle.kts') }}"
     expected = ('        if: ' + FULL_VERIFICATION_SCOPE + '\n'
@@ -1069,7 +1054,7 @@ def verify_free_ci_dependency_cache(text: str) -> None:
     android_body = validation_job(text, "desktop-android")
     utp_restore = validation_step(android_body, "Restore managed-device UTP dependencies")
     utp_save = validation_step(android_body, "Save managed-device UTP dependencies from trusted main only")
-    utp_prefix = ("parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-"
+    utp_prefix = ("parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-"
                   "${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-")
     expected_utp_restore = (
         "        if: (" + FULL_VERIFICATION_SCOPE + ") && (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation')\n"
