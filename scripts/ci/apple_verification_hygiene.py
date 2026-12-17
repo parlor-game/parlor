@@ -59,8 +59,12 @@ def tracking_digest() -> str:
 
 
 def owns_simulator(task: dict, cycle: str) -> bool:
-    """The Swift-host (ios/apple-ui) and KMP runtime (ios-kmp/apple-aggregate) cycles boot x86sim."""
-    return (task.get("GITHUB_JOB"), cycle) in {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")}
+    """The Swift-host shards (ios-shard-*/apple-ui) and KMP runtime (ios-kmp/apple-aggregate) boot x86sim."""
+    return (task.get("GITHUB_JOB"), cycle) in {
+        ("ios-shard-1", "apple-ui"),
+        ("ios-shard-2", "apple-ui"),
+        ("ios-kmp", "apple-aggregate"),
+    }
 
 
 def linux_configuration(root: Path) -> dict:

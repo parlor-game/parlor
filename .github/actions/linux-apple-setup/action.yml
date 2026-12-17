@@ -4,6 +4,9 @@ inputs:
   compilers:
     description: Install LLVM 20, Swift 6.4.3, darwinkit's xtool and the pinned darwinkit Kotlin/option-a sources
     default: 'false'
+  xcuitest-build:
+    description: Lightweight mode for XCUITest shard runners (darwinkit scripts, xtool, Swift 6.4.3, LLVM 18; no Kotlin/Gradle/LLVM 20)
+    default: 'false'
   actool:
     description: Build the Linux asset catalog compiler (requires compilers)
     default: 'false'
@@ -12,6 +15,9 @@ inputs:
     default: 'false'
   simulator:
     description: Install darwinkit's x86sim, stage XcodeSystemResources and fetch the iOS runtime
+    default: 'false'
+  defer-runtime-fetch:
+    description: Launch x86sim runtime fetch 24B8117 asynchronously so Gradle or XCUITest builds can overlap it (await with scripts/apple-linux/await-x86sim-runtime.sh)
     default: 'false'
   age-identity:
     description: APPLE_LINUX_AGE_IDENTITY secret
@@ -33,7 +39,7 @@ runs:
   using: composite
   steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      if: inputs.compilers == 'true'
+      if: inputs.compilers == 'true' || inputs.xcuitest-build == 'true'
       with:
         repository: ios-linux/darwinkit
         ref: 0ec46852677a5ac97bcea29424cc52d1e6654cc5 # v1.0.2
@@ -92,9 +98,11 @@ runs:
       shell: bash
       env:
         WANT_COMPILERS: ${{ inputs.compilers }}
+        WANT_XCUITEST_BUILD: ${{ inputs.xcuitest-build }}
         WANT_ACTOOL: ${{ inputs.actool }}
         WANT_LINK_SWAP: ${{ inputs.link-swap }}
         WANT_SIMULATOR: ${{ inputs.simulator }}
+        DEFER_RUNTIME_FETCH: ${{ inputs.defer-runtime-fetch }}
         GRADLE_CACHE_HIT: ${{ steps.gradle_deps.outputs.cache-hit }}
         GRADLE_CACHE_SCOPE: ${{ inputs.gradle-cache-scope }}
         KN_ARCHIVES_HIT: ${{ steps.kn_archives.outputs.cache-hit }}
@@ -151,7 +159,9 @@ runs:
         #    - Prefetch pinned darwinkit AppImage + SHA256SUMS (downloaded once even if both xtool & x86sim needed)
         apt_packages=(squashfs-tools zstd zip unzip jq python3-yaml)
         if [[ $WANT_COMPILERS == true ]]; then
-          apt_packages+=(clang-20 llvm-20 lld-20 clang-18 lld-18 lld llvm-18 python3-pil nasm libssl-dev libxml2-dev)
+          apt_packages+=(pigz clang-20 llvm-20 lld-20 clang-18 lld-18 lld llvm-18 python3-pil nasm libssl-dev libxml2-dev)
+        elif [[ $WANT_XCUITEST_BUILD == true ]]; then
+          apt_packages+=(clang-18 lld-18 lld llvm-18)
         fi
         if [[ $WANT_SIMULATOR == true ]]; then
           apt_packages+=(mesa-vulkan-drivers p7zip-full bubblewrap)
@@ -174,7 +184,7 @@ runs:
         darwinkit_release="https://github.com/ios-linux/darwinkit/releases/download/v$darwinkit_version"
         darwinkit_name="darwinkit-$darwinkit_version-x86_64.AppImage"
         darwinkit_pid=
-        if [[ $WANT_COMPILERS == true || $WANT_SIMULATOR == true ]]; then
+        if [[ $WANT_COMPILERS == true || $WANT_XCUITEST_BUILD == true || $WANT_SIMULATOR == true ]]; then
           (
             set -euo pipefail
             curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -201,6 +211,8 @@ runs:
           done
           echo "/usr/lib/llvm-20/bin" >> "$GITHUB_PATH"
           export PATH="/usr/lib/llvm-20/bin:$PATH"
+        fi
+        if [[ $WANT_COMPILERS == true || $WANT_XCUITEST_BUILD == true ]]; then
           dk="$PWD/.deps/darwinkit"
           GITHUB_WORKSPACE="$dk/qualification" bash "$dk/qualification/scripts/setup/swift-linux.sh"
           if [[ -d "$RUNNER_TEMP/qualification-swift-6.4.3/usr/bin" ]]; then
@@ -211,7 +223,9 @@ runs:
 
         # 4. Unpack darwinkit ONCE with all requested tools (xtool and/or x86sim).
         dk_tools=()
-        [[ $WANT_COMPILERS == true ]] && dk_tools+=(xtool)
+        if [[ $WANT_COMPILERS == true || $WANT_XCUITEST_BUILD == true ]]; then
+          dk_tools+=(xtool)
+        fi
         [[ $WANT_SIMULATOR == true ]] && dk_tools+=(x86sim)
         if (( ${#dk_tools[@]} )); then
           DARWINKIT_PREFETCH_DIR="$darwinkit_prefetch" \
@@ -238,24 +252,55 @@ runs:
           } >> "$GITHUB_ENV"
         fi
 
-        # 5. Phase B (parallel): launch the longest step (x86sim runtime fetch 24B8117) FIRST,
-        #    and overlap receive-inputs + applesim, actool build/install, Gradle OCI hydration,
-        #    Kotlin/Native archive verification, and Kotlin/Native Maven cache hydration behind it!
+        # 5. Phase B (parallel): launch x86sim runtime fetch 24B8117 FIRST (either detached across steps
+        #    when defer-runtime-fetch=true, or tracked inside this step), overlapping receive-inputs +
+        #    applesim, actool build/install, Gradle OCI hydration, and Kotlin/Native archive + Maven verification.
         bg_pids=()
         bg_labels=()
 
         if [[ $WANT_SIMULATOR == true ]]; then
-          (
-            set -euo pipefail
-            x86sim="$RUNNER_TEMP/darwinkit-tools/bin/x86sim"
-            for attempt in 1 2 3; do
-              if "$x86sim" runtime fetch 24B8117; then exit 0; fi
-              sleep $((attempt * 10))
-            done
-            exit 1
-          ) &
-          bg_pids+=("$!")
-          bg_labels+=("x86sim runtime fetch 24B8117")
+          # Pre-unpack /mnt/x86sim/data/app/<version> once before concurrent runtime fetch + applesim.
+          "$RUNNER_TEMP/darwinkit-tools/bin/x86sim" --version
+          if [[ $DEFER_RUNTIME_FETCH == true ]]; then
+            rf_log="$RUNNER_TEMP/x86sim-runtime-fetch.log"
+            rf_pid="$RUNNER_TEMP/x86sim-runtime-fetch.pid"
+            rf_rc="$RUNNER_TEMP/x86sim-runtime-fetch.rc"
+            rm -f "$rf_log" "$rf_pid" "$rf_rc"
+            nohup bash -c '
+              set -euo pipefail
+              x86sim=$1 rc_file=$2
+              rc=1
+              for attempt in 1 2 3; do
+                if "$x86sim" runtime fetch 24B8117; then
+                  rc=0
+                  break
+                fi
+                sleep $((attempt * 10))
+              done
+              printf "%s\n" "$rc" > "$rc_file"
+              exit "$rc"
+            ' _ "$RUNNER_TEMP/darwinkit-tools/bin/x86sim" "$rf_rc" \
+              >"$rf_log" 2>&1 </dev/null &
+            printf '%s\n' "$!" > "$rf_pid"
+            {
+              echo "X86SIM_RUNTIME_FETCH_PID_FILE=$rf_pid"
+              echo "X86SIM_RUNTIME_FETCH_RC_FILE=$rf_rc"
+              echo "X86SIM_RUNTIME_FETCH_LOG=$rf_log"
+            } >> "$GITHUB_ENV"
+            echo "started deferred x86sim runtime fetch 24B8117 (pid=$(cat "$rf_pid"))"
+          else
+            (
+              set -euo pipefail
+              x86sim="$RUNNER_TEMP/darwinkit-tools/bin/x86sim"
+              for attempt in 1 2 3; do
+                if "$x86sim" runtime fetch 24B8117; then exit 0; fi
+                sleep $((attempt * 10))
+              done
+              exit 1
+            ) &
+            bg_pids+=("$!")
+            bg_labels+=("x86sim runtime fetch 24B8117")
+          fi
         fi
 
         (

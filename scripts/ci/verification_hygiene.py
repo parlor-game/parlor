@@ -23,10 +23,13 @@ from pathlib import Path, PurePosixPath
 
 APPLE_JOB_CYCLES = {
     "ios-kmp": ("apple-aggregate",),
-    "ios": ("apple-ui",),
+    "ios-app-build": ("apple-app-build",),
+    "ios-shard-1": ("apple-ui",),
+    "ios-shard-2": ("apple-ui",),
     "ios-release-simulator": ("apple-wrapper",),
     "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
 }
+ANDROID_VERIFICATION_JOBS = frozenset({"desktop-android", "desktop-android-debug"})
 APPLE_LINUX_HOST = sys.platform.startswith("linux")
 APPLE_CYCLES = tuple(dict.fromkeys(cycle for cycles in APPLE_JOB_CYCLES.values() for cycle in cycles))
 
@@ -117,7 +120,7 @@ def prepare(root: Path, claim_path: Path, task: dict) -> dict:
         path = checked_path(root, relative)
         if path.exists():
             raise RuntimeError(f"Pre-existing output is not task-owned: {relative}")
-    if task.get("GITHUB_JOB") == "desktop-android":
+    if task.get("GITHUB_JOB") in ANDROID_VERIFICATION_JOBS:
         claim["android_sdk"] = android_sdk_binding()[1]
     claim.update(task=task, prepared_at=timestamp(), retention_reason=(
         "Same-job follow-up builds/linkage and artifact inspection consume these outputs; "
@@ -437,7 +440,11 @@ def verify_apple_cleanup(root: Path, claim_path: Path, task: dict, outcomes: dic
         elif value.get("result") == "PASS":
             # Apple lanes run only on ubuntu-24.04: x86sim deletes the owned device before
             # the task-owned workers are stopped (its guest tasks carry no runner marker).
-            owns_device = (task.get("GITHUB_JOB"), cycle) in {("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")}
+            owns_device = (task.get("GITHUB_JOB"), cycle) in {
+                ("ios-shard-1", "apple-ui"),
+                ("ios-shard-2", "apple-ui"),
+                ("ios-kmp", "apple-aggregate"),
+            }
             if (not APPLE_LINUX_HOST or outcome.get("prepare") != "success" or
                     value.get("order") != ["simulator", "workers"] or "workers_before_simulator" in value or
                     value.get("workers", {}).get("result") != "PASS" or
@@ -464,7 +471,8 @@ def cleanup(root: Path, claim_path: Path, task: dict, upload: dict, preparation_
         if receipt["gradle_stop"]["exit_code"] != 0:
             raise RuntimeError("Gradle stop failed; do not race active workers by deleting outputs")
         if (type(android_reader) is not str or android_reader not in ANDROID_EXE_READERS or
-                android_reader != ANDROID_EXE_READER_UNPRIVILEGED and task.get("GITHUB_JOB") != "desktop-android"):
+                android_reader != ANDROID_EXE_READER_UNPRIVILEGED and
+                task.get("GITHUB_JOB") not in ANDROID_VERIFICATION_JOBS):
             raise RuntimeError("Invalid Android executable reader mode; retain outputs")
         job = task.get("GITHUB_JOB", "")
         if isinstance(job, str) and job.startswith("ios"):
@@ -494,7 +502,7 @@ def cleanup(root: Path, claim_path: Path, task: dict, upload: dict, preparation_
             receipt["apple_cleanup"] = verify_apple_cleanup(root, claim_path, task, apple_outcomes)
         if not uploaded_evidence_is_retained(upload):
             raise RuntimeError("No successful nonempty verification upload; preserve required evidence outputs")
-        if task.get("GITHUB_JOB") == "desktop-android":
+        if task.get("GITHUB_JOB") in ANDROID_VERIFICATION_JOBS:
             receipt["android_emulator_absence"] = audit_android_emulator_absence(claim.get("android_sdk"), reader=android_reader)
             receipt["android_emulator_absence"]["source"] = {key: current[key] for key in ("head", "tree")}
             if receipt["android_emulator_absence"]["result"] != "PASS":
@@ -518,7 +526,7 @@ def cleanup(root: Path, claim_path: Path, task: dict, upload: dict, preparation_
                                  task.get("GITHUB_JOB") in APPLE_JOB_CYCLES else
                                  "Gradle stop; Android receipt, when present, covers only sampled selected-UID "
                                  "SDK/emulator executable-path absence, not termination or AVD retirement" if
-                                 task.get("GITHUB_JOB") == "desktop-android" else
+                                 task.get("GITHUB_JOB") in ANDROID_VERIFICATION_JOBS else
                                  "Gradle stop; workflow pins in-process Kotlin compiler execution. "
                                  "Other native/emulator worker termination needs separate evidence"))
     return receipt

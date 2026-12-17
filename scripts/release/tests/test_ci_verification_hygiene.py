@@ -358,7 +358,7 @@ class VerificationHygieneTest(unittest.TestCase):
                 else:
                     audit.assert_not_called()
         self.assertEqual(self.stop.call_count, 4)
-        self.task["GITHUB_JOB"] = "ios"
+        self.task["GITHUB_JOB"] = "ios-shard-1"
         receipt = hygiene.cleanup(self.root, self.claim, self.task, self.upload, "success",
                                   android_reader=hygiene.ANDROID_EXE_READER_SUDO)
         self.assertIn("Invalid Android executable reader", receipt["errors"][0]["error"])
@@ -761,17 +761,19 @@ class VerificationWorkflowHygieneTest(unittest.TestCase):
         import re
         workflow = (ROOT / ".github/workflows/production-verification.yml").read_text()
         jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", workflow.split("jobs:\n", 1)[1])[1:]
-        self.assertEqual(len(jobs), 12)
+        self.assertEqual(len(jobs), 16)
         flows = next(job for job in jobs if job.startswith("ios-ui-flows:\n"))
-        self.assertIn("needs: ios\n", flows)
+        self.assertIn("needs: ios-app-build\n", flows)
         self.assertNotIn("./gradlew", flows)
         self.assertNotIn("verification_hygiene", flows)
         seed = next(job for job in jobs if job.startswith("seed-gradle-deps:\n"))
         self.assertNotIn("./gradlew", seed)
         self.assertNotIn("verification_hygiene", seed)
-        jobs = [job for job in jobs if not job.startswith(("ios-ui-flows:\n", "seed-gradle-deps:\n"))]
+        apk_build = next(job for job in jobs if job.startswith("android-debug-apks:\n"))
+        self.assertNotIn("verification_hygiene", apk_build)
+        jobs = [job for job in jobs if not job.startswith(("ios-ui-flows:\n", "seed-gradle-deps:\n", "android-debug-apks:\n"))]
         android = next(job for job in jobs if job.startswith("android-release:\n"))
-        self.assertIn("needs: [desktop-android]", android)
+        self.assertIn("needs: [desktop-android, android-debug-apks, desktop-android-debug]", android)
         self.assertIn("scripts.ci.android_release_gate aggregate", android)
         self.assertIn("if-no-files-found: error", android)
         self.assertNotIn("./gradlew", android)
@@ -781,9 +783,9 @@ class VerificationWorkflowHygieneTest(unittest.TestCase):
         self.assertIn("if-no-files-found: error", aggregate)
         self.assertNotIn("./gradlew", aggregate)
         jobs = [job for job in jobs if not job.startswith(("android-release:\n", "ios-release:\n", "ios-runtime:\n"))]
-        expected_stops = {"desktop-android": 2, "desktop-linux-arm64": 1,
-                          "desktop-windows-x64": 1, "ios-kmp": 1, "ios": 1, "ios-release-simulator": 1,
-                          "ios-release-device": 2}
+        expected_stops = {"desktop-android": 2, "desktop-android-debug": 1, "desktop-linux-arm64": 1,
+                          "desktop-windows-x64": 1, "ios-kmp": 1, "ios-app-build": 1, "ios-shard-1": 1,
+                          "ios-shard-2": 1, "ios-release-simulator": 1, "ios-release-device": 2}
         self.assertEqual({job.split(":\n", 1)[0] for job in jobs}, set(expected_stops))
         for job in jobs:
             name = job.split(":\n", 1)[0]

@@ -22,7 +22,9 @@ class ReleaseDocumentationTest(unittest.TestCase):
             "ios-runtime",
             "ios-release",
         )
-        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device",
+        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "android-debug-apks", "desktop-android-debug",
+                                        "ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2",
+                                        "ios-release-simulator", "ios-release-device",
                                         "ios-ui-flows", "seed-gradle-deps"))
         names_by_id = dict(zip(job_ids, job_names))
 
@@ -36,7 +38,7 @@ class ReleaseDocumentationTest(unittest.TestCase):
         self.assertCountEqual(required_names, [names_by_id[job_id] for job_id in full_job_ids])
         self.assertIn("four isolated Android lanes", instructions)
         android = jobs.split("  android-release:\n", 1)[1].split("  desktop-linux-arm64:\n", 1)[0]
-        self.assertIn("needs: [desktop-android]", android)
+        self.assertIn("needs: [desktop-android, android-debug-apks, desktop-android-debug]", android)
         self.assertIn("scripts.ci.android_release_gate aggregate", android)
         self.assertIn("two isolated Release lanes", instructions)
         aggregate = jobs.split("  ios-release:\n", 1)[1]
@@ -45,7 +47,7 @@ class ReleaseDocumentationTest(unittest.TestCase):
         self.assertIn("`x86sim-translated-linux-x86_64`, never native", instructions)
         self.assertIn("ARM64", instructions)
         runtime = jobs.split("  ios-runtime:\n", 1)[1].split("  ios-release-simulator:\n", 1)[0]
-        self.assertIn("needs: [ios-kmp, ios]", runtime)
+        self.assertIn("needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2]", runtime)
         self.assertIn("scripts.ci.apple_runtime_gate aggregate", runtime)
         self.assertIn("removed with the macOS runners on 2026-12-11", instructions)
         self.assertNotIn("desktop-macos-x64", job_ids)

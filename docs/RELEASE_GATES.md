@@ -19,7 +19,7 @@ remain separate evidence.
 | Common/domain/desktop tests | `./gradlew productionDesktopCheck` | Every KMP module's `desktopTest` passes; the app's desktop main code compiles as a dependency. |
 | Repository test aggregate | `./gradlew allTests` | The explicit root aggregate runs every KMP module's `allTests` task that exists; platform-host limitations are reported by Gradle rather than silently omitted. |
 | iOS simulator runtime tests | CI `ios-kmp` on `ubuntu-24.04`: `scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 linkDebugTestIosSimulatorArm64`, then `scripts/apple-linux/run-kmp-tests-x86sim.sh` in a cycle-owned x86sim device (`./gradlew productionIosSimulatorRuntimeTests` remains the Apple Silicon developer equivalent) | Every KMP module's `iosSimulatorArm64` test executable links and runs; new KMP modules join automatically and `check-kmp-test-coverage.sh` rejects an omitted one. This is x86sim-translated simulator evidence only, not native-ARM64 or physical-device evidence. |
-| iOS app launch UI test | CI `ios` on `ubuntu-24.04`: `scripts/apple-linux/run-swift-host-x86sim.sh` | The real SwiftUI wrapper and its original Debug XCUITest suite run in a fresh x86sim device: the exported Kotlin controller is instantiated, the Compose home screen renders, the app remains foreground, and no alert appears during the observation window. This is simulator launch evidence, not Local Network permission evidence. |
+| iOS app launch UI test | CI `ios-app-build`, `ios-shard-1`, and `ios-shard-2` on `ubuntu-24.04`: `scripts/apple-linux/build-app-x86sim.sh`, then `scripts/apple-linux/run-swift-host-x86sim.sh --shard 1/2` and `--shard 2/2` | The real SwiftUI wrapper is built once and its complete original Debug XCUITest suite runs across two deterministic shards in fresh x86sim devices, with `apple_runtime_gate` verifying 100% disjoint union coverage: the exported Kotlin controller is instantiated, the Compose home screen renders, the app remains foreground, and no alert appears during the observation window. This is simulator launch evidence, not Local Network permission evidence. |
 | Android release | `./gradlew productionAndroidCheck` | Android debug and release unit tests, release Kotlin compilation, R8, unsigned release AAB, `lintRelease`, and the allowlist-enforcing `verifyReleaseLintWarnings` task all pass. |
 | Android device runtime | `scripts/android/run_release_managed_device_smoke.sh` | Both lanes are mandatory: black-box launch/settings-I/O/multicast checks on the R8-shrunk Release (API 35), then internal navigator, native recovery-storage and EN/AR Home discard assertions on Debug (API 34, below `List.removeLast` availability). Debug requires 27 methods: navigation3, native label/action-owner5, reveal-decision4, storage7 and Home8; Release retains3. Native storage uses real Keystore/files/preferences with isolated synthetic records, including deletion, migration, authentication, sibling preservation and reconstructed adapters. Home uses the shipping Activity and accessibility actions with legal Last Light/Mafia/Whodunit fixtures, selected deletion after Activity relaunch and actual deletion-failure/polite-live-region checks. No UI or store is replaced. This is not process-death, physical screen-reader, complete in-game resume or lock acceptance. Separate test source sets avoid retaining test-only APIs in the Store binary; no R8 keep-rule or optimization relaxation is used. Each Linux lane records its own descendant cleanup receipt. |
 | Android saved-session process boundary | `python3 -B -m scripts.android.run_resume_process_acceptance --output build/ci-evidence/android-process-acceptance`, inside the existing isolated hosted supervisor after APK build | Twelve actual Last Light/Mafia/Whodunit × EN/AR × local/multiplayer Home cancel/remove cases, each with separate native prepare/verify invocations, real app launch, forced process termination, independent PID absence and a new process nonce. Exact decoded sibling state, unrelated credential, preferences and selected-entry absence must survive. Synthetic membership storage does not prove authenticated admission/rejoin; this is not physical memory-pressure, iOS lock/keybag or TalkBack acceptance. All24 original JUnit outcomes, source/APK/log hashes and owned cleanup are required. |
@@ -77,10 +77,12 @@ unit test.
 
 ## CI policy
 
-`.github/workflows/production-verification.yml` configures 12 job definitions.
-The Android matrix runs four independent producers for full verification.
-Its join, the Apple Release join, and the Apple runtime join retain the original
-required check names. All eleven gating producers and the three joins must
+`.github/workflows/production-verification.yml` configures 16 job definitions.
+The Android verification graph runs four independent producers (`desktop-android`
+for `common-and-package` and `managed-release`, plus `android-debug-apks` feeding
+`desktop-android-debug` for `managed-navigation` and `process-restart`) for full
+verification. Its join, the Apple Release join, and the Apple runtime join retain
+the original required check names. All gating producers and the three joins must
 qualify; `ios-ui-flows` is a non-gating x86sim UI-flow lane, and
 `seed-gradle-deps` runs on trusted `main` pushes only (with zero secrets) to
 publish verified Gradle dependency caches to GHCR.
@@ -112,17 +114,20 @@ The five required check groups cover these full producers and joins:
   `iosSimulatorArm64` test executable, a coverage check that no module was
   dropped, and execution of each one in a cycle-owned x86sim device. The job
   owns only `apple-aggregate`.
-- Swift runtime (`ios`): an independent runner with the identical guards,
-  plist/privacy and effective Debug/Release identity checks, and the **complete
-  original** Debug SwiftUI/Compose XCUITest suite (built with x86sim's Swift
-  Build `xcodebuild`) on its own fresh x86sim device, with JUnit execution and
-  crash collection. The job owns only `apple-ui` and publishes only the
-  inspected simulator app (never XCTest products) for `ios-ui-flows`.
+- Swift runtime (`ios-app-build`, `ios-shard-1`, `ios-shard-2`): `ios-app-build`
+  compiles the simulator Compose framework and SwiftUI app once with plist/privacy
+  checks and publishes only the inspected simulator app and framework (never XCTest
+  products) for `ios-shard-1`, `ios-shard-2`, and `ios-ui-flows`. Each shard runs
+  with identical guards, builds `iosAppUITests` locally, and executes its deterministic
+  partition of the **complete original** Debug SwiftUI/Compose XCUITest suite on its
+  own fresh x86sim device, with JUnit execution, shard verification, and crash
+  collection. `ios-app-build` owns `apple-app-build` and each shard owns `apple-ui`.
 - The Linux `ios-runtime` join retains the protected check name **iOS simulator
-  runtime and Swift host**. Both x86sim producers, their current-source artifact
-  identity, the reviewed executor label and successful output cleanup are
-  required. Failed, skipped, cancelled, missing, stale or relabelled outputs
-  fail closed.
+  runtime and Swift host**. All four x86sim runtime lanes (`ios-kmp`, `ios-app-build`,
+  `ios-shard-1`, `ios-shard-2`), their current-source artifact identity, the reviewed
+  executor label, exact 100% disjoint XCUITest union coverage across both shards, and
+  successful output cleanup are required. Failed, skipped, cancelled, missing, stale
+  or relabelled outputs fail closed.
 - Apple Release: three independent `ubuntu-24.04` checkouts with identical
   guards. `ios-release-simulator` compiles and runs `IosSimulatorArm64` Detekt,
   stops Gradle, then builds the unsigned arm64 Simulator Release wrapper with

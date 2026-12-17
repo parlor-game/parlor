@@ -605,20 +605,21 @@ class AndroidResumeProcessWorkflowTest(unittest.TestCase):
     def workflow(self):
         from scripts.release import workflow_contract
         source = (driver.ROOT / ".github/workflows/production-verification.yml").read_text()
-        return workflow_contract, workflow_contract.validation_job(source, "desktop-android")
+        return (workflow_contract, workflow_contract.validation_job(source, "desktop-android-debug"),
+                workflow_contract.validation_job(source, "android-debug-apks"))
 
     def test_exact_mandatory_restart_step_uses_isolated_apks_and_evidence_selection(self):
-        rules, job = self.workflow()
-        rules.verify_android_resume_process(job)
+        rules, job, apk_job = self.workflow()
+        rules.verify_android_resume_process(job, apk_job)
         # The integrated validator, rather than this test alone, owns the gate.
-        self.assertIn("    verify_android_resume_process(job)\n",
+        self.assertIn("    verify_android_resume_process(debug_producer, validation_job(text, \"android-debug-apks\"))\n",
                       (driver.ROOT / "scripts/release/workflow_contract.py").read_text())
         step = rules.validation_step(job, "Verify Android saved-session removal across process restart")
         self.assertNotIn("./gradlew", step)
         self.assertNotIn("workflow_dispatch' &&", step)
 
     def test_gate_cannot_be_disabled_replaced_retried_or_detached_from_owned_cleanup(self):
-        rules, job = self.workflow()
+        rules, job, apk_job = self.workflow()
         name = "Verify Android saved-session removal across process restart"
         step = rules.validation_step(job, name)
         mutations = (
@@ -635,23 +636,23 @@ class AndroidResumeProcessWorkflowTest(unittest.TestCase):
         )
         for candidate in mutations:
             with self.subTest(candidate=candidate), self.assertRaises(RuntimeError):
-                rules.verify_android_resume_process(job.replace(step, candidate, 1))
+                rules.verify_android_resume_process(job.replace(step, candidate, 1), apk_job)
         for candidate in (job.replace(name, "Removed"),
                           job + "\n      - name: " + name + "\n" + step,
                           job.replace("            build/ci-evidence/\n", "")):
             with self.assertRaises(RuntimeError):
-                rules.verify_android_resume_process(candidate)
+                rules.verify_android_resume_process(candidate, apk_job)
 
     def test_native_execution_cannot_precede_apk_build_or_follow_artifact_upload(self):
-        rules, job = self.workflow()
+        rules, job, apk_job = self.workflow()
         name = "Verify Android saved-session removal across process restart"
         step = "\n      - name: " + name + "\n" + rules.validation_step(job, name)
         removed = job.replace(step, "", 1)
-        for marker in ("\n      - name: Build Android Debug app and instrumentation APKs for restart\n",
+        for marker in ("\n      - name: Stage prebuilt Android Debug APKs\n",
                        "\n      - name: Clean only attested verification outputs\n"):
             candidate = removed.replace(marker, step + marker, 1)
             with self.assertRaises(RuntimeError):
-                rules.verify_android_resume_process(candidate)
+                rules.verify_android_resume_process(candidate, apk_job)
 
 
 if __name__ == "__main__":

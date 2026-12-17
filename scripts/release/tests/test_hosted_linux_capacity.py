@@ -143,7 +143,8 @@ class HostedCapacityWorkflowTests(unittest.TestCase):
         from scripts.release import workflow_contract as w
         source=(w.WORKFLOWS/'production-verification.yml').read_text()
         w.verify_hosted_linux_capacity(w.validation_job(source,'desktop-android'))
-        self.assertEqual(source.count('- name: Reclaim unused standard Linux runner toolchains'),1)
+        w.verify_hosted_linux_capacity(w.validation_job(source,'desktop-android-debug'))
+        self.assertEqual(source.count('- name: Reclaim unused standard Linux runner toolchains'),2)
 
     def test_unknown_cleanup_program_scope_or_missing_evidence_rejects(self):
         from scripts.release import workflow_contract as w
@@ -165,10 +166,10 @@ class HostedCapacityWorkflowTests(unittest.TestCase):
     def test_capacity_receipt_only_added_to_full_common_artifact(self):
         from scripts.release import workflow_contract as w
         for job in w.VERIFICATION_JOBS:
-            if job in {'desktop-android', 'desktop-linux-arm64', 'desktop-windows-x64'}:
+            if job in {'desktop-android', 'desktop-android-debug', 'desktop-linux-arm64', 'desktop-windows-x64'}:
                 paths = w.current_verification_artifact_paths(job)
                 receipts = [p for p in paths if p.endswith('-hosted-disk.json')]
-                self.assertEqual(len(receipts), 1 if job == 'desktop-android' else 0)
+                self.assertEqual(len(receipts), 1 if job in {'desktop-android', 'desktop-android-debug'} else 0)
                 if receipts:
                     self.assertTrue(paths[paths.index(receipts[0]) - 1].endswith('-ownership.json'))
                     self.assertTrue(paths[paths.index(receipts[0]) + 1].endswith('-stop-*.json'))

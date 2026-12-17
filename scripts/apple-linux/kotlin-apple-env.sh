@@ -28,12 +28,92 @@ grep -Eq 'gradle-9\.7\.1-bin\.zip' gradle/wrapper/gradle-wrapper.properties
 export TMPDIR="$BUILD_ROOT/tmp" XDG_CONFIG_HOME="$BUILD_ROOT/config" XDG_CACHE_HOME="$BUILD_ROOT/cache"
 export KONAN_DATA_DIR="$BUILD_ROOT/konan" XTOOL_WORK="$BUILD_ROOT/work"
 export LLVM_HOME=/usr/lib/llvm-20 APPLE_TOOLCHAIN="$BUILD_ROOT/toolchain"
-mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$BUILD_ROOT/Xcode.app"
+mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$BUILD_ROOT/Xcode.app" "$XTOOL_WORK"
 
 # A lane may source this file once per Gradle invocation (compile, then a separate link JVM);
 # the SDK extraction and toolchain preparation run once per job and target.
 sdk_stamp="$BUILD_ROOT/.kotlin-apple-sdk-ready"
 target_stamp="$BUILD_ROOT/.kotlin-apple-$XTOOL_KONAN_TARGET-ready"
+
+# Stage the runner-local copy of kotlin-linux-apple before SDK extraction so build-fast.sh
+# (which only uses XTOOL_WORK, KOTLIN_VERSION, and Maven JARs) can overlap with SDK extraction
+# and parallel pigz unpacking of the Kotlin/Native archives.
+overlay_runner=""
+build_fast_pid=""
+if [[ ! -e $target_stamp ]]; then
+  overlay_runner="$BUILD_ROOT/kotlin-linux-apple"
+  rm -rf "$overlay_runner"
+  cp -a "$KOTLIN_LINUX_APPLE" "$overlay_runner"
+  cat > "$overlay_runner/scripts/fetch-maven.sh" <<'FETCH_SH'
+#!/usr/bin/env bash
+set -euo pipefail
+rel=$1
+dest=$2
+filename=${rel##*/}
+if [[ -n ${PARLOR_KOTLIN_MAVEN_CACHE:-} && -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" ]]; then
+  cp -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" "$dest"
+  exit 0
+fi
+# Both callers check the downloaded bytes against the release SHA-256 pins before use.
+for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+  if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 60 --connect-timeout 10 --max-time 180 "$repo/$rel" -o "$dest"; then
+    exit 0
+  fi
+done
+exit 1
+FETCH_SH
+  chmod 755 "$overlay_runner/scripts/fetch-maven.sh"
+
+  # Replace serial `tar xf "$archive"` in the runner-local copy of prepare.sh with parallel
+  # pigz extraction while keeping every SHA-256 check verbatim.
+  python3 - "$overlay_runner/scripts/prepare.sh" <<'PY'
+from pathlib import Path
+import sys
+
+p = Path(sys.argv[1])
+text = p.read_text(encoding="utf-8")
+old = '''while read -r digest url; do
+  name=${url##*/}
+  if [[ -n ${KOTLIN_RELEASE_ARCHIVES:-} ]]; then
+    archive="$KOTLIN_RELEASE_ARCHIVES/$name"
+  else
+    archive="$name"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$url" -o "$archive"
+  fi
+  printf '%s  %s\\n' "$digest" "$archive" | sha256sum -c -
+  tar xf "$archive"
+done < "$releases"'''
+new = '''unpack_pids=()
+while read -r digest url; do
+  name=${url##*/}
+  (
+    set -euo pipefail
+    if [[ -n ${KOTLIN_RELEASE_ARCHIVES:-} ]]; then
+      archive="$KOTLIN_RELEASE_ARCHIVES/$name"
+    else
+      archive="$name"
+      curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$url" -o "$archive"
+    fi
+    printf '%s  %s\\n' "$digest" "$archive" | sha256sum -c -
+    if command -v pigz >/dev/null 2>&1; then
+      tar -I pigz -xf "$archive"
+    else
+      tar -xf "$archive"
+    fi
+  ) &
+  unpack_pids+=("$!")
+done < "$releases"
+for unpack_pid in "${unpack_pids[@]}"; do
+  wait "$unpack_pid"
+done'''
+assert old in text, "prepare.sh archive unpack loop changed upstream"
+p.write_text(text.replace(old, new, 1), encoding="utf-8")
+PY
+
+  "$overlay_runner/scripts/build-fast.sh" &
+  build_fast_pid=$!
+fi
+
 if [[ ! -e $sdk_stamp ]]; then
   tar --warning=no-unknown-keyword -I 'zstd -T0' -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$BUILD_ROOT/Xcode.app"
   xtool sdk install --slim "$BUILD_ROOT/Xcode.app"
@@ -62,37 +142,10 @@ export XTOOL_INPUT_DIGEST
 
 export XTOOL_NATIVE_TOOL="$KOTLIN_LINUX_APPLE/scripts/native-tool"
 export PATH="$PATH:$LLVM_HOME/bin"
-mkdir -p "$XTOOL_WORK"
 if [[ ! -e $target_stamp ]]; then
-  # Stage a runner-local copy of kotlin-linux-apple whose fetch-maven.sh checks our pre-verified
-  # local cache first and prefers Google's Maven Central mirror to avoid repo.maven.apache.org
-  # HTTP 429 stalls. Both compile.py and prepare.sh still verify every file's pinned SHA-256.
-  overlay_runner="$BUILD_ROOT/kotlin-linux-apple"
-  rm -rf "$overlay_runner"
-  cp -a "$KOTLIN_LINUX_APPLE" "$overlay_runner"
-  cat > "$overlay_runner/scripts/fetch-maven.sh" <<'FETCH_SH'
-#!/usr/bin/env bash
-set -euo pipefail
-rel=$1
-dest=$2
-filename=${rel##*/}
-if [[ -n ${PARLOR_KOTLIN_MAVEN_CACHE:-} && -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" ]]; then
-  cp -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" "$dest"
-  exit 0
-fi
-# Both callers check the downloaded bytes against the release SHA-256 pins before use.
-for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
-  if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 60 --connect-timeout 10 --max-time 180 "$repo/$rel" -o "$dest"; then
-    exit 0
-  fi
-done
-exit 1
-FETCH_SH
-  chmod 755 "$overlay_runner/scripts/fetch-maven.sh"
-  "$overlay_runner/scripts/build-fast.sh"
+  wait "$build_fast_pid"
   "$overlay_runner/scripts/prepare.sh"
   rm -rf "$overlay_runner"
-  unset overlay_runner
   touch "$target_stamp"
 fi
 mkdir -p .option-a
@@ -100,4 +153,4 @@ install -m 755 "$OPTION_A/gradle-bridge" .option-a/gradle-bridge
 cp "$OPTION_A/parlor/compat.init.gradle" .option-a/compat.init.gradle
 cp "$OPTION_A/parlor/xtool.yml" xtool.yml
 python3 "$OPTION_A/overlay-verification.py"
-unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple sdk_stamp target_stamp
+unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple sdk_stamp target_stamp overlay_runner build_fast_pid

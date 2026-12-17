@@ -130,11 +130,14 @@ navigation_command=(./gradlew productionAndroidNavigationRuntimeCheck \
 
 if [[ "$host_kernel" == Linux ]]; then
   # APK compilation can retain a large JVM heap when AGP starts the emulator.
-  # Build the exact debug pair first and let that single-use JVM exit. Leave
-  # both managed-device gates, their APK inputs and assertions in place.
-  ./gradlew :composeApp:assembleDebug :composeApp:assembleDebugAndroidTest \
-    -Pparlor.androidRuntimeTestVariant=debug --dependency-verification=strict \
-    --no-daemon --max-workers=2 --console=plain
+  # Build the exact debug pair first and let that single-use JVM exit, unless
+  # a same-run verified producer already populated the Debug APKs and local
+  # Gradle build cache for this exact checkout.
+  if [[ "${PARLOR_PREBUILT_DEBUG_APKS:-false}" != true ]]; then
+    ./gradlew :composeApp:assembleDebug :composeApp:assembleDebugAndroidTest \
+      -Pparlor.androidRuntimeTestVariant=debug --dependency-verification=strict \
+      --no-daemon --max-workers=2 --console=plain
+  fi
   navigation_command+=('-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:+UseParallelGC')
   oom_before=$(awk '$1 == "oom_kill" {print $2}' /proc/vmstat || true)
   navigation_status=0
