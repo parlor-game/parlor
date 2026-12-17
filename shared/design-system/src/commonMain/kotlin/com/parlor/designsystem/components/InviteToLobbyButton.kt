@@ -3,12 +3,14 @@ package com.parlor.designsystem.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,10 +24,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.apdelrahman1911.nativecmpkit.ui.sheet.AdaptiveBottomSheet
+import io.github.apdelrahman1911.nativecmpkit.ui.sheet.rememberAdaptiveSheetState
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -80,31 +85,56 @@ fun InviteToLobbyButton(createLink: suspend () -> String?) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InviteDialog(invite: String?, unavailable: String, onClose: () -> Unit, onShare: () -> Unit) {
     val closeLabel = stringResource(Res.string.lobby_invite_close)
-    AlertDialog(
+    val sheetState = rememberAdaptiveSheetState(skipPartiallyExpanded = true)
+    val colors = ParlorTheme.colors
+    AdaptiveBottomSheet(
         onDismissRequest = onClose,
-        title = { Text(stringResource(Res.string.lobby_invite_players)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+        adaptiveSheetState = sheetState,
+        containerColor = colors.surfaceElevated,
+        contentColor = colors.textPrimary,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ParlorTheme.spacing.l, vertical = ParlorTheme.spacing.m),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+        ) {
+            Text(
+                text = stringResource(Res.string.lobby_invite_players),
+                style = ParlorTheme.typography.headingLarge,
+                color = colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
+            InvitationDetails(invite, unavailable)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             ) {
-                InvitationDetails(invite, unavailable)
+                ParlorButton(
+                    label = closeLabel,
+                    onClick = onClose,
+                    contentDescription = closeLabel,
+                    variant = ParlorButtonVariant.Ghost,
+                    modifier = Modifier.weight(1f),
+                )
+                if (invite != null) {
+                    val shareLabel = stringResource(Res.string.lobby_invite_share)
+                    ParlorButton(
+                        label = shareLabel,
+                        onClick = onShare,
+                        contentDescription = shareLabel,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-        },
-        dismissButton = {
-            ParlorButton(closeLabel, onClose, closeLabel, variant = ParlorButtonVariant.Ghost)
-        },
-        confirmButton = {
-            if (invite != null) {
-                val shareLabel = stringResource(Res.string.lobby_invite_share)
-                ParlorButton(shareLabel, onShare, shareLabel)
-            }
-        },
-    )
+        }
+    }
 }
 
 /** Invitation card for hosts whose flow is presented inside the app window. */

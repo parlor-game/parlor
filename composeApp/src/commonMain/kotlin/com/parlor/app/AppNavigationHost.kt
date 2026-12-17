@@ -141,17 +141,23 @@ internal fun AppNavigationBar(
             label = stringResource(Res.string.navigation_games_label),
             contentDescription = stringResource(Res.string.navigation_games_description),
             icon = ParlorIcons.GamesGrid,
+            iosSymbol = "square.grid.2x2",
+            iosSelectedSymbol = "square.grid.2x2.fill",
         ),
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_profile_label),
             contentDescription = stringResource(Res.string.navigation_profile_description),
             icon = ParlorIcons.Profile,
             hasBadge = LocalPreferredDisplayName.current != null,
+            iosSymbol = "person.crop.circle",
+            iosSelectedSymbol = "person.crop.circle.fill",
         ),
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_settings_label),
             contentDescription = stringResource(Res.string.navigation_settings_description),
             icon = ParlorIcons.Settings,
+            iosSymbol = "gearshape",
+            iosSelectedSymbol = "gearshape.fill",
         ),
     )
     ParlorBottomTabBar(

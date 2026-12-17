@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.apdelrahman1911.nativecmpkit.ui.button.AdaptiveIconButton
 
 enum class ParlorIconButtonVariant { Surface, Ghost }
 
@@ -68,22 +71,22 @@ fun ParlorIconButton(
         colors.transparent
     }
 
-    Box(
+    val effectiveContainer = if (pressedTint != colors.transparent) pressedTint.compositeOver(containerColor) else containerColor
+
+    AdaptiveIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = effectiveContainer,
+            contentColor = iconColor,
+            disabledContainerColor = containerColor,
+            disabledContentColor = iconColor,
+        ),
+        interactionSource = interaction,
         modifier = modifier
             .size(ParlorTheme.spacing.xxl)
-            .clip(shape)
-            .background(containerColor)
-            .background(pressedTint)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
             .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,

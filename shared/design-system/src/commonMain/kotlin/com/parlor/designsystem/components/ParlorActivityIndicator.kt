@@ -1,7 +1,6 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -13,6 +12,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.apdelrahman1911.nativecmpkit.ui.progress.AdaptiveCircularProgressIndicator
 
 /**
  * Indeterminate activity status that remains semantically indeterminate while
@@ -54,7 +54,7 @@ fun ParlorActivityIndicator(
             )
         }
     } else {
-        CircularProgressIndicator(
+        AdaptiveCircularProgressIndicator(
             modifier = semanticModifier,
             color = color,
             trackColor = trackColor,

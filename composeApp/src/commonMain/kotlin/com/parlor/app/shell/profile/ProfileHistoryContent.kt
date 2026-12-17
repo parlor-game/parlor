@@ -16,7 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.DialogProperties
+import io.github.apdelrahman1911.nativecmpkit.ui.dialog.AdaptiveAlertDialog
+import io.github.apdelrahman1911.nativecmpkit.ui.dialog.uikit.AlertDialogIosActionStyle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -297,32 +299,45 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
         onClick = { confirming = true },
     )
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirming = false },
-            title = { ProfileHeading(stringResource(Res.string.profile_reset_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(Res.string.profile_reset_body))
-                    if (failed) ProfileStatus(stringResource(Res.string.profile_reset_failed))
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            failed = !store.reset()
-                            confirming = failed
-                        } finally {
-                            busy = false
-                        }
+        val resetTitle = stringResource(Res.string.profile_reset_title)
+        val resetBody = stringResource(Res.string.profile_reset_body)
+        val failedText = stringResource(Res.string.profile_reset_failed)
+        val cancelLabel = stringResource(Res.string.profile_cancel)
+        val triggerReset = {
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    try {
+                        failed = !store.reset()
+                        confirming = failed
+                    } finally {
+                        busy = false
                     }
-                }) { Text(clear) }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { confirming = false }) {
-                    Text(stringResource(Res.string.profile_cancel))
                 }
+            }
+        }
+        AdaptiveAlertDialog(
+            onConfirm = triggerReset,
+            onDismiss = { if (!busy) confirming = false },
+            confirmText = clear,
+            dismissText = cancelLabel,
+            title = resetTitle,
+            text = if (failed) "$resetBody\n\n$failedText" else resetBody,
+            iosConfirmButtonStyle = AlertDialogIosActionStyle.Destructive,
+            iosDismissButtonStyle = AlertDialogIosActionStyle.Cancel,
+            properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
+            materialTitle = { ProfileHeading(resetTitle) },
+            materialText = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(resetBody)
+                    if (failed) ProfileStatus(failedText)
+                }
+            },
+            materialConfirmButton = {
+                TextButton(enabled = !busy, onClick = triggerReset) { Text(clear) }
+            },
+            materialDismissButton = {
+                TextButton(enabled = !busy, onClick = { confirming = false }) { Text(cancelLabel) }
             },
         )
     }

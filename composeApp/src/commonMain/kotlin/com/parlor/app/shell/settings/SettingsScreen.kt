@@ -25,8 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -365,18 +364,10 @@ private fun ToggleOption(title: String, description: String, checked: Boolean, o
 
 @Composable
 private fun SettingsSwitchTrack(checked: Boolean) {
-    val colors = ParlorTheme.colors
-    Switch(
+    ParlorSwitch(
         checked = checked,
         onCheckedChange = null,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.textOnAccent,
-            checkedTrackColor = colors.accentEmber,
-            checkedBorderColor = colors.accentEmber,
-            uncheckedThumbColor = colors.textSecondary,
-            uncheckedTrackColor = colors.surfaceCanvas,
-            uncheckedBorderColor = colors.borderElevated,
-        ),
+        uncheckedTrackColor = ParlorTheme.colors.surfaceCanvas,
     )
 }
 
