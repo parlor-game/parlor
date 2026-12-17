@@ -444,6 +444,7 @@ def verify_apple_cleanup(root: Path, claim_path: Path, task: dict, outcomes: dic
             owns_device = (task.get("GITHUB_JOB"), cycle) in {
                 ("ios-shard-1", "apple-ui"),
                 ("ios-shard-2", "apple-ui"),
+                ("ios-shard-3", "apple-ui"),
                 ("ios-kmp", "apple-aggregate"),
             }
             if (not APPLE_LINUX_HOST or outcome.get("prepare") != "success" or

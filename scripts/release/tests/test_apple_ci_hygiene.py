@@ -493,6 +493,16 @@ class AppleAppBuildCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
     JOB = "ios-app-build"
 
 
+class AppleShard2CycleAndOutputGateTest(AppleCycleAndOutputGateTest):
+    """Second Swift-host shard lane: owns its x86sim device."""
+    JOB = "ios-shard-2"
+
+
+class AppleShard3CycleAndOutputGateTest(AppleCycleAndOutputGateTest):
+    """Third Swift-host shard lane: owns its x86sim device."""
+    JOB = "ios-shard-3"
+
+
 class KmpAppleCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
     """KMP runtime lane: links on Ubuntu, then runs every test executable in its own x86sim device."""
     JOB = "ios-kmp"
