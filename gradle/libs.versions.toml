@@ -6,23 +6,25 @@
 qrcode-kotlin = "4.5.0"
 
 # Kotlin and KMP
-kotlin = "2.4.10"
+kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.11.0"
 kotlinx-datetime = "0.7.1"
 
 # Compose Multiplatform
-compose-multiplatform = "1.10.3"
-compose-material3 = "1.9.0-beta03"
-# JetBrains UI alpha06 is its port of AndroidX Navigation 3 UI 1.0.0 and the
-# latest compatible publication that still includes Parlor's iosX64 target.
+compose-multiplatform = "1.12.0"
+compose-material3 = "1.12.0-alpha03"
+# NativeCmpKit adaptive UI & share components (requires Kotlin 2.4.20 / CMP 1.12.0).
+nativecmpkit = "0.1.0-alpha.2"
+# JetBrains Navigation 3 UI 1.2.0 pairs with Compose Multiplatform 1.12.0 on
+# Android, Desktop, iosArm64, and iosSimulatorArm64.
 navigation3-runtime = "1.0.0"
-navigation3-ui = "1.0.0-alpha06"
+navigation3-ui = "1.2.0"
 
 # Android
-agp = "8.13.2"
+agp = "9.4.0"
 android-min-sdk = "26"
-android-compile-sdk = "36"
+android-compile-sdk = "37"
 android-target-sdk = "36"
 
 # DI
@@ -55,6 +57,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-multiplatform" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
+nativecmpkit-ui = { module = "io.github.nativecmpkit:nativecmpkit-ui", version.ref = "nativecmpkit" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3-runtime" }
 jetbrains-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3-ui" }
 

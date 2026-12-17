@@ -403,7 +403,7 @@ class AppleCycleAndOutputGateTest(unittest.TestCase):
     def test_wrong_jobs_cycles_and_simulator_commands_never_admit_native_resources(self):
         cases = (("ios", "apple-wrapper"), ("ios", "apple-aggregate"), ("ios-kmp", "apple-ui"),
                  ("ios-release-simulator", "apple-ui"), ("ios-release-simulator", "apple-static-analysis"),
-                 ("ios-release-device", "apple-wrapper"), ("ios-release-x64", "apple-static-analysis"), (self.JOB, "unknown-cycle"),
+                 ("ios-release-device", "apple-wrapper"), (self.JOB, "unknown-cycle"),
                  ("ios-other", "apple-aggregate"), ("ios-protection-probe", "apple-aggregate"), ("desktop-macos-x64", "apple-aggregate"))
         for job, cycle in cases:
             task = {**TASK, "GITHUB_JOB": job}
@@ -431,8 +431,7 @@ class AppleCycleAndOutputGateTest(unittest.TestCase):
                     self.assertEqual(result["removed"], [])
         for job, cycle in (("ios-kmp", "apple-ui"), ("ios", "apple-aggregate"), ("ios", "apple-wrapper"),
                            ("ios-release-simulator", "apple-aggregate"), ("ios-release-simulator", "apple-wrapper"),
-                           ("ios-release-simulator", "apple-ui"), ("ios-release-device", "apple-aggregate"),
-                           ("ios-release-x64", "apple-aggregate")):
+                           ("ios-release-simulator", "apple-ui"), ("ios-release-device", "apple-aggregate")):
             with self.subTest(create_job=job, cycle=cycle), \
                     patch.object(hygiene, "context", return_value=(self.root, self.prefix, {**TASK, "GITHUB_JOB": job})), \
                     patch.object(sys, "argv", ["apple_verification_hygiene.py", "create-simulator", cycle]), \
@@ -485,10 +484,6 @@ class AppleReleaseDeviceCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
 
 class AppleReleaseSimulatorCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
     JOB = "ios-release-simulator"
-
-
-class AppleReleaseX64CycleAndOutputGateTest(AppleCycleAndOutputGateTest):
-    JOB = "ios-release-x64"
 
 
 class KmpAppleCycleAndOutputGateTest(AppleCycleAndOutputGateTest):
@@ -547,7 +542,7 @@ class LinuxToolchainConfigurationTest(unittest.TestCase):
                     patch.object(apple, "linux_configuration", side_effect=AssertionError("no x86sim claim")), \
                     patch.dict(os.environ, {"RUNNER_TRACKING_ID": TRACKING}):
                 for job, cycle in (("ios-release-simulator", "apple-wrapper"), ("ios-release-device", "apple-aggregate"),
-                                   ("ios-release-device", "apple-static-analysis"), ("ios-release-x64", "apple-aggregate")):
+                                   ("ios-release-device", "apple-static-analysis")):
                     config = apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": job}, cycle)
                     self.assertEqual(config["application"], str(llvm))
                     self.assertEqual(config["workers"], sorted([str(llvm / "bin/clang-20"), str(llvm / "bin/lld")]))
@@ -555,7 +550,7 @@ class LinuxToolchainConfigurationTest(unittest.TestCase):
                 (llvm / "bin/lld").unlink()
                 (llvm / "bin/lld").symlink_to("/bin/sh")
                 with self.assertRaisesRegex(RuntimeError, "redirected"):
-                    apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": "ios-release-x64"}, "apple-aggregate")
+                    apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": "ios-release-device"}, "apple-aggregate")
             with patch.object(apple, "LINUX", True), \
                     patch.object(apple, "linux_configuration", return_value={"x86sim": True}) as owned:
                 for job, cycle in (("ios", "apple-ui"), ("ios-kmp", "apple-aggregate")):
@@ -567,7 +562,7 @@ class LinuxToolchainConfigurationTest(unittest.TestCase):
         with patch.object(apple, "LINUX", False), \
                 patch.object(apple, "linux_configuration", side_effect=AssertionError("no claim")), \
                 patch.object(apple, "linux_toolchain_configuration", side_effect=AssertionError("no claim")):
-            for job, cycle in (("ios", "apple-ui"), ("ios-release-x64", "apple-aggregate")):
+            for job, cycle in (("ios", "apple-ui"), ("ios-release-device", "apple-aggregate")):
                 with self.assertRaisesRegex(RuntimeError, "ubuntu-24.04"):
                     apple.configuration(ROOT, {**TASK, "GITHUB_JOB": job}, cycle)
 
@@ -579,8 +574,7 @@ class AppleWorkflowOwnershipTest(unittest.TestCase):
                 re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", workflow.split("jobs:\n", 1)[1])[1:]}
         self.assertEqual(hygiene.APPLE_JOB_CYCLES, {"ios-kmp": ("apple-aggregate",), "ios": ("apple-ui",),
                                                    "ios-release-simulator": ("apple-wrapper",),
-                                                   "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
-                                                   "ios-release-x64": ("apple-aggregate",)})
+                                                   "ios-release-device": ("apple-aggregate", "apple-static-analysis")})
         for job, cycles in hygiene.APPLE_JOB_CYCLES.items():
             body = jobs[job]
             for cycle in apple.CYCLES:

@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -358,7 +359,13 @@ private fun SetupOptionCard(
     val shape = RoundedCornerShape(ParlorTheme.radii.card)
     ParlorCard(
         modifier = Modifier.fillMaxWidth().clip(shape).libraryFocusOutline(shape)
-            .semantics { this.contentDescription = contentDescription }
+            .semantics {
+                this.contentDescription = contentDescription
+                onClick {
+                    onClick()
+                    true
+                }
+            }
             .clickable(role = Role.Button, onClick = onClick),
         cornerRadius = 17.dp,
         bordered = !emphasized,

@@ -94,6 +94,7 @@ class WhodunitAccessibilitySemanticsTest {
                 )
             }
         }
+        mainClock.advanceTimeByFrame()
 
         onNode(hasText(KILLER_NAME)).assertDoesNotExist()
         onNode(hasText(NARRATIVE)).assertDoesNotExist()
@@ -121,6 +122,7 @@ class WhodunitAccessibilitySemanticsTest {
                 )
             }
         }
+        mainClock.advanceTimeByFrame()
 
         onNode(hasText(KILLER_NAME) and hasLiveRegion(LiveRegionMode.Assertive)).assertExists()
         onNode(hasText(NARRATIVE) and hasLiveRegion(LiveRegionMode.Polite)).assertExists()
@@ -180,6 +182,7 @@ class WhodunitAccessibilitySemanticsTest {
                 )
             }
         }
+        mainClock.advanceTimeByFrame()
 
         val continueButton = onNodeWithContentDescription(CONTINUE_DESCRIPTION)
         continueButton.assertIsNotEnabled()

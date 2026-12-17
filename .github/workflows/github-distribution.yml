@@ -124,9 +124,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
       - name: Hydrate Gradle dependencies from GHCR OCI cache
         if: runner.os == 'Linux' && steps.dependency_cache.outputs.cache-hit != 'true'
         shell: bash
@@ -146,7 +146,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
       - name: Install Linux packaging dependencies
         # macOS apps are assembled on Linux from the Linux image, whose launcher is probed here.
         if: matrix.platform == 'linux-x64' || startsWith(matrix.platform, 'macos-')

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from scripts.ci import verification_hygiene as hygiene
 
-LANES = ("ios-release-simulator", "ios-release-device", "ios-release-x64")
+LANES = ("ios-release-simulator", "ios-release-device")
 FIELDS = ("source_sha", "source_tree", "evidence_id", "evidence_sha256", "cleanup_sha256")
 
 
@@ -69,7 +69,7 @@ def lane_identity(root: Path, prefix: Path, task: dict) -> dict:
 
 def aggregate(needs: dict, head: str, tree: str) -> dict:
     if not isinstance(needs, dict) or set(needs) != set(LANES):
-        raise RuntimeError("Apple Release requires exactly three architectures")
+        raise RuntimeError("Apple Release requires both simulator and device architectures")
     for lane in LANES:
         value = needs[lane]
         if not isinstance(value, dict) or value.get("result") != "success":

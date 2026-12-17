@@ -192,7 +192,7 @@ class DependencyInventoryTest(unittest.TestCase):
             receipt = {"schema_version": 1, "status": "COMPLETE", "source": graph()["source"], "graph_sha256": hashes}
             (directory / "resolution-complete.json").write_text(json.dumps(receipt))
             loaded, captured, source = inventory.read_graphs(directory)
-            self.assertEqual(len(loaded), 4)
+            self.assertEqual(len(loaded), 3)
             self.assertEqual(captured, hashes)
             self.assertEqual(source, graph()["source"])
             with (directory / "androidRelease.json").open("a") as stream:

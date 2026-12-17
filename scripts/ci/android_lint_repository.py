@@ -173,10 +173,10 @@ def prepare(root, download=fetch):
             raise ValueError("Missing/duplicate reviewed catalog pin")
         pins[key] = matches[0]
     current = pins["navigation3-runtime"]
-    if current != "1.0.0" or pins["agp"] != "8.13.2":
+    if current != "1.0.0" or pins["agp"] != "9.4.0":
         raise ValueError("Re-review repository inputs after toolchain/dependency migration")
     properties = (root / "gradle.properties").read_text().splitlines()
-    if "android.experimental.lint.version=9.1.1" not in properties:
+    if "android.experimental.lint.version=9.4.0" not in properties:
         raise ValueError("Unsupported lint cache layout")
     google_paths = [f"maven.google/{index}" for index in GOOGLE_INDEXES]
     urls = dict(zip(google_paths, (GOOGLE_MAVEN + index for index in GOOGLE_INDEXES)))
@@ -212,7 +212,7 @@ def prepare(root, download=fetch):
     write_atomic(target / "cache-files.txt", ("\n".join(raw) + "\n").encode())
     receipt = dict(schema=2, source_head=os.environ.get("GITHUB_SHA"),
                    source_catalog_sha256=hashlib.sha256(catalog_bytes).hexdigest(),
-                   lint="32.1.1", agp="8.13.2", current=current, latest_observed=latest,
+                   lint="32.4.0", agp="9.4.0", current=current, latest_observed=latest,
                    inputs=[dict(path=name, url=fetched[name][0], bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
                            for name, data in raw.items()],
                    result="PASS_LIVE_REPOSITORY_INPUTS_NOT_LINT_QUALIFICATION")

@@ -291,8 +291,8 @@ class AndroidLintRepositoryTest(unittest.TestCase):
             "DependencyUpdate|gradle/libs.versions.toml|A newer version of androidx.activity:activity-compose than 1.9.3\n"
             "DependencyUpdate|gradle/libs.versions.toml|A newer version of org.jetbrains.compose than 1.10.3\n"
         )
-        (root / "gradle/libs.versions.toml").write_text('[versions]\nnavigation3-runtime="1.0.0"\nagp="8.13.2"\n')
-        (root / "gradle.properties").write_text('android.experimental.lint.version=9.1.1\n')
+        (root / "gradle/libs.versions.toml").write_text('[versions]\nnavigation3-runtime="1.0.0"\nagp="9.4.0"\n')
+        (root / "gradle.properties").write_text('android.experimental.lint.version=9.4.0\n')
         return root
 
     def failed(self):

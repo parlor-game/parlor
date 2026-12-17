@@ -16,7 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -144,6 +144,6 @@ private fun FeedbackToggle(label: String, glyph: TableGlyph, checked: Boolean, o
     ) {
         if (LocalDensity.current.fontScale < 1.3f) TableControlGlyph(glyph, Modifier.size(22.dp), LastLightColors.Muted)
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = LastLightColors.Paper)
-        Switch(checked = checked, onCheckedChange = null)
+        ParlorSwitch(checked = checked, onCheckedChange = null)
     }
 }

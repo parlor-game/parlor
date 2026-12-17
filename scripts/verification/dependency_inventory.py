@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 
 
 MAVEN_BASES = ("https://repo.maven.apache.org/maven2/", "https://dl.google.com/dl/android/maven2/")
-GRAPHS = ("androidRelease", "iosArm64", "iosSimulatorArm64", "iosX64")
+GRAPHS = ("androidRelease", "iosArm64", "iosSimulatorArm64")
 MAX_POM_BYTES = 1024 * 1024
 MAX_GRAPH_BYTES = 4 * 1024 * 1024
 

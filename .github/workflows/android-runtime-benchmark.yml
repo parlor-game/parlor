@@ -59,9 +59,9 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          key: parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
           restore-keys: |
-            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle8.13-kotlin2.4.10-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
+            parlor-deps-v2-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-
 
       - name: Claim fresh verification output ownership
         id: verification_ownership
@@ -88,7 +88,7 @@ jobs:
           # Do not let AGP fetch an unreviewed/missing image halfway through tests.
           /usr/bin/timeout --signal=TERM --kill-after=10s 600s \
             "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" \
-            "platforms;android-36" \
+            "platforms;android-37.0" \
             "build-tools;36.0.0" \
             "platform-tools" \
             "emulator" \

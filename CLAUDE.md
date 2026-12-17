@@ -43,8 +43,8 @@ under `docs/archives/history/`; superseded handoffs are under
 ## Toolchain
 
 - JDK 21
-- checked-in Gradle 8.13 wrapper
-- Android `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`
+- checked-in Gradle 9.7.1 wrapper
+- Android `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`
 - minimum iOS 16
 - P2pKit 0.7.0-rc3, pinned in `gradle/libs.versions.toml` and strict dependency
   verification metadata

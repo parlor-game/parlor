@@ -20,7 +20,6 @@ UPLOADS = {
     "ios": "Upload Apple verification evidence",
     "ios-release-simulator": "Upload Apple verification evidence",
     "ios-release-device": "Upload Apple verification evidence",
-    "ios-release-x64": "Upload Apple verification evidence",
 }
 EXCLUSIONS = ["!remediation-runs/**", "!docs/archives/**"]
 

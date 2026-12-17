@@ -582,9 +582,9 @@ class ProductionVerificationWorkflowContractTest {
         )
         verifyComponent(
             componentMarker =
-                "<component group=\"org.jetbrains.kotlin\" name=\"kotlin-native-prebuilt\" version=\"2.4.10\">",
-            artifactName = "kotlin-native-prebuilt-2.4.10-linux-x86_64.tar.gz",
-            sha256 = "c9e356e8518144f275f1514cfe38b07db949f93e47e054832b8974fff1fd33e0",
+                "<component group=\"org.jetbrains.kotlin\" name=\"kotlin-native-prebuilt\" version=\"2.4.20\">",
+            artifactName = "kotlin-native-prebuilt-2.4.20-linux-x86_64.tar.gz",
+            sha256 = "32d33c15c4da668a8d47a0ce2aea95be2c2cf8f5d1d65f6f4ed3697e4686dc7f",
         )
         verifyComponent(
             componentMarker =
@@ -600,27 +600,27 @@ class ProductionVerificationWorkflowContractTest {
         )
         verifyComponent(
             componentMarker =
-                "<component group=\"com.android.tools.build\" name=\"aapt2\" version=\"8.13.2-14304508\">",
-            artifactName = "aapt2-8.13.2-14304508-linux.jar",
-            sha256 = "839609d6d776d6dd60a02aa577d97193ce3e650cf1deaabf062321e23bbd6bf6",
+                "<component group=\"com.android.tools.build\" name=\"aapt2\" version=\"9.4.0-15978811\">",
+            artifactName = "aapt2-9.4.0-15978811-linux.jar",
+            sha256 = "f5bebd466ecf14d341fd465f2756a16d86052f29eb4532003d5ff7bcffd08de5",
         )
         verifyComponent(
             componentMarker =
-                "<component group=\"org.jetbrains.compose.desktop\" name=\"desktop-jvm-linux-x64\" version=\"1.10.3\">",
-            artifactName = "desktop-jvm-linux-x64-1.10.3.pom",
-            sha256 = "5a6361c112715bea2334898e208ec82640863d592287c2828b9edf56d5d733a9",
+                "<component group=\"org.jetbrains.compose.desktop\" name=\"desktop-jvm-linux-x64\" version=\"1.12.0\">",
+            artifactName = "desktop-jvm-linux-x64-1.12.0.pom",
+            sha256 = "59c003015c284ffe2d05a2a5b0bd8011556174d004077a31aba9d7c79f60d281",
         )
         verifyComponent(
             componentMarker =
-                "<component group=\"org.jetbrains.skiko\" name=\"skiko-awt-runtime-linux-x64\" version=\"0.9.37.4\">",
-            artifactName = "skiko-awt-runtime-linux-x64-0.9.37.4.jar",
-            sha256 = "ec796df135d980bbb1740e789fe8668a8184df243e4d1c39997750303c76f13b",
+                "<component group=\"org.jetbrains.skiko\" name=\"skiko-awt-runtime-linux-x64\" version=\"0.150.1\">",
+            artifactName = "skiko-awt-runtime-linux-x64-0.150.1.jar",
+            sha256 = "920c1cb033abfb79202f9f455fb86491bec5e45c156f186c0125b10fce97e093",
         )
         verifyComponent(
             componentMarker =
-                "<component group=\"org.jetbrains.skiko\" name=\"skiko-awt-runtime-linux-x64\" version=\"0.9.37.4\">",
-            artifactName = "skiko-awt-runtime-linux-x64-0.9.37.4.pom",
-            sha256 = "39d4d3b389fb0191258e0202b7b0de6b09210509bcd6168b2774a5b24f2ed6a2",
+                "<component group=\"org.jetbrains.skiko\" name=\"skiko-awt-runtime-linux-x64\" version=\"0.150.1\">",
+            artifactName = "skiko-awt-runtime-linux-x64-0.150.1.pom",
+            sha256 = "dade4c68646d59e7dad084e520afc84805b85676146851c44eaca2fc9cc48fa8",
         )
     }
 
@@ -630,8 +630,7 @@ class ProductionVerificationWorkflowContractTest {
         val runtimeJob = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
         val swiftJob = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
         val releaseJob = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
-        val deviceJob = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release-x64:\n")
-        val x64Job = workflow.substringAfter("\n  ios-release-x64:\n").substringBefore("\n  ios-release:\n")
+        val deviceJob = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release:\n")
         assertContains(
             releaseJob.substringBefore("\n    steps:\n"),
             "timeout-minutes: 180",
@@ -659,7 +658,6 @@ class ProductionVerificationWorkflowContractTest {
             "linkDebugTestIosSimulatorArm64",
             "run-kmp-tests-x86sim.sh",
             "linkReleaseFrameworkIosArm64",
-            "linkReleaseFrameworkIosX64",
             "build-ios-release-simulator.sh",
             "plist-lint.py iosApp/iosApp/Info.plist",
             "plist-lint.py iosApp/iosApp/PrivacyInfo.xcprivacy",
@@ -698,9 +696,8 @@ class ProductionVerificationWorkflowContractTest {
                 message = "The device lane retains IosArm64 and shared Apple analysis; the required join retains all Release architectures",
             )
         }
-        listOf("detektIosX64Main", "detektIosX64Test").forEach { assertContains(x64Job, it) }
         listOf("detektIosSimulatorArm64Main", "detektIosSimulatorArm64Test").forEach { assertContains(releaseWrapper, it) }
-        listOf(deviceJob, x64Job).forEach { job ->
+        listOf(deviceJob).forEach { job ->
             assertContains(job, "GRADLE_APPLE_PROFILE=\"link\" bash scripts/apple-linux/gradle-apple.sh")
             assertTrue(job.indexOf("./gradlew --stop") in 0 until job.indexOf("GRADLE_APPLE_PROFILE=\"link\""))
         }
@@ -711,7 +708,7 @@ class ProductionVerificationWorkflowContractTest {
             deviceJob.indexOf("GRADLE_APPLE_PROFILE=\"link\"") in 0 until deviceBuild && deviceBuild in 0 until rehearsal,
             "The device lane builds the unsigned xtool device app, then rehearses the candidate sign/IPA/validation path",
         )
-        listOf(runtimeJob, swiftJob, releaseJob, deviceJob, x64Job).forEach { job ->
+        listOf(runtimeJob, swiftJob, releaseJob, deviceJob).forEach { job ->
             assertFalse("./gradlew allTests" in job, "Apple CI must not duplicate the Linux common/desktop/Android aggregate")
             assertFalse("./gradlew productionAppleCheck" in job)
             assertFalse("./gradlew productionAppleStaticAnalysis" in job)
@@ -864,7 +861,6 @@ class ProductionVerificationWorkflowContractTest {
             "productionAppleStaticAnalysis",
             ":composeApp:linkReleaseFrameworkIosArm64",
             ":composeApp:linkReleaseFrameworkIosSimulatorArm64",
-            ":composeApp:linkReleaseFrameworkIosX64",
         ).forEach { task ->
             assertContains(
                 appleGate,
@@ -880,8 +876,6 @@ class ProductionVerificationWorkflowContractTest {
             "detektIosArm64Test",
             "detektIosSimulatorArm64Main",
             "detektIosSimulatorArm64Test",
-            "detektIosX64Main",
-            "detektIosX64Test",
         ).forEach { task ->
             assertContains(rootBuild, task, message = "Apple type-aware analysis must retain $task")
         }
@@ -895,14 +889,12 @@ class ProductionVerificationWorkflowContractTest {
         val runtime = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
         val swift = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
         val release = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
-        val device = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release-x64:\n")
-        val x64 = workflow.substringAfter("\n  ios-release-x64:\n").substringBefore("\n  ios-release:\n")
+        val device = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release:\n")
         listOf(
             runtime to listOf("apple-aggregate"),
             swift to listOf("apple-ui"),
             release to listOf("apple-wrapper"),
             device to listOf("apple-static-analysis", "apple-aggregate"),
-            x64 to listOf("apple-aggregate"),
         )
             .forEach { (job, cycles) ->
                 val header = job.substringBefore("\n    steps:")
@@ -967,7 +959,7 @@ class ProductionVerificationWorkflowContractTest {
         assertEquals(
             listOf("desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
                 "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
-                "ios-release-x64", "ios-release", "seed-gradle-deps"),
+                "ios-release", "seed-gradle-deps"),
             Regex("(?m)^  ([a-z][a-z0-9-]+):$").findAll(workflow.substringAfter("\njobs:\n"))
                 .map { it.groupValues[1] }.toList(),
         )
@@ -1083,8 +1075,8 @@ class ProductionVerificationWorkflowContractTest {
                 "3972eaffbc58a5a5319ddc79a5c9d42c23dfdd760338bf7f3a105b6560ea563e",
             "koin-compose-viewmodel-4.0.0.kotlin_resources.zip" to
                 "0ae6478b8a832ffc7eec4f662e6cc458586045770a0c2062df2f31333928e3e5",
-            "library-1.10.3.kotlin_resources.zip" to
-                "4f5c9f70b6260f466e6f72b7788afc1b7772b3801830e81f8d50dfba62c28077",
+            "library-1.12.0.kotlin_resources.zip" to
+                "f5b5ca01ab509a074493b55ad6da3682564938537864277306f50174b5040d31",
         )
 
         requiredArtifacts.forEach { (artifact, sha256) ->

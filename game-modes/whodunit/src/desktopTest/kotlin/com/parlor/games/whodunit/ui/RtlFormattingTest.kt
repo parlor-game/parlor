@@ -3,9 +3,6 @@ package com.parlor.games.whodunit.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.InternalComposeUiApi
-import androidx.compose.ui.LocalSystemTheme
-import androidx.compose.ui.SystemTheme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -70,7 +67,7 @@ class RtlFormattingTest {
         )
     }
 
-    @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun localized_resources_render_english_and_arabic_output_with_matching_direction() {
         val processLocale = Locale.getDefault()
@@ -84,7 +81,6 @@ class RtlFormattingTest {
                     CompositionLocalProvider(
                         LocalDensity provides Density(1f),
                         LocalLayoutDirection provides selectedLanguage.value.layoutDirection,
-                        LocalSystemTheme provides SystemTheme.Light,
                     ) {
                         val separator = stringResource(Res.string.whodunit_list_separator)
                         val output = RenderedFormatting(

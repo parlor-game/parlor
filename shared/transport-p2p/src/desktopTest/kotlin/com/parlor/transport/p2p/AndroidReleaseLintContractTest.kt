@@ -45,7 +45,7 @@ class AndroidReleaseLintContractTest {
         assertContains(appBuild, "dependsOn(prepareReleaseLintRepositoryInputs)")
         assertContains(appBuild, "inputs.files(releaseLintRepositoryInputs).withPathSensitivity(PathSensitivity.RELATIVE)")
         assertContains(appBuild, "outputs.upToDateWhen { false }")
-        assertContains(appBuild, "lintTool.versionKey.get() == \"32.1.1\"")
+        assertContains(appBuild, "lintTool.versionKey.get().startsWith(\"32.4.0\")")
         assertContains(appBuild, "lintTool.initializeLintCacheDir()")
         assertContains(appBuild, "Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING)")
         assertContains(preparation, "https://dl.google.com/dl/android/maven2/")
@@ -63,9 +63,9 @@ class AndroidReleaseLintContractTest {
         val properties = read("gradle.properties")
         val settings = read("settings.gradle.kts")
 
-        assertContains(catalog, "kotlin = \"2.4.10\"")
-        assertContains(properties, "android.experimental.lint.version=9.1.1")
-        assertContains(properties, "parlor.android.r8.version=9.1.41")
+        assertContains(catalog, "kotlin = \"2.4.20\"")
+        assertContains(properties, "android.experimental.lint.version=9.4.0")
+        assertContains(properties, "parlor.android.r8.version=9.4.38")
         assertContains(
             settings,
             "providers.gradleProperty(\"parlor.android.r8.version\").get()",
@@ -101,11 +101,11 @@ class AndroidReleaseLintContractTest {
             .map(String::trim)
             .filter { line -> line.isNotEmpty() && !line.startsWith('#') }
             .toList()
-        assertEquals(35, accepted.size)
+        assertEquals(34, accepted.size)
         assertEquals(
             mapOf(
                 "AndroidGradlePluginVersion" to 4,
-                "DependencyUpdate" to 29,
+                "DependencyUpdate" to 28,
                 "GradleDependency" to 1,
                 "OldTargetApi" to 1,
             ),
@@ -135,7 +135,7 @@ class AndroidReleaseLintContractTest {
         ).forEach { pluginId ->
             assertContains(
                 accepted,
-                "DependencyUpdate|gradle/libs.versions.toml|A newer version of $pluginId than 2.4.10",
+                "DependencyUpdate|gradle/libs.versions.toml|A newer version of $pluginId than 2.4.20",
             )
         }
         listOf("json", "cbor").forEach { format ->
@@ -342,10 +342,11 @@ class AndroidReleaseLintContractTest {
         val tabs = read(
             "shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ParlorBottomTabBar.kt",
         )
+        assertContains(tabs, "AdaptiveNavigationBar(")
+        assertContains(tabs, "NavigationBarItem(")
         assertContains(tabs, ".heightIn(min = ParlorTheme.spacing.xxl)")
-        assertContains(tabs, ".selectableGroup()")
         assertContains(tabs, "selected = selected")
-        assertContains(tabs, "role = Role.Tab")
+        assertContains(tabs, "contentDescription = tab.contentDescription")
 
         val navigationHost = read(
             "composeApp/src/commonMain/kotlin/com/parlor/app/AppNavigationHost.kt",

@@ -126,10 +126,11 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
-    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = false
+            export(libs.nativecmpkit.ui)
             if (buildType == NativeBuildType.RELEASE) {
                 if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
                     freeCompilerArgs += "-Xprofile-phases"
@@ -172,6 +173,7 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
                 implementation(libs.compose.resources)
+                api(libs.nativecmpkit.ui)
                 implementation(libs.androidx.navigation3.runtime)
                 implementation(libs.jetbrains.navigation3.ui)
 
@@ -205,13 +207,15 @@ kotlin {
             compileOnly(
                 files(
                     androidComponents.sdkComponents.sdkDirectory.map { sdkDirectory ->
+                        val sdkVersion = libs.versions.android.compile.sdk.get()
+                        val platformPath = listOf(
+                            "platforms/android-$sdkVersion.0",
+                            "platforms/android-$sdkVersion",
+                        ).firstOrNull { sdkDirectory.dir(it).asFile.isDirectory }
+                            ?: "platforms/android-$sdkVersion.0"
                         listOf(
-                            sdkDirectory.file(
-                                "platforms/android-${libs.versions.android.compile.sdk.get()}/optional/android.test.base.jar",
-                            ),
-                            sdkDirectory.file(
-                                "platforms/android-${libs.versions.android.compile.sdk.get()}/optional/android.test.runner.jar",
-                            ),
+                            sdkDirectory.file("$platformPath/optional/android.test.base.jar"),
+                            sdkDirectory.file("$platformPath/optional/android.test.runner.jar"),
                         )
                     },
                 ),
@@ -279,16 +283,10 @@ tasks.named("desktopTest") {
 // Release Kotlin/Native LTO is memory intensive. With Gradle parallelism
 // enabled, linking multiple Compose frameworks in one JVM can exhaust even the
 // configured 6 GiB heap although every target links successfully in isolation.
-// Keep compilation parallel, but serialize only the three release link tasks
+// Keep compilation parallel, but serialize the two release link tasks
 // that form the production Apple gate.
 tasks.named("linkReleaseFrameworkIosSimulatorArm64") {
     mustRunAfter("linkReleaseFrameworkIosArm64")
-}
-tasks.named("linkReleaseFrameworkIosX64") {
-    mustRunAfter(
-        "linkReleaseFrameworkIosArm64",
-        "linkReleaseFrameworkIosSimulatorArm64",
-    )
 }
 
 android {
@@ -415,6 +413,17 @@ android {
     // resources, not in app-level Android assets. See game-modes/whodunit/.
 }
 
+// AGP 9 enables unit tests only for `testBuildType` by default; keep both
+// debug and release unit-test suites wired for `productionAndroidCheck`.
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
+        variantBuilder.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        variantBuilder.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+}
+
 val configuredStoreApplicationId = requireNotNull(android.defaultConfig.applicationId)
 val configuredDebugApplicationIdSuffix = android.buildTypes.getByName("debug").applicationIdSuffix.orEmpty()
 val configuredReleaseApplicationIdSuffix = android.buildTypes.getByName("release").applicationIdSuffix.orEmpty()
@@ -484,7 +493,7 @@ tasks.withType<com.android.build.gradle.internal.lint.AndroidLintAnalysisTask>()
         inputs.files(releaseLintRepositoryInputs).withPathSensitivity(PathSensitivity.RELATIVE)
         val preparedIndexes = releaseLintRepositoryInputs.map { it.asFile }
         doFirst {
-            check(lintTool.versionKey.get() == "32.1.1") { "Re-review pinned lint repository-cache API" }
+            check(lintTool.versionKey.get().startsWith("32.4.0")) { "Re-review pinned lint repository-cache API" }
             // Use AGP's version marker/initialization; do not forge one or rewrite
             // a report. Lint consumes precisely these newly fetched live bytes.
             val cache = lintTool.lintCacheDirectory.get().asFile.toPath()

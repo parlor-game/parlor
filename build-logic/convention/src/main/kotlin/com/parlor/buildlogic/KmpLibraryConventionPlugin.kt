@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 /**
  * Convention plugin for Kotlin Multiplatform library modules under :shared and :game-modes.
  *
- * Configures: Android, JVM ("desktop"), and iOS targets (x64 + arm64 + simulatorArm64).
+ * Configures: Android, JVM ("desktop"), and iOS targets (arm64 + simulatorArm64).
  * Applies Java 21 + JVM target. Sets up commonTest with JUnit5.
  *
  * Apply via:  plugins { id("parlor.kmp.library") }
@@ -35,7 +35,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                     jvmTarget.set(JvmTarget.JVM_21)
                 }
             }
-            listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+            listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
                 iosTarget.binaries.framework {
                     baseName = project.name
                     isStatic = true

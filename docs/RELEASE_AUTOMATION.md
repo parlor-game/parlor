@@ -370,8 +370,8 @@ Configure `main`, `testing`, and `release` independently:
   saved-session process-restart cases. Each lane must pass at the same source
   and retain its reports and cleanup receipt. Failed-job reruns may reuse
   successful certificates from the same run at that exact source.
-  The unchanged Release check is a fail-closed join of three isolated Release lanes
-  (`ios-release-simulator`, `ios-release-device`, `ios-release-x64`); each must
+  The unchanged Release check is a fail-closed join of two isolated Release lanes
+  (`ios-release-simulator`, `ios-release-device`); each must
   succeed at the same source with retained evidence and successful cleanup.
   These standard `ubuntu-24.04` workers (xtool + kotlin-linux-apple) preserve
   every Release architecture without changing the required check name or

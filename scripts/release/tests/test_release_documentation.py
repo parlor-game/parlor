@@ -22,7 +22,7 @@ class ReleaseDocumentationTest(unittest.TestCase):
             "ios-runtime",
             "ios-release",
         )
-        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device", "ios-release-x64",
+        self.assertCountEqual(job_ids, (*full_job_ids, "desktop-android", "ios-kmp", "ios", "ios-release-simulator", "ios-release-device",
                                         "ios-ui-flows", "seed-gradle-deps"))
         names_by_id = dict(zip(job_ids, job_names))
 
@@ -38,9 +38,9 @@ class ReleaseDocumentationTest(unittest.TestCase):
         android = jobs.split("  android-release:\n", 1)[1].split("  desktop-linux-arm64:\n", 1)[0]
         self.assertIn("needs: [desktop-android]", android)
         self.assertIn("scripts.ci.android_release_gate aggregate", android)
-        self.assertIn("three isolated Release lanes", instructions)
+        self.assertIn("two isolated Release lanes", instructions)
         aggregate = jobs.split("  ios-release:\n", 1)[1]
-        self.assertIn("needs: [ios-release-simulator, ios-release-device, ios-release-x64]", aggregate)
+        self.assertIn("needs: [ios-release-simulator, ios-release-device]", aggregate)
         self.assertIn("both x86sim runtime lanes", instructions)
         self.assertIn("`x86sim-translated-linux-x86_64`, never native", instructions)
         self.assertIn("ARM64", instructions)

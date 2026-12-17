@@ -229,7 +229,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("--kill-after=10s 180s", "--kill-after=10s 600s"),
             ('--sdk_root="${ANDROID_HOME}"', '--sdk_root="/tmp/another-sdk"'),
             ('"emulator"', '"emulator" "system-images;android-35;google_apis;x86_64"'),
-            ('"emulator"', '"platforms;android-36"'),
+            ('"emulator"', '"platforms;android-37.0"'),
             ('"emulator"', '"emulator"\n          "${ANDROID_HOME}/emulator/emulator" -version'),
             ('"${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"', 'sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"'),
         ):
@@ -345,8 +345,7 @@ class WorkflowContractTest(unittest.TestCase):
         original = "if: always()"
         for job_id, cycles in (("ios-kmp", ("apple-aggregate",)), ("ios", ("apple-ui",)),
                                ("ios-release-simulator", ("apple-wrapper",)),
-                               ("ios-release-device", ("apple-aggregate", "apple-static-analysis")),
-                               ("ios-release-x64", ("apple-aggregate",))):
+                               ("ios-release-device", ("apple-aggregate", "apple-static-analysis"))):
             job = workflow_contract.validation_job(workflow, job_id)
             for cycle in cycles:
                 name = f"Stop Gradle after {cycle} and retire owned Apple resources"
@@ -385,7 +384,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^  ([a-z][a-z0-9-]+):$", workflow.split("\njobs:\n", 1)[1]), [
             "desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
             "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
-            "ios-release-x64", "ios-release", "seed-gradle-deps"])
+            "ios-release", "seed-gradle-deps"])
         workflow_contract.verify_validation(workflow)
         for original, replacement in (
             ("\n  ios-release-simulator:\n", "\n  unreviewed-release:\n"),
@@ -407,7 +406,7 @@ class WorkflowContractTest(unittest.TestCase):
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         workflow_contract.verify_validation(workflow)
         for job_id, budget in (("ios-kmp", "150"), ("ios", "180"), ("ios-release-simulator", "180"),
-                               ("ios-release-device", "180"), ("ios-release-x64", "180")):
+                               ("ios-release-device", "180")):
             job = workflow_contract.validation_job(workflow, job_id)
             header = job.split("\n    steps:\n", 1)[0]
             self.assertEqual(re.findall(r"(?m)^    timeout-minutes: (.*)$", header), [budget])
@@ -424,8 +423,6 @@ class WorkflowContractTest(unittest.TestCase):
              "bash scripts/apple-linux/gradle-apple.sh ios_simulator_arm64 --continue linkDebugTestIosSimulatorArm64 2>&1 | tee \"$log\""),
             ("ios-release-device", "Run Apple static analysis for IosArm64 and shared Apple source sets",
              "  detektIosArm64Test detektMetadataIosMain detektMetadataAppleMain detektMetadataNativeMain 2>&1 | tee \"$log\""),
-            ("ios-release-x64", "Link optimized IosX64 Release framework",
-             "bash scripts/apple-linux/gradle-apple.sh ios_x64 :composeApp:compileKotlinIosX64 detektIosX64Main detektIosX64Test 2>&1 | tee \"$log\""),
         ):
             job = workflow_contract.validation_job(workflow, job_id)
             block = workflow_contract.validation_step(job, step)
@@ -549,7 +546,6 @@ class WorkflowContractTest(unittest.TestCase):
             ("ios-release-simulator", "apple-wrapper", "apple-ui"),
             ("ios-release-device", "apple-aggregate", "apple-wrapper"),
             ("ios-release-device", "apple-static-analysis", "apple-wrapper"),
-            ("ios-release-x64", "apple-aggregate", "apple-static-analysis"),
         ):
             job = workflow_contract.validation_job(workflow, job_id)
             block = workflow_contract.validation_step(job, "Clean only attested verification outputs")

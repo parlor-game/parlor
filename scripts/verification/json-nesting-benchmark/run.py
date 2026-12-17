@@ -41,10 +41,10 @@ def main():
                jar("org.jetbrains.kotlinx", "kotlinx-serialization-json-jvm", serialization)]
     compiler = [jar("org.jetbrains.kotlin", name, kotlin) for name in (
         "kotlin-compiler-embeddable", "kotlin-build-tools-api", "kotlin-script-runtime", "kotlin-daemon-embeddable")]
-    # Compiler dependencies below match the reviewed Kotlin 2.4.0 and 2.4.10 POMs.
+    # Compiler dependencies below match the reviewed Kotlin 2.4.x POMs.
     # Different compiler lines must review/update this diagnostic driver explicitly.
-    if kotlin not in ("2.4.0", "2.4.10"):
-        raise RuntimeError("Only reviewed compilers 2.4.0/2.4.10 are supported; no implicit fallback")
+    if kotlin not in ("2.4.0", "2.4.10", "2.4.20"):
+        raise RuntimeError("Only reviewed compilers 2.4.0/2.4.10/2.4.20 are supported; no implicit fallback")
     compiler += [stdlib, jar("org.jetbrains.kotlin", "kotlin-reflect", "1.6.10"),
                  jar("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm", "1.8.0"),
                  jar("org.jetbrains", "annotations", "13.0")]

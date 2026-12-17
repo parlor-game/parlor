@@ -1,20 +1,15 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,16 +17,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.apdelrahman1911.nativecmpkit.ui.button.AdaptiveButton
 
 internal val ParlorButtonMinimumHeight = 52.dp
 
@@ -109,45 +104,37 @@ fun ParlorButton(
     }
 
     val shape = RoundedCornerShape(ParlorButtonCornerRadius)
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && interactive && !ParlorTheme.reducedMotion) BUTTON_PRESS_SCALE else 1f,
-        animationSpec = spring(dampingRatio = BUTTON_SPRING_DAMPING),
-        label = "parlor-button-scale",
-    )
+    val effectiveContainer = if (pressedTint != colors.transparent) pressedTint.compositeOver(containerColor) else containerColor
 
-    Box(
+    AdaptiveButton(
+        onClick = onClick,
+        enabled = interactive,
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = effectiveContainer,
+            contentColor = contentColor,
+            disabledContainerColor = containerColor,
+            disabledContentColor = contentColor,
+        ),
+        contentPadding = PaddingValues(
+            horizontal = ParlorTheme.spacing.xl,
+            vertical = ParlorTheme.spacing.m,
+        ),
+        interactionSource = interaction,
         modifier = modifier
             // 52dp is the design-system primitive's intrinsic touch target,
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
             .then(if (raisedAction) Modifier.shadow(if (isPressed && !ParlorTheme.reducedMotion) 0.dp else 2.dp, shape) else Modifier)
-            .clip(shape)
-            .background(containerColor)
-            .background(pressedTint)
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = borderColor,
                 shape = shape,
             )
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = interactive,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { this.contentDescription = contentDescription }
-            .padding(
-                PaddingValues(
-                    horizontal = ParlorTheme.spacing.xl,
-                    vertical = ParlorTheme.spacing.m,
-                ),
-            ),
-        contentAlignment = Alignment.Center,
+            .semantics {
+                this.contentDescription = contentDescription
+                if (interactive) onClick { onClick(); true }
+            },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -172,8 +159,6 @@ fun ParlorButton(
 }
 
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
-private const val BUTTON_PRESS_SCALE: Float = 0.97f
-private const val BUTTON_SPRING_DAMPING: Float = 0.72f
 private val ParlorButtonCornerRadius = 14.dp
 
 private data class ParlorButtonVariantStyle(

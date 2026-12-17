@@ -31,33 +31,33 @@ class DesktopDependencyVerificationContractTest {
         val variants = listOf(
             DesktopVariant(
                 name = "linux-arm64",
-                composePomSha256 = "8571cd36d2b46b38fd70eb5feea96cdd82011f93b2c049b142979ea997330edc",
-                skikoJarSha256 = "3abcbaa542278fd7b938a08ac05b50139a905ced79075c257adfeae878413330",
-                skikoPomSha256 = "fbcda0bce219b70da5de78280b5cd6567822e12823f99793a76bdde1b017fada",
+                composePomSha256 = "7386d97f2327ca0863f0e93578421d989b8a467733ae70cea1143e76cfddb785",
+                skikoJarSha256 = "2de2e59a628ff459c42fb51e636f6d10bcff1474ece1a3f97bddd2830f45a893",
+                skikoPomSha256 = "89862b7a9208b11f09666b3bec04c9655a0ed0c2090e576bee7de7e96976d072",
             ),
             DesktopVariant(
                 name = "linux-x64",
-                composePomSha256 = "5a6361c112715bea2334898e208ec82640863d592287c2828b9edf56d5d733a9",
-                skikoJarSha256 = "ec796df135d980bbb1740e789fe8668a8184df243e4d1c39997750303c76f13b",
-                skikoPomSha256 = "39d4d3b389fb0191258e0202b7b0de6b09210509bcd6168b2774a5b24f2ed6a2",
+                composePomSha256 = "59c003015c284ffe2d05a2a5b0bd8011556174d004077a31aba9d7c79f60d281",
+                skikoJarSha256 = "920c1cb033abfb79202f9f455fb86491bec5e45c156f186c0125b10fce97e093",
+                skikoPomSha256 = "dade4c68646d59e7dad084e520afc84805b85676146851c44eaca2fc9cc48fa8",
             ),
             DesktopVariant(
                 name = "macos-arm64",
-                composePomSha256 = "3b1f96598e616809df2b4dd79133dd2e7b85f5f84cda4f7eb5cac3ed35b7e8c0",
-                skikoJarSha256 = "5d4d47555313d387d742e5225b3f9daffcffd61cb9c3f1db56fc10963cf4280b",
-                skikoPomSha256 = "6cb4f7eb377935dfdba5f077802918b974e3d5293940f8c92d230f363fc87533",
+                composePomSha256 = "35c5ad01a382bdcb13b8d3d2e8b66847a6318c1755cad5e486c132dc6b4cda91",
+                skikoJarSha256 = "bd186dd6bf8736eb69be190107e1b3ab7bd2452ae917faaa516ef513217a5f33",
+                skikoPomSha256 = "324cbf758371744c11c75087f785b5000432349604dda34e7c05255dfcc14469",
             ),
             DesktopVariant(
                 name = "macos-x64",
-                composePomSha256 = "7a0e2663942df71e9b2f6d03daa48f1296b39de7ee1a1d12b8993cad6af8b9dc",
-                skikoJarSha256 = "d01dac2dba6965d9989e1ae939a1e889919f1e076cbf61672e14aa4be28655cd",
-                skikoPomSha256 = "7a4c04a84673b29319b19f3a1546f43be28931c89d868fbd49c2ec6e7bf2249a",
+                composePomSha256 = "f7b25d480c0b692d26f8d0ad996f4df1d4963ede96cf89c5087aca98f42a15c5",
+                skikoJarSha256 = "64989da062646356d56a45fc5a2354624e9617260bea96b2d8f04b4080d14595",
+                skikoPomSha256 = "3b951240d2ebfe665c1457075efbe2a3306ef19827d2bc0960b2e0b480ade644",
             ),
             DesktopVariant(
                 name = "windows-x64",
-                composePomSha256 = "59bdebb74401f2f13f99672bba88f882ad38b6a4295ca0e508f53965f8e4bb43",
-                skikoJarSha256 = "12cbbc1890773264d99a15a234a35001e61098f9e54a631554f89dc8d84ccd9b",
-                skikoPomSha256 = "6eb7877c643b24073e802b05234b880b85c5910ebfe89c298fae7a1b9add9c0e",
+                composePomSha256 = "e203ea2bb40825e0def410cd34d36918ba42e67acfa58a2d74d22d54948eb90e",
+                skikoJarSha256 = "22a5e52c9fb4278f998785c5029d96f007c8eb8944f6eb0d3f4b06fb3775edcf",
+                skikoPomSha256 = "4c3a64ad9d96614291c05d6ff7c74e4e6237d76aa593c630d2589c6db7fdd89a",
             ),
         )
 
@@ -94,13 +94,13 @@ class DesktopDependencyVerificationContractTest {
         )
         mapOf(
             "linux-x86_64.tar.gz" to
-                "c9e356e8518144f275f1514cfe38b07db949f93e47e054832b8974fff1fd33e0",
+                "32d33c15c4da668a8d47a0ce2aea95be2c2cf8f5d1d65f6f4ed3697e4686dc7f",
             "macos-aarch64.tar.gz" to
-                "55ded039bb56a69aec9df354a92b42df9e916104e3c53d8d9852d9cc6617ed9d",
+                "b70d4fd2855fdb054fc9604beaa7de83c18d786454ae948de72a226e81f07dc8",
             "macos-x86_64.tar.gz" to
-                "7bfda60c2a4ce859fc85011ea2c3229961b1eb40e9cc0b6b85fee885f23973cb",
+                "eecb7ecd392c092fca216602d468a49d4a820aaab480109d2c9ee104a9d97de3",
             "windows-x86_64.zip" to
-                "ce99eba1f4faec1d77f4bbd747bb722404ef11f2c349ec70c59d4c002859380f",
+                "00e1b0ae0ce135f20db90007208cec3dc7b8c33cd6f489bae84d790349f04d93",
         ).forEach { (hostArchive, sha256) ->
             metadata.assertArtifact(
                 group = "org.jetbrains.kotlin",
@@ -119,9 +119,9 @@ class DesktopDependencyVerificationContractTest {
             "aapt2 checksums must track the Android Gradle Plugin version",
         )
         mapOf(
-            "linux" to "839609d6d776d6dd60a02aa577d97193ce3e650cf1deaabf062321e23bbd6bf6",
-            "osx" to "0d47f17c3924e5472b6125aa608d949dd7f46510889729671f31f2f4d801e8e7",
-            "windows" to "5dc730c3dc454b76d779a46036c06fd9c874039a31e22214434ecdbe64c3300a",
+            "linux" to "f5bebd466ecf14d341fd465f2756a16d86052f29eb4532003d5ff7bcffd08de5",
+            "osx" to "eb93ce9d0fa121333f12395b3ab30822c5cdb9155737f20d342fe71809757059",
+            "windows" to "5fe3c8ee5c6b3f47efd1fced1d6418084037f54f13290816c5db717e6b5c92aa",
         ).forEach { (platform, sha256) ->
             metadata.assertArtifact(
                 group = "com.android.tools.build",
@@ -151,10 +151,10 @@ class DesktopDependencyVerificationContractTest {
     )
 
     private companion object {
-        const val KOTLIN_VERSION = "2.4.10"
-        const val COMPOSE_VERSION = "1.10.3"
-        const val SKIKO_VERSION = "0.9.37.4"
-        const val AGP_VERSION = "8.13.2"
-        const val AAPT2_VERSION = "8.13.2-14304508"
+        const val KOTLIN_VERSION = "2.4.20"
+        const val COMPOSE_VERSION = "1.12.0"
+        const val SKIKO_VERSION = "0.150.1"
+        const val AGP_VERSION = "9.4.0"
+        const val AAPT2_VERSION = "9.4.0-15978811"
     }
 }

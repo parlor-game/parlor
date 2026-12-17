@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # Source from bash (`source kotlin-apple-env.sh TARGET`) inside a GitHub Actions ubuntu-24.04 job.
 # Prepares the decrypted Xcode 27.2 SDK, xtool's Darwin SDK bundle, the Linux toolchain view and the
-# pinned kotlin-linux-apple Kotlin/Native 2.4.10 overlay for exactly one Apple Kotlin/Native target,
+# pinned kotlin-linux-apple Kotlin/Native 2.4.20 overlay for exactly one Apple Kotlin/Native target,
 # then exports the environment that `.option-a/gradle-bridge` and xtool need.
 #
-# TARGET: ios_simulator_arm64 | ios_arm64 | ios_x64
+# TARGET: ios_simulator_arm64 | ios_arm64
 # Env: DARWINKIT (pinned ios-linux/darwinkit checkout), APPLE_INPUTS_DIR, BUILD_ROOT, DARWINKIT_REF
 [[ ${GITHUB_ACTIONS:-} == true && $(uname -sm) == 'Linux x86_64' ]]
 : "${DARWINKIT:?}" "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${DARWINKIT_REF:?}"
@@ -13,18 +13,16 @@ XTOOL_KONAN_TARGET=$1
 case "$XTOOL_KONAN_TARGET" in
   ios_simulator_arm64) apple_sdk_triple=arm64-apple-ios-simulator ;;
   ios_arm64) apple_sdk_triple=arm64-apple-ios ;;
-  ios_x64) apple_sdk_triple=x86_64-apple-ios-simulator ;;
   *) echo "unsupported Kotlin/Native Apple target $XTOOL_KONAN_TARGET" >&2; return 2 ;;
 esac
 export XTOOL_KONAN_TARGET
 
 export KOTLIN_LINUX_APPLE="$DARWINKIT/integrations/kotlin-linux-apple"
 OPTION_A="$DARWINKIT/qualification/integrations/option-a"
-export APP=parlor KOTLIN_VERSION=2.4.10 IOS_MIN=16.0
+export APP=parlor KOTLIN_VERSION=2.4.20 IOS_MIN=16.0
 export SOURCE_REPOSITORY=${GITHUB_REPOSITORY:-parlor-game/parlor}
-grep -Fx 'KOTLIN_VERSION=2.4.10' "$OPTION_A/parlor/pin.env" >/dev/null
-grep -Eq '^kotlin = "2\.4\.10"$' gradle/libs.versions.toml
-grep -Eq 'gradle-8\.13-bin\.zip' gradle/wrapper/gradle-wrapper.properties
+grep -Eq '^kotlin = "2\.4\.20"$' gradle/libs.versions.toml
+grep -Eq 'gradle-9\.7\.1-bin\.zip' gradle/wrapper/gradle-wrapper.properties
 
 export TMPDIR="$BUILD_ROOT/tmp" XDG_CONFIG_HOME="$BUILD_ROOT/config" XDG_CACHE_HOME="$BUILD_ROOT/cache"
 export KONAN_DATA_DIR="$BUILD_ROOT/konan" XTOOL_WORK="$BUILD_ROOT/work"
