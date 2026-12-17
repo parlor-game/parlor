@@ -208,14 +208,14 @@ kotlin {
                 files(
                     androidComponents.sdkComponents.sdkDirectory.map { sdkDirectory ->
                         val sdkVersion = libs.versions.android.compile.sdk.get()
-                        val platformDir = listOf(
+                        val platformPath = listOf(
                             "platforms/android-$sdkVersion.0",
                             "platforms/android-$sdkVersion",
-                        ).map { sdkDirectory.dir(it) }.firstOrNull { it.asFile.isDirectory }
-                            ?: sdkDirectory.dir("platforms/android-$sdkVersion.0")
+                        ).firstOrNull { sdkDirectory.dir(it).asFile.isDirectory }
+                            ?: "platforms/android-$sdkVersion.0"
                         listOf(
-                            platformDir.file("optional/android.test.base.jar"),
-                            platformDir.file("optional/android.test.runner.jar"),
+                            sdkDirectory.file("$platformPath/optional/android.test.base.jar"),
+                            sdkDirectory.file("$platformPath/optional/android.test.runner.jar"),
                         )
                     },
                 ),
