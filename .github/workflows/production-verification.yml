@@ -140,7 +140,7 @@ jobs:
           PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          packages=("platforms;android-37" "build-tools;36.0.0" "emulator")
+          packages=("platforms;android-37.0" "build-tools;36.0.0" "emulator")
           case "$PARLOR_ANDROID_LANE" in
             common-and-package) image_apis=() ;;
             managed-release) image_apis=(35) ;;
@@ -649,7 +649,7 @@ jobs:
         shell: pwsh
         run: |
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" `
-            "platforms;android-37" `
+            "platforms;android-37.0" `
             "build-tools;36.0.0" `
             "platform-tools"
           if ($LASTEXITCODE -ne 0) { throw "sdkmanager failed with exit code $LASTEXITCODE" }

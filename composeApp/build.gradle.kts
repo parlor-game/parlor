@@ -207,13 +207,15 @@ kotlin {
             compileOnly(
                 files(
                     androidComponents.sdkComponents.sdkDirectory.map { sdkDirectory ->
+                        val sdkVersion = libs.versions.android.compile.sdk.get()
+                        val platformDir = listOf(
+                            "platforms/android-$sdkVersion.0",
+                            "platforms/android-$sdkVersion",
+                        ).map { sdkDirectory.dir(it) }.firstOrNull { it.asFile.isDirectory }
+                            ?: sdkDirectory.dir("platforms/android-$sdkVersion.0")
                         listOf(
-                            sdkDirectory.file(
-                                "platforms/android-${libs.versions.android.compile.sdk.get()}/optional/android.test.base.jar",
-                            ),
-                            sdkDirectory.file(
-                                "platforms/android-${libs.versions.android.compile.sdk.get()}/optional/android.test.runner.jar",
-                            ),
+                            platformDir.file("optional/android.test.base.jar"),
+                            platformDir.file("optional/android.test.runner.jar"),
                         )
                     },
                 ),

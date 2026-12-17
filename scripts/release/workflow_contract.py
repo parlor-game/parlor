@@ -26,7 +26,7 @@ EXPECTED = {
     "install-physical-ios.yml",
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
-ANDROID_RUNTIME_BENCHMARK_SHA256 = "05f2e336aaaa1ecfe85ded19bf6228c870af44adaff7eaba9bc36cc1c9460438"
+ANDROID_RUNTIME_BENCHMARK_SHA256 = "69bd782207f2d7a0704fb46f592b12b1deb30270558200c838bd8b5d3d1aca96"
 INSTALLED_APP_SUITE_SHA256 = "8e78c9b8e77dcf484b55b6e2cee43f662a1ed17e6558e215115c70dbb6a142c5"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
@@ -297,7 +297,7 @@ def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android"
           PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          packages=("platforms;android-37" "build-tools;36.0.0" "emulator")
+          packages=("platforms;android-37.0" "build-tools;36.0.0" "emulator")
           case "$PARLOR_ANDROID_LANE" in
             common-and-package) image_apis=() ;;
             managed-release) image_apis=(35) ;;
@@ -356,7 +356,7 @@ def verify_android_sdk_provisioning(text: str, job_name: str = "desktop-android"
           # Do not let AGP fetch an unreviewed/missing image halfway through tests.
           /usr/bin/timeout --signal=TERM --kill-after=10s 600s \
             "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" \
-            "platforms;android-37" \
+            "platforms;android-37.0" \
             "build-tools;36.0.0" \
             "platform-tools" \
             "emulator" \
