@@ -756,7 +756,7 @@ class ProductionVerificationWorkflowContractTest {
         }
 
         val swiftReleaseMarker = "- name: Build unsigned Swift Release wrapper"
-        assertContains(appBuildJob, "- name: Build and export iOS Debug simulator app and Compose framework")
+        assertContains(appBuildJob, "- name: Build and export the inspected iOS Debug simulator app")
         assertContains(appBuildJob, "bash scripts/apple-linux/build-ios-simulator-app.sh")
         assertContains(appBuildJob, "bash scripts/apple-linux/export-compose-framework.sh")
         listOf(
