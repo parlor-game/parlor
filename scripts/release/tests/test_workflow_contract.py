@@ -345,6 +345,7 @@ class WorkflowContractTest(unittest.TestCase):
         original = "if: always()"
         for job_id, cycles in (("ios-kmp", ("apple-aggregate",)), ("ios-app-build", ("apple-app-build",)),
                                ("ios-shard-1", ("apple-ui",)), ("ios-shard-2", ("apple-ui",)),
+                               ("ios-shard-3", ("apple-ui",)),
                                ("ios-release-simulator", ("apple-wrapper",)),
                                ("ios-release-device", ("apple-aggregate", "apple-static-analysis"))):
             job = workflow_contract.validation_job(workflow, job_id)
@@ -385,7 +386,7 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^  ([a-z][a-z0-9-]+):$", workflow.split("\njobs:\n", 1)[1]), [
             "desktop-android", "android-debug-apks", "desktop-android-debug", "android-release",
             "desktop-linux-arm64", "desktop-windows-x64",
-            "ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-runtime", "ios-ui-flows",
+            "ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-shard-3", "ios-runtime", "ios-ui-flows",
             "ios-release-simulator", "ios-release-device", "ios-release", "seed-gradle-deps"])
         workflow_contract.verify_validation(workflow)
         for original, replacement in (
@@ -397,8 +398,8 @@ class WorkflowContractTest(unittest.TestCase):
              "\n  ios-release-simulator:\n    if: github.event_name == 'workflow_dispatch' && inputs.verification_scope == 'windows-only'"),
             ("\n  ios-release-simulator:\n", "\n  ios-release-simulator:\n    needs: ios-shard-1\n"),
             ("\n  ios-shard-1:\n", "\n  ios-shard-1:\n    strategy:\n      matrix:\n        arch: [arm64, x64]\n"),
-            ("    needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2]\n",
-             "    needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-ui-flows]\n"),
+            ("    needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-shard-3]\n",
+             "    needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-shard-3, ios-ui-flows]\n"),
         ):
             changed = workflow.replace(original, replacement, 1)
             self.assertNotEqual(changed, workflow)
@@ -409,7 +410,7 @@ class WorkflowContractTest(unittest.TestCase):
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         workflow_contract.verify_validation(workflow)
         for job_id, budget in (("ios-kmp", "150"), ("ios-app-build", "90"), ("ios-shard-1", "120"),
-                               ("ios-shard-2", "120"), ("ios-release-simulator", "180"),
+                               ("ios-shard-2", "120"), ("ios-shard-3", "120"), ("ios-release-simulator", "180"),
                                ("ios-release-device", "180")):
             job = workflow_contract.validation_job(workflow, job_id)
             header = job.split("\n    steps:\n", 1)[0]
@@ -549,6 +550,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("ios-app-build", "apple-app-build", "apple-ui"),
             ("ios-shard-1", "apple-ui", "apple-wrapper"),
             ("ios-shard-2", "apple-ui", "apple-wrapper"),
+            ("ios-shard-3", "apple-ui", "apple-wrapper"),
             ("ios-release-simulator", "apple-wrapper", "apple-ui"),
             ("ios-release-device", "apple-aggregate", "apple-wrapper"),
             ("ios-release-device", "apple-static-analysis", "apple-wrapper"),

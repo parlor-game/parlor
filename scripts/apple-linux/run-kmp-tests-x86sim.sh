@@ -24,7 +24,7 @@ if (( ${#executables[@]} == 0 )); then
   exit 1
 fi
 
-max_jobs=${PARLOR_X86SIM_KMP_JOBS:-3}
+max_jobs=${PARLOR_X86SIM_KMP_JOBS:-2}
 (( max_jobs >= 1 )) || max_jobs=1
 
 declare -A pid_module=()

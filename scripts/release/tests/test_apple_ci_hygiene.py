@@ -442,7 +442,7 @@ class AppleCycleAndOutputGateTest(unittest.TestCase):
                 apple.main()
             validate.assert_not_called()
             create.assert_not_called()
-        for job, cycle in (("ios-shard-1", "apple-ui"), ("ios-shard-2", "apple-ui"), ("ios-kmp", "apple-aggregate")):
+        for job, cycle in (("ios-shard-1", "apple-ui"), ("ios-shard-2", "apple-ui"), ("ios-shard-3", "apple-ui"), ("ios-kmp", "apple-aggregate")):
             task = {**TASK, "GITHUB_JOB": job}
             with self.subTest(owned_job=job), \
                     patch.object(hygiene, "context", return_value=(self.root, self.prefix, task)), \
@@ -560,9 +560,9 @@ class LinuxToolchainConfigurationTest(unittest.TestCase):
                     apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": "ios-release-device"}, "apple-aggregate")
             with patch.object(apple, "LINUX", True), \
                     patch.object(apple, "linux_configuration", return_value={"x86sim": True}) as owned:
-                for job, cycle in (("ios-shard-1", "apple-ui"), ("ios-shard-2", "apple-ui"), ("ios-kmp", "apple-aggregate")):
+                for job, cycle in (("ios-shard-1", "apple-ui"), ("ios-shard-2", "apple-ui"), ("ios-shard-3", "apple-ui"), ("ios-kmp", "apple-aggregate")):
                     self.assertEqual(apple.configuration(base / "repo", {**TASK, "GITHUB_JOB": job}, cycle), {"x86sim": True})
-                self.assertEqual(owned.call_count, 3)
+                self.assertEqual(owned.call_count, 4)
 
 
     def test_ownership_is_refused_off_the_reviewed_linux_hosts(self):
@@ -583,6 +583,7 @@ class AppleWorkflowOwnershipTest(unittest.TestCase):
                                                    "ios-app-build": ("apple-app-build",),
                                                    "ios-shard-1": ("apple-ui",),
                                                    "ios-shard-2": ("apple-ui",),
+                                                   "ios-shard-3": ("apple-ui",),
                                                    "ios-release-simulator": ("apple-wrapper",),
                                                    "ios-release-device": ("apple-aggregate", "apple-static-analysis")})
         for job, cycles in hygiene.APPLE_JOB_CYCLES.items():
@@ -600,7 +601,7 @@ class AppleWorkflowOwnershipTest(unittest.TestCase):
                 self.assertNotIn(dangerous, body)
         swift_script = (ROOT / "scripts/apple-linux/run-swift-host-x86sim.sh").read_text()
         self.assertIn("create-simulator apple-ui", swift_script)
-        for shard_job, spec in (("ios-shard-1", "1/2"), ("ios-shard-2", "2/2")):
+        for shard_job, spec in (("ios-shard-1", "1/3"), ("ios-shard-2", "2/3"), ("ios-shard-3", "3/3")):
             self.assertIn("-apple-*-simulator-*.json", jobs[shard_job])
             self.assertIn(f'--app-export "$RUNNER_TEMP/apple-linux-export" --shard {spec}', jobs[shard_job])
         self.assertIn("create-simulator apple-aggregate", jobs["ios-kmp"])

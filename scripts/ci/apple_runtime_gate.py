@@ -22,8 +22,8 @@ from pathlib import Path
 from scripts.ci import apple_xcuitest_shards as shards
 from scripts.ci import verification_hygiene as hygiene
 
-LANES = ("ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2")
-SWIFT_SHARD_LANES = ("ios-shard-1", "ios-shard-2")
+LANES = ("ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-shard-3")
+SWIFT_SHARD_LANES = ("ios-shard-1", "ios-shard-2", "ios-shard-3")
 FIELDS = ("source_sha", "source_tree", "evidence_id", "evidence_sha256", "cleanup_sha256", "architecture")
 
 

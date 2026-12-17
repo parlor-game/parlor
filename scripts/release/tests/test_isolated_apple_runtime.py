@@ -159,7 +159,7 @@ class AppleRuntimeGateTest(unittest.TestCase):
             encoding="utf-8",
         )
         discovered = shards.discover_tests(root)
-        partitions = shards.partition_tests(discovered, {}, 2)
+        partitions = shards.partition_tests(discovered, {}, len(gate.SWIFT_SHARD_LANES))
         for idx, tests in enumerate(partitions, start=1):
             xml_dir = shard_root / f"ios-swift-verification-shard-{idx}" / "build/ci-evidence/swift-host"
             xml_dir.mkdir(parents=True, exist_ok=True)
@@ -225,13 +225,14 @@ class AppleXCUITestShardsTest(unittest.TestCase):
         durations = shards.load_durations(contract.ROOT)
         tests = shards.discover_tests(contract.ROOT)
         self.assertGreaterEqual(len(tests), 40)
-        parts = shards.partition_tests(tests, durations, 2)
-        self.assertEqual(len(parts), 2)
+        parts = shards.partition_tests(tests, durations, 3)
+        self.assertEqual(len(parts), 3)
         self.assertTrue(all(parts))
-        self.assertEqual(set(parts[0]) & set(parts[1]), set())
-        self.assertEqual(sorted(parts[0] + parts[1]), tests)
+        self.assertEqual(len(set(parts[0]) | set(parts[1]) | set(parts[2])), len(tests))
+        self.assertEqual(sum(len(p) for p in parts), len(tests))
+        self.assertEqual(sorted(parts[0] + parts[1] + parts[2]), tests)
         # Partitioning is completely deterministic across invocations.
-        self.assertEqual(parts, shards.partition_tests(tests, durations, 2))
+        self.assertEqual(parts, shards.partition_tests(tests, durations, 3))
 
     def test_verify_shard_and_union_reject_missing_skipped_failed_duplicate_and_overlap(self):
         with TemporaryDirectory() as temporary:
@@ -308,13 +309,13 @@ class RuntimeIsolationWorkflowTest(unittest.TestCase):
     def test_gate_and_exact_full_swift_command_cannot_be_weakened(self):
         workflow = (contract.ROOT / ".github/workflows/production-verification.yml").read_text()
         for old, new in (
-            ("needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2]", "needs: [ios-shard-1]"),
+            ("needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-shard-3]", "needs: [ios-shard-1]"),
             ("run: python3 -B -m scripts.ci.apple_runtime_gate aggregate", "run: true"),
             ("PARLOR_APPLE_RUNTIME_NEEDS: ${{ toJSON(needs) }}", "PARLOR_APPLE_RUNTIME_NEEDS: '{}'"),
             ("run: /usr/bin/python3 -B -m scripts.ci.apple_runtime_gate lane", "run: true"),
             ("${{ steps.runtime_lane.outputs.source_sha }}", "cached-source"),
             ("${{ steps.runtime_lane.outputs.architecture }}", "x86_64"),
-            ('            --app-export "$RUNNER_TEMP/apple-linux-export" --shard 1/2', '            --app-export "$RUNNER_TEMP/apple-linux-export"'),
+            ('            --app-export "$RUNNER_TEMP/apple-linux-export" --shard 1/3', '            --app-export "$RUNNER_TEMP/apple-linux-export"'),
             ('bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests',
              'bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests || true'),
         ):
@@ -345,7 +346,7 @@ class RuntimeIsolationWorkflowTest(unittest.TestCase):
 
     def test_both_runtime_lanes_reject_other_hosts_and_require_the_x86sim_executor(self):
         workflow = (contract.ROOT / ".github/workflows/production-verification.yml").read_text()
-        for name in ("ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2"):
+        for name in ("ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-shard-3"):
             job = contract.validation_job(workflow, name)
             for label in ("macos-15", "macos-15-xlarge", "ubuntu-24.04-arm", "ubuntu-latest", "self-hosted"):
                 changed = workflow.replace(job, job.replace("runs-on: ubuntu-24.04", "runs-on: " + label, 1), 1)

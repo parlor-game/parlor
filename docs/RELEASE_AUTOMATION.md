@@ -377,7 +377,7 @@ Configure `main`, `testing`, and `release` independently:
   every Release architecture without changing the required check name or
   requiring new protection settings.
   The unchanged runtime check similarly joins both x86sim runtime lanes
-  (`ios-kmp`, plus `ios-app-build`, `ios-shard-1`, and `ios-shard-2`), which
+  (`ios-kmp`, plus `ios-app-build`, `ios-shard-1`, `ios-shard-2`, and `ios-shard-3`), which
   execute arm64 Simulator binaries under translation on Linux x86_64 and are
   labelled `x86sim-translated-linux-x86_64`, never native ARM64. Neither KMP
   tests nor the complete Swift XCUITest suite may be skipped, filtered or

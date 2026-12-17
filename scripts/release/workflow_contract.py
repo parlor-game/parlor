@@ -82,8 +82,9 @@ VERIFICATION_JOBS = {
     "desktop-windows-x64": "Desktop, Kotlin Native, and Android resources strict verification (Windows x64)",
     "ios-kmp": "KMP iOS simulator runtime (x86sim)",
     "ios-app-build": "Build iOS Debug simulator app",
-    "ios-shard-1": "iOS Swift host acceptance (x86sim, shard 1/2)",
-    "ios-shard-2": "iOS Swift host acceptance (x86sim, shard 2/2)",
+    "ios-shard-1": "iOS Swift host acceptance (x86sim, shard 1/3)",
+    "ios-shard-2": "iOS Swift host acceptance (x86sim, shard 2/3)",
+    "ios-shard-3": "iOS Swift host acceptance (x86sim, shard 3/3)",
     "ios-runtime": "iOS simulator runtime and Swift host",
     "ios-ui-flows": "iOS UI flows in x86sim (ui-test-actions)",
     "ios-release-simulator": "iOS Release simulator and Swift wrapper",
@@ -686,11 +687,14 @@ LINUX_APPLE_LANES = {
     "ios-app-build": ([("apple-app-build", "Build and export the inspected iOS Debug simulator app")],
                       "ios-app-build-verification", ("compilers", "link-swap", "actool"),
                       "app-ios_simulator_arm64", "apple_runtime_gate"),
-    "ios-shard-1": ([("apple-ui", "Build and run Swift host XCUITest shard 1/2 in x86sim")],
+    "ios-shard-1": ([("apple-ui", "Build and run Swift host XCUITest shard 1/3 in x86sim")],
                     "ios-swift-verification-shard-1", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
                     None, "apple_runtime_gate"),
-    "ios-shard-2": ([("apple-ui", "Build and run Swift host XCUITest shard 2/2 in x86sim")],
+    "ios-shard-2": ([("apple-ui", "Build and run Swift host XCUITest shard 2/3 in x86sim")],
                     "ios-swift-verification-shard-2", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
+                    None, "apple_runtime_gate"),
+    "ios-shard-3": ([("apple-ui", "Build and run Swift host XCUITest shard 3/3 in x86sim")],
+                    "ios-swift-verification-shard-3", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
                     None, "apple_runtime_gate"),
     "ios-release-simulator": ([("apple-wrapper", "Build unsigned Swift Release wrapper")],
                               "ios-release-verification", ("compilers", "link-swap", "actool"),
@@ -701,7 +705,7 @@ LINUX_APPLE_LANES = {
                            "release-ios_arm64", "apple_release_gate"),
 }
 LINUX_APPLE_COMPILER_LANES = tuple(job for job, lane in LINUX_APPLE_LANES.items() if lane[3] is not None)
-LINUX_APPLE_SHARD_LANES = ("ios-shard-1", "ios-shard-2")
+LINUX_APPLE_SHARD_LANES = ("ios-shard-1", "ios-shard-2", "ios-shard-3")
 LINUX_APPLE_SOURCE_SCRIPT = '''          set -euo pipefail
           mkdir -p build/ci-evidence
           uname -sm | tee build/ci-evidence/host.txt
@@ -738,11 +742,15 @@ LINUX_APPLE_LANE_RUNS = {
     ),
     ("ios-shard-1", "apple-ui"): (
         'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
-        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 1/2',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 1/3',
     ),
     ("ios-shard-2", "apple-ui"): (
         'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
-        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 2/2',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 2/3',
+    ),
+    ("ios-shard-3", "apple-ui"): (
+        'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 3/3',
     ),
     ("ios-release-simulator", "apple-wrapper"): (
         "bash scripts/apple-linux/build-ios-release-simulator.sh build/ci-evidence",
@@ -1012,7 +1020,7 @@ def verify_linux_apple_jobs(text: str) -> None:
             not in inspection):
         fail("Complete unsigned iOS Release inspection must follow successful immediate finalization")
     for job_id, gate_name, needs, join, artifact, gate_script in (
-            ("ios-runtime", "iOS simulator runtime and Swift host", "[ios-kmp, ios-app-build, ios-shard-1, ios-shard-2]",
+            ("ios-runtime", "iOS simulator runtime and Swift host", "[ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-shard-3]",
              "Require the x86sim KMP runtime and the complete Swift suite", "Upload aggregate Apple runtime qualification",
              "apple_runtime_gate"),
             ("ios-release", "iOS release frameworks and Swift wrapper",
@@ -1283,7 +1291,7 @@ def verify_android_split(text: str) -> None:
           retention-days: 14
           path: ${{ runner.temp }}/parlor-android-release.json"""
     if (validation_job(text, "android-release").rstrip() != join or
-            text.count("uses: actions/download-artifact@") != 6 or
+            text.count("uses: actions/download-artifact@") != 7 or
             validation_job(text, "ios-ui-flows").count("uses: actions/download-artifact@") != 1):
         fail("verification scope must retain exactly one Android required check with four source-bound receipts")
 

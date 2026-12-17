@@ -26,6 +26,7 @@ APPLE_JOB_CYCLES = {
     "ios-app-build": ("apple-app-build",),
     "ios-shard-1": ("apple-ui",),
     "ios-shard-2": ("apple-ui",),
+    "ios-shard-3": ("apple-ui",),
     "ios-release-simulator": ("apple-wrapper",),
     "ios-release-device": ("apple-aggregate", "apple-static-analysis"),
 }

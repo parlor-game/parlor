@@ -761,7 +761,7 @@ class VerificationWorkflowHygieneTest(unittest.TestCase):
         import re
         workflow = (ROOT / ".github/workflows/production-verification.yml").read_text()
         jobs = re.split(r"(?m)^  (?=[a-z][a-z0-9-]*:\n)", workflow.split("jobs:\n", 1)[1])[1:]
-        self.assertEqual(len(jobs), 16)
+        self.assertEqual(len(jobs), 17)
         flows = next(job for job in jobs if job.startswith("ios-ui-flows:\n"))
         self.assertIn("needs: ios-app-build\n", flows)
         self.assertNotIn("./gradlew", flows)
@@ -785,7 +785,7 @@ class VerificationWorkflowHygieneTest(unittest.TestCase):
         jobs = [job for job in jobs if not job.startswith(("android-release:\n", "ios-release:\n", "ios-runtime:\n"))]
         expected_stops = {"desktop-android": 2, "desktop-android-debug": 1, "desktop-linux-arm64": 1,
                           "desktop-windows-x64": 1, "ios-kmp": 1, "ios-app-build": 1, "ios-shard-1": 1,
-                          "ios-shard-2": 1, "ios-release-simulator": 1, "ios-release-device": 2}
+                          "ios-shard-2": 1, "ios-shard-3": 1, "ios-release-simulator": 1, "ios-release-device": 2}
         self.assertEqual({job.split(":\n", 1)[0] for job in jobs}, set(expected_stops))
         for job in jobs:
             name = job.split(":\n", 1)[0]

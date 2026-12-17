@@ -63,6 +63,7 @@ def owns_simulator(task: dict, cycle: str) -> bool:
     return (task.get("GITHUB_JOB"), cycle) in {
         ("ios-shard-1", "apple-ui"),
         ("ios-shard-2", "apple-ui"),
+        ("ios-shard-3", "apple-ui"),
         ("ios-kmp", "apple-aggregate"),
     }
 

@@ -21,6 +21,7 @@ UPLOADS = {
     "ios-app-build": "Upload Apple verification evidence",
     "ios-shard-1": "Upload Apple verification evidence",
     "ios-shard-2": "Upload Apple verification evidence",
+    "ios-shard-3": "Upload Apple verification evidence",
     "ios-release-simulator": "Upload Apple verification evidence",
     "ios-release-device": "Upload Apple verification evidence",
 }
@@ -196,7 +197,7 @@ class CurrentVerificationArtifactTest(unittest.TestCase):
                     receipts += [binding + "-hosted-disk.json"]
                 if job.startswith("ios"):
                     receipts += [binding + "-apple-aggregate-ownership.json"]
-                if job in {"ios-shard-1", "ios-shard-2"}:
+                if job in {"ios-shard-1", "ios-shard-2", "ios-shard-3"}:
                     receipts += [binding + "-apple-ui-simulator-1.json"]
                 for name in receipts:
                     (external / name).write_text("public synthetic custody")
