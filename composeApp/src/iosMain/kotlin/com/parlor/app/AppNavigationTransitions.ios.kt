@@ -11,7 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.scene.Scene
 
-private const val IOS_NAVIGATION_TRANSITION_MILLIS = 300
+private const val IOS_NAVIGATION_TRANSITION_MILLIS = 220
 private const val IOS_UNDERLAY_ALPHA = 0.88f
 private val IosNavigationEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
@@ -33,7 +33,7 @@ internal actual fun <T : Any> platformNavigationTransitionSpec(
         ),
         initialContentExit = slideOutOfContainer(
             towards = towards,
-            targetOffset = { it / 4 },
+            targetOffset = { it / 8 },
             animationSpec = spec,
         ) + fadeOut(targetAlpha = IOS_UNDERLAY_ALPHA, animationSpec = fadeSpec),
         targetContentZIndex = 1f,
@@ -50,7 +50,7 @@ internal actual fun <T : Any> platformNavigationPopTransitionSpec(
     ContentTransform(
         targetContentEnter = slideIntoContainer(
             towards = towards,
-            initialOffset = { it / 4 },
+            initialOffset = { it / 8 },
             animationSpec = spec,
         ) + fadeIn(initialAlpha = IOS_UNDERLAY_ALPHA, animationSpec = fadeSpec),
         initialContentExit = slideOutOfContainer(
@@ -71,7 +71,7 @@ internal actual fun <T : Any> platformNavigationPredictivePopTransitionSpec(
     ContentTransform(
         targetContentEnter = slideIntoContainer(
             towards = towards,
-            initialOffset = { it / 4 },
+            initialOffset = { it / 8 },
             animationSpec = spec,
         ) + fadeIn(initialAlpha = IOS_UNDERLAY_ALPHA, animationSpec = fadeSpec),
         initialContentExit = slideOutOfContainer(
