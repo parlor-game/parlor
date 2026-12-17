@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.parlor.app.LocalShellOwnsBottomBarSpace
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.settings_accessibility_help
 import com.parlor.app.resources.settings_appearance_dark
@@ -165,7 +166,9 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(SettingsFloatingDockClearance))
+            if (!LocalShellOwnsBottomBarSpace.current) {
+                Spacer(Modifier.height(SettingsFloatingDockClearance))
+            }
         }
     }
 }

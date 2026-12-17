@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.parlor.app.LocalShellOwnsBottomBarSpace
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_empty_body
@@ -140,8 +141,13 @@ internal fun HomeScreen(
         if (!recoveryLoading) catalogScrollState.restoreAfterRecovery(itemKeys)
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+        val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) {
+            ParlorTheme.spacing.m
+        } else {
+            HomeFloatingDockClearance
+        }
         val padding = parlorSafeContentPaddingValues(
-            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = HomeFloatingDockClearance,
+            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = bottomClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
         val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE

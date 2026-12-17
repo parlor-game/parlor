@@ -55,6 +55,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.parlor.app.LocalShellOwnsBottomBarSpace
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_guest
 import com.parlor.app.resources.home_profile_greeting
@@ -182,7 +183,9 @@ internal fun ProfileScreen(
             if (ledger.statistics.matchesPlayed > 0 || ledger.status != ProfileHistoryStatus.Ready) {
                 ResetProfileHistory(stats, scope)
             }
-            Spacer(Modifier.height(ProfileFloatingDockClearance))
+            if (!LocalShellOwnsBottomBarSpace.current) {
+                Spacer(Modifier.height(ProfileFloatingDockClearance))
+            }
         }
     }
 }
