@@ -250,4 +250,12 @@ class AppNavigationTest {
             ),
         )
     }
+
+    @Test
+    fun shell_transition_kind_distinguishes_tabs_push_and_return_to_home() {
+        assertEquals(ShellTransitionKind.TabSwitch, shellTransitionKind(fromTopLevel = true, toTopLevel = true))
+        assertEquals(ShellTransitionKind.Push, shellTransitionKind(fromTopLevel = true, toTopLevel = false))
+        assertEquals(ShellTransitionKind.Pop, shellTransitionKind(fromTopLevel = false, toTopLevel = true))
+        assertEquals(ShellTransitionKind.Push, shellTransitionKind(fromTopLevel = false, toTopLevel = false))
+    }
 }

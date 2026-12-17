@@ -35,7 +35,7 @@ fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Comp
         1f to colors.surfaceCanvas,
     )
     BoxWithConstraints(
-        modifier.background(colors.surfaceCanvas).background(background),
+        modifier.background(colors.surfaceCanvas).background(background).dismissKeyboardOnTap(),
         contentAlignment = Alignment.TopCenter,
     ) {
         CompositionLocalProvider(

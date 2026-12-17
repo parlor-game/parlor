@@ -124,7 +124,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SettingsHeading(onOpenProfile)
 
@@ -252,8 +252,8 @@ private fun ThemeTile(mode: ThemeMode, label: String, selected: Boolean, modifie
         }
     } else {
         Box(tile) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Miniature(mode, Modifier.fillMaxWidth().height(62.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Miniature(mode, Modifier.fillMaxWidth().height(52.dp))
                 Text(label, style = ParlorTheme.typography.labelLarge, color = ink)
             }
             if (selected) SelectionBadge(Modifier.align(Alignment.TopEnd))
@@ -311,9 +311,9 @@ private fun LanguagePicker(current: AppLanguage?, select: (AppLanguage?) -> Unit
 private fun LanguageRow(language: AppLanguage?, label: String, selected: Boolean, select: () -> Unit) {
     val colors = ParlorTheme.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .background(if (selected) colors.accentEmber.copy(alpha = SELECTED_SURFACE_ALPHA) else colors.transparent)
-            .selectable(selected, role = Role.RadioButton, onClick = select).padding(horizontal = 14.dp, vertical = 8.dp),
+            .selectable(selected, role = Role.RadioButton, onClick = select).padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -385,5 +385,5 @@ private fun ToggleText(title: String, description: String, modifier: Modifier) {
 }
 
 private const val SELECTED_SURFACE_ALPHA = 0.08f
-private val SettingsFloatingDockClearance = 88.dp
+private val SettingsFloatingDockClearance = 76.dp
 private const val SETTINGS_STACKED_FONT_SCALE = 1.4f

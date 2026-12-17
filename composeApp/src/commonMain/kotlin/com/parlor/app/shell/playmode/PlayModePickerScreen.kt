@@ -138,7 +138,7 @@ internal fun PlayModePickerScreen(
             modifier = Modifier.widthIn(max = PickerWidth).fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SelectedGameHeader(presentation, model, onBack)
             val savedName = LocalPreferredDisplayName.current
@@ -208,13 +208,13 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                     if (!largeText) {
                         CatalogCover(
                             presentation.artwork,
-                            Modifier.fillMaxWidth().padding(6.dp).height(152.dp).clip(coverShape)
+                            Modifier.fillMaxWidth().padding(6.dp).height(100.dp).clip(coverShape)
                                 .border(1.dp, ParlorTheme.colors.borderGlow, coverShape),
                         )
                     }
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(ParlorTheme.spacing.m),
-                        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         caption()
                         if (!largeText) {
@@ -246,18 +246,17 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
 @Composable
 private fun NearbyPlayOptions(availability: PlayModePickerAvailability, onHost: () -> Unit, onJoin: () -> Unit) {
     TopologyHeading(stringResource(Res.string.setup_each_device_label))
-    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.s) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            ModeGlyph(SetupIcon.Host, Modifier.size(32.dp))
-            LibraryText(
-                text = stringResource(Res.string.setup_lan_note),
-                style = ParlorTheme.typography.bodySmall,
-                color = ParlorTheme.colors.textSecondary,
-            )
-        }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(ParlorIcons.Wifi, null, Modifier.size(16.dp), tint = ParlorTheme.colors.accentEmber)
+        LibraryText(
+            text = stringResource(Res.string.setup_lan_note),
+            style = ParlorTheme.typography.bodySmall,
+            color = ParlorTheme.colors.textSecondary,
+        )
     }
     if (availability.host) {
         SetupOptionCard(
@@ -377,7 +376,7 @@ private fun SetupOptionCard(
         } else {
             Modifier
         }
-        Box(cardContent.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp)) {
+        Box(cardContent.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
             val label: @Composable () -> Unit = {
                 LibraryText(
                     title,

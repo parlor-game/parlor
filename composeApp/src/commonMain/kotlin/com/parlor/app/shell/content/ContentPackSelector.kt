@@ -53,7 +53,7 @@ internal fun ContentPackSelector(
     val heading = stringResource(Res.string.content_packs_title)
     val selected = choices.firstOrNull { it.pack.metadata.id == selectedId }
     val spacing = ParlorTheme.spacing
-    ParlorCard(cornerRadius = ParlorTheme.radii.card, contentPadding = spacing.m) {
+    ParlorCard(cornerRadius = ParlorTheme.radii.card, contentPadding = spacing.rowGap) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             Text(
                 heading,
@@ -64,7 +64,8 @@ internal fun ContentPackSelector(
             if (choices.size > 1) {
                 FlowRow(
                     Modifier.selectableGroup().semantics { contentDescription = heading },
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     choices.forEach { choice ->
                         val active = choice == selected

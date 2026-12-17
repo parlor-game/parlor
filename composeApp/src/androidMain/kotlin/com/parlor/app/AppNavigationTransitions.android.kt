@@ -2,21 +2,78 @@ package com.parlor.app
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.scene.Scene
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
+
+private const val ANDROID_NAVIGATION_TRANSITION_MILLIS = 240
+private const val ANDROID_UNDERLAY_ALPHA = 0.9f
+private val AndroidNavigationEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 internal actual fun <T : Any> platformNavigationTransitionSpec(
     layoutDirection: LayoutDirection,
-): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = defaultTransitionSpec()
+): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
+    val towards = navigationForwardDirection(layoutDirection)
+    val slideSpec = tween<IntOffset>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = AndroidNavigationEasing)
+    val fadeSpec = tween<Float>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = AndroidNavigationEasing)
+    ContentTransform(
+        targetContentEnter = slideIntoContainer(
+            towards = towards,
+            initialOffset = { it / 4 },
+            animationSpec = slideSpec,
+        ) + fadeIn(animationSpec = fadeSpec),
+        initialContentExit = slideOutOfContainer(
+            towards = towards,
+            targetOffset = { it / 8 },
+            animationSpec = slideSpec,
+        ) + fadeOut(targetAlpha = ANDROID_UNDERLAY_ALPHA, animationSpec = fadeSpec),
+        targetContentZIndex = 1f,
+    )
+}
 
 internal actual fun <T : Any> platformNavigationPopTransitionSpec(
     layoutDirection: LayoutDirection,
-): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = defaultPopTransitionSpec()
+): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
+    val towards = navigationBackDirection(layoutDirection)
+    val slideSpec = tween<IntOffset>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = AndroidNavigationEasing)
+    val fadeSpec = tween<Float>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = AndroidNavigationEasing)
+    ContentTransform(
+        targetContentEnter = slideIntoContainer(
+            towards = towards,
+            initialOffset = { it / 8 },
+            animationSpec = slideSpec,
+        ) + fadeIn(initialAlpha = ANDROID_UNDERLAY_ALPHA, animationSpec = fadeSpec),
+        initialContentExit = slideOutOfContainer(
+            towards = towards,
+            targetOffset = { it / 4 },
+            animationSpec = slideSpec,
+        ) + fadeOut(animationSpec = fadeSpec),
+        targetContentZIndex = -1f,
+    )
+}
 
 internal actual fun <T : Any> platformNavigationPredictivePopTransitionSpec(
     layoutDirection: LayoutDirection,
-): AnimatedContentTransitionScope<Scene<T>>.(Int) -> ContentTransform =
-    defaultPredictivePopTransitionSpec()
+): AnimatedContentTransitionScope<Scene<T>>.(Int) -> ContentTransform = { swipeEdge ->
+    val towards = navigationPredictiveBackDirection(swipeEdge, layoutDirection)
+    val slideSpec = tween<IntOffset>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = LinearEasing)
+    val fadeSpec = tween<Float>(ANDROID_NAVIGATION_TRANSITION_MILLIS, easing = LinearEasing)
+    ContentTransform(
+        targetContentEnter = slideIntoContainer(
+            towards = towards,
+            initialOffset = { it / 8 },
+            animationSpec = slideSpec,
+        ) + fadeIn(initialAlpha = ANDROID_UNDERLAY_ALPHA, animationSpec = fadeSpec),
+        initialContentExit = slideOutOfContainer(
+            towards = towards,
+            targetOffset = { it / 4 },
+            animationSpec = slideSpec,
+        ) + fadeOut(animationSpec = fadeSpec),
+        targetContentZIndex = -1f,
+    )
+}

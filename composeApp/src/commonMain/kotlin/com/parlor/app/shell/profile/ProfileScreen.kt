@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -133,6 +134,7 @@ internal fun ProfileScreen(
     val guest = stringResource(Res.string.home_guest)
     val caption = stringResource(if (saved == null) Res.string.profile_guest_help else Res.string.profile_subtitle)
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val toast = LocalParlorToastState.current
     val failed = stringResource(Res.string.settings_save_failed)
     val success = stringResource(Res.string.profile_saved)
@@ -144,7 +146,7 @@ internal fun ProfileScreen(
         Column(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().parlorImePadding()
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.displayMedium,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
@@ -154,13 +156,18 @@ internal fun ProfileScreen(
                         saved = saved,
                         onSave = { name ->
                             focusManager.clearFocus()
+                            keyboardController?.hide()
                             mutations.submit {
                                 settings.setPreferredDisplayName(name)
                                 editing = false
                                 toast.show(success)
                             }
                         },
-                        onCancel = { focusManager.clearFocus(); editing = false },
+                        onCancel = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            editing = false
+                        },
                     )
                 } else {
                     PassportActions(onEdit = { editing = true }) {
@@ -188,11 +195,11 @@ private fun PlayerPassport(name: String, caption: String, controls: @Composable 
     val wash = Brush.verticalGradient(listOf(colors.accentEmber.copy(alpha = PASSPORT_WASH), colors.transparent))
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
     ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
-        Column(Modifier.fillMaxWidth().background(wash).then(motion).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().background(wash).then(motion).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val stacked = LocalDensity.current.fontScale >= IDENTITY_STACK_SCALE
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PlayerAvatar(name, Modifier.size(68.dp).border(1.dp, colors.borderAccent, CircleShape)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                PlayerAvatar(name, Modifier.size(60.dp).border(1.dp, colors.borderAccent, CircleShape)
                     .padding(4.dp).border(2.dp, colors.accentEmber, CircleShape).clip(CircleShape))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary)
@@ -256,6 +263,8 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
     val normalized = DisplayNamePolicy.normalizeDisplayName(draft)
     val canSave = normalized != saved && DisplayNamePolicy.isValidDisplayName(normalized)
     val colors = ParlorTheme.colors
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val fieldShape = RoundedCornerShape(12.dp)
     Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp).height(1.dp).background(colors.borderSubtle))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -269,7 +278,16 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(normalized) }),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    if (canSave) {
+                        onSave(normalized)
+                    } else {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }
+                },
+            ),
             modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
             decorationBox = { input ->
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -389,7 +407,7 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
 }
 
 internal const val IDENTITY_STACK_SCALE = 1.35f
-private val ProfileFloatingDockClearance = 88.dp
+private val ProfileFloatingDockClearance = 76.dp
 private const val GREETING_NAME_PLACEHOLDER = "\uFFF0"
 
 /** A public display label. The emblem is decorative and independent of room identity. */

@@ -379,8 +379,11 @@ private fun GhamzaResults(
     )
     ParlorSpotlight {
         GhamzaEye(open = true, modifier = Modifier.size(48.dp))
-        GhamzaTitle(stringResource(Res.string.gh_revealed, state.name(result.winker)))
-        GhamzaBody(stringResource(Res.string.gh_guess_result, state.name(result.guesser), state.name(result.guessed)))
+        GhamzaTitle(stringResource(Res.string.gh_revealed, state.name(result.winker)), textAlign = TextAlign.Center)
+        GhamzaBody(
+            stringResource(Res.string.gh_guess_result, state.name(result.guesser), state.name(result.guessed)),
+            textAlign = TextAlign.Center,
+        )
     }
     if (host) {
         GhamzaButton(stringResource(if (matchFinished) Res.string.gh_rematch else Res.string.gh_next), enabled) {

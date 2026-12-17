@@ -147,7 +147,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             },
         )
         LobbyRoster(info.hostDisplayName, connected)
-        ParlorCard(Modifier.fillMaxWidth().padding(top = 24.dp), contentPadding = ParlorTheme.spacing.rowGap) {
+        ParlorCard(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = ParlorTheme.spacing.rowGap) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                 Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
                     style = ParlorTheme.typography.headingMedium)

@@ -172,7 +172,11 @@ internal fun JoinPromptScreen(
                         onClick = {
                             // An enabled callback can outlive the draft it was rendered for.
                             val currentCode = code
-                            if (RoomInputPolicy.isValidRoomCode(currentCode)) onConfirm(currentCode, selection)
+                            if (RoomInputPolicy.isValidRoomCode(currentCode)) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onConfirm(currentCode, selection)
+                            }
                         },
                         modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
                         enabled = RoomInputPolicy.isValidRoomCode(code),

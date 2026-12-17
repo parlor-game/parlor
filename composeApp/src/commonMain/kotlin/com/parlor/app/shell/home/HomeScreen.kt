@@ -141,7 +141,7 @@ internal fun HomeScreen(
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         val padding = parlorSafeContentPaddingValues(
-            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.xxl,
+            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = HomeFloatingDockClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
         val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE
@@ -666,3 +666,4 @@ private val LibraryWidth = 960.dp
 private const val COVER_ASPECT_RATIO = 2.35f
 private val RecoveryRowWidth = 304.dp
 private const val HOME_BRAND_TEST_TAG = "parlor-home-brand"
+private val HomeFloatingDockClearance = 96.dp

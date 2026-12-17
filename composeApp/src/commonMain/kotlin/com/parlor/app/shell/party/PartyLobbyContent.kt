@@ -251,7 +251,7 @@ internal fun PartyGameOptions(
     enabled: Boolean,
     onSelect: (PartyGame) -> Unit,
 ) {
-    titles.forEach { (game, title) ->
+    AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
         val label = if (selected == game) stringResource(Res.string.party_game_selected, title) else title
         ParlorButton(label, { onSelect(game) }, label, modifier = Modifier.fillMaxWidth(),
             enabled = enabled && game != selected, variant = ParlorButtonVariant.Secondary)
@@ -292,8 +292,8 @@ internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.l),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                    .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap),
                 content = content,
             )
         }
