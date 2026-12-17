@@ -147,7 +147,7 @@ jobs:
           set -euo pipefail
           test -c /dev/kvm
           sudo chmod 0666 /dev/kvm
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
       - name: Install Linux packaging dependencies
         # macOS apps are assembled on Linux from the Linux image, whose launcher is probed here.
         if: matrix.platform == 'linux-x64' || startsWith(matrix.platform, 'macos-')

@@ -6,7 +6,7 @@ package="$RUNNER_TEMP/parlor-package"
 git diff --quiet HEAD
 
 if [[ "$TARGET" == android ]]; then
-  "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+  "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
   ./gradlew :composeApp:assembleDebug --dependency-verification=strict --no-configuration-cache
   app=composeApp/build/outputs/apk/debug/composeApp-debug.apk
   "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$app"

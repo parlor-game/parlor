@@ -93,7 +93,7 @@ jobs:
           # Do not let AGP fetch an unreviewed/missing image halfway through tests.
           /usr/bin/timeout --signal=TERM --kill-after=10s 600s \
             "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${ANDROID_HOME}" \
-            "platforms;android-36" \
+            "platforms;android-37" \
             "build-tools;36.0.0" \
             "platform-tools" \
             "emulator" \
@@ -358,7 +358,7 @@ jobs:
         run: |
           set -euo pipefail
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-36" \
+            "platforms;android-37" \
             "build-tools;36.0.0"
 
       - name: Materialize protected upload keystore

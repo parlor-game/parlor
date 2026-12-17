@@ -66,6 +66,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/gradle_oci_cache.sh restore linux-arm64
 
+      - name: Install Skiko Linux arm64 runtime libraries
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+
       - name: Render Compose Desktop UI screenshots
         shell: bash
         env:

@@ -140,7 +140,7 @@ jobs:
           PARLOR_ANDROID_SCOPE: ${{ inputs.verification_scope }}
         run: |
           set -euo pipefail
-          packages=("platforms;android-36" "build-tools;36.0.0" "emulator")
+          packages=("platforms;android-37" "build-tools;36.0.0" "emulator")
           case "$PARLOR_ANDROID_LANE" in
             common-and-package) image_apis=() ;;
             managed-release) image_apis=(35) ;;
@@ -496,6 +496,10 @@ jobs:
           git rev-parse HEAD
           test -z "$(git status --porcelain)"
 
+      - name: Install Skiko Linux arm64 runtime libraries
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+
       - name: Resolve and test the supported Linux arm64 desktop graph
         shell: bash
         run: ./gradlew productionDesktopCheck --dependency-verification=strict --no-daemon --stacktrace --console=plain
@@ -645,7 +649,7 @@ jobs:
         shell: pwsh
         run: |
           & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" `
-            "platforms;android-36" `
+            "platforms;android-37" `
             "build-tools;36.0.0" `
             "platform-tools"
           if ($LASTEXITCODE -ne 0) { throw "sdkmanager failed with exit code $LASTEXITCODE" }

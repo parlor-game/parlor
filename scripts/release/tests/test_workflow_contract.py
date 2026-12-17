@@ -229,7 +229,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("--kill-after=10s 180s", "--kill-after=10s 600s"),
             ('--sdk_root="${ANDROID_HOME}"', '--sdk_root="/tmp/another-sdk"'),
             ('"emulator"', '"emulator" "system-images;android-35;google_apis;x86_64"'),
-            ('"emulator"', '"platforms;android-36"'),
+            ('"emulator"', '"platforms;android-37"'),
             ('"emulator"', '"emulator"\n          "${ANDROID_HOME}/emulator/emulator" -version'),
             ('"${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"', 'sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"'),
         ):
