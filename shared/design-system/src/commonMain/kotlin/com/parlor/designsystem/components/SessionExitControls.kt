@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -122,25 +123,49 @@ fun SessionExitOverlay(
             content()
         }
         if (visible) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(ParlorTheme.colors.surfaceCanvas.copy(alpha = SESSION_EXIT_BAR_ALPHA))
                     .windowInsetsPadding(
                         WindowInsets.systemBars
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                    )
-                    .padding(edgeSpacing),
+                    ),
             ) {
-                val measure = Modifier.onSizeChanged { measuredHeightPx = it.height }
-                if (title == null) SessionExitAffordance(onClick = onClick, modifier = measure)
-                else Row(measure, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
-                    ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.session_exit_affordance_description),
-                        onClick, Modifier.semantics { text = leave })
-                    Text(title, Modifier.widthIn(max = 172.dp), color = ParlorTheme.colors.textPrimary,
-                        style = ParlorTheme.typography.headingMedium)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = edgeSpacing, vertical = ParlorTheme.spacing.s),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    val measure = Modifier.onSizeChanged { measuredHeightPx = it.height }
+                    if (title == null) {
+                        SessionExitAffordance(onClick = onClick, modifier = measure)
+                    } else {
+                        Row(
+                            measure.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
+                            ParlorIconButton(
+                                ParlorIcons.Back,
+                                stringResource(Res.string.session_exit_affordance_description),
+                                onClick,
+                                Modifier.semantics { text = leave },
+                            )
+                            Text(
+                                title,
+                                Modifier.weight(1f),
+                                color = ParlorTheme.colors.textPrimary,
+                                style = ParlorTheme.typography.headingMedium,
+                            )
+                        }
+                    }
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ParlorTheme.colors.borderSubtle))
             }
         }
     }
@@ -150,6 +175,8 @@ internal fun sessionExitContentTop(
     edgeSpacing: Dp,
     affordanceHeight: Dp,
 ): Dp = edgeSpacing + affordanceHeight + edgeSpacing
+
+private const val SESSION_EXIT_BAR_ALPHA = 0.96f
 
 /**
  * Opaque session-exit confirmation. Callers render this *instead of* the game

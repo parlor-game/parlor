@@ -35,6 +35,21 @@ internal fun navigationPredictiveBackDirection(
     else -> navigationBackDirection(layoutDirection)
 }
 
+internal enum class ShellTransitionKind {
+    TabSwitch,
+    Push,
+    Pop,
+}
+
+internal fun shellTransitionKind(
+    fromTopLevel: Boolean,
+    toTopLevel: Boolean,
+): ShellTransitionKind = when {
+    fromTopLevel && toTopLevel -> ShellTransitionKind.TabSwitch
+    !fromTopLevel && toTopLevel -> ShellTransitionKind.Pop
+    else -> ShellTransitionKind.Push
+}
+
 internal expect fun <T : Any> platformNavigationTransitionSpec(
     layoutDirection: LayoutDirection,
 ): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform
@@ -46,6 +61,17 @@ internal expect fun <T : Any> platformNavigationPopTransitionSpec(
 internal expect fun <T : Any> platformNavigationPredictivePopTransitionSpec(
     layoutDirection: LayoutDirection,
 ): AnimatedContentTransitionScope<Scene<T>>.(Int) -> ContentTransform
+
+internal fun <T : Any> tabSwitchNavigationTransitionSpec(
+    durationMillis: Int,
+    easing: Easing,
+): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
+    ContentTransform(
+        targetContentEnter = fadeIn(tween(durationMillis, easing = easing)),
+        initialContentExit = fadeOut(tween(durationMillis, easing = easing)),
+        targetContentZIndex = 0f,
+    )
+}
 
 internal fun <T : Any> reducedNavigationTransitionSpec(
     durationMillis: Int,

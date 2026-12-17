@@ -1,5 +1,7 @@
 package com.parlor.app
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -9,6 +11,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.navigation_games_description
@@ -51,9 +54,9 @@ internal fun AppNavDisplay(
     val latestGameContent = rememberUpdatedState(gameContent)
     val routeProvider = remember {
         entryProvider<AppRoute> {
-            entry<AppRoute.Home> { latestHomeContent.value() }
-            entry<AppRoute.Profile> { latestProfileContent.value() }
-            entry<AppRoute.Settings> { latestSettingsContent.value() }
+            entry<AppRoute.Home>(metadata = TopLevelRouteMetadata) { latestHomeContent.value() }
+            entry<AppRoute.Profile>(metadata = TopLevelRouteMetadata) { latestProfileContent.value() }
+            entry<AppRoute.Settings>(metadata = TopLevelRouteMetadata) { latestSettingsContent.value() }
             entry<AppRoute.Party> { latestPartyContent.value() }
             entry<AppRoute.LocalResumeFailure> { route ->
                 latestRecoveryContent.value(route)
@@ -90,7 +93,7 @@ internal fun AppNavDisplay(
     val layoutDirection = LocalLayoutDirection.current
     val reducedMotion = ParlorTheme.reducedMotion
     val motion = ParlorTheme.motion
-    val transitionSpec = remember(layoutDirection, reducedMotion, motion) {
+    val pushSpec = remember(layoutDirection, reducedMotion, motion) {
         if (reducedMotion) {
             reducedNavigationTransitionSpec<AppRoute>(
                 durationMillis = motion.durationFast,
@@ -109,6 +112,19 @@ internal fun AppNavDisplay(
         } else {
             platformNavigationPopTransitionSpec(layoutDirection)
         }
+    }
+    val tabSwitchSpec = remember(motion) {
+        tabSwitchNavigationTransitionSpec<AppRoute>(
+            durationMillis = motion.durationFast,
+            easing = motion.easingStandard,
+        )
+    }
+    val transitionSpec = remember(pushSpec, popTransitionSpec, tabSwitchSpec) {
+        routeAwareTransitionSpec(
+            pushSpec = pushSpec,
+            popSpec = popTransitionSpec,
+            tabSwitchSpec = tabSwitchSpec,
+        )
     }
     val predictivePopTransitionSpec = remember(layoutDirection, reducedMotion, motion) {
         if (reducedMotion) {
@@ -166,4 +182,25 @@ internal fun AppNavigationBar(
         onTabSelected = { index -> onDestinationSelected(destinations[index]) },
         modifier = modifier,
     )
+}
+
+private const val TOP_LEVEL_METADATA_KEY = "parlor.topLevel"
+private val TopLevelRouteMetadata: Map<String, Any> = mapOf(TOP_LEVEL_METADATA_KEY to true)
+
+private fun Scene<AppRoute>.isTopLevelScene(): Boolean =
+    entries.lastOrNull()?.metadata?.get(TOP_LEVEL_METADATA_KEY) == true
+
+private typealias AppSceneTransitionSpec =
+    AnimatedContentTransitionScope<Scene<AppRoute>>.() -> ContentTransform
+
+private fun routeAwareTransitionSpec(
+    pushSpec: AppSceneTransitionSpec,
+    popSpec: AppSceneTransitionSpec,
+    tabSwitchSpec: AppSceneTransitionSpec,
+): AppSceneTransitionSpec = {
+    when (shellTransitionKind(initialState.isTopLevelScene(), targetState.isTopLevelScene())) {
+        ShellTransitionKind.TabSwitch -> tabSwitchSpec()
+        ShellTransitionKind.Pop -> popSpec()
+        ShellTransitionKind.Push -> pushSpec()
+    }
 }

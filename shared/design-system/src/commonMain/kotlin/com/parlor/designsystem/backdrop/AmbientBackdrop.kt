@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import com.parlor.designsystem.components.dismissKeyboardOnTap
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
@@ -29,7 +30,8 @@ fun AmbientBackdrop(
         modifier = modifier
             .fillMaxSize()
             .background(colors.surfaceCanvas)
-            .background(backdrop),
+            .background(backdrop)
+            .dismissKeyboardOnTap(),
     ) {
         content()
     }

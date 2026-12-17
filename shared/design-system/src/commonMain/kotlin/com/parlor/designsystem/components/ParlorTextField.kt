@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -39,7 +41,7 @@ fun ParlorTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     imeAction: ImeAction = ImeAction.Done,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    keyboardActions: KeyboardActions = defaultDoneKeyboardActions(),
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
     textStyle: TextStyle = ParlorTheme.typography.bodyLarge,
     keyboardType: KeyboardType = KeyboardType.Text,
@@ -93,4 +95,18 @@ fun ParlorTextField(
             }
         },
     )
+}
+
+@Composable
+private fun defaultDoneKeyboardActions(): KeyboardActions {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    return remember(focusManager, keyboardController) {
+        KeyboardActions(
+            onDone = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
+        )
+    }
 }

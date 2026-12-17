@@ -134,7 +134,11 @@ fun NameInputScreen(
                         onClick = {
                             // A retained callback must validate the current draft at activation.
                             val currentName = normalizedMultiplayerDisplayName(name)
-                            if (RoomInputPolicy.isValidDisplayName(currentName)) onConfirm(currentName)
+                            if (RoomInputPolicy.isValidDisplayName(currentName)) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onConfirm(currentName)
+                            }
                         },
                         modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
                         enabled = RoomInputPolicy.isValidDisplayName(sanitized),

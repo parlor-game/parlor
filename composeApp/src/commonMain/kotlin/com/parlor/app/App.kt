@@ -1,24 +1,34 @@
 package com.parlor.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_resume_open_failed
@@ -48,6 +58,7 @@ import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastHost
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.ParlorToastState
+import com.parlor.designsystem.components.dismissKeyboardOnTap
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.motion.rememberSystemReducedMotion
@@ -269,32 +280,37 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                     }
                 }
 
+                var navBarHeightPx by remember { mutableIntStateOf(0) }
+                val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(ParlorTheme.colors.surfaceCanvas),
+                        .background(ParlorTheme.colors.surfaceCanvas)
+                        .dismissKeyboardOnTap(),
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalShellOwnsBottomBarSpace provides true) {
                         AppNavDisplay(
                             navigator = navigator,
                             homeContent = {
-                                AppHomeRoute(
-                                    registry = gameShellRegistry,
-                                    router = gameShellRouter,
-                                    catalogScrollState = homeScrollState,
-                                    recovery = homeRecovery,
-                                    deletion = resumeDeletion,
-                                    deletionState = deletionState,
-                                    navigator = navigator,
-                                    resumeCoordinator = localResumeCoordinator,
-                                    callbacks = HomeRouteCallbacks(
-                                        busy = localResumeBusy,
-                                        resumeFailedText = resumeOpenFailedText,
-                                        toastState = toastState,
-                                        onResumeLocal = { requestLocalResume(it) },
-                                        onRefreshRecovery = { unfinishedRefreshKey++ },
-                                    ),
-                                )
+                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                    AppHomeRoute(
+                                        registry = gameShellRegistry,
+                                        router = gameShellRouter,
+                                        catalogScrollState = homeScrollState,
+                                        recovery = homeRecovery,
+                                        deletion = resumeDeletion,
+                                        deletionState = deletionState,
+                                        navigator = navigator,
+                                        resumeCoordinator = localResumeCoordinator,
+                                        callbacks = HomeRouteCallbacks(
+                                            busy = localResumeBusy,
+                                            resumeFailedText = resumeOpenFailedText,
+                                            toastState = toastState,
+                                            onResumeLocal = { requestLocalResume(it) },
+                                            onRefreshRecovery = { unfinishedRefreshKey++ },
+                                        ),
+                                    )
+                                }
                             },
                             recoveryContent = { route ->
                                 LocalResumeFailureScreen(
@@ -334,14 +350,18 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 )
                             },
                             settingsContent = {
-                                SettingsScreen(
-                                    mutationScope = appScope,
-                                    modifier = Modifier.fillMaxSize(),
-                                    onOpenProfile = { navigator.selectTopLevel(AppTopLevelDestination.Profile) },
-                                )
+                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                    SettingsScreen(
+                                        mutationScope = appScope,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenProfile = { navigator.selectTopLevel(AppTopLevelDestination.Profile) },
+                                    )
+                                }
                             },
                             profileContent = {
-                                ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
+                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                    ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
+                                }
                             },
                             partyContent = {
                                 PartyScreen(
@@ -359,17 +379,35 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                                 localResumeCoordinator.invalidate()
                                 navigateShellBack(navigator, route) { gameBackRequest = gameBackRequest.next() }
                             },
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.fillMaxSize(),
                         )
-                        if (currentRoute.isTopLevel) {
-                            AppNavigationBar(
-                                selectedDestination = navigator.selectedDestination,
-                                onDestinationSelected = { destination ->
-                                    localResumeCoordinator.invalidate()
-                                    navigator.selectTopLevel(destination)
-                                },
-                            )
-                        }
+                    }
+                    AnimatedVisibility(
+                        visible = currentRoute.isTopLevel,
+                        enter = if (effectiveReducedMotion) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(NAV_BAR_ENTER_MILLIS)) +
+                                slideInVertically(tween(NAV_BAR_ENTER_MILLIS)) { it }
+                        },
+                        exit = if (effectiveReducedMotion) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(NAV_BAR_EXIT_MILLIS)) +
+                                slideOutVertically(tween(NAV_BAR_EXIT_MILLIS)) { it }
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        AppNavigationBar(
+                            selectedDestination = navigator.selectedDestination,
+                            onDestinationSelected = { destination ->
+                                localResumeCoordinator.invalidate()
+                                navigator.selectTopLevel(destination)
+                            },
+                            modifier = Modifier.onSizeChanged { size ->
+                                if (size.height > 0) navBarHeightPx = size.height
+                            },
+                        )
                     }
                     if (currentRoute == AppRoute.Home) {
                         val request = deletionState.request
@@ -502,3 +540,9 @@ private fun navigateShellBack(navigator: AppNavigator, route: AppRoute, onGuarde
     if (appBackAction(route) == AppBackAction.DelegateToFlow) onGuardedBack()
     else navigator.navigateBack(route)
 }
+
+private const val NAV_BAR_ENTER_MILLIS = 180
+private const val NAV_BAR_EXIT_MILLIS = 140
+
+/** True when [App] already reserves the measured bottom bar height around top-level routes. */
+internal val LocalShellOwnsBottomBarSpace = staticCompositionLocalOf { false }

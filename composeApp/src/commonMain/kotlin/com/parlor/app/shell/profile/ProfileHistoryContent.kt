@@ -156,7 +156,7 @@ private fun StatisticsCard(ledger: PlayerProfileLedger) {
 @Composable
 private fun Score(figure: ProfileFigure, modifier: Modifier) {
     Column(
-        modifier.padding(vertical = 12.dp).clearAndSetSemantics { text = AnnotatedString(figure.summary) },
+        modifier.padding(vertical = 10.dp).clearAndSetSemantics { text = AnnotatedString(figure.summary) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(figure.value.toString(), style = ParlorTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
@@ -208,13 +208,13 @@ private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) 
     })
     val unlocked = achievement.unlocked
     val fraction = (achievement.current.toFloat() / achievement.id.target).coerceIn(0f, 1f)
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
             else Modifier.border(1.dp, colors.borderElevated, CircleShape)
             Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
                 tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
-                modifier = Modifier.size(32.dp).then(badge).padding(7.dp))
+                modifier = Modifier.size(28.dp).then(badge).padding(6.dp))
             LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary, minLines = if (stacked) 1 else 2)
             Box(Modifier.fillMaxWidth().height(5.dp).background(colors.surfaceHigher, CircleShape)) {
                 Spacer(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.accentEmber, CircleShape))
@@ -345,7 +345,7 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
 
 @Composable
 private fun ProfileSection(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         EyebrowLabel(title, Modifier.clearAndSetSemantics {
             heading()
             text = AnnotatedString(title)
