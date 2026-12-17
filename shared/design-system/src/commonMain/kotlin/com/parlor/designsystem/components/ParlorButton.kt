@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
@@ -130,7 +131,10 @@ fun ParlorButton(
                 color = borderColor,
                 shape = shape,
             )
-            .semantics { this.contentDescription = contentDescription },
+            .semantics {
+                this.contentDescription = contentDescription
+                if (interactive) onClick { onClick(); true }
+            },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

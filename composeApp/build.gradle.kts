@@ -411,6 +411,17 @@ android {
     // resources, not in app-level Android assets. See game-modes/whodunit/.
 }
 
+// AGP 9 enables unit tests only for `testBuildType` by default; keep both
+// debug and release unit-test suites wired for `productionAndroidCheck`.
+androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
+        variantBuilder.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    beforeVariants(selector().withBuildType("release")) { variantBuilder ->
+        variantBuilder.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+}
+
 val configuredStoreApplicationId = requireNotNull(android.defaultConfig.applicationId)
 val configuredDebugApplicationIdSuffix = android.buildTypes.getByName("debug").applicationIdSuffix.orEmpty()
 val configuredReleaseApplicationIdSuffix = android.buildTypes.getByName("release").applicationIdSuffix.orEmpty()

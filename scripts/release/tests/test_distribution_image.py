@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 import plistlib
 import shutil
@@ -57,7 +58,8 @@ class DistributionImageTest(unittest.TestCase):
         directory = image.app_directory(app, platform)
         directory.mkdir(parents=True)
         (directory / "Parlor.cfg").write_text("[Application]\napp.mainclass=fixture\n[JavaOptions]\njava-options=-Dfixture=yes\n")
-        jar = directory / f"skiko-awt-runtime-{platform}-0.9.37.4-packaged.jar"
+        skiko_version = json.loads((image.ROOT / "config/third-party-notices.json").read_text())["upstream_versions"]["skiko"]
+        jar = directory / f"skiko-awt-runtime-{platform}-{skiko_version}-packaged.jar"
         names = [image.NATIVE_NAMES[platform]]
         if platform.startswith("macos-"):
             names = [image.NATIVE_NAMES["macos-arm64"], image.NATIVE_NAMES["macos-x64"]]

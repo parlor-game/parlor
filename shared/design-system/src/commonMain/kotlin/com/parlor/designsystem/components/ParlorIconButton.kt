@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
@@ -86,7 +87,10 @@ fun ParlorIconButton(
         modifier = modifier
             .size(ParlorTheme.spacing.xxl)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
-            .semantics { this.contentDescription = contentDescription },
+            .semantics {
+                this.contentDescription = contentDescription
+                if (enabled) onClick { onClick(); true }
+            },
     ) {
         Icon(
             imageVector = icon,
@@ -112,14 +116,17 @@ fun ParlorDeleteButton(contentDescription: String, onClick: () -> Unit, enabled:
         modifier = Modifier
             .size(ParlorTheme.spacing.xxl)
             .libraryFocusOutline(CircleShape)
+            .semantics {
+                this.contentDescription = contentDescription
+                if (enabled) onClick { onClick(); true }
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-            )
-            .semantics { this.contentDescription = contentDescription },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

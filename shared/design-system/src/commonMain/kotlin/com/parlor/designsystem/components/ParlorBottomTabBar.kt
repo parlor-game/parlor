@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,6 +113,7 @@ fun ParlorBottomTabBar(
                 label = {
                     Text(
                         text = tab.label,
+                        modifier = Modifier.clearAndSetSemantics {},
                         style = ParlorTheme.typography.labelMedium.copy(
                             fontSize = if (enlarged) 10.sp else 11.sp,
                             lineHeight = if (enlarged) 14.sp else 13.sp,
@@ -132,7 +134,7 @@ fun ParlorBottomTabBar(
                 ),
                 modifier = Modifier
                     .heightIn(min = ParlorTheme.spacing.xxl)
-                    .clearAndSetSemantics {
+                    .semantics {
                         contentDescription = tab.contentDescription
                     },
             )
