@@ -502,7 +502,7 @@ class ProductionVerificationWorkflowContractTest {
 
         val windowsX64Job = workflow
             .substringAfter("  desktop-windows-x64:")
-            .substringBefore("  ios:")
+            .substringBefore("  ios-kmp:")
         listOf(
             "runs-on: windows-2025",
             "RuntimeInformation]::OSArchitecture",
@@ -627,8 +627,10 @@ class ProductionVerificationWorkflowContractTest {
     @Test
     fun apple_jobs_run_kotlin_and_app_launch_tests_all_link_targets_and_unsigned_swift_release() {
         val workflow = read(".github/workflows/production-verification.yml")
-        val runtimeJob = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
-        val swiftJob = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
+        val runtimeJob = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios-app-build:\n")
+        val appBuildJob = workflow.substringAfter("\n  ios-app-build:\n").substringBefore("\n  ios-shard-1:\n")
+        val shard1Job = workflow.substringAfter("\n  ios-shard-1:\n").substringBefore("\n  ios-shard-2:\n")
+        val shard2Job = workflow.substringAfter("\n  ios-shard-2:\n").substringBefore("\n  ios-runtime:\n")
         val releaseJob = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
         val deviceJob = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release:\n")
         assertContains(
@@ -708,7 +710,7 @@ class ProductionVerificationWorkflowContractTest {
             deviceJob.indexOf("GRADLE_APPLE_PROFILE=\"link\"") in 0 until deviceBuild && deviceBuild in 0 until rehearsal,
             "The device lane builds the unsigned xtool device app, then rehearses the candidate sign/IPA/validation path",
         )
-        listOf(runtimeJob, swiftJob, releaseJob, deviceJob).forEach { job ->
+        listOf(runtimeJob, appBuildJob, shard1Job, shard2Job, releaseJob, deviceJob).forEach { job ->
             assertFalse("./gradlew allTests" in job, "Apple CI must not duplicate the Linux common/desktop/Android aggregate")
             assertFalse("./gradlew productionAppleCheck" in job)
             assertFalse("./gradlew productionAppleStaticAnalysis" in job)
@@ -752,39 +754,55 @@ class ProductionVerificationWorkflowContractTest {
             )
         }
 
-        val appLaunchMarker = "- name: Build and run the Swift host XCUITest suite in x86sim"
         val swiftReleaseMarker = "- name: Build unsigned Swift Release wrapper"
-        assertContains(swiftJob, appLaunchMarker)
-        val appLaunchStep = swiftJob
-            .substringAfter(appLaunchMarker)
-            .substringBefore("\n      - name:")
+        assertContains(appBuildJob, "- name: Build and export iOS Debug simulator app and Compose framework")
+        assertContains(appBuildJob, "bash scripts/apple-linux/build-ios-simulator-app.sh")
+        assertContains(appBuildJob, "bash scripts/apple-linux/export-compose-framework.sh")
         listOf(
-            "id: apple_ui_run",
-            "scripts.ci.apple_verification_hygiene create-simulator apple-ui",
-            "bash scripts/apple-linux/run-swift-host-x86sim.sh \"\$device\" build/ci-evidence/swift-host",
-        ).forEach { required ->
-            assertContains(
-                appLaunchStep,
-                required,
-                message = "Apple CI must launch the real app through XCTest: $required",
-            )
+            shard1Job to "1/2",
+            shard2Job to "2/2",
+        ).forEach { (shardJob, shardSpec) ->
+            val shardMarker = "- name: Build and run Swift host XCUITest shard $shardSpec in x86sim"
+            assertContains(shardJob, shardMarker)
+            val appLaunchStep = shardJob
+                .substringAfter(shardMarker)
+                .substringBefore("\n      - name:")
+            listOf(
+                "id: apple_ui_run",
+                "bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host",
+                "--app-export \"\$RUNNER_TEMP/apple-linux-export\" --shard $shardSpec",
+            ).forEach { required ->
+                assertContains(
+                    appLaunchStep,
+                    required,
+                    message = "Apple CI must launch the real app through XCTest: $required",
+                )
+            }
+            assertOwnedAppleUiLifecycle(shardJob, shardMarker)
         }
         listOf(
             "x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp",
             "[[ \$(setting \"\$evidence/xcode-debug-settings.txt\") == me.parlor.ios.debug ]]",
             "[[ \$(setting \"\$evidence/xcode-release-settings.txt\") == me.parlor.ios ]]",
+            "scripts.ci.apple_verification_hygiene create-simulator apple-ui",
+            "xcuitest-shards.py\" plan --root \"\$PWD\" --shard \"\$shard_spec\"",
             "timeout 5400 x86sim test \"\$device\" --xctestrun \"\$plan\"",
             "--junit \"\$evidence/xcuitest.xml\"",
             "--fail-on-app-crash",
             "test \"\$rc\" -eq 0",
             "require-junit-execution.py",
+            "xcuitest-shards.py\" verify-shard --root \"\$PWD\" --shard \"\$shard_spec\"",
         ).forEach { required ->
             assertContains(swiftHost, required, message = "The x86sim Swift host suite must stay complete: $required")
         }
-        listOf("only-testing", "skip-testing").forEach { filter ->
-            assertFalse(filter in swiftHost, "The complete Swift suite must not be filtered: $filter")
-        }
-        assertOwnedAppleUiLifecycle(swiftJob, appLaunchMarker)
+        assertFalse("skip-testing" in swiftHost, "The complete Swift suite must not skip tests")
+        val disallowedOnlyTesting = swiftHost.lineSequence()
+            .filter { "only-testing" in it && it.trim() != "shard_args+=(--only-testing \"\$test_id\")" }
+            .toList()
+        assertTrue(
+            disallowedOnlyTesting.isEmpty(),
+            "Only deterministic shard dispatch may pass --only-testing: $disallowedOnlyTesting",
+        )
         listOf(
             "com.apple.product-type.bundle.ui-testing",
             "IOSAppLaunchUITests.swift in Sources",
@@ -886,21 +904,30 @@ class ProductionVerificationWorkflowContractTest {
     @Test
     fun split_apple_jobs_keep_independent_source_toolchain_cycles_and_evidence() {
         val workflow = read(".github/workflows/production-verification.yml")
-        val runtime = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios:\n")
-        val swift = workflow.substringAfter("\n  ios:\n").substringBefore("\n  ios-runtime:\n")
+        val runtime = workflow.substringAfter("\n  ios-kmp:\n").substringBefore("\n  ios-app-build:\n")
+        val appBuild = workflow.substringAfter("\n  ios-app-build:\n").substringBefore("\n  ios-shard-1:\n")
+        val shard1 = workflow.substringAfter("\n  ios-shard-1:\n").substringBefore("\n  ios-shard-2:\n")
+        val shard2 = workflow.substringAfter("\n  ios-shard-2:\n").substringBefore("\n  ios-runtime:\n")
         val release = workflow.substringAfter("\n  ios-release-simulator:\n").substringBefore("\n  ios-release-device:\n")
         val device = workflow.substringAfter("\n  ios-release-device:\n").substringBefore("\n  ios-release:\n")
         listOf(
-            runtime to listOf("apple-aggregate"),
-            swift to listOf("apple-ui"),
-            release to listOf("apple-wrapper"),
-            device to listOf("apple-static-analysis", "apple-aggregate"),
+            Triple(runtime, listOf("apple-aggregate"), false),
+            Triple(appBuild, listOf("apple-app-build"), false),
+            Triple(shard1, listOf("apple-ui"), true),
+            Triple(shard2, listOf("apple-ui"), true),
+            Triple(release, listOf("apple-wrapper"), false),
+            Triple(device, listOf("apple-static-analysis", "apple-aggregate"), false),
         )
-            .forEach { (job, cycles) ->
+            .forEach { (job, cycles, expectsAppBuildNeeds) ->
                 val header = job.substringBefore("\n    steps:")
                 assertContains(header, "runs-on: ubuntu-24.04\n")
                 assertFalse("DEVELOPER_DIR" in header)
-                assertFalse("needs:" in header || "strategy:" in header)
+                assertFalse("strategy:" in header)
+                if (expectsAppBuildNeeds) {
+                    assertContains(header, "needs: ios-app-build\n")
+                } else {
+                    assertFalse("needs:" in header)
+                }
                 listOf(
                     "java-version: \"21\"",
                     "uses: ./.github/actions/linux-apple-setup",
@@ -927,16 +954,18 @@ class ProductionVerificationWorkflowContractTest {
                 assertContains(cleanup, "steps.verification_artifact.outputs.artifact-digest")
             }
         assertContains(runtime, "name: ios-runtime-verification")
-        assertContains(swift, "name: ios-swift-verification")
-        assertFalse("run-kmp-tests-x86sim.sh" in swift)
+        assertContains(appBuild, "name: ios-app-build-verification")
+        assertContains(shard1, "name: ios-swift-verification-shard-1")
+        assertContains(shard2, "name: ios-swift-verification-shard-2")
+        listOf(appBuild, shard1, shard2).forEach { job -> assertFalse("run-kmp-tests-x86sim.sh" in job) }
         assertFalse("create-simulator apple-ui" in runtime)
-        listOf(runtime, swift).forEach { job ->
-            assertContains(job, "LP_NUM_THREADS: '1'")
+        listOf(runtime, shard1, shard2).forEach { job -> assertContains(job, "LP_NUM_THREADS: '1'") }
+        listOf(runtime, appBuild, shard1, shard2).forEach { job ->
             assertContains(job, "scripts.ci.apple_runtime_gate lane")
         }
         val join = workflow.substringAfter("\n  ios-runtime:\n").substringBefore("\n  ios-ui-flows:\n")
         assertContains(join, "name: iOS simulator runtime and Swift host")
-        assertContains(join, "needs: [ios-kmp, ios]")
+        assertContains(join, "needs: [ios-kmp, ios-app-build, ios-shard-1, ios-shard-2]")
         assertContains(join, "if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')")
         assertContains(join, "PARLOR_APPLE_RUNTIME_NEEDS: \${{ toJSON(needs) }}")
         assertContains(join, "scripts.ci.apple_runtime_gate aggregate")
@@ -946,9 +975,9 @@ class ProductionVerificationWorkflowContractTest {
         assertContains(device, "**/build/reports/detekt/")
         assertContains(release, "Inspect complete unsigned iOS Release package")
         assertFalse("- name: Build unsigned Swift Release wrapper" in runtime)
-        assertFalse("- name: Build and run the Swift host XCUITest suite in x86sim" in release)
+        assertFalse("- name: Build and run Swift host XCUITest shard" in release)
         val flows = workflow.substringAfter("\n  ios-ui-flows:\n").substringBefore("\n  ios-release-simulator:\n")
-        assertContains(flows, "needs: ios\n")
+        assertContains(flows, "needs: ios-app-build\n")
         assertContains(flows, "name: parlor-ios-simulator-app-linux")
         assertFalse("xcuitest-input" in flows)
     }
@@ -957,9 +986,10 @@ class ProductionVerificationWorkflowContractTest {
     fun full_gate_job_graph_has_no_retired_macos_diagnostics() {
         val workflow = read(".github/workflows/production-verification.yml")
         assertEquals(
-            listOf("desktop-android", "android-release", "desktop-linux-arm64", "desktop-windows-x64",
-                "ios-kmp", "ios", "ios-runtime", "ios-ui-flows", "ios-release-simulator", "ios-release-device",
-                "ios-release", "seed-gradle-deps"),
+            listOf("desktop-android", "android-debug-apks", "desktop-android-debug", "android-release",
+                "desktop-linux-arm64", "desktop-windows-x64",
+                "ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-runtime", "ios-ui-flows",
+                "ios-release-simulator", "ios-release-device", "ios-release", "seed-gradle-deps"),
             Regex("(?m)^  ([a-z][a-z0-9-]+):$").findAll(workflow.substringAfter("\njobs:\n"))
                 .map { it.groupValues[1] }.toList(),
         )
@@ -968,7 +998,7 @@ class ProductionVerificationWorkflowContractTest {
         listOf(
             "if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')",
             "name: Common, desktop, and Android release",
-            "needs: [desktop-android]",
+            "needs: [desktop-android, android-debug-apks, desktop-android-debug]",
             "Require all four exact-source Android certificates",
             "scripts.ci.android_release_gate aggregate",
             "if-no-files-found: error",

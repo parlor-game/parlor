@@ -1020,7 +1020,7 @@ class WorkflowContractTest(unittest.TestCase):
             workflow_contract.ROOT / ".github/workflows/production-verification.yml"
         ).read_text(encoding="utf-8")
         broken = workflow.replace(
-            "fetch-depth: ${{ matrix.lane == 'common-and-package' && 0 || 1 }}",
+            "fetch-depth: ${{ matrix.lane != 'common-and-package' && 1 || 0 }}",
             "fetch-depth: 1",
             1,
         )

@@ -1343,7 +1343,7 @@ def verify_validation(text: str) -> None:
     verify_android_sdk_provisioning(text)
     desktop_android_job = validation_job(text, "desktop-android")
     if ("fetch-depth: 0" not in desktop_android_job and
-            "fetch-depth: ${{ matrix.lane == 'common-and-package' && 0 || 1 }}" not in desktop_android_job):
+            "fetch-depth: ${{ matrix.lane != 'common-and-package' && 1 || 0 }}" not in desktop_android_job):
         fail("validation workflow review-inventory gate requires full Git history")
     runtime = validation_job(text, "ios-kmp")
     native_controls = validation_step(runtime, "Run all KMP iOS simulator runtime tests in x86sim")
