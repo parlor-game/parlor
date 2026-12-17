@@ -6,6 +6,7 @@
 #
 # TARGET: ios_simulator_arm64 | ios_arm64
 # Env: DARWINKIT (pinned ios-linux/darwinkit checkout), APPLE_INPUTS_DIR, BUILD_ROOT, DARWINKIT_REF
+# Optional: PARLOR_KOTLIN_MAVEN_CACHE (directory holding verified Maven JARs/POMs for build-fast/prepare)
 [[ ${GITHUB_ACTIONS:-} == true && $(uname -sm) == 'Linux x86_64' ]]
 : "${DARWINKIT:?}" "${APPLE_INPUTS_DIR:?}" "${BUILD_ROOT:?}" "${DARWINKIT_REF:?}"
 
@@ -34,7 +35,7 @@ mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$BUILD_ROOT/Xcode.app"
 sdk_stamp="$BUILD_ROOT/.kotlin-apple-sdk-ready"
 target_stamp="$BUILD_ROOT/.kotlin-apple-$XTOOL_KONAN_TARGET-ready"
 if [[ ! -e $sdk_stamp ]]; then
-  tar --warning=no-unknown-keyword --zstd -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$BUILD_ROOT/Xcode.app"
+  tar --warning=no-unknown-keyword -I 'zstd -T0' -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$BUILD_ROOT/Xcode.app"
   xtool sdk install --slim "$BUILD_ROOT/Xcode.app"
   touch "$sdk_stamp"
 fi
@@ -63,8 +64,35 @@ export XTOOL_NATIVE_TOOL="$KOTLIN_LINUX_APPLE/scripts/native-tool"
 export PATH="$PATH:$LLVM_HOME/bin"
 mkdir -p "$XTOOL_WORK"
 if [[ ! -e $target_stamp ]]; then
-  "$KOTLIN_LINUX_APPLE/scripts/build-fast.sh"
-  "$KOTLIN_LINUX_APPLE/scripts/prepare.sh"
+  # Stage a runner-local copy of kotlin-linux-apple whose fetch-maven.sh checks our pre-verified
+  # local cache first and prefers Google's Maven Central mirror to avoid repo.maven.apache.org
+  # HTTP 429 stalls. Both compile.py and prepare.sh still verify every file's pinned SHA-256.
+  overlay_runner="$BUILD_ROOT/kotlin-linux-apple"
+  rm -rf "$overlay_runner"
+  cp -a "$KOTLIN_LINUX_APPLE" "$overlay_runner"
+  cat > "$overlay_runner/scripts/fetch-maven.sh" <<'FETCH_SH'
+#!/usr/bin/env bash
+set -euo pipefail
+rel=$1
+dest=$2
+filename=${rel##*/}
+if [[ -n ${PARLOR_KOTLIN_MAVEN_CACHE:-} && -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" ]]; then
+  cp -f "$PARLOR_KOTLIN_MAVEN_CACHE/$filename" "$dest"
+  exit 0
+fi
+# Both callers check the downloaded bytes against the release SHA-256 pins before use.
+for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+  if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 60 --connect-timeout 10 --max-time 180 "$repo/$rel" -o "$dest"; then
+    exit 0
+  fi
+done
+exit 1
+FETCH_SH
+  chmod 755 "$overlay_runner/scripts/fetch-maven.sh"
+  "$overlay_runner/scripts/build-fast.sh"
+  "$overlay_runner/scripts/prepare.sh"
+  rm -rf "$overlay_runner"
+  unset overlay_runner
   touch "$target_stamp"
 fi
 mkdir -p .option-a

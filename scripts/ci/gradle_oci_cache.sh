@@ -77,7 +77,7 @@ validate_archive_members() {
 import subprocess, sys
 
 archive = sys.argv[1]
-proc = subprocess.run(["tar", "--zstd", "-tvf", archive], capture_output=True, text=True, check=True)
+proc = subprocess.run(["tar", "-I", "zstd -T0", "-tvf", archive], capture_output=True, text=True, check=True)
 for line in proc.stdout.splitlines():
     if not line:
         continue
@@ -129,7 +129,7 @@ if [[ "$action" == "restore" ]]; then
   archive="$work/pull/gradle-deps.tar.zst"
   test -f "$archive"
   validate_archive_members "$archive"
-  tar --zstd -xf "$archive" -C "$gradle_home"
+  tar -I 'zstd -T0' -xf "$archive" -C "$gradle_home"
   echo "gradle-oci-cache: hydrated ${ref} into ${gradle_home}"
   exit 0
 fi
@@ -155,7 +155,7 @@ if (( ${#paths[@]} == 0 )); then
 fi
 
 archive="$work/gradle-deps.tar.zst"
-tar --zstd -cf "$archive" -C "$gradle_home" \
+tar -I 'zstd -T0 -3' -cf "$archive" -C "$gradle_home" \
   --exclude='*.lock' --exclude='*.lck' --exclude='gc.properties' \
   "${paths[@]}"
 validate_archive_members "$archive"

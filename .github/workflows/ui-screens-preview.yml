@@ -68,7 +68,12 @@ jobs:
 
       - name: Install Skiko Linux arm64 runtime libraries
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+        run: |
+          set -euo pipefail
+          if ! ldconfig -p | grep -q 'libEGL\.so\.1' || ! ldconfig -p | grep -q 'libGL\.so\.1'; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+            sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1
+          fi
 
       - name: Render Compose Desktop UI screenshots
         shell: bash

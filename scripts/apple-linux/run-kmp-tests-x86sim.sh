@@ -8,22 +8,55 @@ device=$1
 bin_root=$2
 evidence=$3
 mkdir -p "$evidence"
-mapfile -t executables < <(find "$bin_root" -path '*/build/bin/iosSimulatorArm64/debugTest/test.kexe' -type f | sort)
+mapfile -t executables < <(
+  find "$bin_root" -path '*/build/bin/iosSimulatorArm64/debugTest/test.kexe' -type f | sort | awk '
+    # Schedule the longest-running modules first so concurrent workers finish evenly.
+    /game-modes\/word-impostor\//     { print "01 " $0; next }
+    /game-modes\/ghamza\//            { print "02 " $0; next }
+    /\/composeApp\//                  { print "03 " $0; next }
+    /game-modes\/egyptian-dominoes\// { print "04 " $0; next }
+    /game-modes\/last-light\//        { print "05 " $0; next }
+    { print "50 " $0 }
+  ' | sort | cut -d' ' -f2-
+)
 if (( ${#executables[@]} == 0 )); then
   echo '::error::No iosSimulatorArm64 test executables were found'
   exit 1
 fi
+
+max_jobs=${PARLOR_X86SIM_KMP_JOBS:-2}
+(( max_jobs >= 1 )) || max_jobs=1
+
+declare -A pid_module=()
+declare -A pid_log=()
+declare -A pid_rc=()
+
+run_one() {
+  local kexe=$1 log=$2 rc_file=$3
+  local rc=0
+  chmod +x "$kexe"
+  timeout 1800 x86sim --phone "$device" spawn --timeout 1700 "$kexe" >"$log" 2>&1 || rc=$?
+  printf '%s\n' "$rc" >"$rc_file"
+}
+
 status=0
 total=0
-for kexe in "${executables[@]}"; do
-  module=${kexe#"$bin_root"/}
-  module=${module%%/build/bin/*}
-  log="$evidence/${module//\//_}.log"
-  chmod +x "$kexe"
+
+collect_pid() {
+  local pid=$1
+  local module=${pid_module[$pid]}
+  local log=${pid_log[$pid]}
+  local rc_file=${pid_rc[$pid]}
+  unset 'pid_module[$pid]' 'pid_log[$pid]' 'pid_rc[$pid]'
+  local rc=1
+  if [[ -f "$rc_file" ]]; then
+    rc=$(cat "$rc_file")
+    rm -f "$rc_file"
+  fi
   echo "::group::$module"
-  rc=0
-  timeout 1800 x86sim --phone "$device" spawn --timeout 1700 "$kexe" 2>&1 | tee "$log" || rc=${PIPESTATUS[0]}
+  cat "$log"
   echo "::endgroup::"
+  local passed
   passed=$(grep -Eo '^\[  PASSED  \] [0-9]+ tests?' "$log" | grep -Eo '[0-9]+' | tail -n1 || true)
   if (( rc != 0 )) || [[ -z $passed ]] || grep -q '^\[  FAILED  \]' "$log" ||
      grep -Fq 'x86sim spawn: still running after' "$log"; then
@@ -33,6 +66,48 @@ for kexe in "${executables[@]}"; do
     total=$((total + passed))
     printf '%s passed=%s\n' "$module" "$passed" | tee -a "$evidence/summary.txt"
   fi
+}
+
+reap_one() {
+  local done_pid=
+  wait -n -p done_pid "${!pid_module[@]}" || true
+  if [[ -n $done_pid && -n ${pid_module[$done_pid]:-} ]]; then
+    collect_pid "$done_pid"
+    return
+  fi
+  # Fallback if wait -n returned without populating done_pid.
+  local p
+  for p in "${!pid_module[@]}"; do
+    if ! kill -0 "$p" 2>/dev/null; then
+      wait "$p" || true
+      collect_pid "$p"
+      return
+    fi
+  done
+  for p in "${!pid_module[@]}"; do
+    wait "$p" || true
+    collect_pid "$p"
+    return
+  done
+}
+
+for kexe in "${executables[@]}"; do
+  module=${kexe#"$bin_root"/}
+  module=${module%%/build/bin/*}
+  log="$evidence/${module//\//_}.log"
+  rc_file="$evidence/.${module//\//_}.rc"
+  run_one "$kexe" "$log" "$rc_file" &
+  pid=$!
+  pid_module[$pid]=$module
+  pid_log[$pid]=$log
+  pid_rc[$pid]=$rc_file
+  while (( ${#pid_module[@]} >= max_jobs )); do
+    reap_one
+  done
 done
+while (( ${#pid_module[@]} > 0 )); do
+  reap_one
+done
+
 printf 'executables=%d total_passed=%d status=%d\n' "${#executables[@]}" "$total" "$status" | tee -a "$evidence/summary.txt"
 exit "$status"

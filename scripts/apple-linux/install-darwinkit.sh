@@ -5,6 +5,7 @@
 # third-party Action: both commands run the AppImage's AppRun, which leaves LD_LIBRARY_PATH alone, so
 # host git/curl need no wrappers.
 # Usage: install-darwinkit.sh DEST [xtool] [x86sim]
+# Env: optional DARWINKIT_PREFETCH_DIR containing pre-downloaded $name and SHA256SUMS (still verified).
 set -euo pipefail
 dest=$1
 shift
@@ -30,12 +31,23 @@ mkdir -p "$dest/bin"
 # xtool alone needs only AppRun and its own tree; x86sim needs the whole image (which also serves xtool),
 # so an xtool-only unpack from an earlier step is replaced when x86sim is asked for.
 if [[ ! -e $dest/.darwinkit-full ]] && { ((want_x86sim)) || [[ ! -x $dir/AppRun ]]; }; then
-  image=$(mktemp "$dest/.appimage.XXXXXX")
-  sums=$(mktemp "$dest/.sha256sums.XXXXXX")
-  for pair in "$name:$image" "SHA256SUMS:$sums"; do
+  cleanup_downloads=0
+  if [[ -n ${DARWINKIT_PREFETCH_DIR:-} && -f "$DARWINKIT_PREFETCH_DIR/$name" && -f "$DARWINKIT_PREFETCH_DIR/SHA256SUMS" ]]; then
+    image="$DARWINKIT_PREFETCH_DIR/$name"
+    sums="$DARWINKIT_PREFETCH_DIR/SHA256SUMS"
+  else
+    cleanup_downloads=1
+    image=$(mktemp "$dest/.appimage.XXXXXX")
+    sums=$(mktemp "$dest/.sha256sums.XXXXXX")
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-      --retry 3 --max-time 600 -o "${pair#*:}" "$release/${pair%%:*}"
-  done
+      --retry 3 --max-time 600 -o "$image" "$release/$name" &
+    p1=$!
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      --retry 3 --max-time 120 -o "$sums" "$release/SHA256SUMS" &
+    p2=$!
+    wait "$p1"
+    wait "$p2"
+  fi
   printf '%s  %s\n' "$sha" "$image" | sha256sum -c - >/dev/null
   grep -Fx "$sha  $name" "$sums" >/dev/null || { echo "release SHA256SUMS does not list the pinned $name" >&2; exit 1; }
   rm -rf "$dir"
@@ -46,7 +58,9 @@ if [[ ! -e $dest/.darwinkit-full ]] && { ((want_x86sim)) || [[ ! -x $dir/AppRun 
   else
     unsquashfs -offset "$offset" -d "$dir" "$image" AppRun usr/share/x86sim/xtool usr/share/x86sim/VERSION >/dev/null
   fi
-  rm -f "$image" "$sums"
+  if ((cleanup_downloads)); then
+    rm -f "$image" "$sums"
+  fi
 fi
 test "$(cat "$dir/usr/share/x86sim/VERSION")" = "$version"
 command_shim() {

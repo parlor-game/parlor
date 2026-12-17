@@ -32,6 +32,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Set up JDK 21
@@ -80,8 +81,9 @@ jobs:
           }
           trap restore_overlay EXIT
 
-          # Pre-link the Debug iosArm64 Kotlin/Native framework in a bounded single-use JVM.
-          GRADLE_APPLE_PROFILE="link" bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:linkDebugFrameworkIosArm64
+          # Pre-link the Debug iosArm64 Kotlin/Native framework using the 2-worker compile profile
+          # (12 GB swap is enabled; Debug links use far less memory than Release LTO) then release heap.
+          GRADLE_APPLE_PROFILE="compile" bash scripts/apple-linux/gradle-apple.sh ios_arm64 :composeApp:linkDebugFrameworkIosArm64
           ./gradlew --stop
 
           # shellcheck source=scripts/apple-linux/kotlin-apple-env.sh
@@ -210,6 +212,7 @@ jobs:
           repository: ui-test-actions/ui-test-actions
           ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88
           path: .uita
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Python 3.12

@@ -152,8 +152,9 @@ jobs:
         # macOS apps are assembled on Linux from the Linux image, whose launcher is probed here.
         if: matrix.platform == 'linux-x64' || startsWith(matrix.platform, 'macos-')
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fakeroot libasound2t64 libgl1 libxi6 libxrender1 libxtst6
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install --no-install-recommends -y -qq fakeroot libasound2t64 libgl1 libxi6 libxrender1 libxtst6
       - name: Locate runner-provided WiX 3
         if: matrix.platform == 'windows-x64'
         shell: python

@@ -26,21 +26,37 @@ case "$(uname -s)/$(uname -m)" in
     ;;
 esac
 
+sha256_check() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c - >/dev/null
+  else
+    shasum -a 256 -c - >/dev/null
+  fi
+}
+
 fetch() {
   curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     --retry 3 --max-time 120 -o "$2" "$1"
-  printf '%s  %s\n' "$3" "$2" | shasum -a 256 -c - >/dev/null
+  printf '%s  %s\n' "$3" "$2" | sha256_check
 }
 
 mkdir -p "$dest/bin"
 work=$(mktemp -d "$dest/.download.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 fetch "https://github.com/FiloSottile/age/releases/download/v$age_version/age-v$age_version-$age_platform.tar.gz" \
-  "$work/age.tar.gz" "$age_sha"
+  "$work/age.tar.gz" "$age_sha" &
+age_pid=$!
 fetch "https://github.com/oras-project/oras/releases/download/v$oras_version/oras_${oras_version}_$oras_platform.tar.gz" \
-  "$work/oras.tar.gz" "$oras_sha"
-tar -xzf "$work/age.tar.gz" -C "$work" age/age age/age-keygen
-tar -xzf "$work/oras.tar.gz" -C "$work" oras
+  "$work/oras.tar.gz" "$oras_sha" &
+oras_pid=$!
+wait "$age_pid"
+wait "$oras_pid"
+tar -xzf "$work/age.tar.gz" -C "$work" age/age age/age-keygen &
+t1=$!
+tar -xzf "$work/oras.tar.gz" -C "$work" oras &
+t2=$!
+wait "$t1"
+wait "$t2"
 install -m 755 "$work/age/age" "$work/age/age-keygen" "$work/oras" "$dest/bin/"
 if [[ -n ${GITHUB_PATH:-} ]]; then
   printf '%s\n' "$dest/bin" >> "$GITHUB_PATH"

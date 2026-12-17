@@ -35,11 +35,16 @@ input="$RUNNER_TEMP/xcuitest-input"
 export PATH="/usr/lib/llvm-18/bin:$PATH"
 bash "$here/build-xcuitest-x86sim.sh" "$framework_tar" "$app" "$input" "$evidence/xcuitest-build"
 
+settings_pids=()
 for configuration in Debug Release; do
   settings="$evidence/xcode-${configuration,,}-settings.txt"
   OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
     -configuration "$configuration" -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-    -showBuildSettings > "$settings" 2>&1
+    -showBuildSettings > "$settings" 2>&1 &
+  settings_pids+=("$!")
+done
+for pid in "${settings_pids[@]}"; do
+  wait "$pid"
 done
 setting() {
   awk -F' = ' '{key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key); if (key == "PRODUCT_BUNDLE_IDENTIFIER") {print $2; exit}}' "$1"

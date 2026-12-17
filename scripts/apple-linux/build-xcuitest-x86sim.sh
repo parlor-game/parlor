@@ -23,13 +23,32 @@ export TMPDIR="$BUILD_ROOT/tmp"
 mkdir -p "$TMPDIR"
 
 xcode="$BUILD_ROOT/Xcode.app"
-tar --warning=no-unknown-keyword --zstd -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$xcode"
+# Reuse the decrypted Xcode SDK tree and slim Darwin artifactbundle if kotlin-apple-env.sh
+# already staged them in this same job, avoiding a duplicate multi-GB extraction and SDK install.
+if [[ ! -e "$BUILD_ROOT/.kotlin-apple-sdk-ready" ]]; then
+  tar --warning=no-unknown-keyword -I 'zstd -T0' -xf "$APPLE_INPUTS_DIR/xcode-sdk-input.tar.zst" -C "$xcode"
+fi
 platforms="$xcode/Contents/Developer/Platforms"
 agents="$platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents"
 test -d "$agents/XCTRunner.app"
 
-xtool sdk install --slim "$xcode" 2>&1 | tail -n 20 | tee "$evidence/sdk-install.log"
-bundle="${XDG_CONFIG_HOME:-$HOME/.config}/swiftpm/swift-sdks/darwin.artifactbundle"
+default_bundle="${XDG_CONFIG_HOME:-$HOME/.config}/swiftpm/swift-sdks/darwin.artifactbundle"
+staged_bundle="$BUILD_ROOT/config/swiftpm/swift-sdks/darwin.artifactbundle"
+if [[ -d "$staged_bundle" && ! -d "$default_bundle" ]]; then
+  mkdir -p "$(dirname "$default_bundle")" "$HOME/.cache/xtool"
+  ln -s "$staged_bundle" "$default_bundle"
+  shopt -s nullglob
+  for vp in "$BUILD_ROOT/cache/xtool/"*.xtoolsdk.version.plist; do
+    cp -n "$vp" "$HOME/.cache/xtool/" || true
+  done
+  shopt -u nullglob
+  echo "reused slim Darwin SDK bundle from $staged_bundle" | tee "$evidence/sdk-install.log"
+elif [[ ! -d "$default_bundle" ]]; then
+  xtool sdk install --slim "$xcode" 2>&1 | tail -n 20 | tee "$evidence/sdk-install.log"
+else
+  echo "reused existing Darwin SDK bundle at $default_bundle" | tee "$evidence/sdk-install.log"
+fi
+bundle="$default_bundle"
 test -d "$bundle"
 template="$bundle/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app"
 if [[ -d "$template" ]]; then

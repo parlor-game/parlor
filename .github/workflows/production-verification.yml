@@ -498,7 +498,12 @@ jobs:
 
       - name: Install Skiko Linux arm64 runtime libraries
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+        run: |
+          set -euo pipefail
+          if ! ldconfig -p | grep -q 'libEGL\.so\.1' || ! ldconfig -p | grep -q 'libGL\.so\.1'; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+            sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1
+          fi
 
       - name: Resolve and test the supported Linux arm64 desktop graph
         shell: bash
@@ -1130,6 +1135,7 @@ jobs:
           repository: ui-test-actions/ui-test-actions
           ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88 # v5.4.3
           path: ui-client
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Check out the pinned darwinkit x86sim CI scripts
