@@ -260,7 +260,7 @@ runs:
 
         if [[ $WANT_SIMULATOR == true ]]; then
           # Pre-unpack /mnt/x86sim/data/app/<version> once before concurrent runtime fetch + applesim.
-          "$RUNNER_TEMP/darwinkit-tools/bin/x86sim" --version
+          "$RUNNER_TEMP/darwinkit-tools/bin/x86sim" device list --json >/dev/null
           if [[ $DEFER_RUNTIME_FETCH == true ]]; then
             rf_log="$RUNNER_TEMP/x86sim-runtime-fetch.log"
             rf_pid="$RUNNER_TEMP/x86sim-runtime-fetch.pid"
