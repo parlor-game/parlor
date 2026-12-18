@@ -85,7 +85,8 @@ def start_story(device, language="en"):
                  else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=8)
     device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
                  if arabic else CLASSIC_VOTE, scroll=5)
-    device.press("[6٦]", scroll=4)
+    device.wait(r"كم لاعبًا|HOW MANY PLAYERS", scroll=4)
+    device.press(r"^(?:متابعة|Continue|[6٦])$", scroll=6)
     for index, name in enumerate(PLAYERS, 1):
         device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name)
     device.press(r"ابدأ|أكّدوا الأسماء وانتقلوا إلى مقدمة القضية\." if arabic

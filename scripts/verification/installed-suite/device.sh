@@ -83,8 +83,9 @@ boot_android_local() {
   "$sdk/sdkmanager" emulator platform-tools "$image"
   echo no | "$sdk/avdmanager" create avd --name parlor --package "$image" --device pixel_4
   printf '%s\n' emulator-5554 > "$devices"
-  "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
-    -no-boot-anim -memory 2048 -cores 2 -gpu swiftshader_indirect > "$work/parlor-emulator.log" 2>&1 &
+  nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
+    -no-boot-anim -no-metrics -memory 4096 -cores 4 -gpu swiftshader_indirect </dev/null \
+    > "$work/parlor-emulator.log" 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$work/parlor-emulator.pid"
   local deadline=$((SECONDS + 300))
@@ -158,7 +159,13 @@ cleanup() {
     fi
     if [[ -s "$devices" ]]; then timeout 20 adb -s emulator-5554 emu kill || true; fi
     if [[ -s "$work/parlor-emulator.pid" ]]; then
-      kill "$(cat "$work/parlor-emulator.pid")" 2>/dev/null || true
+      local emu_pid
+      emu_pid=$(cat "$work/parlor-emulator.pid")
+      if ! kill -0 "$emu_pid" 2>/dev/null && [[ -s "$work/parlor-emulator.log" ]]; then
+        echo "Android emulator (pid $emu_pid) exited unexpectedly; last 60 lines:" >&2
+        tail -n 60 "$work/parlor-emulator.log" >&2 || true
+      fi
+      kill "$emu_pid" 2>/dev/null || true
     fi
     local dhcp="$work/mobile-lan-preflight/dnsmasq.pid"
     if [[ -s "$dhcp" ]]; then sudo -n kill "$(cat "$dhcp")" 2>/dev/null || true; fi

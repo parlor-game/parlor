@@ -51,7 +51,9 @@ INVITATION_SENSITIVE = re.compile(
 )
 WRONG_GAME_MESSAGE = (
     r"This room uses a different game or game version\. Select the matching game and check the code\.|"
-    r"This room belongs to another game or app version\."
+    r"This room belongs to another game or app version\.|"
+    r"Could not continue|"
+    r"Check that everyone has the same app version.*"
 )
 DECLINED_MESSAGE = (
     r"The host declined this join request\.|"
@@ -100,7 +102,10 @@ def save_audit_screenshot(
         nodes = observed_nodes(device, visible_only=True, include_hidden=False)
         if _nodes_have_sensitive_ui(nodes):
             return None
-    capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=False, timeout_ms=10000)
+    if getattr(device, "platform", None) == "ios":
+        time.sleep(0.5)
+    wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
+    capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=False, timeout_ms=10000)
     png = capture.get("png") if isinstance(capture, dict) else None
     if not isinstance(png, (bytes, bytearray)) or len(png) < 33:
         return None
@@ -152,8 +157,8 @@ def audit_shell_navigation(device, output_dir, report):
     device.wait(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.", scroll=4)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/02-profile.png", report)
 
-    device.press(SETTINGS, scroll=4)
-    device.wait(r"Changes apply immediately and stay on this device\.", scroll=4)
+    device.press(SETTINGS, scroll=0)
+    device.wait(r"Changes apply immediately and stay on this device\.", scroll=0, timeout=15)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/03-settings.png", report)
 
     device.press(GAMES_TAB, scroll=4)
@@ -185,6 +190,7 @@ def audit_whodunit_story_library(device, output_dir, report):
     catalog(device, whodunit, "en")
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait("STORY LIBRARY")
+    device.wait("Offline content packs", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-large.png", report)
     device.font("default")
     device.restart()
@@ -195,6 +201,7 @@ def audit_whodunit_story_library(device, output_dir, report):
     catalog(device, whodunit, "ar")
     device.press(r"تمرير ولعب|ابدأ جلسة تمرير ولعب على هذا الجهاز\.", scroll=5)
     device.wait("مكتبة القصص")
+    device.wait("حزم محتوى بلا إنترنت", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-ar.png", report)
     device.press(r"العودة إلى الشاشة السابقة\.|رجوع|Back", scroll=6)
     device.press(r"رجوع|العودة إلى الشاشة الرئيسية\.|Back", scroll=5)
@@ -450,6 +457,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     cross_peer.press(r"Find the room|Connect to the host using the entered room code\.", scroll=3)
     wait_network(cross_peer, WRONG_GAME_MESSAGE, timeout=45)
     cross_peer.assert_absent(PENDING)
+    host.assert_absent(rf"{cross_peer.name} wants to join|Approve {cross_peer.name}(?: to join this room\.)?")
     save_audit_screenshot(cross_peer, output_dir, f"{prefix}/01-wrong-game-rejected-{cross_peer.platform}.png", report)
 
     # Now cross-platform peer requests to join the matching game (Ghamza), and Host DECLINES
