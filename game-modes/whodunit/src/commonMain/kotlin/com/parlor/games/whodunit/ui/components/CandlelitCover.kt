@@ -32,6 +32,7 @@ fun CandlelitCover(
     subtitle: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     ParlorPrivacyCover(
         artwork = ParlorArtwork.CaseFile,
@@ -42,6 +43,7 @@ fun CandlelitCover(
         revealLabel = stringResource(Res.string.setup_intro_continue),
         onReveal = onDismiss,
         modifier = modifier,
+        footer = footer,
     )
 }
 

@@ -56,8 +56,15 @@ def font_size(platform, device, size):
         settings = ("x86sim", "--phone", device, "ui", "content_size")
         # The change re-lays out every app in the translated phone: switching to an accessibility
         # size outlasted 15 s on ubuntu-24.04 (run 49043856834), so allow a bounded 90 s.
-        command(*settings, wanted, timeout=90)
-        observed = command(*settings, timeout=90).split()[-1]
+        for attempt in range(3):
+            try:
+                command(*settings, wanted, timeout=90)
+                observed = command(*settings, timeout=90).split()[-1]
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 2:
+                    raise
+                time.sleep(2.0)
         if observed != wanted:
             raise ValueError("Simulator content size readback mismatch")
     return observed

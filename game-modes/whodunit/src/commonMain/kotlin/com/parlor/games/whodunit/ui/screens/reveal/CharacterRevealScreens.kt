@@ -46,12 +46,14 @@ fun CharacterRevealHandoffScreen(
     playerName: String,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     CandlelitCover(
         title = stringResource(Res.string.reveal_handoff_title_format, playerName),
         subtitle = stringResource(Res.string.reveal_handoff_subtitle),
         onDismiss = onContinue,
         modifier = modifier,
+        footer = footer,
     )
 }
 

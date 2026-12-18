@@ -367,7 +367,10 @@ def clear_profile_history(device):
                              if node.get("bounds") and node.get("enabled") is not False
                              and node.get("visible") is not False and not node.get("occluded")
                              and node.get("window_id") == title.get("window_id")]
-                buttons = [node for node in in_dialog if visible_button(node)] or in_dialog
+                title_y = (title.get("bounds") or {}).get("y", 0)
+                below_title = [node for node in in_dialog if node["bounds"].get("y", 0) > title_y]
+                candidates = below_title or in_dialog
+                buttons = [node for node in candidates if visible_button(node)] or candidates
                 if buttons:
                     settle = "off" if getattr(device, "platform", None) == "ios" else "fast"
                     device.action("pointer.click", **center(buttons[-1]), settle=settle)
@@ -383,7 +386,26 @@ def clear_profile_history(device):
                 f"(choose={choose!r}, title={title is not None}, last_click={last_click}, visible={seen})"
             )
         deadline = time.monotonic() + 10
+        retried = False
         while matching(observed_nodes(device, scope="all"), confirmation):
+            if not retried and time.monotonic() >= deadline - 6:
+                nodes = observed_nodes(device, scope="all")
+                title = next(iter(matching(nodes, confirmation)), None)
+                if title:
+                    in_dialog = [node for node in matching(nodes, choose)
+                                 if node.get("bounds") and node.get("enabled") is not False
+                                 and node.get("visible") is not False and not node.get("occluded")
+                                 and node.get("window_id") == title.get("window_id")]
+                    title_y = (title.get("bounds") or {}).get("y", 0)
+                    below_title = [node for node in in_dialog if node["bounds"].get("y", 0) > title_y]
+                    candidates = below_title or in_dialog
+                    buttons = [node for node in candidates if visible_button(node)] or candidates
+                    if buttons:
+                        settle = "off" if getattr(device, "platform", None) == "ios" else "fast"
+                        device.action("pointer.click", **center(buttons[0]), settle=settle)
+                        if settle == "off":
+                            time.sleep(0.70)
+                retried = True
             if time.monotonic() >= deadline:
                 raise AssertionError("Clear local history confirmation did not close")
             time.sleep(0.25)
