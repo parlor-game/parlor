@@ -114,7 +114,7 @@ private fun RoleRow(name: String, role: Role, largeText: Boolean) {
         ) {
             PlayerAvatar(name, Modifier.size(36.dp))
             nameLine(Modifier.weight(1f))
-            roleLine(Modifier.weight(0.38f), TextAlign.End)
+            roleLine(Modifier.weight(ROLE_COLUMN_WEIGHT), TextAlign.End)
         }
     }
 }
@@ -135,3 +135,4 @@ private fun winLine(team: Team?): String = when (team) {
 }
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
+private const val ROLE_COLUMN_WEIGHT = 0.75f
