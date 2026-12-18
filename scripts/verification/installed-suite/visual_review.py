@@ -137,7 +137,7 @@ def capture_variant(device, language, theme, capture):
     advance = localized(r"Continue to Code|Save your name and continue to enter (?:a|the) room code\.",
                         r"المتابعة إلى الرمز|احفظ اسمك وتابع لإدخال رمز الغرفة\.")
     wait_network(device, advance, rationale=rationale)
-    device.field(name, device.name)
+    device.field(name, device.name, clear=True)
     device.press(advance, scroll=5)
     join_title = localized("Join with a code", "الانضمام برمز")
     device.wait(join_title)
@@ -150,7 +150,7 @@ def capture_variant(device, language, theme, capture):
     advance = localized(r"Continue to Table|Save your name and continue to set up your table\.",
                         r"المتابعة إلى الطاولة|احفظ اسمك وتابع لإعداد طاولتك\.")
     wait_network(device, advance, rationale=rationale)
-    device.field(name, device.name)
+    device.field(name, device.name, clear=True)
     device.press(advance, scroll=5)
     wait_network(
         device,
@@ -166,7 +166,7 @@ def capture_variant(device, language, theme, capture):
     device.press(localized("Leave", "خروج"), scroll=10)
 
     device.press(party, scroll=6)
-    device.field(localized("Your player name", "اسمك في اللعب"), device.name)
+    device.field(localized("Your player name", "اسمك في اللعب"), device.name, clear=True)
     device.press(localized("Create party", "أنشئ غرفة"), scroll=18)
     wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
     party_marker = localized(

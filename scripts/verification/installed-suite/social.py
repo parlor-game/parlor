@@ -108,7 +108,10 @@ def finish_story(device, language="en"):
         device.press(arabic_label if arabic else english, **kwargs)
 
     def pass_to(name):
-        press(folded_label(f"Pass to {name}."), folded_label(f"سلّموا الهاتف إلى {name}."), scroll=4)
+        title = folded_label(f"سلّموا الهاتف إلى {name}.") if arabic else folded_label(f"Pass to {name}.")
+        device.wait(title, scroll=4)
+        if not device.maybe(title):
+            press(r"Continue", r"متابعة", scroll=4)
 
     for _ in range(3):
         press(r"Continue|Advance to the next briefing card\.", r"متابعة|الانتقال إلى البطاقة التالية\.", scroll=5)
