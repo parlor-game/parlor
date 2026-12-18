@@ -203,9 +203,11 @@ def assert_preset(devices, game, root):
             device.assert_absent(matches.DOMINO_TILE)
 
 
-def play(devices, game, root):
+def play(devices, game, root, *, on_whodunit_round=None):
     if game.id == "word-impostor":
         matches.word(devices, matches.word_bank(root))
+    elif game.id == "whodunit" and on_whodunit_round is not None:
+        matches.whodunit(devices, on_round_ready=on_whodunit_round)
     else:
         {
             "whodunit": matches.whodunit, "mafia": matches.mafia, "last-light": matches.last_light,

@@ -104,7 +104,15 @@ def save_audit_screenshot(
     if getattr(device, "platform", None) == "ios":
         time.sleep(0.5)
     wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
-    capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=False, timeout_ms=10000)
+    capture = None
+    for attempt in range(2):
+        try:
+            capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=False, timeout_ms=10000)
+            break
+        except Exception:
+            if attempt == 1:
+                return None
+            time.sleep(0.5)
     png = capture.get("png") if isinstance(capture, dict) else None
     if not isinstance(png, (bytes, bytearray)) or len(png) < 33:
         return None
@@ -214,32 +222,33 @@ def audit_whodunit_story_library(device, output_dir, report):
 
 
 def audit_saved_local_session_lifecycle(device, output_dir, report):
-    """Pause a local Whodunit match, restart, resume, cancel discard, confirm discard, and verify gone."""
+    """Save and exit a local Whodunit match, restart, resume, cancel discard, confirm discard, and verify gone."""
     start_story(device, "en")
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/01-whodunit-briefing.png", report)
 
-    # Advance past the 4-card rules briefing into active investigation where Pause & Resume Later live.
+    # Advance past the 4-card rules briefing into active investigation (DossierHandoff) where Save & Return Home persists state.
     for _ in range(3):
         device.press(r"Continue|Advance to the next briefing card\.", scroll=5)
     device.press(r"Begin the Investigation\.?", scroll=5)
+    device.wait(r"Open options to leave this game\.", scroll=4)
 
-    device.press(r"Pause|Pause the game\.", scroll=4)
-    device.wait(r"The room is paused\. Timers will resume when you continue\.", scroll=4)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/02-pause-overlay.png", report)
+    device.press(r"Open options to leave this game\.", scroll=4)
+    device.wait(r"Return home\?", scroll=4)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/02-save-and-exit-overlay.png", report)
 
-    device.press(r"Resume Later|Put this game away for now\..*", scroll=4)
+    device.press(r"Save and return home|Save this game and return to the home screen\.", scroll=4)
     device.wait(r"Resume Whodunit", scroll=6)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/03-home-resume-tile.png", report)
 
     before_pid, after_pid = device.restart()
     device.wait(r"Resume Whodunit", scroll=6)
 
-    # Resume saved match and return to Home via Pause -> Resume Later
+    # Resume saved match and return to Home via Save and return home
     device.press(r"Resume Whodunit", scroll=6)
-    device.wait(r"Pause|Pause the game\.|Pass to .+", scroll=5, timeout=40)
+    device.wait(r"Open options to leave this game\.|Pass to .+", scroll=5, timeout=40)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/04-resumed-match.png", report)
-    device.press(r"Pause|Pause the game\.", scroll=4)
-    device.press(r"Resume Later|Put this game away for now\..*", scroll=4)
+    device.press(r"Open options to leave this game\.", scroll=4)
+    device.press(r"Save and return home|Save this game and return to the home screen\.", scroll=4)
     device.wait(r"Resume Whodunit", scroll=6)
 
     # Cancel discard first, then confirm discard

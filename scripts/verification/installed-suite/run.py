@@ -187,9 +187,17 @@ def host_suite(suite, host, guests, reset, proof, report):
             recover(seats, game, party=False)
             journey["checks"].append("peer-process-recovered-in-match")
             if game.id == "whodunit":
-                audit_whodunit_multiplayer_pause(host, cross_peer, proof / "public", report)
+                play(
+                    seats,
+                    game,
+                    ROOT,
+                    on_whodunit_round=lambda: audit_whodunit_multiplayer_pause(
+                        host, cross_peer, proof / "public", report
+                    ),
+                )
                 journey["checks"].append("host-and-peer-pause-resume")
-            play(seats, game, ROOT)
+            else:
+                play(seats, game, ROOT)
             save_audit_screenshot(
                 host, proof / "public",
                 f"audit/multiplayer/{host.platform}-host/{game.id}-outcome-{host.platform}.png", report,
