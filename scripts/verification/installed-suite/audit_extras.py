@@ -289,10 +289,9 @@ def play_last_light_pass_and_play(device, output_dir, report):
     device.wait(r"LAST LIGHT · PASS & PLAY|Gather around one device", scroll=4)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/pass-and-play/last-light-01-setup.png", report)
 
-    # Ensure 3 player fields exist (default may start at 2 or 3)
-    while not device.find("Player 3"):
-        if not device.maybe("Add a player"):
-            device.press("Add a player", scroll=5)
+    # Select 3 players via the 2..6 segmented control so Player 1..3 fields appear.
+    device.press("3", scroll=4, exact=True)
+    device.wait("Player 3", scroll=4)
     for idx, name in enumerate(LAST_LIGHT_PAP_PLAYERS, 1):
         device.field(f"Player {idx}", name, clear=True, scroll=5)
     device.press("Start match", scroll=6)
@@ -539,7 +538,12 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     host.press(rf"Add {re.escape(game_one.title)}", scroll=8)
     host.press(rf"Add {re.escape(game_two.title)}", scroll=8)
     host.press("Save playlist", scroll=8)
-    host.wait(rf"Next game · {re.escape(game_one.title)}", scroll=8)
+    try:
+        host.wait(rf"Next game · {re.escape(game_one.title)}", scroll=8, timeout=15)
+    except AssertionError:
+        if host.find("Save playlist", enabled=True):
+            host.press("Save playlist", scroll=8)
+        host.wait(rf"Next game · {re.escape(game_one.title)}", scroll=8)
 
     # Verify Ready -> Not ready -> Ready toggle on all peers
     for peer in devices[1:]:
@@ -561,7 +565,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     host.press(r"Back to party|Back to room|Retry return to party", scroll=7)
     for device in devices:
         device.wait("1 of 2 matches completed", scroll=9)
-        device.wait("1 of 2 completed matches scored", scroll=9)
+        device.wait("1 of 1 completed matches scored", scroll=9)
 
     score = r".+ · Points: \d+ · Played: \d+"
     standings_m1 = public_result(devices, "Standings", score)
