@@ -151,8 +151,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          # v5.4.3: x86sim app.status reports the main pid (ui-test-actions#131).
-          ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88
+          # v5.6.0: multi-wave x86sim/Android optimizations + x86sim app.status main pid (#131, #143).
+          ref: aade6360de4e7c91c26607ce370ec293f663fd6a
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts
@@ -160,7 +160,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 0ec46852677a5ac97bcea29424cc52d1e6654cc5 # v1.0.2
+          ref: 2a9c03f04665f5681d108af9d96fed87b7bb4eb6 # v1.1.9
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false

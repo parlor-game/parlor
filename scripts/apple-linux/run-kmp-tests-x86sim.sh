@@ -24,7 +24,9 @@ if (( ${#executables[@]} == 0 )); then
   exit 1
 fi
 
-max_jobs=${PARLOR_X86SIM_KMP_JOBS:-2}
+# Default to 1 concurrent translated kexe per runner: PARLOR_X86SIM_KMP_JOBS=2 caused hosted-runner
+# lost communication on ubuntu-24.04 (run 50210237636 attempt 1). Callers may still override.
+max_jobs=${PARLOR_X86SIM_KMP_JOBS:-1}
 (( max_jobs >= 1 )) || max_jobs=1
 
 declare -A pid_module=()
