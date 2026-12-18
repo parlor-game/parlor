@@ -11,6 +11,18 @@ from scripts.ci import verification_hygiene as hygiene
 from scripts.ci.apple_release_gate import read_json
 
 LANES = ("common-and-package", "managed-release", "managed-navigation", "process-restart")
+LANE_JOBS = {
+    "common-and-package": "desktop-android",
+    "managed-release": "desktop-android",
+    "managed-navigation": "desktop-android-debug",
+    "process-restart": "desktop-android-debug",
+}
+LANE_JOB_NAMES = {
+    "common-and-package": "Android verification (common-and-package)",
+    "managed-release": "Android verification (managed-release)",
+    "managed-navigation": "Android debug verification (managed-navigation)",
+    "process-restart": "Android debug verification (process-restart)",
+}
 FIELDS = {"lane", "source_sha", "source_tree", "run_id", "run_attempt",
           "evidence_id", "evidence_sha256", "cleanup_id", "cleanup_sha256"}
 
@@ -20,7 +32,7 @@ def identifier(value: object) -> bool:
 
 
 def lane_identity(root: Path, prefix: Path, task: dict, lane: str, cleanup_upload: dict) -> dict:
-    if task.get("GITHUB_JOB") != "desktop-android" or lane not in LANES:
+    if lane not in LANE_JOBS or task.get("GITHUB_JOB") != LANE_JOBS[lane]:
         raise RuntimeError("Unknown Android verification lane")
     source = hygiene.source_identity(root)
     claim = read_json(Path(str(prefix) + "-ownership.json"))
@@ -48,7 +60,7 @@ def verify_latest_jobs(response: dict, run_id: str, attempt: str) -> None:
     jobs = response.get("jobs")
     if not isinstance(jobs, list) or response.get("total_count") != len(jobs) or len(jobs) > 100:
         raise RuntimeError("Incomplete Android workflow jobs response")
-    expected = {f"Android verification ({lane})" for lane in LANES}
+    expected = set(LANE_JOB_NAMES.values())
     completed = set()
     for job in jobs:
         name = job.get("name")

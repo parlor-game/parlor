@@ -42,6 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 1
           persist-credentials: false
       - name: Install pinned age and ORAS
         run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
@@ -79,6 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 1
           persist-credentials: false
       - name: Install pinned age and ORAS
         run: bash scripts/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-linux-tools"
@@ -98,7 +100,7 @@ jobs:
           rm -f "$registry"
           bash scripts/apple-linux/receive-inputs.sh "$STORE@$digest" "$dest"
           mkdir "$dest/Xcode.app"
-          tar --warning=no-unknown-keyword --zstd -xf "$dest/xcode-sdk-input.tar.zst" -C "$dest/Xcode.app"
+          tar --warning=no-unknown-keyword -I 'zstd -T0' -xf "$dest/xcode-sdk-input.tar.zst" -C "$dest/Xcode.app"
           for sdk in iPhoneOS iPhoneSimulator MacOSX; do
             ls -d "$dest/Xcode.app/Contents/Developer/Platforms/$sdk.platform/Developer/SDKs/$sdk"*.sdk
           done

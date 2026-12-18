@@ -28,12 +28,23 @@ if [[ ! -f "$cipher_dir/inputs.zip.age" ]]; then
 fi
 age --decrypt --identity "$work/identity.txt" --output "$work/inputs.zip" "$cipher_dir/inputs.zip.age"
 rm -f "$work/identity.txt"
+sha256_check() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c - >/dev/null
+  else
+    shasum -a 256 -c - >/dev/null
+  fi
+}
 (
   cd "$dest"
   unzip -q -o "$work/inputs.zip" XcodeSystemResources.pkg xcode-sdk-input.tar.zst \
     manifest.json sdk.sha256 package.sha256
-  grep -Ex '[0-9a-f]{64}  (\./)?xcode-sdk-input\.tar\.zst' sdk.sha256 | shasum -a 256 -c - >/dev/null
-  grep -Ex '[0-9a-f]{64}  (\./)?XcodeSystemResources\.pkg' package.sha256 | shasum -a 256 -c - >/dev/null
+  grep -Ex '[0-9a-f]{64}  (\./)?xcode-sdk-input\.tar\.zst' sdk.sha256 | sha256_check &
+  s1=$!
+  grep -Ex '[0-9a-f]{64}  (\./)?XcodeSystemResources\.pkg' package.sha256 | sha256_check &
+  s2=$!
+  wait "$s1"
+  wait "$s2"
   test "$(jq -r .sdk_sha256 manifest.json)" = "$(cut -d' ' -f1 sdk.sha256)"
   test "$(jq -r .package_sha256 manifest.json)" = "$(cut -d' ' -f1 package.sha256)"
   test "$(jq -r .xcode_build manifest.json)" = 27B52

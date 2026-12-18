@@ -14,10 +14,14 @@ import workflow_contract  # noqa: E402
 
 UPLOADS = {
     "desktop-android": "Upload verification reports, mappings, and unsigned AAB",
+    "desktop-android-debug": "Upload verification reports, mappings, and unsigned AAB",
     "desktop-linux-arm64": "Upload Desktop verification descriptors",
     "desktop-windows-x64": "Upload Desktop verification descriptors",
     "ios-kmp": "Upload Apple verification evidence",
-    "ios": "Upload Apple verification evidence",
+    "ios-app-build": "Upload Apple verification evidence",
+    "ios-shard-1": "Upload Apple verification evidence",
+    "ios-shard-2": "Upload Apple verification evidence",
+    "ios-shard-3": "Upload Apple verification evidence",
     "ios-release-simulator": "Upload Apple verification evidence",
     "ios-release-device": "Upload Apple verification evidence",
 }
@@ -189,11 +193,11 @@ class CurrentVerificationArtifactTest(unittest.TestCase):
             for job in UPLOADS:
                 binding = f"parlor-verification-123-1-{job}"
                 receipts = [binding + suffix for suffix in ("-ownership.json", "-stop-desktop.json")]
-                if job == "desktop-android":
+                if job in {"desktop-android", "desktop-android-debug"}:
                     receipts += [binding + "-hosted-disk.json"]
                 if job.startswith("ios"):
                     receipts += [binding + "-apple-aggregate-ownership.json"]
-                if job == "ios":
+                if job in {"ios-shard-1", "ios-shard-2", "ios-shard-3"}:
                     receipts += [binding + "-apple-ui-simulator-1.json"]
                 for name in receipts:
                     (external / name).write_text("public synthetic custody")

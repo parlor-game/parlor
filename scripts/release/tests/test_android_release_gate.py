@@ -88,7 +88,8 @@ class AndroidReleaseGateTest(unittest.TestCase):
 
     def test_cancelled_individual_lane_overrides_old_successful_certificates(self):
         def job(lane, **changes):
-            return dict(dict(name=f"Android verification ({lane})", run_id=int(self.run),
+            name = gate.LANE_JOB_NAMES.get(lane, f"Android verification ({lane})")
+            return dict(dict(name=name, run_id=int(self.run),
                              run_attempt=2, status="completed", conclusion="success"), **changes)
 
         jobs = [job(lane) for lane in gate.LANES]
@@ -103,8 +104,8 @@ class AndroidReleaseGateTest(unittest.TestCase):
     def test_join_cannot_drop_a_lane_or_relax_failure_and_digest_guards(self):
         workflow = (contract.WORKFLOWS / "production-verification.yml").read_text()
         contract.verify_android_split(workflow)
-        for before, after in ((',"managed-navigation"', ""),
-                              ("needs: [desktop-android]", "needs: []"),
+        for before, after in (('"managed-navigation", ', ""),
+                              ("needs: [desktop-android, android-debug-apks, desktop-android-debug]", "needs: []"),
                               ("digest-mismatch: error", "digest-mismatch: warn"),
                               ("= success", "!= skipped")):
             broken = workflow.replace(before, after, 1)

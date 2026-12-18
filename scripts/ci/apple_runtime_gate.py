@@ -1,11 +1,12 @@
-"""Join isolated KMP/Swift iOS runtime lanes without waiving either suite.
+"""Join isolated KMP and sharded Swift iOS runtime lanes without waiving any test.
 
-Only current-source successful runs, native retirement and retained artifact
-custody can satisfy the original required iOS runtime check. Apple Release
-linkage and static analysis are qualified independently.
+Only current-source successful runs, native retirement, retained artifact custody,
+and exact disjoint/complete JUnit union coverage across all Swift XCUITest shards
+can satisfy the required iOS runtime check. Apple Release linkage and static
+analysis are qualified independently.
 
-Both lanes execute arm64 iOS Simulator code translated by x86sim on the pinned
-GitHub-hosted Ubuntu x86_64 runner. Every lane reports that executor, from
+All runtime lanes execute arm64 iOS Simulator code translated by x86sim on the
+pinned GitHub-hosted Ubuntu x86_64 runner. Every lane reports that executor, from
 config/release-policy.json, as its architecture; nothing labels it native ARM64.
 """
 from __future__ import annotations
@@ -18,9 +19,11 @@ import re
 import sys
 from pathlib import Path
 
+from scripts.ci import apple_xcuitest_shards as shards
 from scripts.ci import verification_hygiene as hygiene
 
-LANES = ("ios-kmp", "ios")
+LANES = ("ios-kmp", "ios-app-build", "ios-shard-1", "ios-shard-2", "ios-shard-3")
+SWIFT_SHARD_LANES = ("ios-shard-1", "ios-shard-2", "ios-shard-3")
 FIELDS = ("source_sha", "source_tree", "evidence_id", "evidence_sha256", "cleanup_sha256", "architecture")
 
 
@@ -82,9 +85,36 @@ def lane_identity(root: Path, prefix: Path, task: dict) -> dict:
                 cleanup_sha256=hashlib.sha256(cleanup_path.read_bytes()).hexdigest(), architecture=architecture)
 
 
-def aggregate(needs: dict, head: str, tree: str, expected_executor: str) -> dict:
+def find_shard_junits(shard_root: Path) -> list[Path]:
+    """Locate the exact JUnit XML file downloaded from each Swift XCUITest shard artifact."""
+    if shard_root.is_symlink() or not shard_root.is_dir():
+        raise RuntimeError("Missing Swift XCUITest shard evidence directory")
+    paths: list[Path] = []
+    for index in range(1, len(SWIFT_SHARD_LANES) + 1):
+        artifact_dir = shard_root / f"ios-swift-verification-shard-{index}"
+        if artifact_dir.is_symlink() or not artifact_dir.is_dir():
+            raise RuntimeError(f"Missing Swift XCUITest shard {index} artifact directory")
+        matches = [
+            p for p in sorted(artifact_dir.rglob("xcuitest.xml"))
+            if not p.is_symlink() and p.is_file()
+        ]
+        if len(matches) != 1:
+            raise RuntimeError(f"Expected exactly one xcuitest.xml for shard {index}, found {len(matches)}")
+        paths.append(matches[0])
+    return paths
+
+
+def aggregate(
+    needs: dict,
+    head: str,
+    tree: str,
+    expected_executor: str,
+    *,
+    root: Path | None = None,
+    shard_junits: list[Path] | None = None,
+) -> dict:
     if not isinstance(needs, dict) or set(needs) != set(LANES):
-        raise RuntimeError("Apple runtime requires both the KMP and Swift iOS suites")
+        raise RuntimeError("Apple runtime requires the KMP lane, app build, and both Swift XCUITest shards")
     for lane in LANES:
         value = needs[lane]
         if not isinstance(value, dict) or value.get("result") != "success":
@@ -103,8 +133,13 @@ def aggregate(needs: dict, head: str, tree: str, expected_executor: str) -> dict
             raise RuntimeError("Invalid Apple lane artifact ID: " + lane)
     if len({needs[lane]["outputs"]["evidence_id"] for lane in LANES}) != len(LANES):
         raise RuntimeError("Apple lanes cannot reuse another lane's artifact")
-    return {"schema": 1, "result": "PASS", "source_sha": head, "source_tree": tree,
-            "executor": expected_executor, "lanes": needs}
+    result = {"schema": 1, "result": "PASS", "source_sha": head, "source_tree": tree,
+              "executor": expected_executor, "lanes": needs}
+    if shard_junits is not None:
+        if root is None:
+            raise RuntimeError("Checkout root is required to verify sharded XCUITest coverage")
+        result["swift_shards"] = shards.verify_union(root, len(SWIFT_SHARD_LANES), shard_junits)
+    return result
 
 
 def main() -> int:
@@ -125,7 +160,16 @@ def main() -> int:
         raw = os.environ["PARLOR_APPLE_RUNTIME_NEEDS"]
         if len(raw) > 65536:
             raise RuntimeError("Excessive aggregate input")
-        value = aggregate(json.loads(raw), source["head"], source["tree"], executor(root))
+        shard_dir = Path(os.environ["PARLOR_APPLE_RUNTIME_SHARD_DIR"])
+        shard_junits = find_shard_junits(shard_dir)
+        value = aggregate(
+            json.loads(raw),
+            source["head"],
+            source["tree"],
+            executor(root),
+            root=root,
+            shard_junits=shard_junits,
+        )
         value.update(run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"])
         for key in ("run_id", "run_attempt"):
             if not re.fullmatch(r"[1-9][0-9]*", value[key]):

@@ -6,6 +6,13 @@ on:
       - "shared/design-system/**"
       - "composeApp/src/**"
       - ".github/workflows/ui-screens-preview.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "shared/design-system/**"
+      - "composeApp/src/**"
+      - ".github/workflows/ui-screens-preview.yml"
   workflow_dispatch:
     inputs:
       capture_scope:
@@ -66,9 +73,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/gradle_oci_cache.sh restore linux-arm64
 
+      - name: Restore Gradle build cache (trusted main seed)
+        id: build_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: parlor-ui-preview-build-cache-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-${{ github.sha }}
+          restore-keys: |
+            parlor-ui-preview-build-cache-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-
+
       - name: Install Skiko Linux arm64 runtime libraries
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+        run: |
+          set -euo pipefail
+          if ! ldconfig -p | grep -q 'libEGL\.so\.1' || ! ldconfig -p | grep -q 'libGL\.so\.1'; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+            sudo apt-get -o Acquire::Retries=3 update -qq && sudo apt-get install -y -qq --no-install-recommends libegl1 libgl1
+          fi
 
       - name: Render Compose Desktop UI screenshots
         shell: bash
@@ -141,3 +162,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: ${{ runner.temp }}/ui-screens
+
+      - name: Save Gradle build cache from trusted main only
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.build_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: ${{ steps.build_cache.outputs.cache-primary-key }}

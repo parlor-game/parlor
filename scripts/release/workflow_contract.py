@@ -62,7 +62,7 @@ WINDOWS_VERIFICATION_SCOPE = FULL_VERIFICATION_SCOPE + " || inputs.verification_
 LINUX_VERIFICATION_SCOPE = (FULL_VERIFICATION_SCOPE + " || inputs.verification_scope == 'linux-process-probe'"
                             " || inputs.verification_scope == 'android-cleanup-only'")
 ANDROID_COMMON_LANE = "matrix.lane == 'common-and-package'"
-ANDROID_MANAGED_LANE = "matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation' || inputs.verification_scope == 'android-cleanup-only'"
+ANDROID_MANAGED_LANE = "matrix.lane == 'managed-release' || inputs.verification_scope == 'android-cleanup-only'"
 ANDROID_RESTART_LANE = "matrix.lane == 'process-restart'"
 ANDROID_MANAGED_FINALIZER = "always() && (" + ANDROID_MANAGED_LANE + ")"
 ANDROID_EVIDENCE_NAME = ("${{ matrix.lane == 'diagnostic' && 'desktop-android-verification' || "
@@ -75,11 +75,16 @@ LINUX_PREREQUISITE_SCOPE = ("github.event_name == 'workflow_dispatch' && "
                             "(inputs.verification_scope == 'linux-process-probe' || inputs.verification_scope == 'android-cleanup-only')")
 VERIFICATION_JOBS = {
     "desktop-android": "Android verification (${{ matrix.lane }})",
+    "android-debug-apks": "Build Android Debug and instrumentation APKs",
+    "desktop-android-debug": "Android debug verification (${{ matrix.lane }})",
     "android-release": "Common, desktop, and Android release",
     "desktop-linux-arm64": "Desktop strict verification (Linux arm64)",
     "desktop-windows-x64": "Desktop, Kotlin Native, and Android resources strict verification (Windows x64)",
     "ios-kmp": "KMP iOS simulator runtime (x86sim)",
-    "ios": "iOS Swift host acceptance (x86sim)",
+    "ios-app-build": "Build iOS Debug simulator app",
+    "ios-shard-1": "iOS Swift host acceptance (x86sim, shard 1/3)",
+    "ios-shard-2": "iOS Swift host acceptance (x86sim, shard 2/3)",
+    "ios-shard-3": "iOS Swift host acceptance (x86sim, shard 3/3)",
     "ios-runtime": "iOS simulator runtime and Swift host",
     "ios-ui-flows": "iOS UI flows in x86sim (ui-test-actions)",
     "ios-release-simulator": "iOS Release simulator and Swift wrapper",
@@ -270,9 +275,13 @@ def verify_android_runtime_smoke(name: str, text: str) -> None:
             "sudo chmod 0666 /dev/kvm",
             ".toolchains.android_managed_device.system_image_revision",
         )
-    for token in required:
-        if token not in text:
-            fail(f"{name}: release managed-device smoke gate is missing {token!r}")
+    targets = [text]
+    if name == "production-verification.yml":
+        targets = [validation_job(text, "desktop-android"), validation_job(text, "desktop-android-debug")]
+    for target in targets:
+        for token in required:
+            if token not in target:
+                fail(f"{name}: release managed-device smoke gate is missing {token!r}")
 
 
 def validation_step(text: str, name: str) -> str:
@@ -388,10 +397,10 @@ def current_verification_artifact_paths(job: str) -> list[str]:
     prefix = "${{ runner.temp }}/parlor-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}"
     reports = ["**/build/reports/tests/", "**/build/test-results/**/*.xml"]
     custody = [prefix + "-ownership.json"]
-    if job == "desktop-android":
+    if job in {"desktop-android", "desktop-android-debug"}:
         custody.append(prefix + "-hosted-disk.json")
     custody.append(prefix + "-stop-*.json")
-    if job == "desktop-android":
+    if job in {"desktop-android", "desktop-android-debug"}:
         paths = ["build/ci-evidence/", "**/build/reports/detekt/"] + reports + custody + [
             "**/build/reports/androidTests/managedDevice/",
             "**/build/outputs/androidTest-results/managedDevice/",
@@ -423,6 +432,10 @@ def current_verification_artifact_paths(job: str) -> list[str]:
 def verify_current_verification_artifacts(text: str) -> None:
     uploads = {
         "desktop-android": ("Upload verification reports, mappings, and unsigned AAB", ANDROID_EVIDENCE_NAME),
+        "desktop-android-debug": (
+            "Upload verification reports, mappings, and unsigned AAB",
+            "${{ format('desktop-android-verification-{0}-{1}', matrix.lane, github.run_attempt) }}",
+        ),
         "desktop-linux-arm64": ("Upload Desktop verification descriptors", "desktop-verification-${{ github.job }}"),
         "desktop-windows-x64": ("Upload Desktop verification descriptors", "desktop-verification-${{ github.job }}"),
         **{job: ("Upload Apple verification evidence", lane[1]) for job, lane in LINUX_APPLE_LANES.items()},
@@ -500,7 +513,7 @@ def verify_windows_checkout(text: str) -> None:
         fail("Windows checkout requires checked Git success, exact triggering HEAD, clean source and x64 host")
 
 
-HOSTED_CAPACITY_SCRIPT_SHA256 = 'c5a074d0719d058d9df02fe3731b1642123949ef8377ad24540c77857b4b6abf'
+HOSTED_CAPACITY_SCRIPT_SHA256 = '0462dec194f3633bdf982016ed237600fdc96bd7f5ccb63fd468cb92a179416c'
 
 
 def verify_hosted_linux_capacity(job: str) -> None:
@@ -521,8 +534,8 @@ def verify_hosted_linux_capacity(job: str) -> None:
         fail("Real capacity measurements must be retained in the existing verification upload")
 
 
-def verify_android_resume_process(job: str) -> None:
-    """Keep the complete acceptance against APKs built by the isolated restart lane."""
+def verify_android_resume_process(debug_job: str, apk_job: str) -> None:
+    """Keep the complete acceptance against same-run verified APKs built once."""
     name = "Verify Android saved-session removal across process restart"
     expected = '''        if: ''' + ANDROID_RESTART_LANE + '''
         shell: bash
@@ -534,25 +547,24 @@ def verify_android_resume_process(job: str) -> None:
             python3 -B -m scripts.android.run_resume_process_acceptance \\
               --output build/ci-evidence/android-process-acceptance
 '''
-    if validation_step(job, name).strip("\n") != expected.strip("\n"):
+    if validation_step(debug_job, name).strip("\n") != expected.strip("\n"):
         fail("Android process acceptance requires the exact full-only owned runtime and retained receipts")
-    build = "Build Android Debug app and instrumentation APKs for restart"
-    expected_build = r"""        if: """ + ANDROID_RESTART_LANE + r"""
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew :composeApp:assembleDebug :composeApp:assembleDebugAndroidTest \
-            -Pparlor.androidRuntimeTestVariant=debug --dependency-verification=strict \
-            --no-daemon --max-workers=2 --console=plain
-          ./gradlew --stop"""
-    if validation_step(job, build).strip("\n") != expected_build:
-        fail("Android process acceptance requires a fresh strict app and instrumentation pair")
-    order = (build, name,
+    build = validation_step(apk_job, "Build Android Debug app and instrumentation APKs once")
+    for token in (
+        "./gradlew :composeApp:assembleDebug :composeApp:assembleDebugAndroidTest \\",
+        "-Pparlor.androidRuntimeTestVariant=debug --dependency-verification=strict \\",
+        "--no-daemon --max-workers=2 --console=plain",
+        "./gradlew --stop",
+        "sha256sum debug/*.apk androidTest-debug/*.apk > apks.sha256",
+    ):
+        if token not in build:
+            fail("Android process acceptance requires a fresh strict app and instrumentation pair")
+    order = ("Download verified same-run Android Debug APKs", "Stage verified Android Debug APKs", name,
              "Upload verification reports, mappings, and unsigned AAB", "Clean only attested verification outputs")
-    positions = [job.index("- name: " + step + "\n") for step in order]
+    positions = [debug_job.index("- name: " + step + "\n") for step in order]
     if positions != sorted(positions):
         fail("Android process acceptance must use its isolated APK pair before evidence upload")
-    upload = validation_step(job, order[-2])
+    upload = validation_step(debug_job, order[-2])
     if upload.count("            build/ci-evidence/\n") != 1:
         fail("Android process acceptance logs and both runtime/cleanup receipts must remain uploaded")
 
@@ -560,7 +572,6 @@ def verify_android_resume_process(job: str) -> None:
 def verify_linux_process_probe(job: str) -> None:
     """Closed probe/managed-cleanup paths; full qualification keeps its complete gates."""
     verify_hosted_linux_capacity(job)
-    verify_android_resume_process(job)
     full = ("Install pinned Android SDK packages", "Record exact source and require a clean checkout",
             "Run common, desktop, Android, static-analysis, and release gates",
             "Run release Android managed-device smoke tests", "Inspect unsigned Android release artifact and merged manifest")
@@ -577,8 +588,7 @@ def verify_linux_process_probe(job: str) -> None:
                 "Hydrate Gradle dependencies from GHCR OCI cache", probe[0], admission, prerequisite,
                 "Claim fresh verification output ownership",
                 full[0], full[1], full[2], final[0], full[3], final[1],
-                "Build Android Debug app and instrumentation APKs for restart",
-                "Verify Android saved-session removal across process restart", full[4], *final[2:],
+                full[4], *final[2:],
                 "Bind Android lane reports and cleanup to source", "Upload Android lane certificate", *probe[1:]]
     if (re.findall(r"(?m)^      - name: (.*)$", job) != expected + [
             "Save dependencies from trusted main only",
@@ -599,7 +609,7 @@ def verify_linux_process_probe(job: str) -> None:
                 fail("verification scope Linux must isolate the probe/managed cleanup and preserve full gates/finalizers")
     expected_smoke = ("        if: " + ANDROID_MANAGED_LANE + "\n        shell: bash\n"
                       "        env:\n"
-                      "          PARLOR_ANDROID_SUITE: ${{ matrix.lane == 'managed-release' && 'release-only' || matrix.lane == 'managed-navigation' && 'navigation-only' || 'all' }}\n"
+                      "          PARLOR_ANDROID_SUITE: ${{ matrix.lane == 'managed-release' && 'release-only' || 'all' }}\n"
                       '        run: scripts/android/run_release_managed_device_smoke.sh "$PARLOR_ANDROID_SUITE"')
     if validation_step(job, full[3]).strip("\n") != expected_smoke:
         fail("verification scope managed cleanup must run only the existing Android runtime script")
@@ -670,18 +680,32 @@ def verify_verification_jdk(job: str) -> None:
 
 LINUX_APPLE_SETUP_SECRET = "          age-identity: ${{ secrets.APPLE_LINUX_AGE_IDENTITY }}"
 LINUX_APPLE_LANES = {
-    # job: (cycles [(cycle, run step)], upload step artifact, setup options, gate)
+    # job: (cycles [(cycle, run step)], upload step artifact, setup options, scope, gate)
     "ios-kmp": ([("apple-aggregate", "Run all KMP iOS simulator runtime tests in x86sim")],
-                "ios-runtime-verification", ("simulator",), "tests-ios_simulator_arm64", "apple_runtime_gate"),
-    "ios": ([("apple-ui", "Build and run the Swift host XCUITest suite in x86sim")],
-            "ios-swift-verification", ("simulator", "actool"), "app-ios_simulator_arm64", "apple_runtime_gate"),
+                "ios-runtime-verification", ("compilers", "link-swap", "simulator", "defer-runtime-fetch"),
+                "tests-ios_simulator_arm64", "apple_runtime_gate"),
+    "ios-app-build": ([("apple-app-build", "Build and export the inspected iOS Debug simulator app")],
+                      "ios-app-build-verification", ("compilers", "link-swap", "actool"),
+                      "app-ios_simulator_arm64", "apple_runtime_gate"),
+    "ios-shard-1": ([("apple-ui", "Build and run Swift host XCUITest shard 1/3 in x86sim")],
+                    "ios-swift-verification-shard-1", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
+                    None, "apple_runtime_gate"),
+    "ios-shard-2": ([("apple-ui", "Build and run Swift host XCUITest shard 2/3 in x86sim")],
+                    "ios-swift-verification-shard-2", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
+                    None, "apple_runtime_gate"),
+    "ios-shard-3": ([("apple-ui", "Build and run Swift host XCUITest shard 3/3 in x86sim")],
+                    "ios-swift-verification-shard-3", ("xcuitest-build", "simulator", "defer-runtime-fetch"),
+                    None, "apple_runtime_gate"),
     "ios-release-simulator": ([("apple-wrapper", "Build unsigned Swift Release wrapper")],
-                              "ios-release-verification", ("actool",), "release-ios_simulator_arm64",
-                              "apple_release_gate"),
+                              "ios-release-verification", ("compilers", "link-swap", "actool"),
+                              "release-ios_simulator_arm64", "apple_release_gate"),
     "ios-release-device": ([("apple-static-analysis", "Run Apple static analysis for IosArm64 and shared Apple source sets"),
                             ("apple-aggregate", "Link optimized IosArm64 Release framework")],
-                           "ios-release-device-verification", ("actool",), "release-ios_arm64", "apple_release_gate"),
+                           "ios-release-device-verification", ("compilers", "link-swap", "actool"),
+                           "release-ios_arm64", "apple_release_gate"),
 }
+LINUX_APPLE_COMPILER_LANES = tuple(job for job, lane in LINUX_APPLE_LANES.items() if lane[3] is not None)
+LINUX_APPLE_SHARD_LANES = ("ios-shard-1", "ios-shard-2", "ios-shard-3")
 LINUX_APPLE_SOURCE_SCRIPT = '''          set -euo pipefail
           mkdir -p build/ci-evidence
           uname -sm | tee build/ci-evidence/host.txt
@@ -704,13 +728,29 @@ LINUX_APPLE_LANE_RUNS = {
         "bash scripts/apple-linux/assert-gradle-tasks-ran.sh \"$log\" '!linkDebugTestIosSimulatorArm64'",
         'bash scripts/apple-linux/check-kmp-test-coverage.sh "$GITHUB_WORKSPACE" | tee build/ci-evidence/kmp-test-coverage.txt',
         "./gradlew --stop",
+        "bash scripts/apple-linux/await-x86sim-runtime.sh",
         'device="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-aggregate)"',
         'bash scripts/apple-linux/boot-x86sim.sh "$device" build/ci-evidence',
         'bash scripts/apple-linux/run-kmp-tests-x86sim.sh "$device" "$GITHUB_WORKSPACE" build/ci-evidence/kmp-tests',
     ),
-    ("ios", "apple-ui"): (
-        'device="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-ui)"',
-        'bash scripts/apple-linux/run-swift-host-x86sim.sh "$device" build/ci-evidence/swift-host',
+    ("ios-app-build", "apple-app-build"): (
+        'EXPORT_DIR="$export_dir" bash scripts/apple-linux/build-ios-simulator-app.sh 2>&1 | tee "$evidence/xtool-debug-build.log"',
+        'bash scripts/apple-linux/export-compose-framework.sh "$export_dir/compose-framework.tar"',
+        '(cd "$export_dir" && sha256sum compose-framework.tar > compose-framework.sha256)',
+        '(cd "$export_dir" && sha256sum -c app.sha256 && sha256sum -c compose-framework.sha256)',
+        "./gradlew --stop",
+    ),
+    ("ios-shard-1", "apple-ui"): (
+        'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 1/3',
+    ),
+    ("ios-shard-2", "apple-ui"): (
+        'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 2/3',
+    ),
+    ("ios-shard-3", "apple-ui"): (
+        'bash scripts/apple-linux/run-swift-host-x86sim.sh build/ci-evidence/swift-host \\',
+        '  --app-export "$RUNNER_TEMP/apple-linux-export" --shard 3/3',
     ),
     ("ios-release-simulator", "apple-wrapper"): (
         "bash scripts/apple-linux/build-ios-release-simulator.sh build/ci-evidence",
@@ -749,17 +789,20 @@ LINUX_APPLE_SCRIPT_LINES = {
         '/usr/lib/llvm-20/bin/llvm-lipo "$app/Parlor" -verify_arch arm64',
     ),
     "scripts/apple-linux/run-swift-host-x86sim.sh": (
-        'EXPORT_DIR="$export_dir" bash "$here/build-ios-simulator-app.sh" 2>&1 | tee "$evidence/xtool-debug-build.log"',
-        './gradlew --stop',
         'bash "$here/build-xcuitest-x86sim.sh" "$framework_tar" "$app" "$input" "$evidence/xcuitest-build"',
         '[[ $(setting "$evidence/xcode-debug-settings.txt") == me.parlor.ios.debug ]]',
         '[[ $(setting "$evidence/xcode-release-settings.txt") == me.parlor.ios ]]',
+        'bash "$here/await-x86sim-runtime.sh"',
+        '  device="$(/usr/bin/python3 -B -m scripts.ci.apple_verification_hygiene create-simulator apple-ui)"',
         'bash "$here/boot-x86sim.sh" "$device" "$evidence"',
+        '  mapfile -t shard_tests < <(python3 -B "$here/xcuitest-shards.py" plan --root "$PWD" --shard "$shard_spec")',
         'timeout 5400 x86sim test "$device" --xctestrun "$plan" --platform "$input/Platforms" \\',
+        '  "${shard_args[@]}" \\',
         '  --timeout 5100 --out "$input/results" --junit "$evidence/xcuitest.xml" 2>&1 | tee "$evidence/xcuitest.log" || rc=$?',
         '  --since "$evidence/.launch-marker" --bundle-id "$bundle_id" --out "$evidence" --fail-on-app-crash',
         'test "$rc" -eq 0',
         'python3 -B "$DARWINKIT/qualification/scripts/qualification/require-junit-execution.py" "$evidence/xcuitest.xml"',
+        '  python3 -B "$here/xcuitest-shards.py" verify-shard --root "$PWD" --shard "$shard_spec" \\',
     ),
     "scripts/apple-linux/build-ios-release-simulator.sh": (
         'bash "$here/gradle-apple.sh" ios_simulator_arm64 :composeApp:compileKotlinIosSimulatorArm64 \\',
@@ -783,11 +826,13 @@ def verify_linux_apple_script(path: str, text: str) -> None:
     """The Swift host and Release wrapper scripts keep every reviewed step, in order, and never filter tests."""
     lines = text.splitlines()
     required = LINUX_APPLE_SCRIPT_LINES[path]
+    allowed_shard_line = '    shard_args+=(--only-testing "$test_id")'
     if (lines[:1] != ["#!/usr/bin/env bash"] or "set -euo pipefail" not in lines or
             any(line not in lines for line in required) or
             [lines.index(line) for line in required] != sorted(lines.index(line) for line in required) or
             any(LINUX_APPLE_SCRIPT_FORBIDDEN.search(line) for line in lines
-                if not line.startswith("cp \"$input/results/results.json\""))):
+                if not line.startswith("cp \"$input/results/results.json\"")
+                and not (path == "scripts/apple-linux/run-swift-host-x86sim.sh" and line == allowed_shard_line))):
         fail("Apple lane scripts must run their complete reviewed Linux commands in order without test filters")
 
 
@@ -799,12 +844,18 @@ def verify_linux_apple_jobs(text: str) -> None:
         job = validation_job(text, job_id)
         header = job.split("\n    steps:\n", 1)[0]
         runtime = gate == "apple_runtime_gate"
+        is_shard = job_id in LINUX_APPLE_SHARD_LANES
         lane_step = "runtime_lane" if runtime else "apple_lane"
         fields = ["source_sha", "source_tree", "evidence_id", "evidence_sha256", "cleanup_sha256"]
         fields += ["architecture"] if runtime else []
-        expected_header = [("if", FULL_VERIFICATION_SCOPE), ("name", VERIFICATION_JOBS[job_id]),
-                           ("runs-on", APPLE_LINUX_RUNNER), ("timeout-minutes", "150" if job_id == "ios-kmp" else "180"),
-                           ("permissions", ""), ("outputs", ""), ("env", "")]
+        timeout_expected = ("150" if job_id == "ios-kmp" else
+                            "90" if job_id == "ios-app-build" else
+                            "120" if is_shard else "180")
+        expected_header = [("if", FULL_VERIFICATION_SCOPE), ("name", VERIFICATION_JOBS[job_id])]
+        if is_shard:
+            expected_header.append(("needs", "ios-app-build"))
+        expected_header += [("runs-on", APPLE_LINUX_RUNNER), ("timeout-minutes", timeout_expected),
+                            ("permissions", ""), ("outputs", ""), ("env", "")]
         if (re.findall(r"(?m)^    ([a-z-]+):(?: (.*))?$", header) != expected_header or
                 re.findall(r"(?m)^      (contents|packages): (.*)$", header) != [("contents", "read"), ("packages", "read")] or
                 re.findall(r"(?m)^      ([a-z_0-9]+): \$\{\{ steps\.(\w+)\.outputs\.(\w+) \}\}$", header) !=
@@ -816,19 +867,22 @@ def verify_linux_apple_jobs(text: str) -> None:
         cycle_steps = [step for cycle, run in cycles for step in (
             f"Claim {cycle} native resource ownership", run, f"Stop Gradle after {cycle} and retire owned Apple resources")]
         expected_steps = ["Check out source"]
-        if job_id == "ios":
+        if is_shard:
             expected_steps.append("Check out the pinned darwinkit x86sim CI scripts")
         expected_steps += ["Set up JDK 21", "Prepare the Linux Apple toolchain", "Claim fresh verification output ownership",
-                           "Record Linux Apple toolchain and exact source", "Validate iOS plist and privacy manifest",
-                           *cycle_steps]
-        if job_id == "ios":
-            expected_steps.append("Upload the inspected simulator app for UI flows")
+                           "Record Linux Apple toolchain and exact source", "Validate iOS plist and privacy manifest"]
+        if is_shard:
+            expected_steps.append("Download the inspected simulator app")
+        expected_steps += [*cycle_steps]
+        if job_id == "ios-app-build":
+            expected_steps.append("Upload the inspected simulator app for UI flows and XCUITest shards")
         if job_id == "ios-release-simulator":
             expected_steps.append("Inspect complete unsigned iOS Release package")
         expected_steps += ["Remove decrypted Apple inputs", "Upload Apple verification evidence",
                            "Clean only attested verification outputs", "Upload verification cleanup receipt",
-                           "Publish qualified Apple runtime lane identity" if runtime else "Publish qualified Apple lane identity",
-                           "Save Apple dependencies from trusted main only"]
+                           "Publish qualified Apple runtime lane identity" if runtime else "Publish qualified Apple lane identity"]
+        if scope is not None:
+            expected_steps.append("Save Apple dependencies from trusted main only")
         if re.findall(r"(?m)^      - name: (.*)$", job) != expected_steps:
             fail("Apple verification lanes require all gates and immediate finalizers in reviewed order")
         verify_verification_jdk(job)
@@ -839,9 +893,11 @@ def verify_linux_apple_jobs(text: str) -> None:
                     ("fetch-depth", "1"), ("persist-credentials", "false")]):
             fail("Apple verification lanes require credential-free triggering-source checkouts")
         setup = validation_step(job, "Prepare the Linux Apple toolchain")
-        expected_setup = [("compilers", "'true'"), ("link-swap", "'true'")] + [(option, "'true'") for option in options] + [
-            ("gradle-cache-scope", scope), ("age-identity", "${{ secrets.APPLE_LINUX_AGE_IDENTITY }}"),
-            ("token", "${{ github.token }}")]
+        expected_setup = [(option, "'true'") for option in options]
+        if scope is not None:
+            expected_setup.append(("gradle-cache-scope", scope))
+        expected_setup += [("age-identity", "${{ secrets.APPLE_LINUX_AGE_IDENTITY }}"),
+                           ("token", "${{ github.token }}")]
         if (re.findall(r"(?m)^        ([a-z-]+):(?: (.*))?$", setup) != [
                 ("id", "setup"), ("uses", "./.github/actions/linux-apple-setup"), ("with", "")] or
                 re.findall(r"(?m)^          ([a-z-]+): (.*)$", setup) != expected_setup):
@@ -936,22 +992,25 @@ def verify_linux_apple_jobs(text: str) -> None:
                 ("if", "success()"), ("id", lane_step), ("shell", "bash"),
                 ("run", f"/usr/bin/python3 -B -m scripts.ci.{gate} lane")]:
             fail("Apple lane identity must follow successful evidence/cleanup")
-        save = validation_step(job, "Save Apple dependencies from trusted main only")
-        if save.strip("\n") != (
-                "        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && "
-                "steps.setup.outputs.gradle-cache-hit != 'true'\n"
-                "        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
-                "        with:\n          path: |\n            ~/.gradle/caches/modules-2\n"
-                "            ~/.gradle/wrapper/dists\n          key: ${{ steps.setup.outputs.gradle-cache-key }}"):
-            fail("Apple dependency caches may only be written by protected main pushes")
-    swift = validation_job(text, "ios")
-    app = validation_step(swift, "Upload the inspected simulator app for UI flows")
+        if scope is not None:
+            save = validation_step(job, "Save Apple dependencies from trusted main only")
+            if save.strip("\n") != (
+                    "        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && "
+                    "steps.setup.outputs.gradle-cache-hit != 'true'\n"
+                    "        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+                    "        with:\n          path: |\n            ~/.gradle/caches/modules-2\n"
+                    "            ~/.gradle/wrapper/dists\n          key: ${{ steps.setup.outputs.gradle-cache-key }}"):
+                fail("Apple dependency caches may only be written by protected main pushes")
+    app_build = validation_job(text, "ios-app-build")
+    app = validation_step(app_build, "Upload the inspected simulator app for UI flows and XCUITest shards")
     if (re.findall(r"(?m)^            (\S.*)$", app) != [
             "${{ runner.temp }}/apple-linux-export/simulator-app.tar",
             "${{ runner.temp }}/apple-linux-export/app.sha256",
-            "${{ runner.temp }}/apple-linux-export/build-receipt.json"] or
+            "${{ runner.temp }}/apple-linux-export/build-receipt.json",
+            "${{ runner.temp }}/apple-linux-export/compose-framework.tar",
+            "${{ runner.temp }}/apple-linux-export/compose-framework.sha256"] or
             re.search(r"xcuitest|XCTRunner|Products|/mnt/", app)):
-        fail("Only the inspected xtool simulator app may leave the Swift host lane; never XCTest products")
+        fail("Only the inspected xtool simulator app and ComposeApp.framework may leave ios-app-build; never XCTest products")
     release = validation_job(text, "ios-release-simulator")
     inspection = validation_step(release, "Inspect complete unsigned iOS Release package")
     if (re.findall(r"(?m)^        if: (.*)$", inspection) != [
@@ -961,7 +1020,7 @@ def verify_linux_apple_jobs(text: str) -> None:
             not in inspection):
         fail("Complete unsigned iOS Release inspection must follow successful immediate finalization")
     for job_id, gate_name, needs, join, artifact, gate_script in (
-            ("ios-runtime", "iOS simulator runtime and Swift host", "[ios-kmp, ios]",
+            ("ios-runtime", "iOS simulator runtime and Swift host", "[ios-kmp, ios-app-build, ios-shard-1, ios-shard-2, ios-shard-3]",
              "Require the x86sim KMP runtime and the complete Swift suite", "Upload aggregate Apple runtime qualification",
              "apple_runtime_gate"),
             ("ios-release", "iOS release frameworks and Swift wrapper",
@@ -974,19 +1033,36 @@ def verify_linux_apple_jobs(text: str) -> None:
                 ("if", FULL_VERIFICATION_FINALIZER), ("name", gate_name), ("needs", needs),
                 ("runs-on", "ubuntu-24.04"), ("timeout-minutes", "5")]:
             fail("required Apple checks must keep their names and fail closed across every producer lane")
-        if re.findall(r"(?m)^      - name: (.*)$", body) != ["Check out source", join, artifact]:
+        expected_join_steps = (["Check out source", "Download Swift XCUITest shard reports", join, artifact]
+                               if gate_script == "apple_runtime_gate" else ["Check out source", join, artifact])
+        if re.findall(r"(?m)^      - name: (.*)$", body) != expected_join_steps:
             fail("required Apple joins cannot add or omit producers or qualification")
-        variable = "PARLOR_APPLE_RUNTIME_NEEDS" if gate_script == "apple_runtime_gate" else "PARLOR_APPLE_RELEASE_NEEDS"
-        if validation_step(body, join).strip() != (
-                "shell: bash\n        env:\n          " + variable + ": ${{ toJSON(needs) }}\n"
-                "        run: python3 -B -m scripts.ci." + gate_script + " aggregate"):
+        if gate_script == "apple_runtime_gate":
+            expected_join = (
+                "shell: bash\n        env:\n"
+                "          PARLOR_APPLE_RUNTIME_NEEDS: ${{ toJSON(needs) }}\n"
+                "          PARLOR_APPLE_RUNTIME_SHARD_DIR: ${{ runner.temp }}/parlor-apple-shards\n"
+                "        run: python3 -B -m scripts.ci.apple_runtime_gate aggregate"
+            )
+            dl = validation_step(body, "Download Swift XCUITest shard reports")
+            if ("uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333" not in dl or
+                    "pattern: ios-swift-verification-shard-*" not in dl or
+                    "digest-mismatch: error" not in dl):
+                fail("required Apple runtime join must download verified Swift XCUITest shard reports")
+        else:
+            expected_join = (
+                "shell: bash\n        env:\n"
+                "          PARLOR_APPLE_RELEASE_NEEDS: ${{ toJSON(needs) }}\n"
+                "        run: python3 -B -m scripts.ci.apple_release_gate aggregate"
+            )
+        if validation_step(body, join).strip() != expected_join:
             fail("required Apple joins must validate real needs, never substituted success")
         if "if:" in validation_step(body, artifact):
             fail("required Apple join evidence uploads only after successful qualification")
     flows = validation_job(text, "ios-ui-flows")
     header = flows.split("\n    steps:\n", 1)[0]
     if (re.findall(r"(?m)^    (if|needs|runs-on): (.*)$", header) != [
-            ("if", FULL_VERIFICATION_SCOPE), ("needs", "ios"), ("runs-on", "ubuntu-24.04")] or
+            ("if", FULL_VERIFICATION_SCOPE), ("needs", "ios-app-build"), ("runs-on", "ubuntu-24.04")] or
             "uses: ./ui-client" not in flows or
             not re.search(r"repository: ui-test-actions/ui-test-actions\n\s+ref: [0-9a-f]{40}(?: #.*)?\n\s+path: ui-client\n", flows) or
             not re.search(r'(?m)^          sudo rm -rf "\$X86SIM_APPLESIM" /mnt/apple-linux "\$RUNNER_TEMP/agent/token"$', flows)):
@@ -1030,8 +1106,8 @@ def verify_free_ci_dependency_cache(text: str) -> None:
             '            ~/.gradle/caches/modules-2\n'
             '            ~/.gradle/wrapper/dists\n'
             '          key: ${{ steps.dependency_cache.outputs.cache-primary-key }}')
-    if (text.count('uses: actions/cache/restore@') != len(lanes) + 2 or
-            text.count('uses: actions/cache/save@') != len(lanes) + len(LINUX_APPLE_LANES) + 1):
+    if (text.count('uses: actions/cache/restore@') != len(lanes) + 5 or
+            text.count('uses: actions/cache/save@') != len(lanes) + len(LINUX_APPLE_COMPILER_LANES) + 1):
         fail("verification scope requires only reviewed dependency caches in ordinary build lanes")
     for lane in lanes:
         body = validation_job(text, lane)
@@ -1051,13 +1127,25 @@ def verify_free_ci_dependency_cache(text: str) -> None:
                     < body.index('- name: Hydrate Gradle dependencies from GHCR OCI cache\n')
                     < body.index('- name: Claim fresh verification output ownership\n')):
                 fail("verification scope OCI dependency hydration must precede output ownership")
+    for read_only_lane in ("android-debug-apks", "desktop-android-debug"):
+        body = validation_job(text, read_only_lane)
+        if "uses: actions/cache/save@" in body:
+            fail("verification scope auxiliary Android lanes must remain cache read-only")
+        cache = validation_step(body, "Restore reviewed Gradle dependencies")
+        if ("~/.gradle/caches/modules-2" not in cache or "~/.gradle/wrapper/dists" not in cache or
+                prefix not in cache):
+            fail("verification scope auxiliary Android dependency cache must use pinned dependency-only paths")
+        hydrate = validation_step(body, "Hydrate Gradle dependencies from GHCR OCI cache")
+        if ("gradle_oci_cache.sh restore " not in hydrate or "publish" in hydrate
+                or "GH_TOKEN: ${{ github.token }}" not in hydrate):
+            fail("verification scope OCI dependency hydration must stay read-only")
     android_body = validation_job(text, "desktop-android")
     utp_restore = validation_step(android_body, "Restore managed-device UTP dependencies")
     utp_save = validation_step(android_body, "Save managed-device UTP dependencies from trusted main only")
     utp_prefix = ("parlor-utp-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.7.1-kotlin2.4.20-xcode26.3-"
                   "${{ hashFiles('gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}-")
     expected_utp_restore = (
-        "        if: (" + FULL_VERIFICATION_SCOPE + ") && (matrix.lane == 'managed-release' || matrix.lane == 'managed-navigation')\n"
+        "        if: (" + FULL_VERIFICATION_SCOPE + ") && matrix.lane == 'managed-release'\n"
         "        id: utp_dependency_cache\n"
         "        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
         "        with:\n"
@@ -1079,6 +1167,10 @@ def verify_free_ci_dependency_cache(text: str) -> None:
     )
     if utp_restore.strip("\n") != expected_utp_restore or utp_save.strip("\n") != expected_utp_save:
         fail("verification scope UTP dependency-only cache must be read-only except protected main pushes")
+    debug_utp_restore = validation_step(validation_job(text, "desktop-android-debug"), "Restore managed-device UTP dependencies")
+    if ("matrix.lane == 'managed-navigation'" not in debug_utp_restore or
+            "~/.gradle/caches/modules-2" not in debug_utp_restore or utp_prefix not in debug_utp_restore):
+        fail("verification scope managed-navigation UTP cache must use pinned dependency-only paths")
     seed = validation_job(text, "seed-gradle-deps")
     seed_header = seed.split("\n    steps:\n", 1)[0]
     if (re.findall(r"(?m)^    (if|runs-on|timeout-minutes): (.*)$", seed_header) != [
@@ -1100,13 +1192,25 @@ def verify_free_ci_dependency_cache(text: str) -> None:
 
 
 def verify_android_split(text: str) -> None:
-    """Require the selected producer matrix and its original, fail-closed check."""
+    """Require the selected producer matrix, shared Debug APK build, and fail-closed check."""
     producer = validation_job(text, "desktop-android")
     strategy = """      fail-fast: false
       matrix:
-        lane: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && '["common-and-package","managed-release","managed-navigation","process-restart"]' || '["diagnostic"]') }}"""
+        lane: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full') && '["common-and-package","managed-release"]' || '["diagnostic"]') }}"""
     if producer.split("\n    steps:", 1)[0].partition("\n    strategy:\n")[2].strip("\n") != strategy:
-        fail("verification scope Android must produce exactly four lanes for full qualification")
+        fail("verification scope Android must produce common-and-package and managed-release lanes for full qualification")
+    debug_producer = validation_job(text, "desktop-android-debug")
+    debug_strategy = """      fail-fast: false
+      matrix:
+        lane: ["managed-navigation", "process-restart"]"""
+    if debug_producer.split("\n    steps:", 1)[0].partition("\n    strategy:\n")[2].strip("\n") != debug_strategy:
+        fail("verification scope Android debug lanes must run managed-navigation and process-restart")
+    if "needs: [android-debug-apks]" not in debug_producer.split("\n    steps:", 1)[0]:
+        fail("Android debug lanes must consume the same-run verified Debug APK build")
+    download_apks = validation_step(debug_producer, "Download verified same-run Android Debug APKs")
+    if "digest-mismatch: error" not in download_apks:
+        fail("verification scope Android debug APK download must enforce digest verification")
+    verify_android_resume_process(debug_producer, validation_job(text, "android-debug-apks"))
     expected = {
         "Bind Android lane reports and cleanup to source": """        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'
         env:
@@ -1126,13 +1230,20 @@ def verify_android_split(text: str) -> None:
     for name, block in expected.items():
         if validation_step(producer, name).rstrip() != block:
             fail("verification scope Android lane certificates require exact source and retained cleanup")
+        debug_block = block.replace("        if: github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full'\n", "")
+        if validation_step(debug_producer, name).rstrip() != debug_block:
+            fail("verification scope Android debug lane certificates require exact source and retained cleanup")
     cleanup = validation_step(producer, "Upload verification cleanup receipt")
     if (re.findall(r"(?m)^        id: (.*)$", cleanup) != ["verification_cleanup"] or
             re.findall(r"(?m)^          name: (.*)$", cleanup) != ["${{ matrix.lane == 'diagnostic' && 'verification-cleanup-desktop-android' || format('verification-cleanup-desktop-android-{0}-{1}', matrix.lane, github.run_attempt) }}"]):
         fail("verification scope Android cleanup receipts must be isolated by lane and attempt")
+    debug_cleanup = validation_step(debug_producer, "Upload verification cleanup receipt")
+    if (re.findall(r"(?m)^        id: (.*)$", debug_cleanup) != ["verification_cleanup"] or
+            re.findall(r"(?m)^          name: (.*)$", debug_cleanup) != ["${{ format('verification-cleanup-desktop-android-{0}-{1}', matrix.lane, github.run_attempt) }}"]):
+        fail("verification scope Android debug cleanup receipts must be isolated by lane and attempt")
     join = r"""    if: always() && (github.event_name != 'workflow_dispatch' || inputs.verification_scope == 'full')
     name: Common, desktop, and Android release
-    needs: [desktop-android]
+    needs: [desktop-android, android-debug-apks, desktop-android-debug]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1142,7 +1253,7 @@ def verify_android_split(text: str) -> None:
     steps:
       - name: Require successful Android verification producers
         env:
-          PARLOR_ANDROID_PRODUCER_RESULT: ${{ needs.desktop-android.result }}
+          PARLOR_ANDROID_PRODUCER_RESULT: ${{ (needs.desktop-android.result == 'success' && needs.android-debug-apks.result == 'success' && needs.desktop-android-debug.result == 'success') && 'success' || 'failure' }}
         run: test "$PARLOR_ANDROID_PRODUCER_RESULT" = success
 
       - name: Check out source
@@ -1169,7 +1280,7 @@ def verify_android_split(text: str) -> None:
 
       - name: Require all four exact-source Android certificates
         env:
-          PARLOR_ANDROID_PRODUCER_RESULT: ${{ needs.desktop-android.result }}
+          PARLOR_ANDROID_PRODUCER_RESULT: ${{ (needs.desktop-android.result == 'success' && needs.android-debug-apks.result == 'success' && needs.desktop-android-debug.result == 'success') && 'success' || 'failure' }}
         run: python3 -B -m scripts.ci.android_release_gate aggregate
 
       - name: Upload Android aggregate receipt
@@ -1180,7 +1291,7 @@ def verify_android_split(text: str) -> None:
           retention-days: 14
           path: ${{ runner.temp }}/parlor-android-release.json"""
     if (validation_job(text, "android-release").rstrip() != join or
-            text.count("uses: actions/download-artifact@") != 2 or
+            text.count("uses: actions/download-artifact@") != 7 or
             validation_job(text, "ios-ui-flows").count("uses: actions/download-artifact@") != 1):
         fail("verification scope must retain exactly one Android required check with four source-bound receipts")
 
@@ -1196,7 +1307,7 @@ def verify_verification_scopes(text: str) -> None:
     for name, display in VERIFICATION_JOBS.items():
         if re.findall(r"(?m)^    name: (.*)$", validation_job(text, name)) != [display]:
             fail("verification scope requires the exact reviewed job/check identities")
-    if text.count("--android-reader") != 1 or text.count("sudo-proc-exe-v2") != 1:
+    if text.count("--android-reader") != 2 or text.count("sudo-proc-exe-v2") != 2:
         fail("verification scope permits the explicit Android reader only in Linux runtime cleanup")
     for name in ("desktop-android", "desktop-linux-arm64", "desktop-windows-x64"):
         block = validation_job(text, name)
@@ -1238,12 +1349,9 @@ def verify_validation(text: str) -> None:
         fail("validation workflow does not enforce release-system tests")
     verify_android_runtime_smoke("production-verification.yml", text)
     verify_android_sdk_provisioning(text)
-    desktop_android_marker = "\n  desktop-android:"
-    next_job_marker = "\n  android-release:"
-    if desktop_android_marker not in text or next_job_marker not in text:
-        fail("validation workflow is missing the desktop-android job boundary")
-    desktop_android_job = text.split(desktop_android_marker, 1)[1].split(next_job_marker, 1)[0]
-    if "fetch-depth: 0" not in desktop_android_job:
+    desktop_android_job = validation_job(text, "desktop-android")
+    if ("fetch-depth: 0" not in desktop_android_job and
+            "fetch-depth: ${{ matrix.lane != 'common-and-package' && 1 || 0 }}" not in desktop_android_job):
         fail("validation workflow review-inventory gate requires full Git history")
     runtime = validation_job(text, "ios-kmp")
     native_controls = validation_step(runtime, "Run all KMP iOS simulator runtime tests in x86sim")
