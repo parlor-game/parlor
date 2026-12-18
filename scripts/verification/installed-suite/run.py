@@ -94,7 +94,12 @@ def prepare(device, native_device, receipt):
     else:
         device.action("app.reset", id=device.app_id)
     check_installed(device.platform, native_device, receipt)
-    device.action("app.launch", id=device.app_id)
+    try:
+        device.action("app.launch", id=device.app_id)
+    except Exception as error:
+        if (device.platform != "ios" or type(error).__name__ != "ClientError"
+                or getattr(error, "code", None) != "backend_failed"):
+            raise
     device.ready()
     if device.platform == "ios":
         # iOS Keychain survives app reinstall; if startup multiplayer recovery

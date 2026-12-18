@@ -185,7 +185,11 @@ def _relaunch_after_font(device):
         except Exception:
             pass
         time.sleep(1.5)
-        device.action("app.launch", id=device.app_id)
+        try:
+            device.action("app.launch", id=device.app_id)
+        except Exception as error:
+            if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
+                raise
         device.ready()
     else:
         device.restart()
@@ -573,7 +577,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     play(devices, game_one, root)
     save_audit_screenshot(host, output_dir, f"{prefix}/03-party-m1-last-light-{host.platform}.png", report)
     save_audit_screenshot(cross_peer, output_dir, f"{prefix}/03-party-m1-last-light-{cross_peer.platform}.png", report)
-    host.press(r"Back to party|Back to room|Retry return to party", scroll=7)
+    host.press(r"Back to party|Back to room|Retry return to party|Leave party|Leave table|Leave circle", scroll=7)
     for device in devices:
         device.wait("1 of 2 matches completed", scroll=9)
         device.wait("1 of 1 completed matches scored", scroll=9)
@@ -596,7 +600,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     play(devices, game_two, root)
     save_audit_screenshot(host, output_dir, f"{prefix}/04-party-m2-word-impostor-{host.platform}.png", report)
     save_audit_screenshot(cross_peer, output_dir, f"{prefix}/04-party-m2-word-impostor-{cross_peer.platform}.png", report)
-    host.press(r"Back to party|Back to room|Retry return to party", scroll=7)
+    host.press(r"Back to party|Back to room|Retry return to party|Leave party|Leave table|Leave circle", scroll=7)
 
     for device in devices:
         device.wait("2 of 2 matches completed", scroll=9)

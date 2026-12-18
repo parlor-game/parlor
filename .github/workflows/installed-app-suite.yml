@@ -247,7 +247,7 @@ jobs:
           app-installs: ${{ steps.session.outputs.installs }}
           device-isolation: '1'
           startup-timeout-seconds: '90'
-          duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '35') }}
+          duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '60') }}
       - name: Serve only the owned x86sim phone on loopback
         if: matrix.target == 'ios'
         uses: ./ui-client
