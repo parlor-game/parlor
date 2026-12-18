@@ -206,11 +206,11 @@ jobs:
           echo "PARLOR_SIGNED_IPA=$out_ipa" >> "$GITHUB_ENV"
           echo "Signed Parlor Debug IPA ($IOS_DEV_BUNDLE_ID, team $team_id)"
 
-      - name: Check out pinned ui-test-actions (v5.4.3)
+      - name: Check out pinned ui-test-actions (v5.6.0)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: dd95dbc3753afdef667c9d6ca12ef0b45ba66c88
+          ref: aade6360de4e7c91c26607ce370ec293f663fd6a
           path: .uita
           fetch-depth: 1
           persist-credentials: false

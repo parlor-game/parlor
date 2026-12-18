@@ -24,7 +24,9 @@ if (( ${#executables[@]} == 0 )); then
   exit 1
 fi
 
-max_jobs=${PARLOR_X86SIM_KMP_JOBS:-2}
+# Default to 1 concurrent translated kexe per runner: PARLOR_X86SIM_KMP_JOBS=2 caused hosted-runner
+# lost communication on ubuntu-24.04 (run 50210237636 attempt 1). Callers may still override.
+max_jobs=${PARLOR_X86SIM_KMP_JOBS:-1}
 (( max_jobs >= 1 )) || max_jobs=1
 
 declare -A pid_module=()
@@ -35,7 +37,10 @@ run_one() {
   local kexe=$1 log=$2 rc_file=$3
   local rc=0
   chmod +x "$kexe"
-  timeout 1800 x86sim --phone "$device" spawn --timeout 1700 "$kexe" >"$log" 2>&1 || rc=$?
+  # Workaround for https://github.com/ios-linux/darwinkit/issues/71: darwinkit v1.1.9 stages
+  # `x86sim spawn` binaries inside temp `.app` bundles, causing Jetsam to SIGKILL long-running
+  # headless KMP test.kexe binaries (exit 137) after ~180s.
+  timeout 1800 env X86SIM_SPAWN_NO_BUNDLE=1 x86sim --phone "$device" spawn --timeout 1700 "$kexe" >"$log" 2>&1 || rc=$?
   printf '%s\n' "$rc" >"$rc_file"
 }
 
