@@ -56,10 +56,9 @@ WRONG_GAME_MESSAGE = (
     r"Check that everyone has the same app version.*"
 )
 DECLINED_MESSAGE = (
+    r"The host declined your request to join this room\.|"
     r"The host declined this join request\.|"
-    r"Join request declined.*|"
-    r"Could not join.*|"
-    r"Try again|Back"
+    r"رفض المضيف طلبك للانضمام إلى هذه الغرفة\."
 )
 LAST_LIGHT_PAP_PLAYERS = ("Alex", "Blair", "Casey")
 MAFIA_PAP_PLAYERS = ("Alex", "Blair", "Casey", "Drew", "Eden")
@@ -495,6 +494,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     game_two = BY_ID["word-impostor"]
 
     host.press(PARTY_ROOM, scroll=6)
+    wait_network(host, "Your player name")
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game_one)
     host.press("Create party", scroll=6)

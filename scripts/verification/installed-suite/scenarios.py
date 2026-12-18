@@ -225,6 +225,7 @@ def select_party_game(host, game):
 def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
+    wait_network(host, "Your player name")
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game)
     host.press("Create party", scroll=6)
@@ -440,9 +441,12 @@ def visual(device, output, report):
                 catalog_failure(device, output, game)
                 raise
             public_nodes(device, game, language)
+            if getattr(device, "platform", None) == "ios":
+                time.sleep(0.5)
+            wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
             capture = None
             for attempt in range(2):
-                capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+                capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=True)
                 if capture.get("stable") and capture.get("snapshot_id"):
                     break
                 if attempt == 0:

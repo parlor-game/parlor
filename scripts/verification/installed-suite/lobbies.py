@@ -195,6 +195,7 @@ def join(host, peer, game, code):
 
 def join_party(host, peer, code):
     peer.press(folded_label("Party room"), scroll=7)
+    wait_network(peer, "Your player name")
     peer.field("Your player name", peer.name, clear=True)
     peer.field("Room code", code)
     peer.press("Request to join", scroll=4)

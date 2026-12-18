@@ -93,10 +93,13 @@ def prepare(device, native_device, receipt):
         # iOS Keychain survives app reinstall; if startup multiplayer recovery
         # auto-navigated into the Local Network rationale screen for a prior
         # game's stale credential, back out cleanly to the catalog.
-        for _ in range(3):
+        time.sleep(0.8)
+        for _ in range(5):
             if not device.find(r"LOCAL NETWORK|Continue and retry the real local-network operation\."):
                 break
-            if not device.maybe(r"Back|Return to the previous screen\.|Go back"):
+            if not device.maybe(
+                r"Return to the home screen without starting networking\.|Back|Return to the previous screen\.|Go back"
+            ):
                 break
             time.sleep(0.5)
 
