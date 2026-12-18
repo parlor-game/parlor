@@ -74,13 +74,25 @@ def android_configure(device, viewport, output):
         android_wm(device, "size", size)
         android_wm(device, "density", str(density))
         def readback_ok(kind, expected):
-            lines = android_wm(device, kind).splitlines()
-            return (f"Override {kind}: {expected}" in lines
-                    or (f"Physical {kind}: {expected}" in lines
-                        and not any(line.startswith(f"Override {kind}:") for line in lines)))
+            raw = android_wm(device, kind)
+            lines = [line.strip() for line in raw.splitlines()]
+            ok = (f"Override {kind}: {expected}" in lines
+                  or (f"Physical {kind}: {expected}" in lines
+                      and not any(line.startswith(f"Override {kind}:") for line in lines)))
+            return ok, raw
 
-        if not readback_ok("size", size) or not readback_ok("density", density):
-            raise RuntimeError("Android viewport overrides did not pass native readback")
+        size_ok, size_raw = readback_ok("size", size)
+        if not size_ok:
+            raise RuntimeError(
+                f"Android viewport overrides did not pass native readback "
+                f"(wanted={size}@{density}, size={size_raw!r})"
+            )
+        density_ok, density_raw = readback_ok("density", density)
+        if not density_ok:
+            raise RuntimeError(
+                f"Android viewport overrides did not pass native readback "
+                f"(wanted={size}@{density}, size={size_raw!r}, density={density_raw!r})"
+            )
         write_json(output / "viewport.json", {
             "platform": "android", "viewport": viewport, "pixels": [width, height],
             "density_dpi": density, "dp": [round(value * 160 / density, 2) for value in (width, height)],

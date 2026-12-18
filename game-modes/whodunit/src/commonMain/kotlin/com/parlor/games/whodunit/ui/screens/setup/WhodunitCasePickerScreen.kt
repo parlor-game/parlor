@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -204,11 +206,19 @@ private fun CaseLibrary(
     ) {
         FilterRow(filter = filter, onSelected = onFilterSelected)
         if (visibleCases.isEmpty()) {
-            packControls?.invoke()
-            EmptyState(
-                title = stringResource(Res.string.case_picker_filter_empty),
-                modifier = Modifier.weight(1f),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            ) {
+                packControls?.invoke()
+                EmptyState(
+                    title = stringResource(Res.string.case_picker_filter_empty),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier

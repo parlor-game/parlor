@@ -56,15 +56,15 @@ def font_size(platform, device, size):
         settings = ("x86sim", "--phone", device, "ui", "content_size")
         # The change re-lays out every app in the translated phone: switching to an accessibility
         # size outlasted 15 s on ubuntu-24.04 (run 49043856834), so allow a bounded 90 s.
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 command(*settings, wanted, timeout=90)
                 observed = command(*settings, timeout=90).split()[-1]
                 break
             except subprocess.CalledProcessError:
-                if attempt == 2:
+                if attempt == 4:
                     raise
-                time.sleep(2.0)
+                time.sleep(2.0 * (attempt + 1))
         if observed != wanted:
             raise ValueError("Simulator content size readback mismatch")
     return observed
@@ -101,13 +101,20 @@ def prepare(device, native_device, receipt):
     else:
         device.action("app.reset", id=device.app_id)
     check_installed(device.platform, native_device, receipt)
-    try:
-        device.action("app.launch", id=device.app_id)
-    except Exception as error:
-        if (device.platform != "ios" or type(error).__name__ != "ClientError"
-                or getattr(error, "code", None) != "backend_failed"):
-            raise
-    device.ready()
+    for attempt in range(2):
+        try:
+            device.action("app.launch", id=device.app_id)
+        except Exception as error:
+            if (device.platform != "ios" or type(error).__name__ != "ClientError"
+                    or getattr(error, "code", None) != "backend_failed"):
+                raise
+        try:
+            device.ready()
+            break
+        except Exception:
+            if device.platform != "ios" or attempt == 1:
+                raise
+            time.sleep(2.0)
     if device.platform == "ios":
         # iOS Keychain survives app reinstall; if startup multiplayer recovery
         # auto-navigated into the Local Network rationale screen for a prior
