@@ -225,13 +225,18 @@ private fun FeaturedSelectorStrip(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.surfaceInset)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            val count = ((maxWidth + ThumbGap) / (ThumbWidth + ThumbGap)).toInt().coerceIn(1, games.size)
+            val gap = if (games.size > 1 && maxWidth < (ThumbWidth + ThumbGap) * games.size - ThumbGap) {
+                ((maxWidth - ThumbWidth * games.size) / (games.size - 1)).coerceAtLeast(MinThumbGap)
+            } else {
+                ThumbGap
+            }
+            val count = ((maxWidth + gap) / (ThumbWidth + gap)).toInt().coerceIn(1, games.size)
             val strip = rememberScrollState()
-            val step = with(LocalDensity.current) { ThumbWidth.roundToPx() + ThumbGap.roundToPx() }
+            val step = with(LocalDensity.current) { ThumbWidth.roundToPx() + gap.roundToPx() }
             LaunchedEffect(index, count, step) {
                 val first = (strip.value.toFloat() / step).roundToInt()
                 if (index !in first until first + count) {
@@ -243,10 +248,10 @@ private fun FeaturedSelectorStrip(
             }
             Row(
                 modifier = Modifier
-                    .width((ThumbWidth + ThumbGap) * count - ThumbGap)
+                    .width((ThumbWidth + gap) * count - gap)
                     .horizontalScroll(strip)
                     .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(ThumbGap),
+                horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 games.forEachIndexed { position, game ->
                     val option = game.catalogPresentation()
@@ -302,4 +307,5 @@ private val FeaturedArtworkHeight = 164.dp
 private val FeaturedActionOrb = 44.dp
 private const val INACTIVE_TINT = 0.22f
 private val ThumbWidth = 48.dp
-private val ThumbGap = 8.dp
+private val ThumbGap = 6.dp
+private val MinThumbGap = 4.dp

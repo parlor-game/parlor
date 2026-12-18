@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approve
 import com.parlor.app.resources.party_cant_start_count
+import com.parlor.app.resources.party_cant_start_count_exact
 import com.parlor.app.resources.party_cant_start_ready
 import com.parlor.app.resources.party_change_game
 import com.parlor.app.resources.party_connected
@@ -196,9 +197,16 @@ private fun HostPartyStart(
         }
     }
     if (canStartSelected && selected != null && !supportsCount) {
-        PartyDetail(stringResource(
-            Res.string.party_cant_start_count, selected.playerCounts.first.toString(), selected.playerCounts.last.toString(),
-        ))
+        val message = if (selected.playerCounts.first == selected.playerCounts.last) {
+            stringResource(Res.string.party_cant_start_count_exact, selected.playerCounts.first.toString())
+        } else {
+            stringResource(
+                Res.string.party_cant_start_count,
+                selected.playerCounts.first.toString(),
+                selected.playerCounts.last.toString(),
+            )
+        }
+        PartyDetail(message)
     } else if (canStartSelected && needsReady) {
         PartyDetail(stringResource(Res.string.party_cant_start_ready))
     }

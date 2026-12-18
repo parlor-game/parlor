@@ -85,9 +85,10 @@ def start_story(device, language="en"):
                  else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=8)
     device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
                  if arabic else CLASSIC_VOTE, scroll=5)
-    device.press("[6٦]", scroll=4)
+    device.wait(r"كم لاعبًا|HOW MANY PLAYERS", scroll=4)
+    device.press(r"^(?:متابعة|Continue|[6٦])$", scroll=6)
     for index, name in enumerate(PLAYERS, 1):
-        device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name)
+        device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name, clear=True)
     device.press(r"ابدأ|أكّدوا الأسماء وانتقلوا إلى مقدمة القضية\." if arabic
                  else r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
     device.wait(STORY, scroll=5)
@@ -302,13 +303,27 @@ def dismiss_native_share(device, *, attempt=1):
     raise AssertionError(f"Native share sheet was not observed opening and dismissing{suffix}")
 
 
-def verify_share(device, expected_outcome):
+def _capture_social(device, output_dir, name, *, allow_system_sheet=False):
+    if output_dir is None:
+        return
+    from audit_extras import save_audit_screenshot
+
+    save_audit_screenshot(
+        device, output_dir, f"audit/{device.platform}/social/{name}.png", allow_system_sheet=allow_system_sheet
+    )
+
+
+def verify_share(device, expected_outcome, *, output_dir=None):
     device.wait(HIGHLIGHTS, scroll=5)
     observed = assert_share_card(observed_nodes(device), (*PLAYERS, STORY))
     if observed != expected_outcome:
         raise AssertionError("Public highlight did not match the final verdict")
+    _capture_social(device, output_dir, "01-whodunit-share-card")
     for attempt in range(1, 3):
         device.press(rf"{SHARE}|{SHARE_DESCRIPTION}", scroll=5)
+        if attempt == 1:
+            time.sleep(0.8)
+            _capture_social(device, output_dir, "02-native-share-sheet", allow_system_sheet=True)
         dismiss_native_share(device, attempt=attempt)
         device.wait(rf"{SHARE}|{SHARE_DESCRIPTION}", enabled=True, scroll=5)
         if assert_share_card(observed_nodes(device), (*PLAYERS, STORY)) != observed:
@@ -431,22 +446,27 @@ def check_word_packs(device, root, language):
         assert_word_setup(observed_nodes(device), secrets)
 
 
-def social_suite(device, root, journeys):
+def social_suite(device, root, journeys, *, output_dir=None):
     device.ready()
     device.font("default")
     set_language(device, "en")
     device.press(GAMES_TAB)
     profile_before_match(device)
     start_story(device)
-    verify_share(device, finish_story(device))
+    if output_dir is None:
+        verify_share(device, finish_story(device))
+    else:
+        verify_share(device, finish_story(device), output_dir=output_dir)
     journeys.append({"issue": 354, "checks": ["public-only-match-highlights", "native-share-open-and-dismiss-twice",
                                              "same-outcome-and-enabled-share-after-each-dismissal"]})
     profile_history(device, 1)
+    _capture_social(device, output_dir, "03-profile-populated")
     device.restart()
     profile_history(device, 1)
     clear_profile_history(device)
     device.restart()
     profile_history(device, 0)
+    _capture_social(device, output_dir, "04-profile-cleared")
     device.press(GAMES_TAB)
     journeys.append({"issue": 353, "checks": ["saved-name-prefills-host-and-join", "one-shared-device-match",
                                              "stats-history-achievement-persist-on-restart", "cancel-keeps-history",

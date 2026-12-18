@@ -14,10 +14,16 @@ import time
 import traceback
 from types import SimpleNamespace
 
+from audit_extras import (
+    audit_whodunit_multiplayer_pause,
+    mobile_interop_audit_suite,
+    pass_and_play_audit_suite,
+    save_audit_screenshot,
+)
 from control import RemoteUI, request_parts, worker
 from lobbies import BY_ID, GAMES, ROOM_CODE, open_host
 from packages import APP_IDS, UITA_SHA, check_installed, command, revision
-from plan import PRESETS, SOCIAL, UX, VISUAL
+from plan import INTEROP_AUDIT, PASS_AND_PLAY_AUDIT, PRESETS, SOCIAL, UX, VISUAL
 from scenarios import (
     UNSUPPORTED_PRESETS, assert_preset, delete_preset, party_match, play, recover,
     saved_preset_after_restart, standalone, visual,
@@ -35,8 +41,15 @@ def font_size(platform, device, size):
     wanted = FONT[platform][size]
     if platform == "android":
         settings = ("adb", "-s", device, "shell", "settings")
-        command(*settings, "put", "system", "font_scale", wanted, timeout=15)
-        observed = command(*settings, "get", "system", "font_scale", timeout=15)
+        for attempt in range(2):
+            try:
+                command(*settings, "put", "system", "font_scale", wanted, timeout=15)
+                observed = command(*settings, "get", "system", "font_scale", timeout=15)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 1:
+                    raise
+                time.sleep(1.0)
         if float(observed) != float(wanted):
             raise ValueError("Android font scale readback mismatch")
     else:
@@ -81,16 +94,24 @@ def prepare(device, native_device, receipt):
     else:
         device.action("app.reset", id=device.app_id)
     check_installed(device.platform, native_device, receipt)
-    device.action("app.launch", id=device.app_id)
+    try:
+        device.action("app.launch", id=device.app_id)
+    except Exception as error:
+        if (device.platform != "ios" or type(error).__name__ != "ClientError"
+                or getattr(error, "code", None) != "backend_failed"):
+            raise
     device.ready()
     if device.platform == "ios":
         # iOS Keychain survives app reinstall; if startup multiplayer recovery
         # auto-navigated into the Local Network rationale screen for a prior
         # game's stale credential, back out cleanly to the catalog.
-        for _ in range(3):
+        time.sleep(0.8)
+        for _ in range(5):
             if not device.find(r"LOCAL NETWORK|Continue and retry the real local-network operation\."):
                 break
-            if not device.maybe(r"Back|Return to the previous screen\.|Go back"):
+            if not device.maybe(
+                r"Return to the home screen without starting networking\.|Back|Return to the previous screen\.|Go back"
+            ):
                 break
             time.sleep(0.5)
 
@@ -138,10 +159,24 @@ def host_suite(suite, host, guests, reset, proof, report):
                       for seat, (ui, platform) in enumerate(guests, 2)]
     devices = [host, *remote_devices]
     for ui, platform in guests:
-        ui.call("app.status", {"id": APP_IDS[platform]}, wait=240)
+        ui.call("app.status", {"id": APP_IDS[platform]}, wait=360)
+    if suite == INTEROP_AUDIT:
+        def reset_all_guests():
+            for peer in devices[1:]:
+                peer.ui.call("prepare")
+
+        def reset_all():
+            reset()
+            reset_all_guests()
+
+        mobile_interop_audit_suite(
+            devices, ROOT, proof / "public", reset_all, reset_all_guests, proof, verify_lan, lan_counts, report
+        )
+        return
     for game_id in json.loads(os.environ["LAB_GAMES"]):
         game = BY_ID[game_id]
         seats = devices[:game.seats]
+        cross_peer = next((d for d in seats[1:] if d.platform != host.platform), seats[1])
         journey = {"game": game_id, "checks": []}
         report["journeys"].append(journey)
 
@@ -163,7 +198,26 @@ def host_suite(suite, host, guests, reset, proof, report):
         else:
             recover(seats, game, party=False)
             journey["checks"].append("peer-process-recovered-in-match")
-            play(seats, game, ROOT)
+            if game.id == "whodunit":
+                play(
+                    seats,
+                    game,
+                    ROOT,
+                    on_whodunit_round=lambda: audit_whodunit_multiplayer_pause(
+                        host, cross_peer, proof / "public", report
+                    ),
+                )
+                journey["checks"].append("host-and-peer-pause-resume")
+            else:
+                play(seats, game, ROOT)
+            save_audit_screenshot(
+                host, proof / "public",
+                f"audit/multiplayer/{host.platform}-host/{game.id}-outcome-{host.platform}.png", report,
+            )
+            save_audit_screenshot(
+                cross_peer, proof / "public",
+                f"audit/multiplayer/{host.platform}-host/{game.id}-outcome-{cross_peer.platform}.png", report,
+            )
             journey["checks"].append("standalone-public-outcome")
             reset_roster()
             baseline = lan_counts(proof)
@@ -172,11 +226,12 @@ def host_suite(suite, host, guests, reset, proof, report):
         journey["checks"].append("native-discovery-and-directed-tcp")
 
 
-def guest_suite(work, device, reset):
+def guest_suite(work, device, reset, proof=None):
     root = work / "parlor-distributed"
     hub = root / "identities/1"
     args = SimpleNamespace(cert=root / "public/cert.pem", key=root / "key.pem", trust=hub / "relay-cert.pem")
     origin = (hub / "origin").read_text().strip()
+    public_dir = (proof / "public") if proof is not None else (work / "parlor-proof" / "public")
 
     def dispatch(name, params):
         request_parts({"operation": name, "args": params})
@@ -184,6 +239,18 @@ def guest_suite(work, device, reset):
             reset()
         elif name == "finish":
             return True
+        elif name == "audit_screenshot":
+            rel_path = str(params.get("rel_path") or "")
+            if not rel_path or rel_path.startswith("/") or ".." in Path(rel_path).parts:
+                raise ValueError("Invalid audit screenshot path")
+            saved = save_audit_screenshot(
+                device,
+                public_dir,
+                rel_path,
+                allow_system_sheet=bool(params.get("allow_system_sheet", False)),
+                require_public=bool(params.get("require_public", True)),
+            )
+            return {"saved": saved is not None}
         else:
             if name.startswith("app.") and params.get("id") != device.app_id:
                 raise ValueError("Wrong target application")
@@ -269,7 +336,9 @@ def observe(work):
             local_suite(device, reset, proof, report)
         elif suite == SOCIAL:
             reset()
-            social_suite(device, ROOT, report["journeys"])
+            social_suite(device, ROOT, report["journeys"], output_dir=proof / "public")
+        elif suite == PASS_AND_PLAY_AUDIT:
+            pass_and_play_audit_suite(device, ROOT, proof / "public", reset, report)
         elif suite == VISUAL:
             evidence = work / "parlor-visual"
             viewport = json.loads((evidence / "viewport.json").read_text())
@@ -278,7 +347,7 @@ def observe(work):
             visual_review(device, reset, evidence, viewport, receipt, report)
         elif number == 1:
             host_suite(suite, device, guests, reset, proof, report)
-        elif not guest_suite(work, device, reset):
+        elif not guest_suite(work, device, reset, proof=proof):
             raise AssertionError("The coordinated roster failed")
         report["status"] = "passed"
     except Exception as error:

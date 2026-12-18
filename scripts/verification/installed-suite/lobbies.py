@@ -158,7 +158,15 @@ def invitation(host, code, game=None):
         host.press("Invite players", scroll=5)
         host.wait(dismiss, scroll=3)
     host.wait("Room QR code", scroll=2)
-    png = host.ui.screenshot(wait_stable_ms=200)["png"]
+    png = None
+    for attempt in range(2):
+        try:
+            png = host.ui.screenshot(wait_stable_ms=200)["png"]
+            break
+        except Exception:
+            if attempt == 1:
+                raise
+            time.sleep(0.5)
     decoded = subprocess.run(["zbarimg", "--quiet", "--raw", "-"], input=png, capture_output=True, timeout=12)
     if decoded.returncode != 0 or len(decoded.stdout.splitlines()) != 1:
         raise AssertionError("Could not decode exactly one rendered invitation QR")
@@ -195,6 +203,7 @@ def join(host, peer, game, code):
 
 def join_party(host, peer, code):
     peer.press(folded_label("Party room"), scroll=7)
+    wait_network(peer, "Your player name", rationale=NETWORK_CONTINUE)
     peer.field("Your player name", peer.name, clear=True)
     peer.field("Room code", code)
     peer.press("Request to join", scroll=4)

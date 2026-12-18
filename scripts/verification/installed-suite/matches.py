@@ -563,10 +563,10 @@ def last_light(devices):
     host = devices[0]
 
     def move():
-        if host.maybe("Next round"):
+        if host.maybe("Deal next round|Next round"):
             return True
-        if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
-            host.press("Next round", scroll=6)
+        if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|Bluff caught\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
+            host.press("Deal next round|Next round", scroll=6)
             return True
         for device in devices:
             if not device.find(r"Your turn|One hand left\."):
@@ -654,9 +654,10 @@ def mafia(devices):
     public_result(devices, MAFIA_VERDICT, MAFIA_VERDICT)
 
 
-def whodunit(devices):
+def whodunit(devices, *, on_round_ready=None):
     host = devices[0]
     players = "|".join(device.name for device in devices)
+    round_hook_done = False
     host_actions = (r"Continue|Advance from the public intro to the rules briefing\.|"
                     r"Advance to the next briefing card\.|Begin the Investigation\.?|"
                     r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"
@@ -664,11 +665,18 @@ def whodunit(devices):
                     r"Begin the Revote|Open the revote between the tied suspects\.")
 
     def move():
+        nonlocal round_hook_done
         host_nodes = _seat_nodes(host)
         if _find_cached(host, host_nodes, WHODUNIT_VERDICT) or _find_cached(
             host, host_nodes, r"Acknowledge the reveal and continue to post-game\."
         ):
             return False
+        if on_round_ready is not None and not round_hook_done and _find_cached(
+            host, host_nodes, r"Reveal the Clue|Reveal this round's clue\."
+        ):
+            round_hook_done = True
+            on_round_ready()
+            return True
         if _find_cached(host, host_nodes, WHODUNIT_HOST_PAUSED):
             if _maybe_cached(host, host_nodes, WHODUNIT_HOST_RESUME):
                 return True

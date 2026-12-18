@@ -12,6 +12,10 @@ def raw_labels(node):
         value = str(node.get(key) or "").translate(BIDI).strip()
         if value:
             yield value
+            # Compose on iOS merges identical contentDescription + child Text as "X, X".
+            parts = value.split(", ")
+            if len(parts) == 2 and parts[0] == parts[1]:
+                yield parts[0]
 
 
 def labels(node):
@@ -85,9 +89,11 @@ class Device:
                 reply = self.ui.action(name, params)
                 break
             except Exception as error:
+                code = getattr(error, "code", None)
                 if (attempt + 1 < attempts and type(error).__name__ == "ClientError"
-                        and getattr(error, "retryable", False)
-                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready", "app_not_ready"}):
+                        and ((getattr(error, "retryable", False)
+                              and code in {"driver_timeout", "driver_not_ready", "app_not_ready"})
+                             or code == "driver_error")):
                     time.sleep(1.0)
                     continue
                 raise
@@ -471,36 +477,53 @@ class Device:
             view = self.action("device.info")["viewport"]
             cutoff = int(view["height"] * 0.45)
         except Exception:
+            view = None
             cutoff = 0
         dismiss_keys = r"Done|Hide keyboard|Dismiss|Return|Go|تم|إخفاء لوحة المفاتيح"
-        for node in matching(self.tree("full", scope="all")["nodes"], dismiss_keys):
+        nodes = self.tree("full", scope="all")["nodes"]
+        for node in matching(nodes, dismiss_keys):
             bounds = node.get("bounds")
             if actionable(node) and bounds and bounds.get("y", 0) >= cutoff:
                 self.click_node(node)
                 return
+        # Fallback when x86sim's software keyboard stays open without an actionable
+        # Done/Return key: tap top-center safe space (away from top-left Back) so
+        # LibrarySurface/HeroBackdrop dismissKeyboardOnTap() hides the keyboard.
+        keyboard_keys = {"q", "w", "shift", "delete", "space", "ض", "ص"}
+        if view and any(
+            (n.get("bounds") or {}).get("y", 0) >= cutoff and any(lbl.lower() in keyboard_keys for lbl in labels(n))
+            for n in nodes
+        ):
+            self.action(
+                "pointer.click",
+                x=int(view["width"] * 0.5),
+                y=max(64, int(view["height"] * 0.08)),
+                settle="off",
+            )
+            time.sleep(0.35)
 
     def field(self, pattern, text, *, clear=False, scroll=4, dismiss=True):
-        for attempt in range(2):
+        for attempt in range(3):
             node = self.wait(pattern, enabled=True, scroll=scroll)
             try:
                 self.click_node(node)
+                if self.platform == "ios" and clear:
+                    # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
+                    # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
+                    self.action("text.replace", text=text, settle=self._settle())
+                else:
+                    self.action("text.insert", text=text, replace=clear, settle=self._settle())
                 break
             except Exception as error:
-                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
-                # the snapshot and the click, run 49051118578), so finding the target again is safe.
-                if (attempt == 0 and type(error).__name__ == "ClientError"
+                # Refused before modifying text (stale_snapshot or unfocused field on translated x86sim);
+                # re-locating and focusing the field is safe.
+                if (attempt < 2 and type(error).__name__ == "ClientError"
                         and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
-                    if scroll > 0:
+                    if attempt == 0 and scroll > 0:
                         self.scroll("down")
-                    time.sleep(0.35)
+                    time.sleep(0.5)
                     continue
                 raise
-        if self.platform == "ios" and clear:
-            # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
-            # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
-            self.action("text.replace", text=text, settle=self._settle())
-        else:
-            self.action("text.insert", text=text, replace=clear, settle=self._settle())
         if self.platform == "ios":
             time.sleep(0.35)
             if not self.maybe("Allow Paste"):

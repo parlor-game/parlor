@@ -128,6 +128,12 @@ class PostGameScreenLayoutTest {
                     layout.hasVisualOverflow,
                     "Final role is clipped: $label bounds=$bounds viewport=$viewport ${layout.diagnostics()}",
                 )
+                if (fontScale == 1f) {
+                    assertTrue(
+                        layout.lineCount == 1,
+                        "Final role wrapped mid-word at default scale: $label bounds=$bounds ${layout.diagnostics()}",
+                    )
+                }
             }
         }
         val nameLayouts = mutableListOf<TextLayoutResult>()

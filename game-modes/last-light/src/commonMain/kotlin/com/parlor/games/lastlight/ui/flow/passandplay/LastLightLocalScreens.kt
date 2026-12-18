@@ -227,7 +227,11 @@ private fun LocalPage(modifier: Modifier, content: @Composable ColumnScope.() ->
                 .fillMaxSize()
                 .parlorImePadding()
                 .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(20.dp),
+                .parlorSafeContentPadding(
+                    horizontal = 20.dp,
+                    top = 20.dp,
+                    bottom = ParlorTheme.spacing.xl,
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,

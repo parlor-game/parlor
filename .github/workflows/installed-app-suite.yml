@@ -6,7 +6,7 @@ on:
       suite:
         description: Installed verification suite
         type: choice
-        options: [ux-and-single-device, social-features, multiplayer-presets-351, six-games-multiplayer, visual-review]
+        options: [ux-and-single-device, social-features, pass-and-play-audit, multiplayer-presets-351, six-games-multiplayer, mobile-interop-audit, visual-review]
         default: ux-and-single-device
         required: true
       game:
@@ -16,10 +16,9 @@ on:
         default: all
         required: true
       host_platform:
-        # x86sim Bonjour never reaches the wire, so iOS cannot join an Android LAN roster.
-        description: Host direction for the distributed suites (Android-only on Linux runners)
+        description: Host direction for mixed Android + iOS (x86sim) distributed suites on ubuntu-24.04
         type: choice
-        options: [android]
+        options: [android, ios, both, android-only]
         default: android
         required: true
 
@@ -127,7 +126,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     # x86sim boots a translated arm64 phone (up to ~16 minutes) before the iOS session starts.
-    timeout-minutes: ${{ matrix.distributed && 145 || (matrix.viewport && (matrix.target == 'ios' && 170 || 110) || (matrix.target == 'ios' && 120 || 60)) }}
+    timeout-minutes: ${{ matrix.distributed && 165 || (matrix.viewport && (matrix.target == 'ios' && 170 || 110) || (matrix.target == 'ios' && 130 || 65)) }}
     permissions:
       contents: read
       actions: read
@@ -193,18 +192,20 @@ jobs:
           retention-days: 1
       - name: Start the mutually authenticated relay
         if: matrix.distributed && matrix.seat == 1
-        timeout-minutes: 17
+        timeout-minutes: 22
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/verification/installed-suite/distributed_lan.sh hub
       - name: Prepare device host tools on Ubuntu
-        if: matrix.target == 'android'
+        if: matrix.target == 'android' || matrix.distributed
         timeout-minutes: 5
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libpulse0 libxcb-cursor0 zbar-tools
-          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo apt-get install -y -qq libpulse0 libxcb-cursor0 zbar-tools ethtool
+          if [[ "$TARGET" == android ]]; then
+            printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          fi
       - name: Boot one owned emulator or x86sim phone
         timeout-minutes: ${{ matrix.target == 'ios' && 25 || 15 }}
         run: bash scripts/verification/installed-suite/device.sh boot
@@ -213,7 +214,7 @@ jobs:
         run: bash scripts/verification/installed-suite/device.sh install
       - name: Attach the guest to the isolated LAN and probe directed paths
         if: matrix.distributed
-        timeout-minutes: 18
+        timeout-minutes: 25
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -246,7 +247,7 @@ jobs:
           app-installs: ${{ steps.session.outputs.installs }}
           device-isolation: '1'
           startup-timeout-seconds: '90'
-          duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '35') }}
+          duration-minutes: ${{ matrix.distributed && '90' || (matrix.viewport && '75' || '60') }}
       - name: Serve only the owned x86sim phone on loopback
         if: matrix.target == 'ios'
         uses: ./ui-client
@@ -261,7 +262,7 @@ jobs:
           app-ids: me.parlor.ios.debug
           app-installs: ${{ steps.session.outputs.installs }}
           startup-timeout-seconds: '600'
-          duration-minutes: ${{ matrix.viewport && '120' || '70' }}
+          duration-minutes: ${{ matrix.distributed && '110' || (matrix.viewport && '120' || '80') }}
           launch: |
             x86sim --phone "$UI_TEST_DEVICE" launch me.parlor.ios.debug
           ready: |

@@ -71,9 +71,13 @@ def lobby_view(device, marker):
 
 def capture_screen(device, destination, marker, pixels, *, points=None, **guard):
     validate_screen(visible_nodes(device), marker, **guard)
+    if getattr(device, "platform", None) == "ios":
+        # Allow x86sim single-thread Lavapipe enough time to present a fresh frame on large viewports.
+        time.sleep(0.5)
+    wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
     capture = None
     for attempt in range(2):
-        capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True, timeout_ms=8000)
+        capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=True, timeout_ms=8000)
         if capture.get("stable") and capture.get("snapshot_id"):
             break
         if attempt == 0:
@@ -112,9 +116,11 @@ def capture_variant(device, language, theme, capture):
     device.press(GAMES_TAB)
     device.wait(party, scroll=4)
     capture("home-catalog", party)
-    device.press(localized(r"Profile|Open profile\.", r"الملف الشخصي|افتح الملف الشخصي\."))
-    capture("profile", localized(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
-                                 r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\."))
+    profile = localized(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
+                        r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\.")
+    device.press(localized(r"^Profile$|Open profile\.", r"^الملف الشخصي$|افتح الملف الشخصي\."))
+    device.wait(profile, scroll=4)
+    capture("profile", profile)
     device.press(GAMES_TAB)
 
     for game in GAMES:

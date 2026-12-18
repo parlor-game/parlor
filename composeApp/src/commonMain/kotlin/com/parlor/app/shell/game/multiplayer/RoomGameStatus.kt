@@ -25,6 +25,8 @@ import com.parlor.app.resources.room_game_error_body
 import com.parlor.app.resources.room_game_approval_expired
 import com.parlor.app.resources.room_game_stale_room
 import com.parlor.app.resources.room_game_wrong_game
+import com.parlor.app.resources.room_game_host_declined
+import com.parlor.app.resources.room_game_room_full
 import com.parlor.app.resources.room_game_incompatible
 import com.parlor.app.resources.room_game_leave
 import com.parlor.app.resources.room_game_new_room
@@ -59,7 +61,7 @@ internal fun RoomGameStatus(
                     .parlorSafeContentPadding(ParlorTheme.spacing.m),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
             ) {
-                ParlorCard(contentPadding = ParlorTheme.spacing.m) {
+                ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
                     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                         Text(
                             text = title,
@@ -76,7 +78,7 @@ internal fun RoomGameStatus(
                 // Keep network recovery/leave controls away from the entry screen's bottom submit target.
                 onRetry?.let { RoomButton(stringResource(Res.string.room_game_retry), it, enabled) }
                 onNewRoom?.let { RoomButton(stringResource(Res.string.room_game_new_room), it, enabled) }
-                onSettings?.let { RoomButton(stringResource(Res.string.room_game_settings), it, enabled) }
+                onSettings?.let { RoomButton(stringResource(Res.string.room_game_settings), it, enabled, secondary = true) }
                 RoomButton(stringResource(Res.string.room_game_leave), onLeave, enabled, secondary = true)
             }
         }
@@ -104,6 +106,8 @@ internal fun roomGameError(error: NetError): String = stringResource(
         NetError.ApprovalExpired -> Res.string.room_game_approval_expired
         NetError.StaleRoom -> Res.string.room_game_stale_room
         NetError.WrongGame -> Res.string.room_game_wrong_game
+        NetError.HostDeclined -> Res.string.room_game_host_declined
+        NetError.RoomFull -> Res.string.room_game_room_full
         NetError.IncompatibleProtocol -> Res.string.room_game_incompatible
         else -> Res.string.room_game_error_body
     },

@@ -6,8 +6,9 @@ import re
 import time
 
 import matches
-from lobbies import (BY_ID, GAMES, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered, catalog, code_on,
-                     disabled, invitation, join, join_party, open_host, public_result, start_button, wait_network)
+from lobbies import (BY_ID, GAMES, NETWORK_CONTINUE, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered,
+                     catalog, code_on, disabled, invitation, join, join_party, open_host, public_result,
+                     start_button, wait_network)
 from ui_driver import folded_label, labels, matching
 
 PARTY_ROOM = folded_label("Party room")
@@ -202,9 +203,11 @@ def assert_preset(devices, game, root):
             device.assert_absent(matches.DOMINO_TILE)
 
 
-def play(devices, game, root):
+def play(devices, game, root, *, on_whodunit_round=None):
     if game.id == "word-impostor":
         matches.word(devices, matches.word_bank(root))
+    elif game.id == "whodunit" and on_whodunit_round is not None:
+        matches.whodunit(devices, on_round_ready=on_whodunit_round)
     else:
         {
             "whodunit": matches.whodunit, "mafia": matches.mafia, "last-light": matches.last_light,
@@ -225,6 +228,7 @@ def select_party_game(host, game):
 def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
+    wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game)
     host.press("Create party", scroll=6)
@@ -440,9 +444,12 @@ def visual(device, output, report):
                 catalog_failure(device, output, game)
                 raise
             public_nodes(device, game, language)
+            if getattr(device, "platform", None) == "ios":
+                time.sleep(0.5)
+            wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
             capture = None
             for attempt in range(2):
-                capture = device.ui.screenshot(wait_stable_ms=200, bind_snapshot=True)
+                capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=True)
                 if capture.get("stable") and capture.get("snapshot_id"):
                     break
                 if attempt == 0:

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -53,8 +54,15 @@ internal fun ContentPackSelector(
     val heading = stringResource(Res.string.content_packs_title)
     val selected = choices.firstOrNull { it.pack.metadata.id == selectedId }
     val spacing = ParlorTheme.spacing
-    ParlorCard(cornerRadius = ParlorTheme.radii.card, contentPadding = spacing.rowGap) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+    ParlorCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = ParlorTheme.radii.card,
+        contentPadding = spacing.rowGap,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.s),
+        ) {
             Text(
                 heading,
                 Modifier.semantics { heading() },
@@ -115,7 +123,10 @@ private fun ContentHistoryControls(pack: ContentPack, used: Int, history: Conten
         Text(stringResource(Res.string.content_history_exhausted), color = ParlorTheme.colors.textSecondary)
     }
     ParlorButton(
-        label = reset, contentDescription = reset, enabled = !busy && used > 0,
+        label = reset,
+        contentDescription = reset,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !busy && used > 0,
         onClick = {
             if (!busy) {
                 busy = true

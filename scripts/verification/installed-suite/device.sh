@@ -39,9 +39,6 @@ X86SIM
 
 boot_ios() {
   [[ "$(uname -sm)" == "Linux x86_64" ]]
-  # x86sim Bonjour is device-local (or brokered between x86sim phones), never wire mDNS, so an
-  # iOS seat cannot join the Android LAN roster; plan.py never schedules one.
-  [[ "$DISTRIBUTED" != true ]]
   : "${IOS_RUNTIME_BUILD:?}"
   local device
   if [[ -n "$viewport" ]]; then
@@ -55,21 +52,43 @@ boot_ios() {
     printf '%s\n' "$device" > "$devices"
     bounded_x86sim 180 device create --model "$ios_model" --ios "$IOS_RUNTIME_BUILD" "$device"
   fi
-  LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  if [[ "$DISTRIBUTED" == true ]]; then
+    local ios_ip="192.168.137.$((19 + LAB_SEAT))"
+    sudo -n ip link del uilan0 2>/dev/null || true
+    sudo -n ip link add uilan0 type veth peer name uilan1
+    sudo -n sysctl -q -w net.ipv6.conf.uilan0.disable_ipv6=1 net.ipv6.conf.uilan1.disable_ipv6=1 2>/dev/null || true
+    sudo -n sysctl -q -w net.ipv4.conf.uilan0.rp_filter=0 2>/dev/null || true
+    sudo -n ip addr add "$ios_ip/24" dev uilan0
+    sudo -n ip link set uilan0 up multicast on
+    sudo -n ip link set uilan1 up promisc on
+    # Disable veth checksum/segmentation offload so AF_PACKET on uilan1 captures valid L4 checksums.
+    sudo -n ethtool -K uilan0 tx off rx off tso off gso off gro off 2>/dev/null || true
+    sudo -n ethtool -K uilan1 tx off rx off tso off gso off gro off 2>/dev/null || true
+    # Route mDNS (224.0.0.251) through uilan0 with source $ios_ip so x86sim wire mDNS bridges _p2pkit2._tcp.
+    sudo -n ip route replace 224.0.0.251/32 dev uilan0 src "$ios_ip"
+    X86SIM_MDNS_WIRE="_p2pkit2._tcp" X86SIM_MDNS_ADVERTISE_IP="$ios_ip" \
+      LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  else
+    LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  fi
 }
 
 boot_android_local() {
   local sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
   local image='system-images;android-35;google_apis;x86_64'
+  sudo apt-get -qq update
+  sudo apt-get -qq install -y libpulse0 libxcb-cursor0
+  export ANDROID_USER_HOME="$HOME/.android"
   export ANDROID_AVD_HOME="$work/parlor-avds"
-  mkdir -p "$ANDROID_AVD_HOME"
+  mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
   test -c /dev/kvm
   sudo chmod a+rw /dev/kvm
-  "$sdk/sdkmanager" emulator platform-tools "$image"
-  echo no | "$sdk/avdmanager" create avd --name parlor --package "$image" --device pixel_4
+  "$sdk/sdkmanager" platform-tools "$image"
+  echo no | "$sdk/avdmanager" create avd --force --name parlor --package "$image" --path "$ANDROID_AVD_HOME/parlor.avd"
   printf '%s\n' emulator-5554 > "$devices"
-  "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
-    -no-boot-anim -memory 2048 -cores 2 -gpu swiftshader_indirect > "$work/parlor-emulator.log" 2>&1 &
+  nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
+    -no-boot-anim -no-metrics -gpu swiftshader_indirect -feature -WiFiPacketStream </dev/null \
+    > "$work/parlor-emulator.log" 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$work/parlor-emulator.pid"
   local deadline=$((SECONDS + 300))
@@ -143,7 +162,13 @@ cleanup() {
     fi
     if [[ -s "$devices" ]]; then timeout 20 adb -s emulator-5554 emu kill || true; fi
     if [[ -s "$work/parlor-emulator.pid" ]]; then
-      kill "$(cat "$work/parlor-emulator.pid")" 2>/dev/null || true
+      local emu_pid
+      emu_pid=$(cat "$work/parlor-emulator.pid")
+      if ! kill -0 "$emu_pid" 2>/dev/null && [[ -s "$work/parlor-emulator.log" ]]; then
+        echo "Android emulator (pid $emu_pid) exited unexpectedly; last 60 lines:" >&2
+        tail -n 60 "$work/parlor-emulator.log" >&2 || true
+      fi
+      kill "$emu_pid" 2>/dev/null || true
     fi
     local dhcp="$work/mobile-lan-preflight/dnsmasq.pid"
     if [[ -s "$dhcp" ]]; then sudo -n kill "$(cat "$dhcp")" 2>/dev/null || true; fi
@@ -155,6 +180,10 @@ cleanup() {
     device=$(cat "$devices")
     # darwinkit's `delete --stop` also removes the phone's overlay work folder and exits 0.
     bounded_x86sim 120 device delete "$device" --stop
+    if [[ "$DISTRIBUTED" == true ]]; then
+      sudo -n ip route del 224.0.0.251/32 dev uilan0 2>/dev/null || true
+      sudo -n ip link del uilan0 2>/dev/null || true
+    fi
   fi
 }
 
