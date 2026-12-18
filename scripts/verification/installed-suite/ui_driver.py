@@ -89,9 +89,11 @@ class Device:
                 reply = self.ui.action(name, params)
                 break
             except Exception as error:
+                code = getattr(error, "code", None)
                 if (attempt + 1 < attempts and type(error).__name__ == "ClientError"
-                        and getattr(error, "retryable", False)
-                        and getattr(error, "code", None) in {"driver_timeout", "driver_not_ready", "app_not_ready"}):
+                        and ((getattr(error, "retryable", False)
+                              and code in {"driver_timeout", "driver_not_ready", "app_not_ready"})
+                             or code == "driver_error")):
                     time.sleep(1.0)
                     continue
                 raise

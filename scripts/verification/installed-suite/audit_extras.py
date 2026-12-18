@@ -385,21 +385,26 @@ def play_mafia_pass_and_play(device, output_dir, report):
                 captured.add("handoff")
             if matches._maybe_cached(device, nodes, r"I[’']m .+ · continue|Confirm that you are .+"):
                 return True
-            device.press(r"I[’']m .+ · continue|Confirm that you are .+", scroll=5)
+            if matches._maybe_cached(device, nodes, r"Pass the device to .+"):
+                return True
+            device.press(r"I[’']m .+ · continue|Confirm that you are .+|Pass the device to .+", scroll=5)
             return True
         if matches._maybe_cached(device, nodes, r"Reveal(?: private screen for .+)?"):
             return True
         if matches._maybe_cached(
             device,
             nodes,
-            r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result)",
+            r"Got it [—–-] hide screen|Hide the screen|Acknowledge (?:your role and hide the screen|inspection result)",
         ):
             return True
         if matches._find_cached(device, nodes, r"Protect a player|Inspect a player|Who do you suspect\?"):
             device.press(r"Skip(?: \(.*\))?", scroll=6)
             return True
         if matches._find_cached(device, nodes, r"Choose your target|Cast your vote"):
-            candidate = matches._find_cached(device, nodes, player_pattern, enabled=True)
+            candidate = (
+                matches._find_cached(device, nodes, rf"^(?:{player_pattern})$", enabled=True)
+                or matches._find_cached(device, nodes, player_pattern, enabled=True)
+            )
             if candidate:
                 device.click_node(candidate)
             else:
@@ -614,8 +619,10 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     if not cross_peer.find("2 of 2 matches completed"):
         if not cross_peer.find("Resume saved party", enabled=True):
             cross_peer.press(PARTY_ROOM, scroll=6)
-        cross_peer.press("Resume saved party", scroll=6)
-    cross_peer.wait("2 of 2 matches completed", scroll=9, timeout=45)
+        wait_network(cross_peer, "2 of 2 matches completed|Resume saved party", rationale=NETWORK_CONTINUE)
+        if cross_peer.find("Resume saved party", enabled=True):
+            cross_peer.press("Resume saved party", scroll=6)
+    wait_network(cross_peer, "2 of 2 matches completed", rationale=NETWORK_CONTINUE, timeout=45)
     cross_peer.wait("2 of 2 completed matches scored", scroll=9)
     if public_result([cross_peer], "Standings", score) != standings_m2:
         raise AssertionError("Cumulative 2-game party standings changed after cross-platform peer restart")

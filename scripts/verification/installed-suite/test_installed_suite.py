@@ -688,6 +688,16 @@ class ContentPackJourneyTest(unittest.TestCase):
         self.assertEqual(2, ui.action.call_count)
 
         ui.action.reset_mock()
+        ui.action.side_effect = [
+            ClientError("driver_error", False),
+            {"ok": True, "result": {"viewport": {"width": 375, "height": 667}}},
+        ]
+        with patch("ui_driver.time.sleep"):
+            info = device.action("device.info")
+        self.assertEqual(667, info["viewport"]["height"])
+        self.assertEqual(2, ui.action.call_count)
+
+        ui.action.reset_mock()
         ui.action.side_effect = ClientError("driver_timeout", True)
         with self.assertRaises(ClientError):
             device.action("element.click", ref="r1")
