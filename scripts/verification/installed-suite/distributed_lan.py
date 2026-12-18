@@ -324,7 +324,7 @@ def main():
     layout = json.loads(args.layout)
     if not 2 <= len(layout) <= 6 or not 1 <= args.seat <= len(layout):
         raise ValueError("Invalid runner roster")
-    args.wait = 900 if len(set(layout)) > 1 else 415
+    args.wait = 1200 if "ios" in layout else 415
     args.roster = {seat: address(seat, platform).packed for seat, platform in enumerate(layout, 1)}
     asyncio.run(run(args))
 

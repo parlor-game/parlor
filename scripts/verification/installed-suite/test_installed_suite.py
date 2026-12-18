@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, call, patch
 from lobbies import BY_ID, CLASSIC_VOTE, NATIVE_ALLOW, opened, start_button, verify_link, wait_network
 from matches import GHAMZA_RESULT, WORD_RESULT, ghamza, word, word_bank
 from packages import bundle_manifest, digest, verify_package
-from plan import MULTIPLAYER, PRESETS, SOCIAL, UX, plan
+from plan import INTEROP_AUDIT, MULTIPLAYER, PASS_AND_PLAY_AUDIT, PRESETS, SOCIAL, UX, plan
 from scenarios import assert_preset, party_match, public_nodes, select_party_game, standalone
 from social import (HIGHLIGHTS, PLAYERS, SHARE, assert_share_card, assert_word_setup, check_word_packs,
                     clear_profile_history, profile_history, reset_story_cycle, social_suite, verify_share)
@@ -333,16 +333,16 @@ class JourneyTest(unittest.TestCase):
 
 class HostedPlanTest(unittest.TestCase):
     def test_local_matrix_contains_two_disposable_linux_hosted_jobs(self):
-        for suite in (UX, SOCIAL):
+        for suite in (UX, SOCIAL, PASS_AND_PLAY_AUDIT):
             rows = plan(suite, "all", "android")
             self.assertEqual([("ubuntu-24.04", "android"), ("ubuntu-24.04", "ios")],
                              [(row["runner"], row["target"]) for row in rows])
             self.assertTrue(all(not row["distributed"] and row["seat"] == 1 for row in rows))
 
-    def test_preset_uses_one_isolated_four_seat_android_roster(self):
+    def test_preset_uses_four_seat_mixed_android_and_ios_roster(self):
         rows = plan(PRESETS, "mafia", "android")
         self.assertEqual([1, 2, 3, 4], [row["seat"] for row in rows])
-        layout = ["android"] * 4
+        layout = ["android", "ios", "ios", "android"]
         self.assertEqual(layout, [row["target"] for row in rows])
         for row in rows:
             self.assertEqual(("android", "ubuntu-24.04"), (row["host"], row["runner"]))
@@ -350,22 +350,45 @@ class HostedPlanTest(unittest.TestCase):
             self.assertEqual(layout, json.loads(row["layout"]))
             self.assertEqual(["ghamza", "word-impostor", "egyptian-dominoes"], json.loads(row["games"]))
 
-    def test_whodunit_and_all_reuse_a_six_seat_android_roster(self):
+    def test_whodunit_and_all_reuse_a_six_seat_mixed_roster(self):
         for game in ("all", "whodunit"):
             rows = plan(MULTIPLAYER, game, "android")
             self.assertEqual([1, 2, 3, 4, 5, 6], [row["seat"] for row in rows])
-            self.assertTrue(all(row["target"] == row["host"] == "android" for row in rows))
+            self.assertEqual(["android", "ios", "ios", "android", "ios", "android"], [row["target"] for row in rows])
+            self.assertTrue(all(row["host"] == "android" for row in rows))
             self.assertEqual(list(BY_ID) if game == "all" else [game], json.loads(rows[0]["games"]))
 
     def test_filters_game_without_starting_idle_jobs(self):
         rows = plan(MULTIPLAYER, "egyptian-dominoes", "android")
-        self.assertEqual(["android"] * 4, [row["target"] for row in rows])
+        self.assertEqual(["android", "ios", "ios", "android"], [row["target"] for row in rows])
+        android_only = plan(MULTIPLAYER, "egyptian-dominoes", "android-only")
+        self.assertEqual(["android"] * 4, [row["target"] for row in android_only])
 
-    def test_ios_seats_are_never_scheduled_into_an_android_overlay_roster(self):
-        # The roster's overlay has no endpoint for an x86sim seat, so an iOS host or guest cannot join Android seats.
-        for host in ("ios", "both"):
-            with self.subTest(host=host), self.assertRaises(ValueError):
-                plan(MULTIPLAYER, "all", host)
+    def test_ios_host_and_both_schedule_cross_platform_rosters_on_ubuntu(self):
+        ios_rows = plan(INTEROP_AUDIT, "all", "ios")
+        self.assertEqual(["ios", "android", "android", "ios"], [row["target"] for row in ios_rows])
+        self.assertTrue(all(row["host"] == "ios" and row["runner"] == "ubuntu-24.04" for row in ios_rows))
+        both_rows = plan(INTEROP_AUDIT, "all", "both")
+        self.assertEqual(8, len(both_rows))
+        self.assertEqual(["android"] * 4 + ["ios"] * 4, [row["host"] for row in both_rows])
+
+    def test_audit_screenshot_refuses_private_or_room_code_surfaces(self):
+        from audit_extras import save_audit_screenshot
+
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            device = MagicMock(spec=Device)
+            device.platform = "android"
+            device.ui = MagicMock()
+            device.ui.screenshot.return_value = {"png": b"\x89PNG\r\n\x1a\n" + b"0" * 40}
+            device.tree.return_value = {"nodes": [{"label": "ROOM CODE"}, {"label": "ABCDEF"}]}
+            self.assertIsNone(save_audit_screenshot(device, out, "audit/test.png"))
+            device.tree.return_value = {"nodes": [{"label": "You are the Winker"}]}
+            self.assertIsNone(save_audit_screenshot(device, out, "audit/test.png"))
+            device.tree.return_value = {"nodes": [{"label": "Public table"}, {"label": "LAST LIGHT STANDING"}]}
+            saved = save_audit_screenshot(device, out, "audit/test.png")
+            self.assertEqual(out / "audit/test.png", saved)
+            self.assertTrue(saved.is_file())
 
     def test_invalid_inputs_fail_before_writing_a_matrix(self):
         for args in (("reset", "all", "android"), (UX, "'; exit 1", "android"), (PRESETS, "all", "macos")):

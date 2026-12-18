@@ -39,9 +39,6 @@ X86SIM
 
 boot_ios() {
   [[ "$(uname -sm)" == "Linux x86_64" ]]
-  # x86sim Bonjour is device-local (or brokered between x86sim phones), never wire mDNS, so an
-  # iOS seat cannot join the Android LAN roster; plan.py never schedules one.
-  [[ "$DISTRIBUTED" != true ]]
   : "${IOS_RUNTIME_BUILD:?}"
   local device
   if [[ -n "$viewport" ]]; then
@@ -55,7 +52,25 @@ boot_ios() {
     printf '%s\n' "$device" > "$devices"
     bounded_x86sim 180 device create --model "$ios_model" --ios "$IOS_RUNTIME_BUILD" "$device"
   fi
-  LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  if [[ "$DISTRIBUTED" == true ]]; then
+    local ios_ip="192.168.137.$((19 + LAB_SEAT))"
+    sudo -n ip link del uilan0 2>/dev/null || true
+    sudo -n ip link add uilan0 type veth peer name uilan1
+    sudo -n sysctl -q -w net.ipv6.conf.uilan0.disable_ipv6=1 net.ipv6.conf.uilan1.disable_ipv6=1 2>/dev/null || true
+    sudo -n sysctl -q -w net.ipv4.conf.uilan0.rp_filter=0 2>/dev/null || true
+    sudo -n ip addr add "$ios_ip/24" dev uilan0
+    sudo -n ip link set uilan0 up multicast on
+    sudo -n ip link set uilan1 up promisc on
+    # Disable veth checksum/segmentation offload so AF_PACKET on uilan1 captures valid L4 checksums.
+    sudo -n ethtool -K uilan0 tx off rx off tso off gso off gro off 2>/dev/null || true
+    sudo -n ethtool -K uilan1 tx off rx off tso off gso off gro off 2>/dev/null || true
+    # Route mDNS (224.0.0.251) through uilan0 with source $ios_ip so x86sim wire mDNS bridges _p2pkit2._tcp.
+    sudo -n ip route replace 224.0.0.251/32 dev uilan0 src "$ios_ip"
+    X86SIM_MDNS_WIRE="_p2pkit2._tcp" X86SIM_MDNS_ADVERTISE_IP="$ios_ip" \
+      LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  else
+    LP_NUM_THREADS=1 bash "$GITHUB_WORKSPACE/scripts/apple-linux/boot-x86sim.sh" "$device" "$proof"
+  fi
 }
 
 boot_android_local() {
@@ -155,6 +170,10 @@ cleanup() {
     device=$(cat "$devices")
     # darwinkit's `delete --stop` also removes the phone's overlay work folder and exits 0.
     bounded_x86sim 120 device delete "$device" --stop
+    if [[ "$DISTRIBUTED" == true ]]; then
+      sudo -n ip route del 224.0.0.251/32 dev uilan0 2>/dev/null || true
+      sudo -n ip link del uilan0 2>/dev/null || true
+    fi
   fi
 }
 

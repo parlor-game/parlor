@@ -11,8 +11,9 @@ LIMIT = 2 * 1024 * 1024
 CALL_TIMEOUT = 75
 OPERATIONS = {
     "app.status", "app.wait_ready", "app.launch", "app.restart", "app.terminate",
-    "device.info", "element.click", "element.scroll", "keyboard.dismiss", "pointer.long_press",
-    "pointer.swipe", "text.insert", "tree.snapshot", "prepare", "finish",
+    "device.info", "element.click", "element.scroll", "keyboard.dismiss", "pointer.click",
+    "pointer.long_press", "pointer.swipe", "text.insert", "text.replace", "tree.snapshot",
+    "audit_screenshot", "prepare", "finish",
 }
 IDEMPOTENT_OPERATIONS = frozenset({"app.status", "app.wait_ready", "device.info", "tree.snapshot"})
 

@@ -13,8 +13,8 @@ openssl=openssl
 if [[ "$RUNNER_OS" == macOS ]]; then openssl="$(brew --prefix openssl@3)/bin/openssl"; fi
 peer_wait_seconds=415
 if jq -e 'index("ios") != null' <<< "$layout" >/dev/null; then
-  # macOS assignment can take longer than six Android guests provisioning.
-  peer_wait_seconds=900
+  # Translated x86sim boots take up to ~16 minutes while Android seats finish booting in ~3 minutes.
+  peer_wait_seconds=1200
 fi
 
 probe_peer() {
@@ -24,8 +24,10 @@ probe_peer() {
   address="192.168.137.$octet"
   if [[ "$TARGET" == android ]]; then
     adb -s emulator-5554 shell ping -I wlan0 -c "$packets" -W 2 "$address"
-  else
+  elif [[ "$RUNNER_OS" == macOS ]]; then
     ping -S "192.168.137.$((19 + seat))" -c "$packets" -W 2000 "$address"
+  else
+    ping -I uilan0 -c "$packets" -W 2 "$address"
   fi
 }
 
@@ -130,9 +132,12 @@ case "${1:?}" in
       mac=$(awk -v address="$address" '$0 ~ /DHCPACK\(uilan0\)/ {
         for (i = 1; i < NF; i++) if ($i == address) mac = $(i + 1)
       } END {print mac}' "$RUNNER_TEMP/mobile-lan-preflight/dhcp.log")
-    else
+    elif [[ "$RUNNER_OS" == macOS ]]; then
       interface=feth81
       mac=$(ifconfig feth80 | awk '/ether / {print $2}')
+    else
+      interface=uilan1
+      mac=$(cat /sys/class/net/uilan0/address)
     fi
     if [[ ! "$mac" =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
       printf 'Owned interface did not expose a valid MAC
