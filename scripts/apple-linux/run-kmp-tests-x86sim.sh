@@ -37,7 +37,10 @@ run_one() {
   local kexe=$1 log=$2 rc_file=$3
   local rc=0
   chmod +x "$kexe"
-  timeout 1800 x86sim --phone "$device" spawn --timeout 1700 "$kexe" >"$log" 2>&1 || rc=$?
+  # Workaround for https://github.com/ios-linux/darwinkit/issues/71: darwinkit v1.1.9 stages
+  # `x86sim spawn` binaries inside temp `.app` bundles, causing Jetsam to SIGKILL long-running
+  # headless KMP test.kexe binaries (exit 137) after ~180s.
+  timeout 1800 env X86SIM_SPAWN_NO_BUNDLE=1 x86sim --phone "$device" spawn --timeout 1700 "$kexe" >"$log" 2>&1 || rc=$?
   printf '%s\n' "$rc" >"$rc_file"
 }
 
