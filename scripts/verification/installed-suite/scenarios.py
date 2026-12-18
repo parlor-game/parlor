@@ -6,8 +6,9 @@ import re
 import time
 
 import matches
-from lobbies import (BY_ID, GAMES, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered, catalog, code_on,
-                     disabled, invitation, join, join_party, open_host, public_result, start_button, wait_network)
+from lobbies import (BY_ID, GAMES, NETWORK_CONTINUE, PRIVATE, REJOIN, ROOM_CODE, WAIT_START, assert_covered,
+                     catalog, code_on, disabled, invitation, join, join_party, open_host, public_result,
+                     start_button, wait_network)
 from ui_driver import folded_label, labels, matching
 
 PARTY_ROOM = folded_label("Party room")
@@ -225,7 +226,7 @@ def select_party_game(host, game):
 def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
-    wait_network(host, "Your player name")
+    wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game)
     host.press("Create party", scroll=6)

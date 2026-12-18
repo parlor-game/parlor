@@ -76,15 +76,18 @@ boot_ios() {
 boot_android_local() {
   local sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
   local image='system-images;android-35;google_apis;x86_64'
+  sudo apt-get -qq update
+  sudo apt-get -qq install -y libpulse0 libxcb-cursor0
+  export ANDROID_USER_HOME="$HOME/.android"
   export ANDROID_AVD_HOME="$work/parlor-avds"
-  mkdir -p "$ANDROID_AVD_HOME"
+  mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
   test -c /dev/kvm
   sudo chmod a+rw /dev/kvm
-  "$sdk/sdkmanager" emulator platform-tools "$image"
-  echo no | "$sdk/avdmanager" create avd --name parlor --package "$image" --device pixel_4
+  "$sdk/sdkmanager" platform-tools "$image"
+  echo no | "$sdk/avdmanager" create avd --force --name parlor --package "$image" --path "$ANDROID_AVD_HOME/parlor.avd"
   printf '%s\n' emulator-5554 > "$devices"
   nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
-    -no-boot-anim -no-metrics -memory 4096 -cores 4 -gpu swiftshader_indirect </dev/null \
+    -no-boot-anim -no-metrics -gpu swiftshader_indirect -feature -WiFiPacketStream </dev/null \
     > "$work/parlor-emulator.log" 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$work/parlor-emulator.pid"

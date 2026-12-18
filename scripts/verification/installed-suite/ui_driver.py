@@ -471,13 +471,30 @@ class Device:
             view = self.action("device.info")["viewport"]
             cutoff = int(view["height"] * 0.45)
         except Exception:
+            view = None
             cutoff = 0
         dismiss_keys = r"Done|Hide keyboard|Dismiss|Return|Go|تم|إخفاء لوحة المفاتيح"
-        for node in matching(self.tree("full", scope="all")["nodes"], dismiss_keys):
+        nodes = self.tree("full", scope="all")["nodes"]
+        for node in matching(nodes, dismiss_keys):
             bounds = node.get("bounds")
             if actionable(node) and bounds and bounds.get("y", 0) >= cutoff:
                 self.click_node(node)
                 return
+        # Fallback when x86sim's software keyboard stays open without an actionable
+        # Done/Return key: tap top-center safe space (away from top-left Back) so
+        # LibrarySurface/HeroBackdrop dismissKeyboardOnTap() hides the keyboard.
+        keyboard_keys = {"q", "w", "shift", "delete", "space", "ض", "ص"}
+        if view and any(
+            (n.get("bounds") or {}).get("y", 0) >= cutoff and any(lbl.lower() in keyboard_keys for lbl in labels(n))
+            for n in nodes
+        ):
+            self.action(
+                "pointer.click",
+                x=int(view["width"] * 0.5),
+                y=max(64, int(view["height"] * 0.08)),
+                settle="off",
+            )
+            time.sleep(0.35)
 
     def field(self, pattern, text, *, clear=False, scroll=4, dismiss=True):
         for attempt in range(2):

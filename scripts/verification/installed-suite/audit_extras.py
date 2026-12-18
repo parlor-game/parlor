@@ -494,7 +494,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     game_two = BY_ID["word-impostor"]
 
     host.press(PARTY_ROOM, scroll=6)
-    wait_network(host, "Your player name")
+    wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game_one)
     host.press("Create party", scroll=6)
