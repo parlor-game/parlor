@@ -41,8 +41,15 @@ def font_size(platform, device, size):
     wanted = FONT[platform][size]
     if platform == "android":
         settings = ("adb", "-s", device, "shell", "settings")
-        command(*settings, "put", "system", "font_scale", wanted, timeout=15)
-        observed = command(*settings, "get", "system", "font_scale", timeout=15)
+        for attempt in range(2):
+            try:
+                command(*settings, "put", "system", "font_scale", wanted, timeout=15)
+                observed = command(*settings, "get", "system", "font_scale", timeout=15)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 1:
+                    raise
+                time.sleep(1.0)
         if float(observed) != float(wanted):
             raise ValueError("Android font scale readback mismatch")
     else:

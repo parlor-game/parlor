@@ -176,6 +176,21 @@ def audit_shell_navigation(device, output_dir, report):
     report["journeys"].append({"audit": "shell-navigation", "checks": ["dock-tabs", "setup-back-edge"]})
 
 
+def _relaunch_after_font(device):
+    """Relaunch app cleanly after an OS font/content-size change without relying on x86sim app.restart timeout."""
+    if device.platform == "ios":
+        time.sleep(1.5)
+        try:
+            device.action("app.terminate", id=device.app_id)
+        except Exception:
+            pass
+        time.sleep(1.5)
+        device.action("app.launch", id=device.app_id)
+        device.ready()
+    else:
+        device.restart()
+
+
 def audit_whodunit_story_library(device, output_dir, report):
     """Browse all 7 bundled Whodunit cases in EN, EN large text, and AR."""
     whodunit = BY_ID["whodunit"]
@@ -193,18 +208,14 @@ def audit_whodunit_story_library(device, output_dir, report):
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
-    if device.platform == "ios":
-        time.sleep(2.0)
-    device.restart()
+    _relaunch_after_font(device)
     catalog(device, whodunit, "en")
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait("STORY LIBRARY")
     device.wait("Offline content packs", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-large.png", report)
     device.font("default")
-    if device.platform == "ios":
-        time.sleep(2.0)
-    device.restart()
+    _relaunch_after_font(device)
 
     # Arabic RTL story library check
     set_language(device, "ar")
@@ -571,8 +582,11 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
     standings_m1 = public_result(devices, "Standings", score)
     host.wait(rf"Next game · {re.escape(game_two.title)}", scroll=8)
 
-    # Match 2: Word Impostor (automatic playlist progression)
+    # Match 2: Word Impostor (playlist progression: Select next game -> Ready -> Start game)
+    host.press("Select next game", scroll=8)
+    host.wait(rf"Selected · {re.escape(game_two.title)}", scroll=8)
     for peer in devices[1:]:
+        peer.wait("Ready|Not ready", scroll=8, exact=True)
         if peer.find("Ready", enabled=True, exact=True):
             peer.press("Ready", scroll=8, exact=True)
             peer.wait("Not ready", scroll=4, exact=True)
