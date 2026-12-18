@@ -55,6 +55,7 @@ fun ParlorPrivacyCover(
     eyebrow: String? = null,
     emblem: ImageVector = ParlorIcons.Lock,
     error: String? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(26.dp)
@@ -103,6 +104,7 @@ fun ParlorPrivacyCover(
                 Text(detail, Modifier.background(Color(0xFF1E1C24), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
+            footer?.invoke()
         }
     }
 }

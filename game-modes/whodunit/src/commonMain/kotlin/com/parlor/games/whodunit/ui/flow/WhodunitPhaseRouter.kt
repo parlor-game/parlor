@@ -2,6 +2,7 @@ package com.parlor.games.whodunit.ui.flow
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -614,6 +615,7 @@ private fun LocalCharacterRevealSegment(
                     playerName = currentPlayer.displayName,
                     onContinue = { stage = RevealStage.Gate },
                     modifier = Modifier.fillMaxSize(),
+                    footer = { PrivacyConcernAffordance(onOpen = { privacyOpen = true }) },
                 )
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = currentPlayer.displayName,
@@ -662,11 +664,12 @@ private fun LocalCharacterRevealSegment(
                 )
             }
 
-            if (stage == RevealStage.Handoff || stage == RevealStage.Hide) {
+            if (stage == RevealStage.Hide) {
                 PrivacyConcernAffordance(
                     onOpen = { privacyOpen = true },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                         .padding(ParlorTheme.spacing.l),
                 )
             }
@@ -791,6 +794,7 @@ private fun SelfCharacterRevealSegment(
                     playerName = selfPlayer.displayName,
                     onContinue = { stage = RevealStage.Gate },
                     modifier = Modifier.fillMaxSize(),
+                    footer = { PrivacyConcernAffordance(onOpen = { privacyOpen = true }) },
                 )
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = selfPlayer.displayName,
@@ -837,11 +841,12 @@ private fun SelfCharacterRevealSegment(
                 )
             }
 
-            if (stage == RevealStage.Handoff || stage == RevealStage.Hide) {
+            if (stage == RevealStage.Hide) {
                 PrivacyConcernAffordance(
                     onOpen = { privacyOpen = true },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                         .padding(ParlorTheme.spacing.l),
                 )
             }

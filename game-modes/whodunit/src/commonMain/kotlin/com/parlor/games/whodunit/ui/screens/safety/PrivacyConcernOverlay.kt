@@ -55,9 +55,10 @@ fun PrivacyConcernAffordance(
 ) {
     val openLabel = stringResource(Res.string.privacy_open)
     val openDescription = stringResource(Res.string.privacy_open_description)
-    EyebrowLabel(
-        text = openLabel,
-        accent = false,
+    Text(
+        text = openLabel.uppercase(),
+        style = ParlorTheme.typography.labelSmall,
+        color = ParlorTheme.colors.coverScreenTextSecondary,
         modifier = modifier
             .heightIn(min = ParlorTheme.spacing.xxl)
             .semantics { contentDescription = openDescription }
