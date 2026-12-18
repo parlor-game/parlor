@@ -73,8 +73,13 @@ def android_configure(device, viewport, output):
     try:
         android_wm(device, "size", size)
         android_wm(device, "density", str(density))
-        if (f"Override size: {size}" not in android_wm(device, "size").splitlines()
-                or f"Override density: {density}" not in android_wm(device, "density").splitlines()):
+        def readback_ok(kind, expected):
+            lines = android_wm(device, kind).splitlines()
+            return (f"Override {kind}: {expected}" in lines
+                    or (f"Physical {kind}: {expected}" in lines
+                        and not any(line.startswith(f"Override {kind}:") for line in lines)))
+
+        if not readback_ok("size", size) or not readback_ok("density", density):
             raise RuntimeError("Android viewport overrides did not pass native readback")
         write_json(output / "viewport.json", {
             "platform": "android", "viewport": viewport, "pixels": [width, height],
