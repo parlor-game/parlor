@@ -12,6 +12,10 @@ def raw_labels(node):
         value = str(node.get(key) or "").translate(BIDI).strip()
         if value:
             yield value
+            # Compose on iOS merges identical contentDescription + child Text as "X, X".
+            parts = value.split(", ")
+            if len(parts) == 2 and parts[0] == parts[1]:
+                yield parts[0]
 
 
 def labels(node):

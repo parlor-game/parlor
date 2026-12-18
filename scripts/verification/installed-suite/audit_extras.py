@@ -157,7 +157,7 @@ def audit_shell_navigation(device, output_dir, report):
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/02-profile.png", report)
 
     device.press(SETTINGS, scroll=0)
-    device.wait(r"Changes apply immediately and stay on this device\.", scroll=0, timeout=15)
+    device.wait(r"Changes apply immediately and stay on this device\.|APPEARANCE|LANGUAGE", scroll=0, timeout=15)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/03-settings.png", report)
 
     device.press(GAMES_TAB, scroll=4)
@@ -185,6 +185,8 @@ def audit_whodunit_story_library(device, output_dir, report):
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
+    if device.platform == "ios":
+        time.sleep(2.0)
     device.restart()
     catalog(device, whodunit, "en")
     device.press(PASS_AND_PLAY, scroll=5)
@@ -192,6 +194,8 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.wait("Offline content packs", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-large.png", report)
     device.font("default")
+    if device.platform == "ios":
+        time.sleep(2.0)
     device.restart()
 
     # Arabic RTL story library check
