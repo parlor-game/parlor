@@ -1704,7 +1704,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         host.find.side_effect = host_find
         with patch("matches.public_result"), patch("matches.time.sleep"):
             matches.last_light([host, peer])
-        host.press.assert_called_once_with("Next round", scroll=6)
+        host.press.assert_called_once_with("Deal next round|Next round", scroll=6)
 
     def test_last_light_scrolls_up_to_rehide_hand_after_playing_card(self):
         import matches

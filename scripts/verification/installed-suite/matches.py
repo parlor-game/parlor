@@ -563,10 +563,10 @@ def last_light(devices):
     host = devices[0]
 
     def move():
-        if host.maybe("Next round"):
+        if host.maybe("Deal next round|Next round"):
             return True
-        if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
-            host.press("Next round", scroll=6)
+        if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|Bluff caught\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
+            host.press("Deal next round|Next round", scroll=6)
             return True
         for device in devices:
             if not device.find(r"Your turn|One hand left\."):

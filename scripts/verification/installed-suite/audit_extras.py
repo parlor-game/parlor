@@ -218,6 +218,11 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
     start_story(device, "en")
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/01-whodunit-briefing.png", report)
 
+    # Advance past the 4-card rules briefing into active investigation where Pause & Resume Later live.
+    for _ in range(3):
+        device.press(r"Continue|Advance to the next briefing card\.", scroll=5)
+    device.press(r"Begin the Investigation\.?", scroll=5)
+
     device.press(r"Pause|Pause the game\.", scroll=4)
     device.wait(r"The room is paused\. Timers will resume when you continue\.", scroll=4)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/02-pause-overlay.png", report)
@@ -231,7 +236,7 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
 
     # Resume saved match and return to Home via Pause -> Resume Later
     device.press(r"Resume Whodunit", scroll=6)
-    device.wait(r"Pause|Pause the game\.|Continue|Advance to the next briefing card\.", scroll=5, timeout=40)
+    device.wait(r"Pause|Pause the game\.|Pass to .+", scroll=5, timeout=40)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/04-resumed-match.png", report)
     device.press(r"Pause|Pause the game\.", scroll=4)
     device.press(r"Resume Later|Put this game away for now\..*", scroll=4)
@@ -423,6 +428,17 @@ def pass_and_play_audit_suite(device, root, output_dir, reset, report):
 
 def audit_whodunit_multiplayer_pause(host, peer, output_dir, report):
     """Verify Host Pause & Peer Paused overlay + Resume inside an active multiplayer Whodunit match."""
+    # Advance past public intro / 4-card rules briefing if Pause is not yet available.
+    for _ in range(6):
+        if host.find(r"Pause|Pause the game\."):
+            break
+        if host.maybe(r"Begin the Investigation\.?"):
+            time.sleep(0.5)
+            continue
+        if host.maybe(r"Continue|Advance from the public intro to the rules briefing\.|Advance to the next briefing card\."):
+            time.sleep(0.5)
+            continue
+        break
     if not host.find(r"Pause|Pause the game\."):
         host.scroll("up")
     host.press(r"Pause|Pause the game\.", scroll=4)

@@ -88,7 +88,7 @@ def start_story(device, language="en"):
     device.wait(r"كم لاعبًا|HOW MANY PLAYERS", scroll=4)
     device.press(r"^(?:متابعة|Continue|[6٦])$", scroll=6)
     for index, name in enumerate(PLAYERS, 1):
-        device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name)
+        device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name, clear=True)
     device.press(r"ابدأ|أكّدوا الأسماء وانتقلوا إلى مقدمة القضية\." if arabic
                  else r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
     device.wait(STORY, scroll=5)
