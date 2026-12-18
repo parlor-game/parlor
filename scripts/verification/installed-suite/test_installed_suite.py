@@ -326,8 +326,8 @@ class JourneyTest(unittest.TestCase):
             for label in (f"Team {team} · Shared points: 0 · Your team",
                           f"Team {3 - team} · Shared points: 0",
                           "TestSeat1 · TestSeat3", "TestSeat2 · TestSeat4"):
-                device.wait.assert_any_call(re.escape(label) if "TestSeat" in label else label, scroll=5)
-            device.wait.assert_any_call(r"Your tiles are covered\.", scroll=5)
+                device.wait.assert_any_call(re.escape(label) if "TestSeat" in label else label, scroll=10)
+            device.wait.assert_any_call(r"Your tiles are covered\.", scroll=10)
             device.assert_absent.assert_called_once()
 
 

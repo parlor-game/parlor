@@ -141,7 +141,13 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
     assert_covered(devices)
     if preset:
         host.press("Load saved rules", scroll=8)
-        host.wait("Restore default rules", scroll=8)
+        try:
+            host.wait("Restore default rules", scroll=8)
+        except AssertionError:
+            if not host.find("Load saved rules", enabled=True):
+                raise
+            host.press("Load saved rules")
+            host.wait("Restore default rules", scroll=8)
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
     host.press(start, scroll=6)
@@ -166,6 +172,10 @@ def recover(devices, game, *, party):
     while time.monotonic() < deadline:
         if peer.find(STARTED[game.id]):
             return
+        if peer.find(r"LOCAL NETWORK|Let Parlor find the room"):
+            peer.maybe(NETWORK_CONTINUE)
+            time.sleep(0.5)
+            continue
         if game.id == "whodunit" and peer.find(matches.WHODUNIT_PEER_PAUSED):
             matches.resume_whodunit_if_host_paused(host)
             time.sleep(0.3)
@@ -176,6 +186,9 @@ def recover(devices, game, *, party):
             peer.press("Resume saved party", scroll=4)
             break
         time.sleep(0.3)
+    if peer.find(r"LOCAL NETWORK|Let Parlor find the room"):
+        peer.maybe(NETWORK_CONTINUE)
+        time.sleep(0.5)
     wait_started_seat(host, peer, game, timeout=40)
 
 
@@ -194,12 +207,12 @@ def assert_preset(devices, game, root):
     elif game.id == "egyptian-dominoes":
         for seat, device in enumerate(devices):
             own_team = 1 + seat % 2
-            device.wait(f"Team {own_team} · Shared points: 0 · Your team", scroll=5)
-            device.wait(f"Team {3 - own_team} · Shared points: 0", scroll=5)
+            device.wait(f"Team {own_team} · Shared points: 0 · Your team", scroll=10)
+            device.wait(f"Team {3 - own_team} · Shared points: 0", scroll=10)
             for first, second in ((0, 2), (1, 3)):
                 members = f"{devices[first].name} · {devices[second].name}"
-                device.wait(re.escape(members), scroll=5)
-            device.wait(r"Your tiles are covered\.", scroll=5)
+                device.wait(re.escape(members), scroll=10)
+            device.wait(r"Your tiles are covered\.", scroll=10)
             device.assert_absent(matches.DOMINO_TILE)
 
 

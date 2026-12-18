@@ -694,7 +694,9 @@ def whodunit(devices, *, on_round_ready=None):
             if _maybe_cached(device, nodes, WHODUNIT_DOSSIER_DONE):
                 device.press(WHODUNIT_HIDE_PASS)
                 return True
-            if _maybe_cached(device, nodes, folded_label(f"Pass to {device.name}.")):
+            if _find_cached(device, nodes, folded_label(f"Pass to {device.name}.")):
+                if not _maybe_cached(device, nodes, folded_label(f"Pass to {device.name}.")):
+                    device.press("Continue", scroll=4)
                 return True
             seal = _find_cached(device, nodes, r"Press and hold the wax seal to reveal your dossier\.", enabled=True)
             if seal:

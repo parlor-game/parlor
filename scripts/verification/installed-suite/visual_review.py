@@ -50,13 +50,16 @@ def lobby_view(device, marker):
     # First observe the real code in the lobby. Then scroll the invitation
     # completely offscreen before exporting any image of that lobby.
     code = None
-    for _ in range(8):
-        codes = {value for node in visible_nodes(device) for value in labels(node)
-                 if re.fullmatch(ROOM_CODE, value)}
-        if len(codes) == 1:
-            code = codes.pop()
+    for direction in ("down", "up"):
+        for _ in range(8):
+            codes = {value for node in visible_nodes(device) for value in labels(node)
+                     if re.fullmatch(ROOM_CODE, value)}
+            if len(codes) == 1:
+                code = codes.pop()
+                break
+            device.scroll(direction)
+        if code is not None:
             break
-        device.scroll("down")
     if code is None:
         raise AssertionError("Expected one visible invitation code in the hosted lobby")
     for _ in range(16):
