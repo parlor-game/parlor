@@ -435,7 +435,23 @@ def visual(device, output, report):
         font = device.font(size)
         # Restart after the OS content size is set and verify the localized
         # setup heading on each captured route.
-        device.restart()
+        try:
+            device.restart()
+        except AssertionError:
+            if getattr(device, "platform", None) != "ios":
+                raise
+            time.sleep(1.5)
+            try:
+                device.action("app.terminate", id=device.app_id)
+            except Exception:
+                pass
+            time.sleep(1.5)
+            try:
+                device.action("app.launch", id=device.app_id)
+            except Exception as error:
+                if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
+                    raise
+            device.ready()
         set_visual(device, language, theme)
         for game in GAMES:
             try:
