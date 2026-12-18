@@ -347,6 +347,7 @@
     <string name="party_ended">The host closed the party.</string>
     <string name="party_joining">Connecting to the room. The host must approve your request.</string>
     <string name="party_cant_start_count">This game needs %1$s–%2$s connected players.</string>
+    <string name="party_cant_start_count_exact">This game needs %1$s connected players.</string>
     <string name="party_cant_start_ready">Waiting for connected players to mark themselves ready.</string>
     <string name="party_cant_switch">The current party does not meet this game\'s requirements.</string>
     <string name="party_action_error">The party changed. Check the lobby and try again.</string>

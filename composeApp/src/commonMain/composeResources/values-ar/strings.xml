@@ -355,6 +355,7 @@
     <string name="party_ended">أغلق المضيف الغرفة.</string>
     <string name="party_joining">جارٍ الاتصال بالغرفة. يجب أن يوافق المضيف على طلبك.</string>
     <string name="party_cant_start_count">تحتاج هذه اللعبة إلى %1$s–%2$s لاعبين متصلين.</string>
+    <string name="party_cant_start_count_exact">تحتاج هذه اللعبة إلى %1$s لاعبين متصلين.</string>
     <string name="party_cant_start_ready">بانتظار أن يؤكد اللاعبون المتصلون جاهزيتهم.</string>
     <string name="party_cant_switch">المجموعة الحالية لا تستوفي متطلبات هذه اللعبة.</string>
     <string name="party_action_error">تغيرت حالة الغرفة. راجع الردهة وحاول مرة أخرى.</string>

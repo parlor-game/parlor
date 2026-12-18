@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 import io.github.apdelrahman1911.nativecmpkit.ui.button.AdaptiveButton
@@ -153,6 +154,7 @@ fun ParlorButton(
                 text = label,
                 style = ParlorTheme.typography.labelLarge,
                 color = contentColor,
+                textAlign = TextAlign.Center,
             )
         }
     }

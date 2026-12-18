@@ -4,6 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -15,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import com.parlor.designsystem.theme.LocalParlorColors
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.isLight
@@ -34,6 +40,7 @@ fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Comp
         HEADER_WASH_STOP to colors.surfaceCanvas,
         1f to colors.surfaceCanvas,
     )
+    val statusBarColor = topWash.compositeOver(colors.surfaceCanvas)
     BoxWithConstraints(
         modifier.background(colors.surfaceCanvas).background(background).dismissKeyboardOnTap(),
         contentAlignment = Alignment.TopCenter,
@@ -42,6 +49,18 @@ fun LibrarySurface(modifier: Modifier, litHeader: Boolean = true, content: @Comp
             LocalLibraryWidth provides maxWidth,
             LocalParlorColors provides colors,
         ) { content() }
+        Spacer(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(
+                    Brush.verticalGradient(
+                        0f to statusBarColor.copy(alpha = STATUS_BAR_SCRIM_TOP_ALPHA),
+                        1f to statusBarColor.copy(alpha = STATUS_BAR_SCRIM_BOTTOM_ALPHA),
+                    ),
+                ),
+        )
     }
 }
 
@@ -61,3 +80,5 @@ fun Modifier.libraryFocusOutline(shape: Shape): Modifier {
 private const val DARK_HEADER_WASH_ALPHA = 0.65f
 private const val QUIET_HEADER_WASH_ALPHA = 0.40f
 private const val HEADER_WASH_STOP = 0.34f
+private const val STATUS_BAR_SCRIM_TOP_ALPHA = 0.96f
+private const val STATUS_BAR_SCRIM_BOTTOM_ALPHA = 0.84f

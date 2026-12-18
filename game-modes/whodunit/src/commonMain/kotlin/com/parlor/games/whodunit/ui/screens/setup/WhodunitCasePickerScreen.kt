@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.content.repository.CaseRepository
 import com.parlor.content.schema.CaseSummary
@@ -389,19 +390,24 @@ private fun CaseRow(
                     }
                 }
             }
+            val caseDirection = when (caseLanguageLabel(summary.language)) {
+                CaseLanguageLabel.Arabic -> TextDirection.Rtl
+                CaseLanguageLabel.English -> TextDirection.Ltr
+                CaseLanguageLabel.Other -> TextDirection.Content
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = summary.title,
-                    style = ParlorTheme.typography.headingMedium,
+                    style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
                     color = colors.textPrimary,
                 )
                 summary.subtitle?.let { subtitle ->
                     Text(
                         text = subtitle,
-                        style = ParlorTheme.typography.bodyMedium,
+                        style = ParlorTheme.typography.bodyMedium.copy(textDirection = caseDirection),
                         color = colors.textSecondary,
                     )
                 }

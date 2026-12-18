@@ -137,7 +137,11 @@ internal fun PlayModePickerScreen(
         Column(
             modifier = Modifier.widthIn(max = PickerWidth).fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(ParlorTheme.spacing.m),
+                .parlorSafeContentPadding(
+                    horizontal = ParlorTheme.spacing.m,
+                    top = ParlorTheme.spacing.m,
+                    bottom = ParlorTheme.spacing.xl,
+                ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SelectedGameHeader(presentation, model, onBack)
