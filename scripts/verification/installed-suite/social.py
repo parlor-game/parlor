@@ -93,7 +93,7 @@ def start_story(device, language="en"):
                  else r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
     device.wait(STORY, scroll=5)
     device.press(r"متابعة|الانتقال من المقدمة إلى شرح القواعد\." if arabic
-                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=5)
+                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=12)
 
 
 def center(node):

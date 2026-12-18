@@ -79,13 +79,20 @@ def capture_screen(device, destination, marker, pixels, *, points=None, **guard)
         time.sleep(0.5)
     wait_stable = 400 if getattr(device, "platform", None) == "ios" else 200
     capture = None
-    for attempt in range(2):
-        capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=True, timeout_ms=8000)
+    for attempt in range(3):
+        try:
+            capture = device.ui.screenshot(wait_stable_ms=wait_stable, bind_snapshot=True, timeout_ms=8000)
+        except Exception as error:
+            if (attempt < 2 and type(error).__name__ == "ClientError"
+                    and getattr(error, "code", None) in {"driver_error", "driver_timeout", "driver_not_ready"}):
+                time.sleep(1.0)
+                continue
+            raise
         if capture.get("stable") and capture.get("snapshot_id"):
             break
-        if attempt == 0:
+        if attempt < 2:
             time.sleep(0.5)
-    if not capture.get("stable") or not capture.get("snapshot_id"):
+    if not capture or not capture.get("stable") or not capture.get("snapshot_id"):
         raise AssertionError("Screenshot did not stabilize with native accessibility")
     validate_screen(visible_nodes(device), marker, **guard)
     png = capture["png"]
@@ -193,6 +200,7 @@ def capture_variant(device, language, theme, capture):
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))
     device.press(leave_party, scroll=4)
+    device.wait(party, scroll=8)
 
     start_story(device, language)
     finish_story(device, language)

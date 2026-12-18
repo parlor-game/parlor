@@ -80,5 +80,5 @@ fun Modifier.libraryFocusOutline(shape: Shape): Modifier {
 private const val DARK_HEADER_WASH_ALPHA = 0.65f
 private const val QUIET_HEADER_WASH_ALPHA = 0.40f
 private const val HEADER_WASH_STOP = 0.34f
-private const val STATUS_BAR_SCRIM_TOP_ALPHA = 0.96f
-private const val STATUS_BAR_SCRIM_BOTTOM_ALPHA = 0.84f
+private const val STATUS_BAR_SCRIM_TOP_ALPHA = 1f
+private const val STATUS_BAR_SCRIM_BOTTOM_ALPHA = 0.96f

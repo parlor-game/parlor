@@ -85,6 +85,15 @@ boot_android_local() {
   sudo chmod a+rw /dev/kvm
   "$sdk/sdkmanager" platform-tools "$image"
   echo no | "$sdk/avdmanager" create avd --force --name parlor --package "$image" --path "$ANDROID_AVD_HOME/parlor.avd"
+  python3 - "$ANDROID_AVD_HOME/parlor.avd/config.ini" <<'CFG'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+overrides = {"hw.lcd.width": "1080", "hw.lcd.height": "2400", "hw.lcd.density": "420"}
+lines = [l for l in path.read_text().splitlines() if l.split("=", 1)[0].strip() not in overrides]
+lines.extend(f"{k}={v}" for k, v in overrides.items())
+path.write_text("\n".join(lines) + "\n")
+CFG
   printf '%s\n' emulator-5554 > "$devices"
   nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
     -no-boot-anim -no-metrics -gpu swiftshader_indirect -feature -WiFiPacketStream </dev/null \

@@ -1,6 +1,8 @@
 package com.parlor.games.whodunit.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -96,6 +99,27 @@ class WhodunitCasePickerScreenTest {
         }
         onNodeWithText("English").performClick()
         onNodeWithText(ENGLISH_CASE_TITLE).assertExists()
+    }
+
+    @Test
+    fun compact_viewport_empty_filter_stays_scrollable_below_pack_controls() = runComposeUiTest {
+        setContent {
+            ProvideAppLanguage(AppLanguage.English) {
+                ParlorTheme(reducedMotion = true) {
+                    Box(Modifier.size(320.dp, 568.dp)) {
+                        WhodunitCasePickerScreen(
+                            repository = EnglishOnlyCaseRepository,
+                            onCasePicked = {},
+                            onBack = {},
+                            packControls = { Box(Modifier.fillMaxWidth().height(260.dp)) },
+                        )
+                    }
+                }
+            }
+        }
+
+        onNodeWithText(ARABIC_FILTER_LABEL).performClick()
+        onNodeWithText(FILTER_EMPTY_MESSAGE).performScrollTo().assertIsDisplayed()
     }
 
     private object EnglishOnlyCaseRepository : CaseRepository {

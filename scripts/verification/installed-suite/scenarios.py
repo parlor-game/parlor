@@ -73,24 +73,26 @@ def delete_preset(host):
 
 
 def wait_started_seat(host, device, game, *, timeout=60):
-    if game.id != "whodunit":
-        device.wait(STARTED[game.id], scroll=3, timeout=timeout)
-        return
     deadline = time.monotonic() + timeout
     scrolled = 0
     while time.monotonic() < deadline:
-        if device.find(STARTED["whodunit"]):
-            return
-        paused = device is host and bool(host.find(matches.WHODUNIT_HOST_PAUSED))
-        if paused or (device is not host and device.find(matches.WHODUNIT_PEER_PAUSED)):
-            matches.resume_whodunit_if_host_paused(host)
-            time.sleep(0.3)
+        if device.find(r"LOCAL NETWORK|Let Parlor find the room"):
+            device.maybe(NETWORK_CONTINUE)
+            time.sleep(0.5)
             continue
+        if device.find(STARTED[game.id]):
+            return
+        if game.id == "whodunit":
+            paused = device is host and bool(host.find(matches.WHODUNIT_HOST_PAUSED))
+            if paused or (device is not host and device.find(matches.WHODUNIT_PEER_PAUSED)):
+                matches.resume_whodunit_if_host_paused(host)
+                time.sleep(0.3)
+                continue
         if scrolled < 3:
             device.scroll("down")
             scrolled += 1
         time.sleep(0.3)
-    device.wait(STARTED["whodunit"], scroll=1, timeout=1)
+    device.wait(STARTED[game.id], scroll=1, timeout=1)
 
 
 def confirm_game_setup(host, game):
