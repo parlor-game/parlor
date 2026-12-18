@@ -172,12 +172,12 @@ def recover(devices, game, *, party):
         raise AssertionError("Recovered peer did not start a new process")
     deadline = time.monotonic() + 70
     while time.monotonic() < deadline:
-        if peer.find(STARTED[game.id]):
-            return
         if peer.find(r"LOCAL NETWORK|Let Parlor find the room"):
             peer.maybe(NETWORK_CONTINUE)
             time.sleep(0.5)
             continue
+        if peer.find(STARTED[game.id]):
+            return
         if game.id == "whodunit" and peer.find(matches.WHODUNIT_PEER_PAUSED):
             matches.resume_whodunit_if_host_paused(host)
             time.sleep(0.3)
@@ -185,6 +185,7 @@ def recover(devices, game, *, party):
         if peer.maybe(r"Resume saved party" if party else REJOIN):
             break
         if party and peer.maybe(PARTY_ROOM):
+            wait_network(peer, "Resume saved party", rationale=NETWORK_CONTINUE)
             peer.press("Resume saved party", scroll=4)
             break
         time.sleep(0.3)
