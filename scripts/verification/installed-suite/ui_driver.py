@@ -503,27 +503,27 @@ class Device:
             time.sleep(0.35)
 
     def field(self, pattern, text, *, clear=False, scroll=4, dismiss=True):
-        for attempt in range(2):
+        for attempt in range(3):
             node = self.wait(pattern, enabled=True, scroll=scroll)
             try:
                 self.click_node(node)
+                if self.platform == "ios" and clear:
+                    # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
+                    # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
+                    self.action("text.replace", text=text, settle=self._settle())
+                else:
+                    self.action("text.insert", text=text, replace=clear, settle=self._settle())
                 break
             except Exception as error:
-                # Both are refused before any tap is dispatched (stale_snapshot: the tree changed between
-                # the snapshot and the click, run 49051118578), so finding the target again is safe.
-                if (attempt == 0 and type(error).__name__ == "ClientError"
+                # Refused before modifying text (stale_snapshot or unfocused field on translated x86sim);
+                # re-locating and focusing the field is safe.
+                if (attempt < 2 and type(error).__name__ == "ClientError"
                         and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
-                    if scroll > 0:
+                    if attempt == 0 and scroll > 0:
                         self.scroll("down")
-                    time.sleep(0.35)
+                    time.sleep(0.5)
                     continue
                 raise
-        if self.platform == "ios" and clear:
-            # ui-test-actions's x86sim backend rejects text.insert(replace=True) with 400
-            # invalid_arguments (append-only) and exposes verified native replacement via text.replace.
-            self.action("text.replace", text=text, settle=self._settle())
-        else:
-            self.action("text.insert", text=text, replace=clear, settle=self._settle())
         if self.platform == "ios":
             time.sleep(0.35)
             if not self.maybe("Allow Paste"):
