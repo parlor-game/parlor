@@ -25,8 +25,8 @@ import com.parlor.app.resources.resume_delete_title
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.theme.ParlorTheme
-import io.github.apdelrahman1911.nativecmpkit.ui.dialog.AdaptiveAlertDialog
-import io.github.apdelrahman1911.nativecmpkit.ui.dialog.uikit.AlertDialogIosActionStyle
+import io.github.nativra.ui.dialog.AdaptiveAlertDialog
+import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import org.jetbrains.compose.resources.stringResource
 
 /** Shared confirmation is scrollable at accessibility font sizes and never exposes private state. */
