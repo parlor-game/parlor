@@ -1927,11 +1927,11 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check out ui-test-actions v5.6.0 (x86sim backend)
+      - name: Check out ui-test-actions v5.7.1 (x86sim backend)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: aade6360de4e7c91c26607ce370ec293f663fd6a # v5.6.0
+          ref: 936657fbdf19b53eaa9e8a80c973671ad1b2e4ac # v5.7.1
           path: ui-client
           fetch-depth: 1
           persist-credentials: false

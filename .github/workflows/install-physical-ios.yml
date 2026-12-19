@@ -206,11 +206,11 @@ jobs:
           echo "PARLOR_SIGNED_IPA=$out_ipa" >> "$GITHUB_ENV"
           echo "Signed Parlor Debug IPA ($IOS_DEV_BUNDLE_ID, team $team_id)"
 
-      - name: Check out pinned ui-test-actions (v5.6.0)
+      - name: Check out pinned ui-test-actions (v5.7.1)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: aade6360de4e7c91c26607ce370ec293f663fd6a
+          ref: 936657fbdf19b53eaa9e8a80c973671ad1b2e4ac # v5.7.1
           path: .uita
           fetch-depth: 1
           persist-credentials: false
@@ -241,53 +241,28 @@ jobs:
           set -euo pipefail
           echo "::add-mask::$IOS_DEVICE_IP"
           python3 -B - <<'PY'
-          import asyncio, json, os, sys
-          from contextlib import suppress
-          from pathlib import Path
+          import json, os, sys
           sys.path.insert(0, os.path.abspath(".uita"))
-          from ios_physical_driver import RemotePhysicalIosDriver, validate_ipa_archive
+          from ios_physical_driver import RemotePhysicalIosDriver
 
           bundle_id = os.environ["IOS_DEV_BUNDLE_ID"].strip()
-          ipa_path = Path(os.environ["PARLOR_SIGNED_IPA"].strip())
+          ipa_path = os.environ["PARLOR_SIGNED_IPA"].strip()
           launch = os.environ.get("LAUNCH_AFTER_INSTALL", "true").lower() == "true"
 
-          async def terminate_running_parlor(rsd, target_bid: str) -> list[int]:
-              from pymobiledevice3.services.dvt.instruments import device_info as dvt_di
-              from pymobiledevice3.services.dvt.instruments import dvt_provider, process_control
-
-              killed: list[int] = []
-              bid_lower = target_bid.lower()
-              async with dvt_provider.DvtProvider(rsd) as dvt:
-                  async with dvt_di.DeviceInfo(dvt) as di:
-                      procs = await asyncio.wait_for(di.proclist(), timeout=15.0)
-                  pids = []
-                  for proc in procs or []:
-                      if not isinstance(proc, dict) or not proc.get("pid"):
-                          continue
-                      name = str(proc.get("name") or "").lower()
-                      real_name = str(proc.get("realAppName") or "").lower()
-                      if name == "parlor" or "parlor.app" in real_name or bid_lower in real_name:
-                          pids.append(int(proc["pid"]))
-                  if pids:
-                      async with process_control.ProcessControl(dvt) as pc:
-                          for pid in pids:
-                              with suppress(Exception):
-                                  await asyncio.wait_for(pc.kill(pid), timeout=10.0)
-                                  killed.append(pid)
-              return killed
-
+          # ui-test-actions v5.7.1 (#145, #146):
+          # - auto_launch=False prevents start() from launching the old installed build first.
+          # - app.install terminates any running target instance (including .debug suffixes)
+          #   and scales the WAN install timeout (>=600s) automatically when wan_tuning=True.
           driver = RemotePhysicalIosDriver(
               remote_host=os.environ["IOS_DEVICE_IP"].strip(),
               pairing_bundle=os.environ["UITA_IOS_PAIRING_BUNDLE"].strip(),
               backend_mode="native",
               app_ids={bundle_id},
-              app_installs={bundle_id: str(ipa_path)},
+              app_installs={bundle_id: ipa_path},
               transport_label="tailscale",
               wan_tuning=True,
+              auto_launch=False,
           )
-          # Workaround for ui-test-actions/ui-test-actions#146: do not auto-launch
-          # the previously installed app during start() before replacing it.
-          driver.active_bundle_id = ""
           try:
               driver.start()
               info = driver.execute("device.info", {})
@@ -296,22 +271,7 @@ jobs:
                   "os_version": info.get("os_version"),
                   "device_id": info.get("device_id"),
               }))
-              # Ensure no stale Parlor instance stays open before installation_proxy runs (#146).
-              killed = []
-              with suppress(Exception):
-                  killed = driver._loop_thread.run(
-                      terminate_running_parlor(driver._rsd, bundle_id),
-                      timeout=30.0,
-                  )
-              if killed:
-                  print("Terminated stale Parlor PIDs before install:", killed)
-              # Workaround for ui-test-actions/ui-test-actions#145: allow 600s for WAN
-              # Tailscale upload + installation_proxy verification/extraction.
-              meta = validate_ipa_archive(ipa_path)
-              if meta.get("bundle_id") != bundle_id:
-                  raise RuntimeError(f"IPA bundle ID mismatch: {meta.get('bundle_id')!r} != {bundle_id!r}")
-              driver._loop_thread.run(driver._async_install_ipa(ipa_path), timeout=600.0)
-              install_res = {"ok": True, "id": bundle_id, "size_bytes": meta["size_bytes"], "sha256": meta["sha256"]}
+              install_res = driver.execute("app.install", {"id": bundle_id})
               print("Install result:", json.dumps(install_res))
               if launch:
                   launch_res = driver.execute("app.launch", {"id": bundle_id})
