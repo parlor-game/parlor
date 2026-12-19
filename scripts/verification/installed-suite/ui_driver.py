@@ -92,8 +92,9 @@ class Device:
                 code = getattr(error, "code", None)
                 if (attempt + 1 < attempts and type(error).__name__ == "ClientError"
                         and ((getattr(error, "retryable", False)
-                              and code in {"driver_timeout", "driver_not_ready", "app_not_ready"})
-                             or code == "driver_error")):
+                              and code in {"driver_timeout", "driver_not_ready", "app_not_ready",
+                                           "action_outcome_unknown"})
+                             or code in {"driver_error", "action_outcome_unknown"})):
                     time.sleep(1.0)
                     continue
                 raise

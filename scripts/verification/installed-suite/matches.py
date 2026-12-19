@@ -576,9 +576,7 @@ def last_light(devices):
             if device.find(r"One hand left\."):
                 device.press(r"Challenge .+", scroll=5)
                 return True
-            if not device.find("Hide hand"):
-                device.press("Show hand", scroll=5)
-            if not device.find("Hide hand"):
+            if not device.find("Hide hand") and not device.maybe("Show hand"):
                 continue
             for other in devices:
                 if other is not device:

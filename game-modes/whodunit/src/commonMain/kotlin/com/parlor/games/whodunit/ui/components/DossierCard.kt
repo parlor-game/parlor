@@ -110,17 +110,19 @@ fun DossierCard(
     ParlorCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(ParlorTheme.spacing.l),
+            .padding(ParlorTheme.spacing.s),
         cornerRadius = ParlorTheme.radii.elevated,
-        contentPadding = ParlorTheme.spacing.xl,
+        contentPadding = ParlorTheme.spacing.l,
         hero = true,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            ) {
             PlayerAvatar(character.displayName, Modifier.size(52.dp))
             EyebrowLabel(
                 text = stringResource(Res.string.dossier_you_are_eyebrow),
@@ -195,8 +197,9 @@ fun DossierCard(
                 Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
                 LabeledLine(actingTipsLabel, brief.extra)
             }
+            }
 
-            Spacer(modifier = Modifier.height(ParlorTheme.spacing.l))
+            Spacer(modifier = Modifier.height(ParlorTheme.spacing.m))
 
             ParlorButton(
                 label = stringResource(Res.string.dossier_done),
