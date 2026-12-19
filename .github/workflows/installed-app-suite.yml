@@ -150,8 +150,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          # v5.6.0: multi-wave x86sim/Android optimizations + x86sim app.status main pid (#131, #143).
-          ref: aade6360de4e7c91c26607ce370ec293f663fd6a
+          # v5.7.1: x86sim/Android optimizations + remote physical iOS WAN install & lifecycle fixes (#131, #143, #145, #146).
+          ref: 936657fbdf19b53eaa9e8a80c973671ad1b2e4ac
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts
