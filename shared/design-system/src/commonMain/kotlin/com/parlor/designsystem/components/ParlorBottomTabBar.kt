@@ -30,11 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.neonShell
-import io.github.apdelrahman1911.nativecmpkit.ui.ExperimentalNativeCmpKitUiApi
-import io.github.apdelrahman1911.nativecmpkit.ui.navigation.AdaptiveNavigationBar
-import io.github.apdelrahman1911.nativecmpkit.ui.navigation.UIKitTabBarConfiguration
-import io.github.apdelrahman1911.nativecmpkit.ui.navigation.UIKitUITabBarItem
-import io.github.apdelrahman1911.nativecmpkit.ui.uikit.UIKitImage
+import io.github.nativra.ui.ExperimentalNativraUiApi
+import io.github.nativra.ui.navigation.AdaptiveNavigationBar
+import io.github.nativra.ui.navigation.UIKitTabBarConfiguration
+import io.github.nativra.ui.navigation.UIKitUITabBarItem
+import io.github.nativra.ui.uikit.UIKitImage
 
 /** A destination in the shell dock, with a localized label and accessible description. */
 data class ParlorBottomTab(
@@ -47,11 +47,11 @@ data class ParlorBottomTab(
 )
 
 /**
- * Adaptive shell navigation bar powered by NativeCmpKit:
+ * Adaptive shell navigation bar powered by Nativra:
  * - On iOS, renders a native UIKit [UITabBar] (with iOS 26+ Liquid Glass appearance) using SF Symbols.
  * - On Android and Desktop, renders a Material 3 [NavigationBar] styled with Parlor's Obsidian & Ivory tokens.
  */
-@OptIn(ExperimentalNativeCmpKitUiApi::class)
+@OptIn(ExperimentalNativraUiApi::class)
 @Composable
 fun ParlorBottomTabBar(
     tabs: List<ParlorBottomTab>,
