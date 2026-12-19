@@ -17,8 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.DialogProperties
-import io.github.apdelrahman1911.nativecmpkit.ui.dialog.AdaptiveAlertDialog
-import io.github.apdelrahman1911.nativecmpkit.ui.dialog.uikit.AlertDialogIosActionStyle
+import io.github.nativra.ui.dialog.AdaptiveAlertDialog
+import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text

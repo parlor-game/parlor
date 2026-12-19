@@ -12,7 +12,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.parlor.designsystem.theme.ParlorTheme
-import io.github.apdelrahman1911.nativecmpkit.ui.progress.AdaptiveCircularProgressIndicator
+import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 
 /**
  * Indeterminate activity status that remains semantically indeterminate while

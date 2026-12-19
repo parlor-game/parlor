@@ -6,7 +6,7 @@
   "resource_count": 27,
   "catalog": {
     "path": "gradle/libs.versions.toml",
-    "sha256": "204437a3b7c552e5698ecf4e089d13c99e242ed11a47f54c83d05a79b8426262",
+    "sha256": "07742706f8bc57c28bb8ce146c21b90c9216cf544eecc525d87eb47e48650c9a",
     "pins": {
       "qrcode-kotlin": "4.5.0",
       "kotlin": "2.4.20",
@@ -15,7 +15,7 @@
       "kotlinx-datetime": "0.7.1",
       "compose-multiplatform": "1.12.0",
       "compose-material3": "1.12.0-alpha03",
-      "nativecmpkit": "0.1.0-alpha.2",
+      "nativra": "1.0.0",
       "navigation3-runtime": "1.0.0",
       "navigation3-ui": "1.2.0",
       "agp": "9.4.0",
@@ -66,7 +66,7 @@
       "components": [
         "Kotlin",
         "Compose Multiplatform",
-        "NativeCmpKit",
+        "Nativra",
         "Skiko",
         "Wuffs 0.3.3",
         "Piex",

@@ -130,7 +130,7 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = false
-            export(libs.nativecmpkit.ui)
+            export(libs.nativra.ui)
             if (buildType == NativeBuildType.RELEASE) {
                 if (profileIosReleaseLink && iosTarget.name == "iosSimulatorArm64") {
                     freeCompilerArgs += "-Xprofile-phases"
@@ -173,7 +173,7 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
                 implementation(libs.compose.resources)
-                api(libs.nativecmpkit.ui)
+                api(libs.nativra.ui)
                 implementation(libs.androidx.navigation3.runtime)
                 implementation(libs.jetbrains.navigation3.ui)
 

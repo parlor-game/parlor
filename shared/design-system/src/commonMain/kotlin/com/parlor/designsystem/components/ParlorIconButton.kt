@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
-import io.github.apdelrahman1911.nativecmpkit.ui.button.AdaptiveIconButton
+import io.github.nativra.ui.button.AdaptiveIconButton
 
 enum class ParlorIconButtonVariant { Surface, Ghost }
 

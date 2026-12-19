@@ -12,7 +12,7 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.resources)
-            api(libs.nativecmpkit.ui)
+            api(libs.nativra.ui)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

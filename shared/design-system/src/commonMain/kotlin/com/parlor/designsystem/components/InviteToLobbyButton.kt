@@ -29,8 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
-import io.github.apdelrahman1911.nativecmpkit.ui.sheet.AdaptiveBottomSheet
-import io.github.apdelrahman1911.nativecmpkit.ui.sheet.rememberAdaptiveSheetState
+import io.github.nativra.ui.sheet.AdaptiveBottomSheet
+import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

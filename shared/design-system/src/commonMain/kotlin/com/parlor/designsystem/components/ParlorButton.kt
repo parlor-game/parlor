@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
-import io.github.apdelrahman1911.nativecmpkit.ui.button.AdaptiveButton
+import io.github.nativra.ui.button.AdaptiveButton
 
 internal val ParlorButtonMinimumHeight = 52.dp
 
