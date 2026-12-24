@@ -150,8 +150,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          # v5.7.3: x86sim/Android optimizations + remote physical iOS WAN install & lifecycle fixes (#131, #143, #145, #146).
-          ref: 96e02df01030533adb06d64368ab1a5dbdc2b405
+          # v5.7.4: Android DaemonInstrumentation focus/bounds (#153), Linux X11/AT-SPI (#154-#156), and x86sim focus/keyboard (#158, #159).
+          ref: 9e494aa5b9c696e839c8f62d8c190d3be9f16efd
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts

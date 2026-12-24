@@ -735,7 +735,7 @@ jobs:
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "21"
           check-latest: false
           problem-matcher: true
@@ -1927,11 +1927,11 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check out ui-test-actions v5.7.3 (x86sim backend)
+      - name: Check out ui-test-actions v5.7.4 (x86sim backend)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: 96e02df01030533adb06d64368ab1a5dbdc2b405 # v5.7.3
+          ref: 9e494aa5b9c696e839c8f62d8c190d3be9f16efd # v5.7.4
           path: ui-client
           fetch-depth: 1
           persist-credentials: false
