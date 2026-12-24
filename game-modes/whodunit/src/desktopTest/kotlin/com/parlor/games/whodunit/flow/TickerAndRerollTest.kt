@@ -155,13 +155,14 @@ class TickerAndRerollTest {
 
     private fun hostState(s: TestWhodunitDriver) = s.hostState.value.state
 
-    private suspend fun runTicker(session: TestWhodunitDriver, timerId: String) {
-        runDiscussionTickerLoop(
-            currentState = { session.publicState.value.state },
-            submitAction = { session.submit(it) },
-            timerId = timerId,
-        )
-    }
+    private fun launchTicker(scope: CoroutineScope, session: TestWhodunitDriver, timerId: String): Job =
+        scope.launch {
+            runDiscussionTickerLoop(
+                currentState = { session.publicState.value.state },
+                submitAction = { session.submit(it) },
+                timerId = timerId,
+            )
+        }
 
     private fun driveToFirstDiscussionTimer(
         session: TestWhodunitDriver,
@@ -189,7 +190,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 1L)
         val timerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runTicker(session, timerId) }
+        val tickerJob = launchTicker(scope, session, timerId)
 
         // Five real-seconds of virtual time → five ticks; remainingSeconds
         // moves from 180 → 175. The ticker must not double-tick when virtual
@@ -209,7 +210,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 2L)
         val timerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runTicker(session, timerId) }
+        val tickerJob = launchTicker(scope, session, timerId)
 
         // Tick 3 seconds → 177.
         advanceTimeBy(3.seconds + 1.milliseconds); runCurrent()
@@ -242,7 +243,7 @@ class TickerAndRerollTest {
         val events = mutableListOf<WhodunitEvent>()
         val collector = scope.launch { session.events.collect { events += it } }
 
-        val tickerJob = scope.launch { runTicker(session, timerId) }
+        val tickerJob = launchTicker(scope, session, timerId)
 
         // Advance beyond the complete authored timer.
         advanceTimeBy(180.seconds + 1.milliseconds); runCurrent()
@@ -288,7 +289,7 @@ class TickerAndRerollTest {
         val timerId = timerOf(session).timerId
 
         // A single ticker — the production case.
-        val onlyTicker: Job = scope.launch { runTicker(session, timerId) }
+        val onlyTicker: Job = launchTicker(scope, session, timerId)
 
         advanceTimeBy(5.seconds + 1.milliseconds); runCurrent()
         // After 5 virtual seconds, a single ticker has produced exactly 5
@@ -309,7 +310,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 5L)
         val firstTimerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runTicker(session, firstTimerId) }
+        val tickerJob = launchTicker(scope, session, firstTimerId)
 
         advanceTimeBy(2.seconds + 1.milliseconds); runCurrent()
         assertThat(timerOf(session).remainingSeconds).isEqualTo(178)
