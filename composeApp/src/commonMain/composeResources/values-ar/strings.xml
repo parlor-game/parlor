@@ -9,14 +9,6 @@
 
     <!-- الشاشة الرئيسية. -->
     <string name="home_title">مكتبة الألعاب</string>
-    <string name="home_whodunit_title">من القاتل</string>
-    <string name="home_whodunit_subtitle">سبعة ألغاز ومذنب واحد بين الضيوف.</string>
-    <string name="home_whodunit_tagline">تبادلوا الأسرار واكشفوا الأدلة واتهموا بحذر.</string>
-    <string name="home_whodunit_kicker">ملف القضية</string>
-    <string name="home_mafia_title">حرامية وظباط</string>
-    <string name="home_mafia_subtitle">Mafia</string>
-    <string name="home_mafia_tagline">أدوار خفية واختيارات صامتة وبلدة تقرر بمن تثق.</string>
-    <string name="home_mafia_kicker">بعد حلول الظلام</string>
 
     <!-- استئناف الجلسات قيد التقدّم. -->
     <string name="home_resume_tile_title">استئناف لعبة محفوظة</string>
@@ -111,10 +103,6 @@
     <string name="home_local_lan_meta">هاتف واحد أو هواتف قريبة</string>
     <string name="home_local_meta">هاتف واحد</string>
     <string name="home_continue_label">متابعة</string>
-    <string name="home_whodunit_open">افتح من القاتل</string>
-    <string name="home_whodunit_open_description">افتح من القاتل واختر طريقة اللعب.</string>
-    <string name="home_mafia_open">افتح حرامية وظباط</string>
-    <string name="home_mafia_open_description">افتح لعبة حرامية وظباط.</string>
 
     <!-- Game setup screen: 4 cards (Solo / Pass and Play / Host / Join). -->
     <string name="setup_eyebrow">إعداد اللعبة</string>
@@ -152,12 +140,6 @@
     <string name="local_resume_failure_discard_failed">تعذّر حذف اللعبة المحفوظة. حاول مرة أخرى.</string>
 
     <!-- Last Light catalog -->
-    <string name="home_lastlight_title">الضوء الأخير</string>
-    <string name="home_lastlight_subtitle">لعبة ورق وخداع للاعبَين إلى ٦ لاعبين.</string>
-    <string name="home_lastlight_tagline">قدّم ادعاءك. اكشف خداعهم. حافظ على ضوئك.</string>
-    <string name="home_lastlight_open">العب الضوء الأخير</string>
-    <string name="home_lastlight_open_description">افتح الضوء الأخير واختر اللعب على جهاز واحد أو مع الأجهزة القريبة</string>
-    <string name="home_lastlight_kicker">ورق وادعاءات وجرأة</string>
     <string name="room_game_local">نفس الواي فاي · جهاز لكل لاعب</string>
     <string name="room_game_code">كود الأوضة</string>
     <string name="room_game_host">المضيف %1$s</string>
@@ -260,12 +242,6 @@
     <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">هاتف واحد · واي فاي</string>
     <string name="catalog_mode_wifi_only">واي فاي فقط</string>
-    <string name="catalog_genre_whodunit">استنتاج</string>
-    <string name="catalog_genre_mafia">أدوار سرية</string>
-    <string name="catalog_genre_last_light">خداع</string>
-    <string name="catalog_genre_domino">استراتيجية</string>
-    <string name="catalog_genre_ghamza">استنتاج اجتماعي</string>
-    <string name="catalog_genre_word_impostor">لعبة كلمات</string>
     <string name="navigation_profile_label">الملف الشخصي</string>
     <string name="navigation_profile_description">افتح الملف الشخصي.</string>
     <string name="home_profile_greeting">أهلًا، %1$s</string>
@@ -296,9 +272,6 @@
     <string name="party_name">اسمك في اللعب</string>
     <string name="party_rules_view">عرض قواعد اللعبة</string>
     <string name="party_rules_back">العودة إلى المجموعة</string>
-    <string name="party_rules_last_light">خادع خصومك ليبقى نورك مضاءً. يفوز آخر لاعب يبقى نوره مضاءً.</string>
-    <string name="party_rules_mafia">المافيا الكلاسيكية بأدوار تناسب عدد اللاعبين المتصلين. يصوّت أهل المدينة نهارًا وتتحرك المافيا ليلًا.</string>
-    <string name="party_rules_whodunit">التصويت الكلاسيكي. يختار بارلور قضية للمجموعة. اجمعوا الأدلة وصوّتوا مرة واحدة في النهاية.</string>
     <string name="party_room_name">اسم الغرفة (اختياري)</string>
     <string name="party_code">رمز الغرفة</string>
     <string name="party_create">أنشئ غرفة</string>
@@ -421,7 +394,6 @@
     <string name="content_history_exhausted">استُخدمت جميع العناصر. يبدأ الاختيار التالي دورة جديدة.</string>
     <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
     <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
-    <string name="content_whodunit_collection">مجموعة قضايا لعبة «من القاتل»</string>
     <string name="home_all_games">كل الألعاب</string>
     <string name="room_rules_title">إعدادات القواعد المحفوظة</string>
     <string name="profile_title">الملف الشخصي</string>

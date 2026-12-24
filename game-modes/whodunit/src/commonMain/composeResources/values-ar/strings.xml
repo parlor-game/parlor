@@ -28,71 +28,8 @@
     <string name="data_error_not_found">تعذّر العثور على المطلوب.</string>
     <string name="data_error_permission_denied">رُفض الوصول إلى التخزين.</string>
     <string name="data_error_unknown">حدث خطأ غير متوقع.</string>
-    <string name="error_back">رجوع</string>
-    <string name="error_back_description">العودة إلى الشاشة الرئيسية.</string>
-    <string name="host_admission_failed">تعذّر إكمال طلب الانضمام. تحقّق من الغرفة وحاول مجددًا.</string>
-    <string name="host_approve">موافقة</string>
-    <string name="host_approve_description">وافق على انضمام %1$s إلى هذه الغرفة.</string>
-    <string name="host_cancel">إلغاء والعودة للرئيسية</string>
-    <string name="host_cancel_description">إغلاق الغرفة والعودة إلى الشاشة الرئيسية.</string>
-    <string name="host_decline">رفض</string>
-    <string name="host_decline_description">ارفض طلب %1$s وأغلق اتصاله.</string>
-    <string name="host_error_title">تعذّر فتح الغرفة.</string>
-    <string name="host_hosting_as_format">المضيف: %1$s</string>
-    <string name="host_join_request_format">يريد %1$s الانضمام</string>
-    <string name="host_members_empty">لم ينضمّ أحد بعد. شارك الرمز أعلاه.</string>
-    <string name="host_members_eyebrow">المنضمّون</string>
-    <string name="host_player_bullet_format">· %1$s</string>
-    <string name="host_pending_eyebrow">بانتظار الموافقة</string>
-    <string name="host_room_code_eyebrow">رمز الغرفة</string>
-    <string name="host_context_local">غرفة محلية</string>
-    <string name="host_context_authority">المضيف يتحكم بالبدء</string>
-    <string name="host_start_blocked">لا يزال أحد اللاعبين ينضم. انتظر حتى تكتمل عملية الانضمام ثم حاول مجددًا.</string>
-    <string name="host_start_description">ابدأ اللعبة بالطاقم الحالي.</string>
-    <string name="host_start_failed">تعذّر تثبيت قائمة اللاعبين. تحقّق من الاتصال وحاول مجددًا.</string>
-    <string name="host_start_need_more_format">يلزم %1$s لاعبين على الأقل</string>
-    <string name="host_start_pending">راجع طلبات الانضمام قبل البدء</string>
-    <string name="host_start_too_many_format">الحد الأقصى %1$s لاعبين</string>
-    <string name="host_start_with_players_format">ابدأ اللعبة (%1$s لاعبين)</string>
-    <string name="host_opening_room">يتم تجهيز غرفتك…</string>
-    <string name="host_title">جارٍ الاستضافة</string>
     <string name="library_load_error_format">تعذّر تحميل القضايا: %1$s</string>
-    <string name="net_error_already_connected">هذا اللاعب متصل بالغرفة بالفعل.</string>
-    <string name="net_error_command_in_flight">لا تزال عملية أخرى في الغرفة قيد الإكمال. انتظر ثم حاول مجددًا.</string>
-    <string name="net_error_host_declined">رفض المضيف طلب الانضمام هذا.</string>
-    <string name="net_error_incompatible">تستخدم هذه الغرفة إصدارًا غير متوافق من اللعبة أو البروتوكول. حدّث Parlor على جميع الأجهزة.</string>
-    <string name="net_error_invalid_input">معلومات الغرفة غير صالحة. تحقق منها وحاول مجددًا.</string>
-    <string name="net_error_name_in_use">اسم اللاعب هذا مستخدم بالفعل. اختر اسمًا آخر.</string>
-    <string name="net_error_not_connected">غير متصل.</string>
-    <string name="net_error_payload_too_large">أرسلت الغرفة بيانات أكبر من الحد الآمن للمعالجة.</string>
-    <string name="net_error_rate_limited">تمت محاولات اتصال كثيرة. انتظر قليلًا ثم حاول مجددًا.</string>
-    <string name="net_error_rejoin_expired">انتهت صلاحية جلسة إعادة الانضمام المحفوظة. عُد إلى الصفحة الرئيسية وانضم إلى غرفة جديدة.</string>
-    <string name="net_error_room_full">هذه الغرفة ممتلئة.</string>
-    <string name="net_error_secure_storage">تعذّر على Parlor الوصول إلى التخزين الآمن. افتح قفل الجهاز وحاول مجددًا.</string>
-    <string name="net_error_session_started">بدأت هذه اللعبة بالفعل ولم تعد تقبل لاعبين جددًا.</string>
-    <string name="net_error_suspended">جلسة اللعب الجماعي متوقفة مؤقتًا أثناء وجود التطبيق في الخلفية. عُد إلى التطبيق وحاول مجددًا.</string>
-    <string name="net_error_timeout">انتهت مهلة الاتصال.</string>
-    <string name="net_error_transport">حدثت مشكلة في الاتصال.</string>
-    <string name="net_error_unauthorized">غير مصرح لك بالانضمام.</string>
-    <string name="net_error_wrong_code">لم يتم العثور على غرفة مطابقة. تحقق من رمز الغرفة وحاول مجددًا.</string>
-    <string name="net_error_wrong_game">الغرفة دي للعبة تانية أو لإصدار مختلف منها. اختر اللعبة المطابقة وتحقق من الرمز.</string>
-    <string name="network_open_settings">فتح إعدادات التطبيق</string>
-    <string name="network_open_settings_description">افتح إعدادات Parlor لمراجعة صلاحية الشبكة المحلية.</string>
-    <string name="network_recovery_help">تعذّر على Parlor تأكيد الوصول إلى الشبكة المحلية. تحقّق من Wi-Fi، وعلى iPhone تحقّق من إعداد الشبكة المحلية لـ Parlor. قد يكون السبب أيضًا التوجيه أو Bonjour أو عدم توفر المضيف.</string>
-    <string name="network_retry">إعادة المحاولة</string>
-    <string name="network_retry_description">أعد تنفيذ عملية الشبكة المحلية.</string>
-    <string name="party_offline_banner">أنت غير متصل. جارٍ إعادة الاتصال…</string>
-    <string name="party_reconnecting_overlay_leave">مغادرة الغرفة</string>
-    <string name="party_reconnecting_overlay_leave_description">مغادرة الغرفة والعودة إلى الشاشة الرئيسية.</string>
-    <string name="party_reconnecting_overlay_title">جارٍ إعادة الاتصال بالمضيف…</string>
-    <string name="peer_connecting_format">جارٍ الاتصال بالغرفة %1$s…</string>
-    <string name="peer_error_title">تعذّر الانضمام إلى الغرفة.</string>
-    <string name="peer_eyebrow">متّصل</string>
     <string name="peer_leave">مغادرة الغرفة</string>
-    <string name="peer_leave_description">قطع الاتصال بالمضيف والعودة إلى الرئيسية.</string>
-    <string name="peer_room_code_label_format">الغرفة: %1$s</string>
-    <string name="peer_room_header_format">في غرفة %1$s باسم %2$s</string>
-    <string name="peer_waiting_for_start">في انتظار المضيف لبدء اللعبة…</string>
 
     <!-- الإعداد: اختيار النمط -->
     <string name="setup_choose_mode_eyebrow">اختر نمط اللعب</string>
@@ -159,12 +96,9 @@
     <string name="peer_round_body">المضيف يقود هذه الجولة. تابع الطاولة وشارك حين تُسأل.</string>
     <string name="peer_vote_waiting_title_format">في انتظار تصويت %1$s</string>
     <string name="peer_vote_waiting_body">ستُفتح ورقة اقتراعك تلقائيًا عندما يحين دورك.</string>
-    <string name="peer_reveal_ack_title">الحكم على الشاشة</string>
-    <string name="peer_reveal_ack_body">سيغلق المضيف هذه الشاشة حين تكون الغرفة جاهزة.</string>
     <string name="peer_postgame_title">انتهت اللعبة</string>
     <string name="peer_postgame_body">المضيف يختار الإعادة أو قضية أخرى. تستطيع مغادرة الغرفة في أي وقت.</string>
     <string name="peer_leave_room">غادر الغرفة</string>
-    <string name="peer_leave_room_description">اقطع الاتصال بهذه الغرفة وعد إلى الشاشة الرئيسية.</string>
     <string name="reveal_gate_headline_format">%1$s،</string>
     <string name="reveal_gate_instruction">اختر زاوية هادئة. اضغط على الختم باستمرار.</string>
     <string name="reveal_gate_hold_hint">استمر بالضغط ١٫٥ ثانية.</string>
@@ -281,17 +215,6 @@
     <string name="pause_end_game_description">إنهاء هذه اللعبة والعودة إلى القائمة.</string>
 
     <!-- استرداد المضيف عند انقطاع لاعب -->
-    <string name="host_peer_away_title">لاعب غير متصل</string>
-    <string name="host_peer_away_body_format">انقطع اتصال %1$s. يمكنك انتظاره أو إنهاء اللعبة الآن.</string>
-    <string name="host_continue_without_format">إنهاء اللعبة بدون %1$s</string>
-    <string name="host_continue_without_description_format">إنهاء هذه اللعبة بدون %1$s وكشف القضية.</string>
-    <string name="host_leave_session">مغادرة الجلسة</string>
-    <string name="host_leave_session_description">إنهاء الغرفة والعودة إلى الصفحة الرئيسية.</string>
-    <string name="host_continue_without_dialog_title_format">إنهاء اللعبة بدون %1$s؟</string>
-    <string name="host_continue_without_dialog_body_format">لا يمكن متابعة من القاتل بعدل من دون مقعد %1$s ذي الدور السري. ستنتهي اللعبة وتُكشف القضية.</string>
-    <string name="host_continue_without_dialog_cancel">انتظار</string>
-    <string name="host_continue_without_dialog_confirm_format">إنهاء وكشف</string>
-    <string name="host_continue_without_dialog_confirm_description_format">تأكيد إنهاء اللعبة بدون %1$s وكشف القضية.</string>
 
     <!-- إنهاء اللعبة -->
     <string name="endgame_title">هل تنهي اللعبة؟</string>
@@ -323,13 +246,6 @@
     <string name="whodunit_unsupported_mode_eyebrow">الوضع غير متاح</string>
     <string name="whodunit_unsupported_mode_title">تحتاج لعبة من الفاعل إلى مجموعة.</string>
     <string name="whodunit_unsupported_mode_body">اختر التمرير واللعب، أو استضف غرفة، أو انضم إلى غرفة للعب.</string>
-    <string name="whodunit_save_failed">تعذّر تحديث ملف استعادة اللعبة. حاول مرة أخرى قبل المغادرة.</string>
-    <string name="whodunit_recovery_retry">إعادة المحاولة</string>
-    <string name="whodunit_recovery_retry_description">حاول فتح التحقيق المحفوظ مرة أخرى.</string>
-    <string name="whodunit_recovery_discard">حذف التحقيق المحفوظ</string>
-    <string name="whodunit_recovery_discard_description">احذف هذا التحقيق المحفوظ نهائيًا.</string>
-    <string name="whodunit_recovery_discard_failed">تعذّر حذف التحقيق المحفوظ. حاول مرة أخرى.</string>
-    <string name="whodunit_recovery_incompatible_or_corrupted">هذا التحقيق المحفوظ غير متوافق مع إصدار القصة الحالي أو أن بياناته تالفة. لم يُحذف. يمكنك حذفه وبدء تحقيق جديد من المكتبة.</string>
     <string name="whodunit_vote_counting">العدّ…</string>
 
     <!-- Elimination mode: shown after the room votes off a non-killer and the
@@ -346,21 +262,6 @@
     <string name="peer_paused_body">المضيف أوقف اللعبة مؤقتًا.</string>
 
     <!-- نتائج أوامر اللعب الموثّقة من المضيف. لا تُعاد الأفعال تلقائيًا. -->
-    <string name="peer_command_stale">تغيّرت اللعبة قبل وصول الإجراء. راجع الحالة الحالية وحاول مجددًا.</string>
-    <string name="peer_command_invalid">لم يعد هذا الإجراء مسموحًا.</string>
-    <string name="peer_command_session_error">تعذّر على المضيف تأكيد الإجراء. تحقّق من الجلسة قبل المحاولة مجددًا.</string>
-    <string name="peer_command_duplicate">استلم المضيف هذا الإجراء من قبل.</string>
-    <string name="peer_command_waiting">بانتظار تأكيد المضيف للإجراء…</string>
-    <string name="peer_initial_snapshot_loading">جارٍ مزامنة اللعبة مع المضيف…</string>
-    <string name="peer_initial_snapshot_failed">تعذّرت مزامنة اللعبة. غادر الغرفة ثم انضم إليها مجددًا.</string>
-    <string name="host_starting">في انتظار تأكيد جميع اللاعبين لبدء اللعبة…</string>
-    <string name="host_start_failed_title">تعذّر بدء اللعبة</string>
-    <string name="host_start_failed_timeout">لم يؤكّد لاعب واحد أو أكثر في الوقت المحدد. حاول مجددًا في غرفة جديدة.</string>
-    <string name="host_start_failed_body">تعذّر على الغرفة إكمال بدء اللعبة الآمن. حاول مجددًا في غرفة جديدة.</string>
-    <string name="host_start_retry">إنشاء غرفة جديدة</string>
-    <string name="host_start_retry_description">إغلاق هذه الغرفة وإنشاء غرفة جديدة للمحاولة مجددًا.</string>
-    <string name="host_start_cancel">إلغاء</string>
-    <string name="host_start_cancel_description">إلغاء بدء اللعبة والعودة إلى المكتبة.</string>
 
     <!-- أخطاء تحميل القضية -->
     <string name="whodunit_data_error_not_found">تعذّر العثور على هذه القضية في المكتبة.</string>
@@ -373,8 +274,6 @@
     <string name="whodunit_list_separator">، </string>
     <string name="timer_elapsed_format">%1$s:%2$s</string>
     <string name="timer_total_format">/ %1$s:%2$s</string>
-    <string name="net_error_approval_expired">انتهت مهلة طلب الانضمام. اطلب من اللاعب المحاولة مرة تانية.</string>
-    <string name="net_error_stale_room">الغرفة دي اتقفلت أو اتبدلت. اطلب من المضيف دعوة جديدة.</string>
     <string name="summary_game_title">من القاتل</string>
     <string name="summary_table_victory">فاز المحققون</string>
     <string name="summary_killer_victory">فاز الجاني</string>

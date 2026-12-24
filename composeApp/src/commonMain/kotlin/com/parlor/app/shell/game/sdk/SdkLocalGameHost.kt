@@ -343,10 +343,12 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalNewGameHost(
             plugin = plugin,
             localFeature = localFeature,
             hostServices = hostServices,
-            config = started.config,
-            initialState = started.initialState,
-            playMode = playMode,
-            playModeTag = started.playModeTag,
+            launch = LocalTableLaunch(
+                config = started.config,
+                initialState = started.initialState,
+                playMode = playMode,
+                playModeTag = started.playModeTag,
+            ),
             backRequestId = activeBack,
             onExit = onExit,
             modifier = modifier,
@@ -354,19 +356,27 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalNewGameHost(
     }
 }
 
+private data class LocalTableLaunch<S : GameState>(
+    val config: SessionConfig,
+    val initialState: S,
+    val playMode: PlayMode,
+    val playModeTag: String,
+)
+
 @Composable
 private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
     plugin: ParlorGamePlugin<S, A, E>,
     localFeature: LocalGameFeature<S, A, E>,
     hostServices: SdkHostServices,
-    config: SessionConfig,
-    initialState: S,
-    playMode: PlayMode,
-    playModeTag: String,
+    launch: LocalTableLaunch<S>,
     backRequestId: Long,
     onExit: () -> Unit,
     modifier: Modifier,
 ) {
+    val config = launch.config
+    val initialState = launch.initialState
+    val playMode = launch.playMode
+    val playModeTag = launch.playModeTag
     val snapshotStore: SnapshotStore = koinInject()
     val scope = rememberCoroutineScope()
     val handle = rememberLocalTableSession(

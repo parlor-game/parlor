@@ -82,7 +82,7 @@ class LastLightPluginContractTest {
             canonicalState = canonical,
             secretOwner = player0,
             otherPlayer = player1,
-            secretSentinels = canonical.privatePerPlayer.getValue(player0).hand.map { it.id },
+            secretSentinels = canonical.privatePerPlayer.getValue(player0).hand.map { "\"id\":\"${it.id}\"" },
         )
         GameSdkContractVerifier.assertDisplayScalarBoundaries(LastLightSessionRules::isValidDisplayName)
         GameSdkContractVerifier.assertRosterBounds(

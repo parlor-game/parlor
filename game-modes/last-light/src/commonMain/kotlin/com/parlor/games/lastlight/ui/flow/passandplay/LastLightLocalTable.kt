@@ -48,25 +48,14 @@ internal fun LastLightLocalTable(
     modifier: Modifier = Modifier,
 ) {
     val state = session.state
-    val currentTurn = if (state.phase == GamePhase.PLAYING) {
-        state.public.turnPlayerId?.let { turnId ->
-            LocalTurnKey(
-                round = state.public.roundNumber,
-                playerId = PlayerId(turnId),
-                playSequence = state.public.acceptedPlaySequence,
-            )
-        }
-    } else {
-        null
-    }
+    val currentTurn = resolveCurrentLocalTurn(state)
 
     var readyTurn by remember(session.sessionId) { mutableStateOf<LocalTurnKey?>(null) }
     var lastPrivacyEpoch by remember(session.sessionId) { mutableLongStateOf(session.privacyEpoch) }
     val privacyChanged = session.privacyEpoch != lastPrivacyEpoch
     val composedHostEpoch = session.host.currentVisibility().privacyEpoch
     val visibilityStillCurrent: () -> Boolean = {
-        val current = session.host.currentVisibility()
-        current.isForeground && !current.privateContentCovered && current.privacyEpoch == composedHostEpoch
+        isLocalVisibilityCurrent(session, composedHostEpoch)
     }
 
     LaunchedEffect(session.sessionId, currentTurn, session.isForeground, session.privacyEpoch) {
@@ -74,12 +63,112 @@ internal fun LastLightLocalTable(
         lastPrivacyEpoch = session.privacyEpoch
         if (interrupted || readyTurn != currentTurn) {
             readyTurn = null
-            if (session.activeViewer != null) {
-                session.onSetActiveViewer(null)
-            }
+            if (session.activeViewer != null) session.onSetActiveViewer(null)
         }
     }
 
+    val model = buildLocalTableModel(session, currentTurn, readyTurn, privacyChanged)
+    val cover = model.handoffPlayerName?.let { name ->
+        localHandoffCover(
+            playerName = name,
+            session = session,
+            currentTurn = currentTurn,
+            privacyChanged = privacyChanged,
+            visibilityStillCurrent = visibilityStillCurrent,
+            onReady = { readyTurn = it },
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        if (session.snapshotWriteFailed) {
+            SnapshotFailureBanner(onRetry = session.onRetrySnapshotWrite)
+        }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            LastLightSessionTable(
+                sessionId = session.sessionId,
+                view = model.view,
+                isHost = true,
+                canSendAction = model.canSendAction,
+                pendingAction = null,
+                privateContentVisible = session.isForeground && !privacyChanged,
+                canAdvanceRound = state.phase == GamePhase.ROUND_ENDED,
+                canReturnToLobby = state.phase == GamePhase.FINISHED,
+                onPlay = { cardIds ->
+                    submitLocalTurnAction(
+                        turn = currentTurn,
+                        allowed = model.canSendAction && model.view.availableActions.canPlay,
+                        visibilityStillCurrent = visibilityStillCurrent,
+                        session = session,
+                        onClearReady = { readyTurn = null },
+                    ) { LastLightAction.PlayCards(it.playerId, cardIds) }
+                },
+                onChallenge = {
+                    submitLocalTurnAction(
+                        turn = currentTurn,
+                        allowed = model.canSendAction && model.view.availableActions.canChallenge,
+                        visibilityStillCurrent = visibilityStillCurrent,
+                        session = session,
+                        onClearReady = { readyTurn = null },
+                    ) { LastLightAction.Challenge(it.playerId) }
+                },
+                onNextRound = {
+                    if (model.canSendAction && visibilityStillCurrent() && state.phase == GamePhase.ROUND_ENDED) {
+                        readyTurn = null
+                        session.onAction(LastLightAction.NextRound)
+                    }
+                },
+                onReturnToLobby = {
+                    if (model.canSendAction && visibilityStillCurrent() && state.phase == GamePhase.FINISHED) {
+                        session.onLeave()
+                    }
+                },
+                onRequestLeave = {
+                    readyTurn = null
+                    session.onSetActiveViewer(null)
+                    session.onLeave()
+                },
+                privacyEpoch = session.privacyEpoch,
+                isForeground = session.isForeground,
+                canToggleAwake = visibilityStillCurrent,
+                celebrateAnyWinner = true,
+                cover = cover,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private data class LocalTableModel(
+    val view: com.parlor.games.lastlight.domain.model.GameView,
+    val handoffPlayerName: String?,
+    val canSendAction: Boolean,
+)
+
+private fun resolveCurrentLocalTurn(state: LastLightState): LocalTurnKey? {
+    if (state.phase != GamePhase.PLAYING) return null
+    val turnId = state.public.turnPlayerId ?: return null
+    return LocalTurnKey(
+        round = state.public.roundNumber,
+        playerId = PlayerId(turnId),
+        playSequence = state.public.acceptedPlaySequence,
+    )
+}
+
+private fun isLocalVisibilityCurrent(
+    session: LocalTableSession<LastLightState, LastLightAction>,
+    composedHostEpoch: Long,
+): Boolean {
+    val current = session.host.currentVisibility()
+    return current.isForeground && !current.privateContentCovered && current.privacyEpoch == composedHostEpoch
+}
+
+private fun buildLocalTableModel(
+    session: LocalTableSession<LastLightState, LastLightAction>,
+    currentTurn: LocalTurnKey?,
+    readyTurn: LocalTurnKey?,
+    privacyChanged: Boolean,
+): LocalTableModel {
+    val state = session.state
     val viewerReady = currentTurn != null &&
         session.isForeground &&
         !privacyChanged &&
@@ -95,93 +184,43 @@ internal fun LastLightLocalTable(
         !privacyChanged &&
         state.public.disconnectedPlayers.isEmpty() &&
         (currentTurn == null || viewerReady)
+    return LocalTableModel(view = view, handoffPlayerName = handoffPlayerName, canSendAction = canSendAction)
+}
 
-    Column(modifier = modifier.fillMaxSize()) {
-        if (session.snapshotWriteFailed) {
-            SnapshotFailureBanner(onRetry = session.onRetrySnapshotWrite)
-        }
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            LastLightSessionTable(
-                sessionId = session.sessionId,
-                view = view,
-                isHost = true,
-                canSendAction = canSendAction,
-                pendingAction = null,
-                privateContentVisible = session.isForeground && !privacyChanged,
-                canAdvanceRound = state.phase == GamePhase.ROUND_ENDED,
-                canReturnToLobby = state.phase == GamePhase.FINISHED,
-                onPlay = { cardIds ->
-                    val turn = currentTurn
-                    if (
-                        turn != null &&
-                        canSendAction &&
-                        visibilityStillCurrent() &&
-                        view.availableActions.canPlay
-                    ) {
-                        readyTurn = null
-                        session.onSetActiveViewer(null)
-                        session.onAction(LastLightAction.PlayCards(turn.playerId, cardIds))
-                    }
-                },
-                onChallenge = {
-                    val turn = currentTurn
-                    if (
-                        turn != null &&
-                        canSendAction &&
-                        visibilityStillCurrent() &&
-                        view.availableActions.canChallenge
-                    ) {
-                        readyTurn = null
-                        session.onSetActiveViewer(null)
-                        session.onAction(LastLightAction.Challenge(turn.playerId))
-                    }
-                },
-                onNextRound = {
-                    if (canSendAction && visibilityStillCurrent() && state.phase == GamePhase.ROUND_ENDED) {
-                        readyTurn = null
-                        session.onAction(LastLightAction.NextRound)
-                    }
-                },
-                onReturnToLobby = {
-                    if (canSendAction && visibilityStillCurrent() && state.phase == GamePhase.FINISHED) {
-                        session.onLeave()
-                    }
-                },
-                onRequestLeave = {
-                    readyTurn = null
-                    session.onSetActiveViewer(null)
-                    session.onLeave()
-                },
-                privacyEpoch = session.privacyEpoch,
-                isForeground = session.isForeground,
-                canToggleAwake = visibilityStillCurrent,
-                celebrateAnyWinner = true,
-                cover = handoffPlayerName?.let { name ->
-                    {
-                        LastLightHandoffScreen(
-                            playerName = name,
-                            enabled = session.enabled && session.isForeground && !privacyChanged,
-                            rejected = false,
-                            onTakeDevice = {
-                                val turn = currentTurn
-                                if (
-                                    turn != null &&
-                                    session.enabled &&
-                                    session.isForeground &&
-                                    !privacyChanged &&
-                                    visibilityStillCurrent()
-                                ) {
-                                    readyTurn = turn
-                                    session.onSetActiveViewer(turn.playerId)
-                                }
-                            },
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
+private fun submitLocalTurnAction(
+    turn: LocalTurnKey?,
+    allowed: Boolean,
+    visibilityStillCurrent: () -> Boolean,
+    session: LocalTableSession<LastLightState, LastLightAction>,
+    onClearReady: () -> Unit,
+    actionFactory: (LocalTurnKey) -> LastLightAction,
+) {
+    if (turn == null || !allowed || !visibilityStillCurrent()) return
+    onClearReady()
+    session.onSetActiveViewer(null)
+    session.onAction(actionFactory(turn))
+}
+
+private fun localHandoffCover(
+    playerName: String,
+    session: LocalTableSession<LastLightState, LastLightAction>,
+    currentTurn: LocalTurnKey?,
+    privacyChanged: Boolean,
+    visibilityStillCurrent: () -> Boolean,
+    onReady: (LocalTurnKey) -> Unit,
+): @Composable () -> Unit = {
+    val handoffEnabled = session.enabled && session.isForeground && !privacyChanged
+    LastLightHandoffScreen(
+        playerName = playerName,
+        enabled = handoffEnabled,
+        rejected = false,
+        onTakeDevice = {
+            if (currentTurn != null && handoffEnabled && visibilityStillCurrent()) {
+                onReady(currentTurn)
+                session.onSetActiveViewer(currentTurn.playerId)
+            }
+        },
+    )
 }
 
 @Composable

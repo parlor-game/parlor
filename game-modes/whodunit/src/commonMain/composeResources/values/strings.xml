@@ -28,71 +28,8 @@
     <string name="data_error_not_found">We couldn't find that.</string>
     <string name="data_error_permission_denied">Storage access was denied.</string>
     <string name="data_error_unknown">Something unexpected happened.</string>
-    <string name="error_back">Back</string>
-    <string name="error_back_description">Return to the home screen.</string>
-    <string name="host_admission_failed">That join request could not be completed. Check the room and try again.</string>
-    <string name="host_approve">Approve</string>
-    <string name="host_approve_description">Approve %1$s to join this room.</string>
-    <string name="host_cancel">Cancel and Return Home</string>
-    <string name="host_cancel_description">Tear down the room and return to the home screen.</string>
-    <string name="host_decline">Decline</string>
-    <string name="host_decline_description">Decline %1$s and close their connection.</string>
-    <string name="host_error_title">Couldn't open the room.</string>
-    <string name="host_hosting_as_format">Hosting as %1$s</string>
-    <string name="host_join_request_format">%1$s wants to join</string>
-    <string name="host_members_empty">No one has joined yet. Share the code above.</string>
-    <string name="host_members_eyebrow">Joined</string>
-    <string name="host_player_bullet_format">· %1$s</string>
-    <string name="host_pending_eyebrow">Waiting for approval</string>
-    <string name="host_room_code_eyebrow">Room code</string>
-    <string name="host_context_local">LOCAL ROOM</string>
-    <string name="host_context_authority">HOST CONTROLS START</string>
-    <string name="host_start_blocked">A player is still joining. Wait for the join to finish, then try again.</string>
-    <string name="host_start_description">Begin the game with the current roster.</string>
-    <string name="host_start_failed">The player list could not be locked. Check the connection and try again.</string>
-    <string name="host_start_need_more_format">Need at least %1$s players</string>
-    <string name="host_start_pending">Review join requests before starting</string>
-    <string name="host_start_too_many_format">Maximum %1$s players</string>
-    <string name="host_start_with_players_format">Start Game (%1$s players)</string>
-    <string name="host_opening_room">Setting up your room…</string>
-    <string name="host_title">HOSTING</string>
     <string name="library_load_error_format">Couldn't load cases: %1$s</string>
-    <string name="net_error_already_connected">This player is already connected to the room.</string>
-    <string name="net_error_command_in_flight">Another room operation is still finishing. Wait, then try again.</string>
-    <string name="net_error_host_declined">The host declined this join request.</string>
-    <string name="net_error_incompatible">This room uses an incompatible game or protocol version. Update Parlor on every device.</string>
-    <string name="net_error_invalid_input">The room information is invalid. Check it and try again.</string>
-    <string name="net_error_name_in_use">That player name is already in use. Choose another name.</string>
-    <string name="net_error_not_connected">Not connected.</string>
-    <string name="net_error_payload_too_large">The room sent data that is too large to process safely.</string>
-    <string name="net_error_rate_limited">Too many connection attempts were made. Wait briefly, then try again.</string>
-    <string name="net_error_rejoin_expired">This saved rejoin session has expired. Return home and join a new room.</string>
-    <string name="net_error_room_full">This room is full.</string>
-    <string name="net_error_secure_storage">Parlor could not access secure storage. Unlock the device and try again.</string>
-    <string name="net_error_session_started">This game has already started and is not accepting new players.</string>
-    <string name="net_error_suspended">The multiplayer session is paused while the app is in the background. Return to the app and retry.</string>
-    <string name="net_error_timeout">The connection timed out.</string>
-    <string name="net_error_transport">A connection problem happened.</string>
-    <string name="net_error_unauthorized">Not authorised to join.</string>
-    <string name="net_error_wrong_code">No matching room was found. Check the room code and try again.</string>
-    <string name="net_error_wrong_game">This room uses a different game or game version. Select the matching game and check the code.</string>
-    <string name="network_open_settings">Open app settings</string>
-    <string name="network_open_settings_description">Open Parlor's system settings to review Local Network access.</string>
-    <string name="network_recovery_help">Parlor could not confirm local-network access. Check Wi-Fi and, on iPhone, Parlor's Local Network setting. This failure can also be caused by routing, Bonjour, or the host being unavailable.</string>
-    <string name="network_retry">Retry</string>
-    <string name="network_retry_description">Retry the local-network operation.</string>
-    <string name="party_offline_banner">You're offline. Reconnecting…</string>
-    <string name="party_reconnecting_overlay_leave">Leave room</string>
-    <string name="party_reconnecting_overlay_leave_description">Leave the room and return to the home screen.</string>
-    <string name="party_reconnecting_overlay_title">Reconnecting to host…</string>
-    <string name="peer_connecting_format">Connecting to room %1$s…</string>
-    <string name="peer_error_title">Couldn't join the room.</string>
-    <string name="peer_eyebrow">CONNECTED</string>
     <string name="peer_leave">Leave Room</string>
-    <string name="peer_leave_description">Disconnect from the host and return home.</string>
-    <string name="peer_room_code_label_format">Room: %1$s</string>
-    <string name="peer_room_header_format">In %1$s's room as %2$s</string>
-    <string name="peer_waiting_for_start">Waiting for the host to start the game…</string>
 
     <!-- Setup: mode selection -->
     <string name="setup_choose_mode_eyebrow">CHOOSE GAME MODE</string>
@@ -159,12 +96,9 @@
     <string name="peer_round_body">The host is leading this round. Watch the table and contribute when prompted.</string>
     <string name="peer_vote_waiting_title_format">Waiting for %1$s to vote</string>
     <string name="peer_vote_waiting_body">Your ballot will open automatically when it is your turn.</string>
-    <string name="peer_reveal_ack_title">Verdict on screen</string>
-    <string name="peer_reveal_ack_body">The host will close the reveal when the room is ready.</string>
     <string name="peer_postgame_title">Game over</string>
     <string name="peer_postgame_body">The host decides whether to replay or pick another case. You can leave the room any time.</string>
     <string name="peer_leave_room">Leave the room</string>
-    <string name="peer_leave_room_description">Disconnect from this room and return to the home screen.</string>
     <string name="reveal_gate_headline_format">%1$s,</string>
     <string name="reveal_gate_instruction">find a quiet angle. Press and hold the seal.</string>
     <string name="reveal_gate_hold_hint">Hold for 1.5 seconds.</string>
@@ -281,17 +215,6 @@
     <string name="pause_end_game_description">End this game and return to the menu.</string>
 
     <!-- Multi-device host disconnect recovery -->
-    <string name="host_peer_away_title">A player is away</string>
-    <string name="host_peer_away_body_format">%1$s disconnected. Wait for them to reconnect, or end the game now.</string>
-    <string name="host_continue_without_format">End game without %1$s</string>
-    <string name="host_continue_without_description_format">End this game without %1$s and reveal the case.</string>
-    <string name="host_leave_session">Leave session</string>
-    <string name="host_leave_session_description">End the room and return to the home screen.</string>
-    <string name="host_continue_without_dialog_title_format">End the game without %1$s?</string>
-    <string name="host_continue_without_dialog_body_format">Whodunit cannot continue fairly without %1$s's hidden-role seat. The game will end and reveal the case.</string>
-    <string name="host_continue_without_dialog_cancel">Wait</string>
-    <string name="host_continue_without_dialog_confirm_format">End and reveal</string>
-    <string name="host_continue_without_dialog_confirm_description_format">Confirm ending the game without %1$s and revealing the case.</string>
 
     <!-- Overlays: end game dialog -->
     <string name="endgame_title">End this game?</string>
@@ -323,13 +246,6 @@
     <string name="whodunit_unsupported_mode_eyebrow">Mode unavailable</string>
     <string name="whodunit_unsupported_mode_title">Whodunit needs a group.</string>
     <string name="whodunit_unsupported_mode_body">Choose Pass and Play, host a room, or join a room to play.</string>
-    <string name="whodunit_save_failed">We couldn’t update your recovery save. Try again before leaving.</string>
-    <string name="whodunit_recovery_retry">Try again</string>
-    <string name="whodunit_recovery_retry_description">Try to open this saved investigation again.</string>
-    <string name="whodunit_recovery_discard">Discard saved investigation</string>
-    <string name="whodunit_recovery_discard_description">Permanently delete this saved investigation.</string>
-    <string name="whodunit_recovery_discard_failed">We couldn’t discard this saved investigation. Try again.</string>
-    <string name="whodunit_recovery_incompatible_or_corrupted">This saved investigation is incompatible with this story version or is damaged. It has been kept. Discard it to start a new investigation from the library.</string>
     <string name="whodunit_vote_counting">Counting…</string>
 
     <!-- Elimination mode: shown after the room votes off a non-killer and the
@@ -354,27 +270,10 @@
     <string name="whodunit_data_error_unknown">An unexpected problem stopped the case from loading.</string>
 
     <!-- Authoritative multiplayer command outcomes. Actions are never retried automatically. -->
-    <string name="peer_command_stale">The game changed before your action arrived. Review the latest state and try again.</string>
-    <string name="peer_command_invalid">That action is no longer allowed.</string>
-    <string name="peer_command_session_error">The host could not confirm that action. Check the session before trying again.</string>
-    <string name="peer_command_duplicate">The host already received that action.</string>
-    <string name="peer_command_waiting">Waiting for the host to confirm your action…</string>
-    <string name="peer_initial_snapshot_loading">Synchronizing the game with the host…</string>
-    <string name="peer_initial_snapshot_failed">Could not synchronize the game. Leave and rejoin the room.</string>
-    <string name="host_starting">Waiting for every player to confirm the game start…</string>
-    <string name="host_start_failed_title">Could not start the game</string>
-    <string name="host_start_failed_timeout">One or more players did not confirm in time. Retry with a new room.</string>
-    <string name="host_start_failed_body">The room could not complete a secure game start. Retry with a new room.</string>
-    <string name="host_start_retry">Create a new room</string>
-    <string name="host_start_retry_description">Close this room and create a new room to retry.</string>
-    <string name="host_start_cancel">Cancel</string>
-    <string name="host_start_cancel_description">Cancel game start and return to the library.</string>
     <string name="round_clue_bullet_format">•  %1$s</string>
     <string name="whodunit_list_separator"> · </string>
     <string name="timer_elapsed_format">%1$s:%2$s</string>
     <string name="timer_total_format">/ %1$s:%2$s</string>
-    <string name="net_error_approval_expired">This join request expired. Ask the player to join again.</string>
-    <string name="net_error_stale_room">This room has closed or been replaced. Ask the host for a new invitation.</string>
     <string name="summary_game_title">Whodunit</string>
     <string name="summary_table_victory">The investigators win</string>
     <string name="summary_killer_victory">The culprit wins</string>

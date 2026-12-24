@@ -47,6 +47,8 @@ import com.parlor.networking.transport.JoinConfig
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.networking.transport.TransportCapability
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
+import com.parlor.storage.settings.InMemorySettingsStore
+import com.parlor.storage.settings.SettingsStore
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -145,6 +147,7 @@ class RetainedNameConfirmationIdentityTest {
                         ghamzaModule, wordImpostorModule, contentModule, inMemoryContentHistoryModule, module {
                         single<Json> { Json }
                         single<RoomTransport> { transport }
+                        single<SettingsStore> { InMemorySettingsStore() }
                         single { owner }
                         single { AppLifecycleCoordinator(transport).apply { notifyActive() } }
                     }) }) {

@@ -9,14 +9,6 @@
 
     <!-- Home screen. -->
     <string name="home_title">Game library</string>
-    <string name="home_whodunit_title">Whodunit</string>
-    <string name="home_whodunit_subtitle">Seven mysteries. One guilty guest.</string>
-    <string name="home_whodunit_tagline">Trade secrets, reveal evidence, and accuse carefully.</string>
-    <string name="home_whodunit_kicker">CASE FILE</string>
-    <string name="home_mafia_title">Mafia</string>
-    <string name="home_mafia_subtitle">حرامية وظباط</string>
-    <string name="home_mafia_tagline">Hidden roles. Quiet choices. A town deciding whom to trust.</string>
-    <string name="home_mafia_kicker">AFTER DARK</string>
 
     <!-- Resume in-progress sessions. -->
     <string name="home_resume_tile_title">Resume saved game</string>
@@ -109,10 +101,6 @@
     <string name="home_local_lan_meta">One phone or nearby</string>
     <string name="home_local_meta">One phone</string>
     <string name="home_continue_label">CONTINUE</string>
-    <string name="home_whodunit_open">Open Whodunit</string>
-    <string name="home_whodunit_open_description">Open Whodunit and pick how you want to play.</string>
-    <string name="home_mafia_open">Open Mafia</string>
-    <string name="home_mafia_open_description">Open the Mafia game.</string>
 
     <!-- Game setup screen: 4 cards (Solo / Pass and Play / Host / Join). -->
     <string name="setup_eyebrow">GAME SETUP</string>
@@ -150,12 +138,6 @@
     <string name="local_resume_failure_discard_failed">We couldn’t discard this saved game. Try again.</string>
 
     <!-- Last Light catalog -->
-    <string name="home_lastlight_title">Last Light</string>
-    <string name="home_lastlight_subtitle">A bluffing card game for 2–6 players.</string>
-    <string name="home_lastlight_tagline">Make your claim. Call their bluff. Keep your light.</string>
-    <string name="home_lastlight_open">Play Last Light</string>
-    <string name="home_lastlight_open_description">Open Last Light and choose local or nearby play</string>
-    <string name="home_lastlight_kicker">Cards, claims &amp; courage</string>
     <string name="room_game_local">Same Wi-Fi · private devices</string>
     <string name="room_game_code">ROOM CODE</string>
     <string name="room_game_host">Hosted by %1$s</string>
@@ -256,12 +238,6 @@
     <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">1 phone · Wi-Fi</string>
     <string name="catalog_mode_wifi_only">Wi-Fi only</string>
-    <string name="catalog_genre_whodunit">Deduction</string>
-    <string name="catalog_genre_mafia">Hidden roles</string>
-    <string name="catalog_genre_last_light">Bluffing</string>
-    <string name="catalog_genre_domino">Strategy</string>
-    <string name="catalog_genre_ghamza">Social deduction</string>
-    <string name="catalog_genre_word_impostor">Word game</string>
     <string name="navigation_profile_label">Profile</string>
     <string name="navigation_profile_description">Open profile.</string>
     <string name="home_profile_greeting">Hello, %1$s</string>
@@ -288,9 +264,6 @@
     <string name="party_name">Your player name</string>
     <string name="party_rules_view">View game rules</string>
     <string name="party_rules_back">Back to party</string>
-    <string name="party_rules_last_light">Bluff to stay lit. The last player whose light is still burning wins.</string>
-    <string name="party_rules_mafia">Classic Mafia with roles assigned for the connected group. The town votes by day and Mafia act at night.</string>
-    <string name="party_rules_whodunit">Classic Vote. Parlor selects a case for this group. Gather clues and vote once at the end.</string>
     <string name="party_room_name">Room name (optional)</string>
     <string name="party_code">Room code</string>
     <string name="party_create">Create party</string>
@@ -413,7 +386,6 @@
     <string name="content_history_exhausted">All items used. The next selection starts a new cycle.</string>
     <string name="content_history_reset">Reset repeat history</string>
     <string name="content_history_failed">Couldn’t save repeat history.</string>
-    <string name="content_whodunit_collection">Whodunit case collection</string>
     <string name="home_all_games">All games</string>
     <string name="room_rules_title">Rule presets</string>
     <string name="profile_title">Player profile</string>

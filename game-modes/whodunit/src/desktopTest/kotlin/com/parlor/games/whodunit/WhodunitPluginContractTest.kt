@@ -328,10 +328,7 @@ class WhodunitPluginContractTest {
         assertTrue(plugin.local.isTerminal(ended))
 
         listOf(disconnected, dropped, droppedInPlay, ended).forEach { nonResumable ->
-            val snapshot = validSnapshot.copy(
-                phaseId = nonResumable.phase.id,
-                payload = plugin.definition.snapshotCodec().encode(nonResumable),
-            )
+            val snapshot = validSnapshot.copy(phaseId = nonResumable.phase.id)
             assertIs<SnapshotRecoveryValidation.Incompatible<WhodunitState>>(
                 plugin.local.validateRestoredSnapshot(
                     envelope = RestoredSnapshotEnvelope(snapshot, nonResumable),

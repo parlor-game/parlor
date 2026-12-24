@@ -308,31 +308,23 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     LaunchedEffect(failure) {
         failure?.let { toast.show(failedCopy, ParlorToastSeverity.Warning); actions.acknowledgeFailure(it) }
     }
-    val disconnectedIds = spec.disconnected(state)
-    val disconnectedPlayers = state.players.filter { it.id in disconnectedIds }
-    val hasContinuePolicy = spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout
-    val eligibleMissing = if (hasContinuePolicy) {
-        disconnectedPlayers.firstOrNull { player ->
-            spec.disconnectedSeatPolicy.canContinue(state, player.id)
-        }
-    } else {
-        null
-    }
-    val missing = eligibleMissing ?: disconnectedPlayers.firstOrNull()
-    val roomActive = roomLifecycle == RoomLifecycleState.Active && foregroundReady
-    val ready = roomActive && missing == null
-    val overlayEnabled = isHost &&
-        spec.disconnectPresentationMode == DisconnectPresentationMode.OverlayWithContinueWithout &&
-        onContinueWithout != null
-    val canOfferContinueWithout = overlayEnabled &&
-        roomActive &&
-        eligibleMissing != null &&
-        !spec.isCompleted(state)
+    val surfaceState = evaluateTableSurfaceState(
+        spec = spec,
+        state = state,
+        isHost = isHost,
+        roomLifecycle = roomLifecycle,
+        foregroundReady = foregroundReady,
+        hasContinueHandler = onContinueWithout != null,
+    )
     val stillAllowed = {
-        val current = lifecycle.visibility.value
-        active.value && !current.privateContentCovered && current.privacyEpoch == visibility.privacyEpoch &&
-            recovery.value == recoveryEpoch && room.lifecycle.value == RoomLifecycleState.Active &&
-            room.foregroundReady.value
+        isTableActionStillAllowed(
+            lifecycle = lifecycle,
+            active = active,
+            composedPrivacyEpoch = visibility.privacyEpoch,
+            recovery = recovery,
+            composedRecoveryEpoch = recoveryEpoch,
+            room = room,
+        )
     }
     when {
         visibility.privateContentCovered -> RoomGameStatus(
@@ -341,16 +333,16 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
             modifier,
             enabled = !busy,
         )
-        canOfferContinueWithout -> HostDisconnectRecoverySurface(
-            missing = checkNotNull(missing),
-            busy = busy || checkNotNull(missing).id in continueInFlight,
+        surfaceState.canOfferContinueWithout -> HostDisconnectRecoverySurface(
+            missing = checkNotNull(surfaceState.missing),
+            busy = busy || checkNotNull(surfaceState.missing).id in continueInFlight,
             onContinueWithout = checkNotNull(onContinueWithout),
             onLeave = onLeave,
             modifier = modifier,
         )
-        !ready -> RoomGameStatus(
-            title = if (missing != null) {
-                stringResource(Res.string.room_game_wait_player, missing.displayName.asBidiArgument())
+        !surfaceState.ready -> RoomGameStatus(
+            title = if (surfaceState.missing != null) {
+                stringResource(Res.string.room_game_wait_player, surfaceState.missing.displayName.asBidiArgument())
             } else {
                 stringResource(Res.string.room_game_recovery)
             },
@@ -366,18 +358,95 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
             enabled = !busy && !pending,
             privacyEpoch = combinedGamePrivacyEpoch(visibility.privacyEpoch, recoveryEpoch),
             onAction = { action ->
-                if (isHost && onPartyRematch != null && spec.isRematch(action)) {
-                    if (!busy && !pending && spec.isCompleted(state) && stillAllowed()) onPartyRematch()
-                } else {
-                    actions.trySubmit(action, !busy && !pending, stillAllowed)
-                }
+                dispatchTableAction(
+                    spec = spec,
+                    state = state,
+                    action = action,
+                    isHost = isHost,
+                    actionEnabled = !busy && !pending,
+                    stillAllowed = stillAllowed,
+                    actions = actions,
+                    onPartyRematch = onPartyRematch,
+                )
             },
             onLeave = onLeave,
             modifier = modifier,
             isForeground = visibility.appVisibility != AppVisibility.Background,
-            isConnected = isConnected && roomLifecycle == RoomLifecycleState.Active && foregroundReady,
+            isConnected = isConnected && surfaceState.ready,
             sessionId = sessionId,
         )
+    }
+}
+
+private data class TableSurfaceState(
+    val missing: Player?,
+    val ready: Boolean,
+    val canOfferContinueWithout: Boolean,
+)
+
+private fun <S : GameState, A : GameAction, E : GameEvent> evaluateTableSurfaceState(
+    spec: MultiplayerGameSpec<S, A, E>,
+    state: S,
+    isHost: Boolean,
+    roomLifecycle: RoomLifecycleState,
+    foregroundReady: Boolean,
+    hasContinueHandler: Boolean,
+): TableSurfaceState {
+    val disconnectedIds = spec.disconnected(state)
+    val disconnectedPlayers = state.players.filter { it.id in disconnectedIds }
+    val eligibleMissing = if (spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout) {
+        disconnectedPlayers.firstOrNull { player ->
+            spec.disconnectedSeatPolicy.canContinue(state, player.id)
+        }
+    } else {
+        null
+    }
+    val missing = eligibleMissing ?: disconnectedPlayers.firstOrNull()
+    val roomActive = roomLifecycle == RoomLifecycleState.Active && foregroundReady
+    val overlayEnabled = isHost &&
+        spec.disconnectPresentationMode == DisconnectPresentationMode.OverlayWithContinueWithout &&
+        hasContinueHandler
+    val canOfferContinueWithout = overlayEnabled && roomActive && eligibleMissing != null && !spec.isCompleted(state)
+    return TableSurfaceState(
+        missing = missing,
+        ready = roomActive && missing == null,
+        canOfferContinueWithout = canOfferContinueWithout,
+    )
+}
+
+private fun isTableActionStillAllowed(
+    lifecycle: AppLifecycleCoordinator,
+    active: MutableStateFlow<Boolean>,
+    composedPrivacyEpoch: Long,
+    recovery: StateFlow<Long>,
+    composedRecoveryEpoch: Long,
+    room: LocalRoom,
+): Boolean {
+    val current = lifecycle.visibility.value
+    return active.value &&
+        !current.privateContentCovered &&
+        current.privacyEpoch == composedPrivacyEpoch &&
+        recovery.value == composedRecoveryEpoch &&
+        room.lifecycle.value == RoomLifecycleState.Active &&
+        room.foregroundReady.value
+}
+
+private fun <S : GameState, A : GameAction, E : GameEvent> dispatchTableAction(
+    spec: MultiplayerGameSpec<S, A, E>,
+    state: S,
+    action: A,
+    isHost: Boolean,
+    actionEnabled: Boolean,
+    stillAllowed: () -> Boolean,
+    actions: GameActionSubmission<A>,
+    onPartyRematch: (() -> Unit)?,
+) {
+    if (isHost && onPartyRematch != null && spec.isRematch(action)) {
+        if (actionEnabled && spec.isCompleted(state) && stillAllowed()) {
+            onPartyRematch()
+        }
+    } else {
+        actions.trySubmit(action, actionEnabled, stillAllowed)
     }
 }
 
