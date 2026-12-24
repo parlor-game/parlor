@@ -16,6 +16,10 @@ import com.parlor.games.dominoes.domain.DominoProjection
 import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.domain.DominoVariant
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.assertFullText
+import com.parlor.sdk.testing.reachable
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

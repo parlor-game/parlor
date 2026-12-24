@@ -436,4 +436,27 @@
     <string name="stat_wins">انتصارات الشبكة</string>
     <string name="stat_streak">التوالي</string>
     <string name="stat_details">إحصاءات إضافية</string>
+    <string name="room_game_peer_away_title">لاعب غير متصل</string>
+    <string name="room_game_peer_away_body">انقطع اتصال %1$s. يمكنك انتظاره ليعاود الاتصال، أو المتابعة بدونه.</string>
+    <string name="room_game_continue_without">المتابعة بدون %1$s</string>
+    <string name="room_game_continue_without_description">المتابعة في هذه الجلسة بدون %1$s.</string>
+    <string name="room_game_continue_without_dialog_title">المتابعة بدون %1$s؟</string>
+    <string name="room_game_continue_without_dialog_body">سيُزال %1$s من هذه الجلسة ولن يتمكن من العودة إليها. لا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="room_game_continue_without_dialog_cancel">انتظار</string>
+    <string name="room_game_continue_without_dialog_confirm">المتابعة بدون %1$s</string>
+    <string name="room_game_continue_without_dialog_confirm_description">تأكيد المتابعة في الجلسة بدون %1$s.</string>
+    <string name="room_game_leave_session">مغادرة الجلسة</string>
+    <string name="room_game_leave_session_description">إنهاء الغرفة والعودة إلى الصفحة الرئيسية.</string>
+    <string name="local_recovery_loading">جارٍ استعادة لعبتك المحفوظة…</string>
+    <string name="local_recovery_error_eyebrow">الاستعادة غير متاحة</string>
+    <string name="local_recovery_error_title">تعذّرت استعادة هذه اللعبة.</string>
+    <string name="local_recovery_error_body">اللعبة المحفوظة مفقودة أو تالفة أو تخص إصدارًا مختلفًا من التطبيق.</string>
+    <string name="local_recovery_error_retry">إعادة المحاولة</string>
+    <string name="local_recovery_error_retry_description">حاول فتح هذه اللعبة المحفوظة مرة أخرى.</string>
+    <string name="local_recovery_error_discard">حذف اللعبة المحفوظة</string>
+    <string name="local_recovery_error_discard_description">احذف هذه اللعبة المحفوظة التالفة نهائيًا.</string>
+    <string name="local_recovery_error_back">العودة إلى الألعاب</string>
+    <string name="local_recovery_error_back_description">العودة إلى مكتبة الألعاب.</string>
+    <string name="local_recovery_save_failed">تعذّر تحديث ملف استعادة اللعبة. حاول مرة أخرى قبل المغادرة.</string>
+    <string name="local_recovery_discard_failed">تعذّر حذف اللعبة المحفوظة. حاول مرة أخرى.</string>
 </resources>

@@ -115,8 +115,8 @@ class DominoRulesTest {
         assertEquals(next, DominoSnapshotCodec().decode(DominoSnapshotCodec().encode(next)))
         assertFails { DominoSnapshotCodec().encode(next.copy(hostOnly = next.hostOnly.copy(seed = 99))) }
         val bytes = DominoCodec.encodePublic(next)
-        assertFails { DominoCodec.decodePublic(bytes.decodeToString().replace("\"version\":2", "\"version\":1").encodeToByteArray()) }
-        assertFails { DominoCodec.decodePublic(bytes.decodeToString().replace("\"version\":2", "\"version\":2,\"version\":2").encodeToByteArray()) }
+        assertFails { DominoCodec.decodePublic(bytes.decodeToString().replace("\"schemaVersion\":2", "\"schemaVersion\":1").encodeToByteArray()) }
+        assertFails { DominoCodec.decodePublic(bytes.decodeToString().replace("\"schemaVersion\":2", "\"schemaVersion\":2,\"schemaVersion\":2").encodeToByteArray()) }
         assertFails { DominoCodec.decodePublic(ByteArray(32769)) }
     }
 

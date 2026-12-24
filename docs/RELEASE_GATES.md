@@ -100,7 +100,7 @@ The five required check groups cover these full producers and joins:
   distribution download, and Android resource processing through Windows
   `aapt2`.
 - Every Apple lane runs on `ubuntu-24.04` with no macOS runner: the pinned
-  `ios-linux/darwinkit` v1.1.9 toolchain (`xtool` and `kotlin-linux-apple`),
+  `ios-linux/darwinkit` v1.1.11 toolchain (`xtool` and `kotlin-linux-apple`),
   LLVM 20 and Swift build the app and frameworks, and darwinkit's `x86sim`
   executes arm64 iOS Simulator binaries under translation. The
   executor is labelled honestly as `x86sim-translated-linux-x86_64`

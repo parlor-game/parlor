@@ -2,12 +2,12 @@ package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
+import com.parlor.app.permissions.P2pPermissionGate
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBackRequest
@@ -19,24 +19,78 @@ import com.parlor.app.shell.game.joinInvitation
 import com.parlor.app.shell.multiplayer.JoinPromptScreen
 import com.parlor.app.shell.multiplayer.NameInputScreen
 import com.parlor.app.shell.playmode.PlayModePickerScreen
+import com.parlor.core.ids.CaseId
+import com.parlor.core.ids.ModeId
+import com.parlor.core.ids.SessionId
+import com.parlor.designsystem.components.InPlaceBackOwner
+import com.parlor.designsystem.components.ProvideInPlaceBackOwner
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
+import com.parlor.networking.invitation.JoinInvitation
+import com.parlor.networking.room.DiscoveredRoom
 import com.parlor.networking.transport.HostedGameProtocol
+import com.parlor.networking.transport.ResumableSessionSelection
 import com.parlor.networking.transport.RoomTransport
+import com.parlor.sdk.multiplayer.GameLobbySelection
+import com.parlor.session.PlayMode
 import com.parlor.session.multidevice.MultiplayerSessionRole
 import com.parlor.session.multidevice.MultiplayerSessionRoute
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
-private enum class ShellStep { Setup, HostPermission, HostName, Host, JoinPermission, JoinName, JoinCode, Peer, ResumePermission, Resume }
+private enum class ShellStep {
+    Setup,
+    Local,
+    HostPermission,
+    HostName,
+    HostPreLobby,
+    Host,
+    JoinPermission,
+    JoinName,
+    JoinCode,
+    Peer,
+    ResumePermission,
+    Resume,
+}
+
+private data class ShellRoutingState(
+    val step: ShellStep,
+    val name: String,
+    val code: String,
+    val discoveredRoom: DiscoveredRoom?,
+    val localPlayMode: PlayMode,
+    val lobbySelection: GameLobbySelection,
+    val roomActionsReady: Boolean,
+    val activeBack: Long,
+)
+
+private data class ShellRouteContext(
+    val launch: GameShellLaunch,
+    val capabilities: GameShellCapabilities,
+    val presentation: GameCatalogPresentation,
+    val transport: RoomTransport,
+    val gate: P2pPermissionGate,
+    val invitation: JoinInvitation?,
+    val resumeSelection: ResumableSessionSelection?,
+    val preLobbyBack: InPlaceBackOwner,
+    val localContent: (@Composable (SessionId?, PlayMode, Long, () -> Unit, Modifier) -> Unit)?,
+)
 
 @Composable
 internal fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellContent(
-    spec: MultiplayerGameSpec<S, A, E>, launch: GameShellLaunch, capabilities: GameShellCapabilities,
-    presentation: GameCatalogPresentation, onExit: () -> Unit, backRequest: GameShellBackRequest, modifier: Modifier,
+    spec: MultiplayerGameSpec<S, A, E>,
+    launch: GameShellLaunch,
+    capabilities: GameShellCapabilities,
+    presentation: GameCatalogPresentation,
+    onExit: () -> Unit,
+    backRequest: GameShellBackRequest,
+    modifier: Modifier,
+    localContent: (
+        @Composable (SessionId?, PlayMode, Long, () -> Unit, Modifier) -> Unit
+    )? = null,
 ) {
-    if (launch is GameShellLaunch.ResumeLocal) {
+    if (launch is GameShellLaunch.ResumeLocal && localContent == null) {
         InvalidGameRouteFallback(onExit)
         return
     }
@@ -45,108 +99,290 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellCont
     val owned = (launch as? GameShellLaunch.RestoreOwnedMultiplayer)?.route
     val invitation = launch.joinInvitation
     val resumeSelection = owned?.resumeSelection ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.selection
-    var name by remember(launch) {
-        mutableStateOf(owned?.displayName ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.displayName.orEmpty())
-    }
-    var code by remember(launch) { mutableStateOf(owned?.roomCode ?: invitation?.code.orEmpty()) }
-    var discoveredRoom by remember(launch) { mutableStateOf(owned?.discoveredRoom) }
-    var step by remember(launch) {
-        mutableStateOf(when {
-            launch is GameShellLaunch.ResumeMultiplayer -> ShellStep.ResumePermission
-            launch is GameShellLaunch.JoinByInvitation -> ShellStep.JoinPermission
-            owned?.role == MultiplayerSessionRole.Host -> ShellStep.Host
-            owned?.resumeExistingSession == true -> ShellStep.Resume
-            owned != null -> ShellStep.Peer
-            else -> ShellStep.Setup
-        })
-    }
-    // Entry and room footers occupy the same space. Suppress a follow-up tap
-    // from the submit gesture while allowing keyboard/system Back as usual.
-    var roomActionsReady by remember(launch) { mutableStateOf(true) }
+    val routingState = remember(launch) { mutableStateOf(initialRoutingState(spec, launch, owned, invitation)) }
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    LaunchedEffect(launch, roomActionsReady) {
-        if (!roomActionsReady) {
+    LaunchedEffect(launch, routingState.value.roomActionsReady) {
+        if (!routingState.value.roomActionsReady) {
             delay(doubleTapTimeout)
-            roomActionsReady = true
+            routingState.value = routingState.value.copy(roomActionsReady = true)
         }
     }
-    var activeBack by remember(launch) { mutableStateOf(0L) }
+    val preLobbyBack = remember(launch) { InPlaceBackOwner() }
     LaunchedEffect(backRequest.id) {
         if (backRequest.id > 0L) {
-            if (step in setOf(ShellStep.Host, ShellStep.Peer, ShellStep.Resume)) activeBack = backRequest.id else onExit()
+            val current = routingState.value
+            when (current.step) {
+                ShellStep.Local, ShellStep.Host, ShellStep.Peer, ShellStep.Resume ->
+                    routingState.value = current.copy(activeBack = backRequest.id)
+                ShellStep.HostPreLobby -> if (!preLobbyBack.handleBack()) {
+                    routingState.value = current.copy(step = ShellStep.HostName)
+                }
+                else -> onExit()
+            }
         }
     }
-    val settings = gate::openAppSettings.takeIf { gate.canOpenNetworkSettings }
-    when (step) {
+    val context = ShellRouteContext(
+        launch = launch,
+        capabilities = capabilities,
+        presentation = presentation,
+        transport = transport,
+        gate = gate,
+        invitation = invitation,
+        resumeSelection = resumeSelection,
+        preLobbyBack = preLobbyBack,
+        localContent = localContent,
+    )
+    MultiplayerShellRouteContent(spec, context, routingState, onExit, modifier)
+}
+
+private fun <S : GameState, A : GameAction, E : GameEvent> initialRoutingState(
+    spec: MultiplayerGameSpec<S, A, E>,
+    launch: GameShellLaunch,
+    owned: MultiplayerSessionRoute?,
+    invitation: JoinInvitation?,
+): ShellRoutingState {
+    val restoredHost = owned?.takeIf { it.role == MultiplayerSessionRole.Host }
+    return ShellRoutingState(
+        step = initialShellStep(launch, owned),
+        name = owned?.displayName ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.displayName.orEmpty(),
+        code = owned?.roomCode ?: invitation?.code.orEmpty(),
+        discoveredRoom = owned?.discoveredRoom,
+        localPlayMode = PlayMode.PassAndPlay,
+        lobbySelection = GameLobbySelection(
+            settingsToken = restoredHost?.contentId?.takeIf(String::isNotBlank)?.let(::CaseId) ?: spec.defaultCaseId,
+            modeId = restoredHost?.modeId?.takeIf(String::isNotBlank)?.let(::ModeId) ?: spec.modeId,
+        ),
+        roomActionsReady = true,
+        activeBack = 0L,
+    )
+}
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellRouteContent(
+    spec: MultiplayerGameSpec<S, A, E>,
+    context: ShellRouteContext,
+    routingState: MutableState<ShellRoutingState>,
+    onExit: () -> Unit,
+    modifier: Modifier,
+) {
+    val routing = routingState.value
+    val settings = context.gate::openAppSettings.takeIf { context.gate.canOpenNetworkSettings }
+    when (routing.step) {
         ShellStep.Setup -> PlayModePickerScreen(
-            presentation = presentation,
-            onModeSelected = {},
-            // A retained picker callback must not replace a route selected by
-            // an earlier activation, including its unsubmitted name draft.
-            onHost = { if (step == ShellStep.Setup) step = ShellStep.HostPermission },
-            onJoin = { if (step == ShellStep.Setup) step = ShellStep.JoinPermission },
-            onBack = onExit, capabilities = capabilities,
-            supportedPlayerCounts = spec.definition.supportedPlayerCounts, modifier = modifier,
-        )
-        ShellStep.HostPermission -> P2pPermissionRoute(
-            gate, { step = ShellStep.HostName }, onExit, gameTitle = presentation.title, isHost = true,
-        )
-        ShellStep.JoinPermission -> P2pPermissionRoute(
-            gate, { step = ShellStep.JoinName }, onExit, gameTitle = presentation.title, isHost = false,
-        )
-        ShellStep.ResumePermission -> P2pPermissionRoute(gate, { step = ShellStep.Resume }, onExit)
-        ShellStep.HostName, ShellStep.JoinName -> {
-            val nameStep = step
-            NameInputScreen(
-                gameTitle = presentation.title,
-                isHost = nameStep == ShellStep.HostName, initial = name,
-                onConfirm = {
-                    // A queued activation can retain this callback after the first
-                    // confirmation. Admit it only in the phase that created it.
-                    if (step == nameStep) {
-                        name = it
-                        if (nameStep == ShellStep.HostName) roomActionsReady = false
-                        step = when {
-                            nameStep == ShellStep.HostName -> ShellStep.Host
-                            invitation != null -> {
-                                roomActionsReady = false
-                                ShellStep.Peer
-                            }
-                            else -> ShellStep.JoinCode
-                        }
-                    }
-                },
-                onBack = onExit, modifier = modifier,
-            )
-        }
-        ShellStep.JoinCode -> JoinPromptScreen(
-            gameTitle = presentation.title,
-            seatName = name,
-            onChangeName = { if (step == ShellStep.JoinCode) step = ShellStep.JoinName },
-            transport = transport,
-            game = HostedGameProtocol(spec.definition.id, spec.version),
-            onConfirm = { entered, selection ->
-                // Once accepted, late editor/activation callbacks cannot select
-                // a different room or move an owned peer back into setup.
-                if (step == ShellStep.JoinCode) {
-                    code = entered
-                    discoveredRoom = selection
-                    roomActionsReady = false
-                    step = ShellStep.Peer
+            presentation = context.presentation,
+            onModeSelected = { mode ->
+                val current = routingState.value
+                if (current.step == ShellStep.Setup && context.localContent != null && context.capabilities.supports(mode)) {
+                    routingState.value = current.copy(localPlayMode = mode, step = ShellStep.Local)
                 }
             },
-            onCancel = onExit, modifier = modifier,
+            // A retained picker callback must not replace a route selected by
+            // an earlier activation, including its unsubmitted name draft.
+            onHost = {
+                val current = routingState.value
+                if (current.step == ShellStep.Setup) routingState.value = current.copy(step = ShellStep.HostPermission)
+            },
+            onJoin = {
+                val current = routingState.value
+                if (current.step == ShellStep.Setup) routingState.value = current.copy(step = ShellStep.JoinPermission)
+            },
+            onBack = onExit,
+            capabilities = context.capabilities,
+            supportedPlayerCounts = spec.supportedPlayerCounts,
+            modifier = modifier,
         )
-        ShellStep.Host -> if (name.isBlank()) InvalidGameRouteFallback(onExit) else
-            HostedGameLobby(spec, transport, name, onExit, settings, activeBack, modifier, presentation, roomActionsReady)
-        ShellStep.Peer, ShellStep.Resume -> if (name.isBlank() || (step == ShellStep.Peer && code.isBlank())) {
+        ShellStep.Local -> context.localContent?.invoke(
+            (context.launch as? GameShellLaunch.ResumeLocal)?.sessionId,
+            routing.localPlayMode,
+            routing.activeBack,
+            onExit,
+            modifier,
+        ) ?: InvalidGameRouteFallback(onExit)
+        ShellStep.HostPermission -> P2pPermissionRoute(
+            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.HostName) },
+            onExit, context.presentation.title, isHost = true,
+        )
+        ShellStep.JoinPermission -> P2pPermissionRoute(
+            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.JoinName) },
+            onExit, context.presentation.title, isHost = false,
+        )
+        ShellStep.ResumePermission -> P2pPermissionRoute(
+            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.Resume) }, onExit,
+        )
+        ShellStep.HostName, ShellStep.JoinName -> MultiplayerNameStep(
+            spec, context.presentation, routingState, context.invitation != null, onExit, modifier,
+        )
+        ShellStep.HostPreLobby -> ProvideInPlaceBackOwner(context.preLobbyBack) {
+            spec.PreLobbySetup(
+                initial = routing.lobbySelection,
+                onConfirm = { selection ->
+                    val current = routingState.value
+                    if (current.step == ShellStep.HostPreLobby) {
+                        routingState.value = current.copy(
+                            lobbySelection = selection,
+                            roomActionsReady = false,
+                            step = ShellStep.Host,
+                        )
+                    }
+                },
+                onBack = {
+                    val current = routingState.value
+                    if (current.step == ShellStep.HostPreLobby) {
+                        routingState.value = current.copy(step = ShellStep.HostName)
+                    }
+                },
+                modifier = modifier,
+            )
+        }
+        ShellStep.JoinCode -> MultiplayerJoinCodeStep(spec, context, routingState, onExit, modifier)
+        ShellStep.Host -> if (routing.name.isBlank()) {
             InvalidGameRouteFallback(onExit)
         } else {
-            val resume = step == ShellStep.Resume
-            val route = remember(spec.definition.id, code, name, resume, resumeSelection, discoveredRoom, invitation) {
-                MultiplayerSessionRoute.peer(spec.definition.id, name, code, resume, resumeSelection, discoveredRoom, invitation)
-            }
-            PeerGameLobby(spec, transport, route, onExit, settings, activeBack, modifier, presentation, roomActionsReady)
+            HostedGameLobby(
+                spec = spec,
+                transport = context.transport,
+                name = routing.name,
+                onExit = onExit,
+                onSettings = settings,
+                backRequest = routing.activeBack,
+                modifier = modifier,
+                presentation = context.presentation,
+                actionsReady = routing.roomActionsReady,
+                initialSelection = routing.lobbySelection,
+            )
         }
+        ShellStep.Peer, ShellStep.Resume -> MultiplayerPeerStep(spec, context, routing, onExit, settings, modifier)
     }
+}
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerNameStep(
+    spec: MultiplayerGameSpec<S, A, E>,
+    presentation: GameCatalogPresentation,
+    routingState: MutableState<ShellRoutingState>,
+    hasInvitation: Boolean,
+    onExit: () -> Unit,
+    modifier: Modifier,
+) {
+    val nameStep = routingState.value.step
+    NameInputScreen(
+        gameTitle = presentation.title,
+        isHost = nameStep == ShellStep.HostName,
+        initial = routingState.value.name,
+        onConfirm = { confirmed ->
+            // A queued activation can retain this callback after the first
+            // confirmation. Admit it only in the phase that created it.
+            val current = routingState.value
+            if (current.step == nameStep) {
+                routingState.value = when {
+                    nameStep == ShellStep.HostName && spec.hasPreLobbySetup ->
+                        current.copy(name = confirmed, step = ShellStep.HostPreLobby)
+                    nameStep == ShellStep.HostName ->
+                        current.copy(name = confirmed, roomActionsReady = false, step = ShellStep.Host)
+                    hasInvitation ->
+                        current.copy(name = confirmed, roomActionsReady = false, step = ShellStep.Peer)
+                    else ->
+                        current.copy(name = confirmed, step = ShellStep.JoinCode)
+                }
+            }
+        },
+        onBack = onExit,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerJoinCodeStep(
+    spec: MultiplayerGameSpec<S, A, E>,
+    context: ShellRouteContext,
+    routingState: MutableState<ShellRoutingState>,
+    onExit: () -> Unit,
+    modifier: Modifier,
+) {
+    JoinPromptScreen(
+        gameTitle = context.presentation.title,
+        seatName = routingState.value.name,
+        onChangeName = {
+            val current = routingState.value
+            if (current.step == ShellStep.JoinCode) {
+                routingState.value = current.copy(step = ShellStep.JoinName)
+            }
+        },
+        transport = context.transport,
+        game = HostedGameProtocol(spec.definition.id, spec.version),
+        onConfirm = { entered, selection ->
+            // Once accepted, late editor/activation callbacks cannot select
+            // a different room or move an owned peer back into setup.
+            val current = routingState.value
+            if (current.step == ShellStep.JoinCode) {
+                routingState.value = current.copy(
+                    code = entered,
+                    discoveredRoom = selection,
+                    roomActionsReady = false,
+                    step = ShellStep.Peer,
+                )
+            }
+        },
+        onCancel = onExit,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerPeerStep(
+    spec: MultiplayerGameSpec<S, A, E>,
+    context: ShellRouteContext,
+    routing: ShellRoutingState,
+    onExit: () -> Unit,
+    settings: (() -> Unit)?,
+    modifier: Modifier,
+) {
+    val resume = routing.step == ShellStep.Resume
+    if (routing.name.isBlank() || (!resume && routing.code.isBlank())) {
+        InvalidGameRouteFallback(onExit)
+        return
+    }
+    val route = remember(
+        spec.definition.id,
+        routing.code,
+        routing.name,
+        resume,
+        context.resumeSelection,
+        routing.discoveredRoom,
+        context.invitation,
+    ) {
+        MultiplayerSessionRoute.peer(
+            spec.definition.id,
+            routing.name,
+            routing.code,
+            resume,
+            context.resumeSelection,
+            routing.discoveredRoom,
+            context.invitation,
+        )
+    }
+    PeerGameLobby(
+        spec,
+        context.transport,
+        route,
+        onExit,
+        settings,
+        routing.activeBack,
+        modifier,
+        context.presentation,
+        routing.roomActionsReady,
+    )
+}
+
+private fun initialShellStep(
+    launch: GameShellLaunch,
+    owned: MultiplayerSessionRoute?,
+): ShellStep = when {
+    launch is GameShellLaunch.ResumeLocal -> ShellStep.Local
+    launch is GameShellLaunch.ResumeMultiplayer -> ShellStep.ResumePermission
+    launch is GameShellLaunch.JoinByInvitation -> ShellStep.JoinPermission
+    owned?.role == MultiplayerSessionRole.Host -> ShellStep.Host
+    owned?.resumeExistingSession == true -> ShellStep.Resume
+    owned != null -> ShellStep.Peer
+    else -> ShellStep.Setup
 }

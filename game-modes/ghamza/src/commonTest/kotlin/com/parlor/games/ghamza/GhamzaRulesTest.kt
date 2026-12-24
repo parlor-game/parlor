@@ -104,8 +104,13 @@ class GhamzaRulesTest {
         assertFails { GhamzaSnapshotCodec().encode(forged) }
         assertFails { GhamzaCodec.encodePublic(forged) }
         val public = GhamzaCodec.encodePublic(state)
-        assertFails { GhamzaCodec.decodePublic(public.decodeToString().replace("\"version\":2", "\"version\":1").encodeToByteArray()) }
-        assertFails { GhamzaCodec.decodePublic(public.decodeToString().replace("\"version\":2", "\"version\":2,\"secret\":1").encodeToByteArray()) }
+        val publicText = public.decodeToString()
+        val legacyVersion = publicText.replace("\"schemaVersion\":2", "\"schemaVersion\":1")
+        assertTrue(legacyVersion != publicText)
+        assertFails { GhamzaCodec.decodePublic(legacyVersion.encodeToByteArray()) }
+        val unknownField = publicText.replace("\"schemaVersion\":2", "\"schemaVersion\":2,\"secret\":1")
+        assertTrue(unknownField != publicText)
+        assertFails { GhamzaCodec.decodePublic(unknownField.encodeToByteArray()) }
         assertFails { GhamzaCodec.decodePublic(ByteArray(32769)) }
         assertFails { reducer.initial(players(2), GhamzaSettings(), 1) }
         assertFails { GhamzaSettings(4) }

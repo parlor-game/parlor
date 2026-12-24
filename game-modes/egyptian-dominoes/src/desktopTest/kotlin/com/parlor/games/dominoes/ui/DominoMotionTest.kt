@@ -22,6 +22,8 @@ import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.domain.DominoState
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

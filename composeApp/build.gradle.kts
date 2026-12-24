@@ -158,6 +158,7 @@ kotlin {
                 implementation(project(":shared:networking"))
                 implementation(project(":shared:storage"))
                 implementation(project(":shared:transport-p2p"))
+                implementation(project(":shared:game-sdk"))
 
                 // Game modules
                 implementation(project(":game-modes:whodunit"))
@@ -226,6 +227,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":shared:engine-testing"))
             implementation(project(":shared:networking-testing"))
+            implementation(project(":shared:game-sdk-testing"))
         }
         val desktopMain by getting {
             dependencies {

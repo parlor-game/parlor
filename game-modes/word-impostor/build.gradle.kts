@@ -6,10 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":shared:core"))
-            api(project(":shared:engine"))
-            implementation(project(":shared:content"))
-            implementation(project(":shared:design-system"))
+            api(project(":shared:game-sdk"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -20,10 +17,12 @@ kotlin {
             implementation(libs.koin.core)
         }
         commonTest.dependencies {
+            implementation(project(":shared:game-sdk-testing"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
         desktopTest.dependencies {
+            implementation(project(":shared:game-sdk-testing"))
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)
         }

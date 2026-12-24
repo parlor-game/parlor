@@ -25,7 +25,7 @@ class WordImpostorVersionTest {
         val snapshotBytes = snapshots.encode(state)
         for (version in listOf(1, 3)) {
             fun changed(bytes: ByteArray) = bytes.decodeToString()
-                .replace("\"version\":2", "\"version\":$version").encodeToByteArray()
+                .replace("\"schemaVersion\":2", "\"schemaVersion\":$version").encodeToByteArray()
             assertFails { WordImpostorCodec.decodeAction(changed(actionBytes)) }
             assertFails { WordImpostorCodec.decodePublic(changed(publicBytes)) }
             assertFails { WordImpostorCodec.decodePlayer(public, changed(privateBytes), id) }

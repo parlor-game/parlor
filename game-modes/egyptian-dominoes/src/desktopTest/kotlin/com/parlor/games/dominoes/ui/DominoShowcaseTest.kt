@@ -31,6 +31,9 @@ import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.domain.DominoState
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -109,7 +112,7 @@ class DominoShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("egyptian-dominoes", "setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 
     private fun captureMatchJourney(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
@@ -136,11 +139,11 @@ class DominoShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("table-chain-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("egyptian-dominoes", "table-chain-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle { state = completed }
         waitForIdle()
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("egyptian-dominoes", "results-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 
     private fun advanceMoves(reducer: DominoReducer, initial: DominoState, moves: Int): DominoState {

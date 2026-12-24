@@ -1,8 +1,8 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestSpec
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
@@ -11,13 +11,10 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.session.SubmitError
 import com.parlor.engine.state.GameState
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoState
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.ghamza.domain.GhamzaAction
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.networking.protocol.CommandStatus
 import com.parlor.networking.protocol.PARLOR_PROTOCOL_MINOR
@@ -35,7 +32,7 @@ class MultiplayerAuthorityTest {
     @Test
     fun dominoes_authenticates_actors_and_rejects_duplicate_stale_reordered_and_cross_game_commands() = runTest {
         verifyAuthority(
-            DominoGameShellBinding(DominoDefinition()), { checkNotNull(it.public.turn) }, ::dominoTurnAction,
+            dominoTestSpec(), { checkNotNull(it.public.turn) }, ::dominoTurnAction,
             { DominoAction.Rematch(it.public.token) },
         )
     }
@@ -43,7 +40,7 @@ class MultiplayerAuthorityTest {
     @Test
     fun ghamza_authenticates_actors_and_rejects_duplicate_stale_reordered_and_cross_game_commands() = runTest {
         verifyAuthority(
-            GhamzaGameShellBinding(GhamzaDefinition()), { it.players[1].id },
+            ghamzaTestSpec(), { it.players[1].id },
             { state, id -> GhamzaAction.Ready(id, state.public.token) }, { GhamzaAction.Rematch(it.public.token) },
         )
     }
@@ -51,7 +48,7 @@ class MultiplayerAuthorityTest {
     @Test
     fun word_impostor_authenticates_actors_and_rejects_duplicate_stale_reordered_and_cross_game_commands() = runTest {
         verifyAuthority(
-            WordImpostorGameShellBinding(WordImpostorDefinition()), { it.players[1].id },
+            wordImpostorTestSpec(), { it.players[1].id },
             { state, id -> WordImpostorAction.Ready(id, state.public.token) }, { WordImpostorAction.Rematch(it.public.token) },
         )
     }

@@ -428,4 +428,27 @@
     <string name="stat_wins">LAN wins</string>
     <string name="stat_streak">Streak</string>
     <string name="stat_details">More statistics</string>
+    <string name="room_game_peer_away_title">A player is away</string>
+    <string name="room_game_peer_away_body">%1$s disconnected. Wait for them to reconnect, or continue without them.</string>
+    <string name="room_game_continue_without">Continue without %1$s</string>
+    <string name="room_game_continue_without_description">Continue this session without %1$s.</string>
+    <string name="room_game_continue_without_dialog_title">Continue without %1$s?</string>
+    <string name="room_game_continue_without_dialog_body">%1$s will be removed from this session and cannot rejoin. This cannot be undone.</string>
+    <string name="room_game_continue_without_dialog_cancel">Wait</string>
+    <string name="room_game_continue_without_dialog_confirm">Continue without %1$s</string>
+    <string name="room_game_continue_without_dialog_confirm_description">Confirm continuing the session without %1$s.</string>
+    <string name="room_game_leave_session">Leave session</string>
+    <string name="room_game_leave_session_description">End the room and return to the home screen.</string>
+    <string name="local_recovery_loading">Restoring your saved game…</string>
+    <string name="local_recovery_error_eyebrow">Recovery unavailable</string>
+    <string name="local_recovery_error_title">We couldn’t restore this game.</string>
+    <string name="local_recovery_error_body">The saved game is missing, damaged, or belongs to a different app version.</string>
+    <string name="local_recovery_error_retry">Try again</string>
+    <string name="local_recovery_error_retry_description">Try to open this saved game again.</string>
+    <string name="local_recovery_error_discard">Discard saved game</string>
+    <string name="local_recovery_error_discard_description">Permanently delete this damaged saved game.</string>
+    <string name="local_recovery_error_back">Back to games</string>
+    <string name="local_recovery_error_back_description">Return to the game library.</string>
+    <string name="local_recovery_save_failed">We couldn’t update your recovery save. Try again before leaving.</string>
+    <string name="local_recovery_discard_failed">We couldn’t discard this saved game. Try again.</string>
 </resources>

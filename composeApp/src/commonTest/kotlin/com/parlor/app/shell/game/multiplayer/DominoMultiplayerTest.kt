@@ -1,7 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.games.dominoes.DominoDefinition
+import com.parlor.app.shell.game.sdk.dominoTestSpec
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoPhase
@@ -20,7 +19,7 @@ class DominoMultiplayerTest {
             DominoSettings(target = 151, competition = DominoCompetition.Teams)
         for (count in 2..4) for (settings in configurations.filter { it.supports(count) }) {
             val fixture = MultiplayerGameFixture(
-                this, DominoGameShellBinding(DominoDefinition()), gamePlayers(count), seed = count.toLong(),
+                this, dominoTestSpec(), gamePlayers(count), seed = count.toLong(),
                 caseId = settings.caseId,
             )
             try {

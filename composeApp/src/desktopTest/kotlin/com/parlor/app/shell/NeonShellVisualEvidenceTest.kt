@@ -30,8 +30,8 @@ import com.parlor.app.permissions.P2pPermissionRationaleScreen
 import com.parlor.app.permissions.PermissionStatus
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.setup_host_title
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.WhodunitGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.app.shell.game.multiplayer.GameHostSetupCheckpoint
 import com.parlor.app.shell.game.multiplayer.HostRoomControls
 import com.parlor.app.shell.game.multiplayer.RoomOpeningPhase
@@ -49,7 +49,6 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.PendingAdmission
@@ -97,7 +96,8 @@ class NeonShellVisualEvidenceTest {
             override suspend fun request() = PermissionStatus.Unknown
             override fun openAppSettings() = Unit
         }
-        val spec = DominoGameShellBinding(DominoDefinition())
+        val dominoBinding = dominoTestBinding()
+        val spec = dominoBinding.requireMultiplayerSpec()
         val waitingGame = WhodunitGameShellBinding(WhodunitDefinition(Json))
         val host = PlayerId("fixture-host")
         val room = object : LocalRoom by InMemoryHostRoom(InMemoryRoomBus(), host, name) {
@@ -155,7 +155,7 @@ class NeonShellVisualEvidenceTest {
                                             waitingGame.catalogPresentation(), RoomOpeningPhase.Approval, {},
                                         )
                                         "lobby" -> HostRoomControls(
-                                            spec, room, setup, {}, {}, false, Modifier, settings, spec.catalogPresentation(),
+                                            spec, room, setup, {}, {}, false, Modifier, settings, dominoBinding.catalogPresentation(),
                                         )
                                     }
                                 }

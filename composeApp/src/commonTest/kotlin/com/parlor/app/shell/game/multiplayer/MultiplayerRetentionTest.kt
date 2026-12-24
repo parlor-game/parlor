@@ -1,17 +1,14 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestSpec
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
 import com.parlor.core.time.FakeClock
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.networking.protocol.HostMessage
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.room.SendTarget
@@ -39,9 +36,9 @@ import kotlin.time.Instant
 class MultiplayerRetentionTest {
     @Test
     fun all_three_games_reuse_frozen_settings_start_checkpoints_and_authority_after_ui_recreation() = runTest {
-        verifyRetention(DominoGameShellBinding(DominoDefinition()))
-        verifyRetention(GhamzaGameShellBinding(GhamzaDefinition()))
-        verifyRetention(WordImpostorGameShellBinding(WordImpostorDefinition()))
+        verifyRetention(dominoTestSpec())
+        verifyRetention(ghamzaTestSpec())
+        verifyRetention(wordImpostorTestSpec())
     }
 
     private suspend fun <S : GameState, A : GameAction, E : GameEvent> TestScope.verifyRetention(
@@ -94,14 +91,16 @@ class MultiplayerRetentionTest {
                 checkpoints[player.id] = checkpoint
                 checkpoint.start(spec, peerSession, peerOwner)
             }
-            val runtime = HostedGameRuntime(spec, FakeClock(Instant.fromEpochSeconds(0)), players,
-                checkNotNull(session.hostSeed), setup.state.value.caseId, hostRoom, session.scope)
+            val runtime = HostedGameRuntime.create(
+                spec, FakeClock(Instant.fromEpochSeconds(0)), players,
+                checkNotNull(session.hostSeed), setup.state.value.caseId, hostRoom, session.scope,
+            )
             session.getOrCreateRuntime(spec.kind("host")) { runtime }
             runCurrent()
             assertEquals(HostStartGateState.Started, runtime.startGate.value)
             for ((id, peerSession) in peerSessions) {
                 val started = assertIs<GameStartState.Started>(checkpoints.getValue(id).state.value).value
-                val peer = PeerGameRuntime(spec, started.offer, started.protocol, peerSession.room, peerSession.scope)
+                val peer = PeerGameRuntime.create(spec, started.offer, started.protocol, peerSession.room, peerSession.scope)
                 peers[id] = peer
                 peerSession.getOrCreateRuntime(spec.kind("peer")) { peer }
             }

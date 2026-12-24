@@ -63,4 +63,5 @@
     <string name="dom_full_rules">Full rules</string>
     <string name="dom_hide_details">Hide details</string>
     <string name="dom_drag_hint">Or drag a highlighted tile to A or B.</string>
+    <string name="domino_genre">Strategy</string>
 </resources>

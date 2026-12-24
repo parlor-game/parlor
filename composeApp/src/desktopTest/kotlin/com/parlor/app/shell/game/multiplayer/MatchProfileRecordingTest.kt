@@ -1,9 +1,8 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.GhamzaGameShellBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
 import com.parlor.app.shell.profile.ProfileCompletionRecorder
 import com.parlor.app.storage.DesktopSnapshotFileSystem
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.networking.room.SendTarget
@@ -33,7 +32,7 @@ class MatchProfileRecordingTest {
         val players = gamePlayers(3)
         val peerId = players.last().id
         val fixture = MultiplayerGameFixture(
-            this, GhamzaGameShellBinding(GhamzaDefinition()), players,
+            this, ghamzaTestSpec(), players,
             caseId = GhamzaSettings(rounds = 1).caseId,
             hostCompletion = ProfileCompletionRecorder(hostProfile),
             peerCompletions = mapOf(peerId to ProfileCompletionRecorder(peerProfile)),
@@ -77,7 +76,7 @@ class MatchProfileRecordingTest {
     fun abandoning_an_active_match_leaves_no_history() = runTest {
         val profile = InMemoryProfileStatsStore()
         val fixture = MultiplayerGameFixture(
-            this, GhamzaGameShellBinding(GhamzaDefinition()), hostCompletion = ProfileCompletionRecorder(profile),
+            this, ghamzaTestSpec(), hostCompletion = ProfileCompletionRecorder(profile),
         )
         try {
             fixture.attachPeers()

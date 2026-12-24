@@ -23,22 +23,19 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
 import com.parlor.app.shell.game.LastLightGameShellBinding
 import com.parlor.app.shell.game.MafiaGameShellBinding
 import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
@@ -49,7 +46,7 @@ class HomeCatalogRestorationTest {
     @Test
     fun keyboard_selection_restores_focus_to_the_game_on_return() = runComposeUiTest {
         val visible = mutableStateOf(true)
-        val game = DominoGameShellBinding(DominoDefinition())
+        val game = dominoTestBinding()
         setContent {
             ProvideAppLanguage(AppLanguage.English) {
                 ParlorTheme(reducedMotion = true) {
@@ -87,9 +84,9 @@ class HomeCatalogRestorationTest {
             WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
             MafiaGameShellBinding(MafiaDefinition(Json.Default)),
             LastLightGameShellBinding(LastLightDefinition()),
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {

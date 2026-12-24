@@ -1,7 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.games.ghamza.GhamzaDefinition
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.networking.protocol.CommandStatus
 import com.parlor.networking.protocol.PeerMessage
@@ -24,7 +23,7 @@ import kotlin.test.assertTrue
 class GameActionSubmissionTest {
     @Test
     fun one_hundred_thousand_rapid_clicks_reserve_only_one_command_until_receipt_and_snapshot_are_installed() = runTest {
-        val fixture = MultiplayerGameFixture(this, GhamzaGameShellBinding(GhamzaDefinition()))
+        val fixture = MultiplayerGameFixture(this, ghamzaTestSpec())
         try {
             fixture.attachPeers()
             val id = fixture.players[1].id
@@ -56,7 +55,7 @@ class GameActionSubmissionTest {
 
     @Test
     fun ambiguous_transport_failure_recovers_the_receipt_without_automatically_replaying_the_action() = runTest {
-        val fixture = MultiplayerGameFixture(this, GhamzaGameShellBinding(GhamzaDefinition()))
+        val fixture = MultiplayerGameFixture(this, ghamzaTestSpec())
         try {
             fixture.attachPeers()
             val id = fixture.players[1].id
@@ -88,7 +87,7 @@ class GameActionSubmissionTest {
     fun skipped_paused_snapshot_still_invalidates_a_queued_action_after_recovery() = verifyQueuedActionRecovery(true)
 
     private fun verifyQueuedActionRecovery(skipPause: Boolean) = runTest {
-        val fixture = MultiplayerGameFixture(this, GhamzaGameShellBinding(GhamzaDefinition()))
+        val fixture = MultiplayerGameFixture(this, ghamzaTestSpec())
         val scheduler = TestCoroutineScheduler()
         val uiJob = SupervisorJob()
         val uiScope = CoroutineScope(uiJob + StandardTestDispatcher(scheduler))

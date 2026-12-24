@@ -12,9 +12,9 @@ import sys
 import tarfile
 
 APP_IDS = {"android": "me.parlor.android.debug", "ios": "me.parlor.ios.debug"}
-# v5.7.1 on both platforms: x86sim/Android optimizations + physical iOS install fixes (#145, #146).
-UITA_SHA = {"android": "936657fbdf19b53eaa9e8a80c973671ad1b2e4ac",
-            "ios": "936657fbdf19b53eaa9e8a80c973671ad1b2e4ac"}
+# v5.7.3 on both platforms: x86sim/Android optimizations + physical iOS install fixes (#145, #146).
+UITA_SHA = {"android": "96e02df01030533adb06d64368ab1a5dbdc2b405",
+            "ios": "96e02df01030533adb06d64368ab1a5dbdc2b405"}
 RELEASE_TOOLS = Path(__file__).resolve().parents[2] / "release"
 ARCHIVES = {"android": "app.apk", "ios": "app.tar"}
 

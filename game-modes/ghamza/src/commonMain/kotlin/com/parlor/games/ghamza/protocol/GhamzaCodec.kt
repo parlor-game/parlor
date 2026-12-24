@@ -13,62 +13,62 @@ import com.parlor.games.ghamza.domain.GhamzaPublic
 import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.domain.GhamzaValidation
 import com.parlor.games.ghamza.protocol.GhamzaWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.sdk.codec.GameWireCodec
+import com.parlor.sdk.codec.SdkWireBounds
+import com.parlor.sdk.codec.VersionedEnvelopeWireCodec
 import kotlinx.serialization.Serializable
 
 /** Separate DTOs cannot accidentally serialize host buckets. Every payload is bounded and canonical. */
 object GhamzaCodec {
-    private val wire = GhamzaWireFormat()
-    private const val MAX_COMMAND_BYTES = 2048
-    private const val MAX_PROJECTION_BYTES = 32768
+    const val MAX_COMMAND_BYTES: Int = SdkWireBounds.DEFAULT_GAME_COMMAND_BYTES
+    const val MAX_PROJECTION_BYTES: Int = SdkWireBounds.DEFAULT_GAME_PROJECTION_BYTES
 
-    fun encodeAction(action: GhamzaAction): ByteArray {
-        require(GhamzaAuthority.isPlayerAction(action) && GhamzaActionValidation.valid(action))
-        return wire.encode(ActionEnvelope.serializer(), ActionEnvelope(action = action), MAX_COMMAND_BYTES)
-    }
+    val wireCodec: GameWireCodec<GhamzaState, GhamzaAction> =
+        VersionedEnvelopeWireCodec<GhamzaState, GhamzaAction, PublicPayload, GhamzaPrivate>(
+            schemaVersion = SCHEMA_VERSION,
+            actionSerializer = GhamzaAction.serializer(),
+            publicSerializer = PublicPayload.serializer(),
+            privateSerializer = GhamzaPrivate.serializer(),
+            toPublicPayload = { state ->
+                val safe = GhamzaProjection.toPublic(state).state
+                PublicPayload(public = safe.public, phase = safe.phase, players = safe.players)
+            },
+            fromPublicPayload = { payload ->
+                GhamzaState(payload.public, emptyMap(), GhamzaHostOnly(), payload.phase, payload.players)
+            },
+            toPrivatePayload = { state, playerId ->
+                val own = GhamzaProjection.toPlayer(state, playerId).state
+                requireNotNull(own.privatePerPlayer[playerId]) { "Invalid private game state" }
+            },
+            mergePrivatePayload = { publicState, playerId, payload ->
+                publicState.copy(privatePerPlayer = mapOf(playerId to payload))
+            },
+            validateAction = { action ->
+                GhamzaAuthority.isPlayerAction(action) && GhamzaActionValidation.valid(action)
+            },
+            validatePublicState = GhamzaValidation::publicState,
+            validatePlayerState = GhamzaValidation::playerState,
+            maxCommandBytes = MAX_COMMAND_BYTES,
+            maxProjectionBytes = MAX_PROJECTION_BYTES,
+        )
 
-    fun decodeAction(bytes: ByteArray): GhamzaAction {
-        val envelope = wire.decode(ActionEnvelope.serializer(), bytes, MAX_COMMAND_BYTES)
-        require(envelope.version == SCHEMA_VERSION && GhamzaAuthority.isPlayerAction(envelope.action) &&
-            GhamzaActionValidation.valid(envelope.action))
-        return envelope.action
-    }
+    fun encodeAction(action: GhamzaAction): ByteArray = wireCodec.encodeAction(action)
 
-    fun encodePublic(state: GhamzaState): ByteArray {
-        val safe = GhamzaProjection.toPublic(state).state
-        require(GhamzaValidation.publicState(safe)) { "Invalid public game state" }
-        return wire.encode(PublicEnvelope.serializer(), PublicEnvelope(public = safe.public, phase = safe.phase, players = safe.players),
-            MAX_PROJECTION_BYTES)
-    }
+    fun decodeAction(bytes: ByteArray): GhamzaAction = wireCodec.decodeAction(bytes)
 
-    fun decodePublic(bytes: ByteArray): GhamzaState {
-        val envelope = wire.decode(PublicEnvelope.serializer(), bytes, MAX_PROJECTION_BYTES)
-        require(envelope.version == SCHEMA_VERSION)
-        val state = GhamzaState(envelope.public, emptyMap(), GhamzaHostOnly(), envelope.phase, envelope.players)
-        require(GhamzaValidation.publicState(state)) { "Invalid public game state" }
-        return state
-    }
+    fun encodePublic(state: GhamzaState): ByteArray = wireCodec.encodePublic(state)
 
-    fun encodePrivate(state: GhamzaState, id: PlayerId): ByteArray {
-        val own = GhamzaProjection.toPlayer(state, id).state
-        require(GhamzaValidation.playerState(own, id)) { "Invalid private game state" }
-        return wire.encode(PrivateEnvelope.serializer(),
-            PrivateEnvelope(playerId = id, private = own.privatePerPlayer.getValue(id)), MAX_PROJECTION_BYTES)
-    }
+    fun decodePublic(bytes: ByteArray): GhamzaState = wireCodec.decodePublic(bytes)
 
-    fun decodePlayer(public: GhamzaState, bytes: ByteArray, id: PlayerId): GhamzaState {
-        require(public == GhamzaProjection.toPublic(public).state) { "Public projection required" }
-        val envelope = wire.decode(PrivateEnvelope.serializer(), bytes, MAX_PROJECTION_BYTES)
-        require(envelope.version == SCHEMA_VERSION && envelope.playerId == id) { "Private snapshot recipient mismatch" }
-        val state = public.copy(privatePerPlayer = mapOf(id to envelope.private))
-        require(GhamzaValidation.playerState(state, id)) { "Invalid private game state" }
-        return state
-    }
+    fun encodePrivate(state: GhamzaState, id: PlayerId): ByteArray = wireCodec.encodePrivate(state, id)
 
-    @Serializable private data class ActionEnvelope(val version: Int = SCHEMA_VERSION, val action: GhamzaAction)
-    @Serializable private data class PublicEnvelope(
-        val version: Int = SCHEMA_VERSION, val public: GhamzaPublic, val phase: GhamzaPhase, val players: List<Player>,
-    )
-    @Serializable private data class PrivateEnvelope(
-        val version: Int = SCHEMA_VERSION, val playerId: PlayerId, val private: GhamzaPrivate,
+    fun decodePlayer(public: GhamzaState, bytes: ByteArray, id: PlayerId): GhamzaState =
+        wireCodec.decodePlayer(public, bytes, id)
+
+    @Serializable
+    private data class PublicPayload(
+        val public: GhamzaPublic,
+        val phase: GhamzaPhase,
+        val players: List<Player>,
     )
 }

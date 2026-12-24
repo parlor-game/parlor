@@ -1,12 +1,10 @@
 package com.parlor.app.shell.home
 
 import androidx.compose.runtime.saveable.SaverScope
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -14,7 +12,7 @@ import kotlin.test.assertNotNull
 class HomeCatalogScrollStateTest {
     @Test
     fun public_anchor_restores_against_current_recovery_rows_not_an_old_index() {
-        val games = listOf(DominoGameShellBinding(DominoDefinition()), GhamzaGameShellBinding(GhamzaDefinition()))
+        val games = listOf(dominoTestBinding(), ghamzaTestBinding())
         val rows = listOf(LocalRecoveryEntry(SessionId("synthetic-save"), GameId("whodunit")))
         val ready = homeCatalogItemKeys(games, rows, true, false, true)
         assertEquals(

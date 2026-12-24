@@ -106,7 +106,13 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val admissionInProgress = admitting.isNotEmpty() || pending.isNotEmpty()
     val settingsAccepted = spec.acceptsSettings(state.caseId.raw, count)
     val canStart = enabled && !admissionInProgress && settingsAccepted
-    val startHint = hostStartHint(foregroundReady, admissionInProgress, count, settingsAccepted, spec.definition.supportedPlayerCounts)
+    val startHint = hostStartHint(
+        foregroundReady,
+        admissionInProgress,
+        count,
+        settingsAccepted,
+        spec.supportedPlayerCounts,
+    )
     val feedback = state.error?.let { roomGameError(it) } ?: startHint
     val actions: @Composable () -> Unit = {
         HostLobbyActions(
@@ -147,11 +153,13 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             },
         )
         LobbyRoster(info.hostDisplayName, connected)
-        ParlorCard(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = ParlorTheme.spacing.rowGap) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
-                    style = ParlorTheme.typography.headingMedium)
-                GameRulePresetControls(spec, room, settings, state.caseId, count, enabled, setup::select)
+        if (spec.supportsRulePresets) {
+            ParlorCard(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = ParlorTheme.spacing.rowGap) {
+                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                    Text(stringResource(Res.string.room_rules_title), color = ParlorTheme.colors.textPrimary,
+                        style = ParlorTheme.typography.headingMedium)
+                    GameRulePresetControls(spec, room, settings, state.caseId, count, enabled, setup::select)
+                }
             }
         }
         Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,

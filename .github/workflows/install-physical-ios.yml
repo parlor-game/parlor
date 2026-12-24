@@ -206,11 +206,11 @@ jobs:
           echo "PARLOR_SIGNED_IPA=$out_ipa" >> "$GITHUB_ENV"
           echo "Signed Parlor Debug IPA ($IOS_DEV_BUNDLE_ID, team $team_id)"
 
-      - name: Check out pinned ui-test-actions (v5.7.1)
+      - name: Check out pinned ui-test-actions (v5.7.3)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: 936657fbdf19b53eaa9e8a80c973671ad1b2e4ac # v5.7.1
+          ref: 96e02df01030533adb06d64368ab1a5dbdc2b405 # v5.7.3
           path: .uita
           fetch-depth: 1
           persist-credentials: false
@@ -249,7 +249,7 @@ jobs:
           ipa_path = os.environ["PARLOR_SIGNED_IPA"].strip()
           launch = os.environ.get("LAUNCH_AFTER_INSTALL", "true").lower() == "true"
 
-          # ui-test-actions v5.7.1 (#145, #146):
+          # ui-test-actions v5.7.3 (#145, #146):
           # - auto_launch=False prevents start() from launching the old installed build first.
           # - app.install terminates any running target instance (including .debug suffixes)
           #   and scales the WAN install timeout (>=600s) automatically when wan_tuning=True.

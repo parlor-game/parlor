@@ -16,24 +16,22 @@ import androidx.compose.ui.unit.Density
 import com.parlor.app.di.contentModule
 import com.parlor.app.di.inMemoryContentHistoryModule
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellLaunch
-import com.parlor.app.shell.game.GhamzaGameShellBinding
 import com.parlor.app.shell.game.LastLightGameShellBinding
 import com.parlor.app.shell.game.MafiaGameShellBinding
 import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastState
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.dominoes.di.dominoModule
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.ghamza.di.ghamzaModule
 import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.lastlight.di.lastLightModule
@@ -41,7 +39,6 @@ import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.di.mafiaModule
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.di.whodunitModule
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.di.wordImpostorModule
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
@@ -80,14 +77,14 @@ class RetainedNameConfirmationIdentityTest {
     fun last_light_retains_the_first_confirmed_peer_identity() = verify(LastLightGameShellBinding(LastLightDefinition()))
 
     @Test
-    fun dominoes_retains_the_first_confirmed_peer_identity() = verify(DominoGameShellBinding(DominoDefinition()))
+    fun dominoes_retains_the_first_confirmed_peer_identity() = verify(dominoTestBinding())
 
     @Test
-    fun ghamza_retains_the_first_confirmed_peer_identity() = verify(GhamzaGameShellBinding(GhamzaDefinition()))
+    fun ghamza_retains_the_first_confirmed_peer_identity() = verify(ghamzaTestBinding())
 
     @Test
     fun word_impostor_retains_the_first_confirmed_peer_identity() =
-        verify(WordImpostorGameShellBinding(WordImpostorDefinition()))
+        verify(wordImpostorTestBinding())
 
     @Test
     fun whodunit_retains_the_first_confirmed_room_code() =
@@ -101,14 +98,14 @@ class RetainedNameConfirmationIdentityTest {
         verify(LastLightGameShellBinding(LastLightDefinition()), mutateName = false)
 
     @Test
-    fun dominoes_retains_the_first_confirmed_room_code() = verify(DominoGameShellBinding(DominoDefinition()), mutateName = false)
+    fun dominoes_retains_the_first_confirmed_room_code() = verify(dominoTestBinding(), mutateName = false)
 
     @Test
-    fun ghamza_retains_the_first_confirmed_room_code() = verify(GhamzaGameShellBinding(GhamzaDefinition()), mutateName = false)
+    fun ghamza_retains_the_first_confirmed_room_code() = verify(ghamzaTestBinding(), mutateName = false)
 
     @Test
     fun word_impostor_retains_the_first_confirmed_room_code() =
-        verify(WordImpostorGameShellBinding(WordImpostorDefinition()), mutateName = false)
+        verify(wordImpostorTestBinding(), mutateName = false)
 
     @Test
     fun whodunit_retains_the_first_confirmed_host_identity() =

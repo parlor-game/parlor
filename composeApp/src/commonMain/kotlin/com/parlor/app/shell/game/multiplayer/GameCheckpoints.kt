@@ -1,11 +1,13 @@
 package com.parlor.app.shell.game.multiplayer
 
 import com.parlor.core.ids.CaseId
+import com.parlor.core.ids.ModeId
 import com.parlor.core.result.Result
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.room.NetError
+import com.parlor.sdk.multiplayer.GameLobbySelection
 import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.multidevice.RetainedMultiplayerCheckpoint
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 
 internal data class GameHostSetupState(
     val caseId: CaseId,
+    val modeId: ModeId,
     val starting: Boolean = false,
     val frozen: Boolean = false,
     val error: NetError? = null,
@@ -29,17 +32,23 @@ internal data class GameHostSetupState(
 internal class GameHostSetupCheckpoint(
     override val checkpointKind: String,
     defaultCaseId: CaseId,
+    defaultModeId: ModeId = DEFAULT_CHECKPOINT_MODE_ID,
 ) : RetainedMultiplayerCheckpoint {
-    private val _state = MutableStateFlow(GameHostSetupState(defaultCaseId))
+    private val _state = MutableStateFlow(GameHostSetupState(defaultCaseId, defaultModeId))
     val state = _state.asStateFlow()
 
     fun select(caseId: CaseId) {
         _state.update { if (it.starting || it.frozen) it else it.copy(caseId = caseId, error = null) }
     }
 
+    fun selectMode(modeId: ModeId) {
+        _state.update { if (it.starting || it.frozen) it else it.copy(modeId = modeId, error = null) }
+    }
+
     fun freeze(session: ProcessMultiplayerSession) {
         val current = _state.value
-        if (current.starting || current.frozen || !_state.compareAndSet(current, current.copy(starting = true, error = null))) return
+        val updated = current.copy(starting = true, error = null)
+        if (current.starting || current.frozen || !_state.compareAndSet(current, updated)) return
         // Completion belongs to the physical room, not the screen that pressed Start.
         session.scope.launch {
             when (val result = session.freezeAdmissions()) {
@@ -48,7 +57,17 @@ internal class GameHostSetupCheckpoint(
             }
         }
     }
+
+    private companion object {
+        val DEFAULT_CHECKPOINT_MODE_ID: ModeId = ModeId("standard")
+    }
 }
+
+/** Retains the party match's resolved settings token and mode across UI recreation. */
+internal class GamePartySelectionCheckpoint(
+    override val checkpointKind: String,
+    val selection: GameLobbySelection,
+) : RetainedMultiplayerCheckpoint
 
 internal sealed interface GameStartState {
     data object Waiting : GameStartState
@@ -62,7 +81,9 @@ internal class GamePeerStartCheckpoint(override val checkpointKind: String) : Re
     val state = operation.state
 
     suspend fun <S : GameState, A : GameAction, E : GameEvent> start(
-        spec: MultiplayerGameSpec<S, A, E>, session: ProcessMultiplayerSession, owner: ProcessMultiplayerSessionOwner?,
+        spec: MultiplayerGameSpec<S, A, E>,
+        session: ProcessMultiplayerSession,
+        owner: ProcessMultiplayerSessionOwner?,
     ) = operation.start(
         session.scope,
         onUnexpectedFailure = { GameStartState.Failed(NetError.TransportFailure("session start failed")) },

@@ -32,13 +32,13 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.AppNavigationBar
 import com.parlor.app.AppTopLevelDestination
 import com.parlor.app.shell.fullTextLayout
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
 import com.parlor.app.shell.game.LastLightGameShellBinding
 import com.parlor.app.shell.game.MafiaGameShellBinding
 import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.app.shell.playmode.PlayModePickerScreen
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.core.ids.GameId
@@ -47,12 +47,9 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,9 +105,9 @@ class HomeCatalogVisualEvidenceTest {
         WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
         MafiaGameShellBinding(MafiaDefinition(Json.Default)),
         LastLightGameShellBinding(LastLightDefinition()),
-        DominoGameShellBinding(DominoDefinition()),
-        GhamzaGameShellBinding(GhamzaDefinition()),
-        WordImpostorGameShellBinding(WordImpostorDefinition()),
+        dominoTestBinding(),
+        ghamzaTestBinding(),
+        wordImpostorTestBinding(),
     )
 
     @Test

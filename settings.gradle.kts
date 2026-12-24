@@ -48,11 +48,13 @@ include(":shared:core")
 include(":shared:design-system")
 include(":shared:engine")
 include(":shared:engine-testing")
+include(":shared:game-sdk")
 include(":shared:session")
 include(":shared:content")
 include(":shared:networking")
 // Test fixtures are isolated from every shipping source-set dependency.
 include(":shared:content-testing")
+include(":shared:game-sdk-testing")
 include(":shared:networking-testing")
 include(":shared:storage")
 

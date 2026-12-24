@@ -23,6 +23,9 @@ import com.parlor.games.ghamza.domain.GhamzaReducer
 import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.games.ghamza.resources.Res
 import com.parlor.games.ghamza.resources.gh_attempt_option
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.uiPlayers
 import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,7 +59,7 @@ class GhamzaShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("ghamza", "setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
         onNodeWithText(target).performClick()
         assertEquals(3, GhamzaSettings.fromCaseId(caseId.raw)?.attempts)
     }
@@ -92,7 +95,7 @@ class GhamzaShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("reveal-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("ghamza", "reveal-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state = state.players.fold(state) { acc, p ->
@@ -100,7 +103,7 @@ class GhamzaShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("social-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("ghamza", "social-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state.players.filter { it.id != self && it.id != state.hostOnly.winker }.forEach { player ->
@@ -110,13 +113,13 @@ class GhamzaShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("final-guess-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("ghamza", "final-guess-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             val winker = checkNotNull(state.hostOnly.winker)
             state = reducer.apply(state, GhamzaAction.Guess(self, state.public.token, winker))
         }
         waitForIdle()
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("ghamza", "results-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 }

@@ -16,17 +16,17 @@ import androidx.compose.ui.Modifier
 import com.parlor.app.AppNavigationBar
 import com.parlor.app.AppTopLevelDestination
 import com.parlor.app.shell.game.DefaultGameShellRegistry
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
 import com.parlor.app.shell.game.LastLightGameShellBinding
 import com.parlor.app.shell.game.MafiaGameShellBinding
 import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
 import com.parlor.app.shell.game.multiplayer.GameHostSetupCheckpoint
 import com.parlor.app.shell.game.multiplayer.HostRoomControls
 import com.parlor.app.shell.game.multiplayer.MultiplayerGameSpec
 import com.parlor.app.shell.game.multiplayer.kind
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.app.shell.home.HomeScreen
 import com.parlor.app.shell.party.PartyScreen
 import com.parlor.app.shell.party.PlaylistWire
@@ -48,8 +48,6 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.results.LocalPublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.ghamza.domain.GhamzaProjection
 import com.parlor.games.ghamza.ui.GhamzaTable
 import com.parlor.games.ghamza.ui.completedMatchOutcome
@@ -65,7 +63,6 @@ import com.parlor.games.mafia.domain.settings.MafiaSettingsPresets
 import com.parlor.games.mafia.ui.screens.setup.MafiaSetupScreen
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.ui.screens.setup.PlayerCountScreen
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.RoomInfo
@@ -117,9 +114,9 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
     private val profile = InMemoryProfileStatsStore()
     private val whodunit = WhodunitGameShellBinding(WhodunitDefinition(Json.Default))
     private val mafia = MafiaGameShellBinding(MafiaDefinition(Json.Default))
-    private val dominoes = DominoGameShellBinding(DominoDefinition())
-    private val ghamza = GhamzaGameShellBinding(GhamzaDefinition())
-    private val wordImpostor = WordImpostorGameShellBinding(WordImpostorDefinition())
+    private val dominoes = dominoTestBinding()
+    private val ghamza = ghamzaTestBinding()
+    private val wordImpostor = wordImpostorTestBinding()
     private val games: List<GameShellBinding> = listOf(
         whodunit, mafia, LastLightGameShellBinding(LastLightDefinition()), dominoes, ghamza, wordImpostor,
     )
@@ -198,17 +195,18 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
             )
             ReviewScreen.Mafia -> MafiaSetupScreen(6, MafiaSettingsPresets.forPlayerCount(6), {})
             ReviewScreen.LastLight -> LastLightGame()
-            ReviewScreen.WordImpostor -> Setup(wordImpostor, wordImpostor.catalogPresentation().title)
-            ReviewScreen.Ghamza -> Setup(ghamza, ghamza.catalogPresentation().title)
-            ReviewScreen.Dominoes -> Setup(dominoes, dominoes.catalogPresentation().title)
+            ReviewScreen.WordImpostor -> Setup(wordImpostor.requireMultiplayerSpec(), wordImpostor.catalogPresentation().title)
+            ReviewScreen.Ghamza -> Setup(ghamza.requireMultiplayerSpec(), ghamza.catalogPresentation().title)
+            ReviewScreen.Dominoes -> Setup(dominoes.requireMultiplayerSpec(), dominoes.catalogPresentation().title)
         }
     }
 
     @Composable
     private fun DominoHostLobby() {
-        val setup = remember { GameHostSetupCheckpoint(dominoes.kind("setup"), dominoes.defaultCaseId) }
+        val spec = dominoes.requireMultiplayerSpec()
+        val setup = remember { GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId) }
         HostRoomControls(
-            dominoes, hostRoom, setup, {}, {}, false, Modifier, settings, dominoes.catalogPresentation(),
+            spec, hostRoom, setup, {}, {}, false, Modifier, settings, dominoes.catalogPresentation(),
         )
     }
 

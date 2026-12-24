@@ -21,20 +21,17 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellLaunch
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.testing.InMemoryPeerRoom
@@ -91,7 +88,7 @@ class MultiplayerNameConfirmationPointerTest {
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val owner = ProcessMultiplayerSessionOwner(CoroutineScope(job + dispatcher))
         val transport = PendingApprovalPeer()
-        val spec = DominoGameShellBinding(DominoDefinition())
+        val spec = dominoTestBinding()
         var exited = 0
         var doubleTapTimeout = 0L
         try {
@@ -159,9 +156,9 @@ class MultiplayerNameConfirmationPointerTest {
 
     private fun verifyConfirmation(repeat: Boolean, accessibility: Boolean = false, isHost: Boolean = true) {
         val bindings = listOf(
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         for (binding in bindings) {
             for (language in AppLanguage.entries) verifyConfirmation(binding, language, repeat, accessibility, isHost)

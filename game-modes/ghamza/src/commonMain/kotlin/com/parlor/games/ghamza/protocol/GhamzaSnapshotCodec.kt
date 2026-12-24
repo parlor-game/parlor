@@ -1,37 +1,61 @@
 package com.parlor.games.ghamza.protocol
 
 import com.parlor.engine.snapshot.SnapshotCodec
+import com.parlor.engine.state.Player
+import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaReducer
+import com.parlor.games.ghamza.domain.GhamzaRoster
+import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.domain.GhamzaValidation
 import com.parlor.games.ghamza.protocol.GhamzaWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.sdk.codec.ReplaySnapshotCodec
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
 
 /** Authority-only persistence. A complete deterministic replay refuses reducer-impossible states. */
 class GhamzaSnapshotCodec : SnapshotCodec<GhamzaState> {
-    private val wire = GhamzaWireFormat()
-    override fun encode(state: GhamzaState): ByteArray {
-        requireCanonical(state)
-        return wire.encode(Envelope.serializer(), Envelope(state = state), MAX_BYTES)
+    private val reducer = GhamzaReducer()
+    private val delegate = ReplaySnapshotCodec<GhamzaState, GhamzaAction, ReplayConfig>(
+        schemaVersion = SCHEMA_VERSION,
+        configSerializer = ReplayConfig.serializer(),
+        actionSerializer = GhamzaAction.serializer(),
+        extractConfig = { state ->
+            ReplayConfig(
+                players = state.players,
+                settings = state.public.settings,
+                seed = requireNotNull(state.hostOnly.seed) { "Missing authority seed" },
+                firstToken = state.hostOnly.firstToken,
+            )
+        },
+        extractHistory = { state -> state.hostOnly.history },
+        createInitialState = { config ->
+            reducer.initial(config.players, config.settings, config.seed, config.firstToken)
+        },
+        applyAction = reducer::apply,
+        validateConfig = { config ->
+            GhamzaRoster.isValidRoster(config.players) &&
+                config.firstToken in MIN_TOKEN..GhamzaReducer.MAX_TOKEN
+        },
+        validateState = GhamzaValidation::publicState,
+        maxHistory = GhamzaReducer.MAX_HISTORY,
+        maxBytes = MAX_BYTES,
+    )
+
+    override fun encode(state: GhamzaState): ByteArray = delegate.encode(state)
+
+    override fun decode(payload: ByteArray): GhamzaState = delegate.decode(payload)
+
+    @Serializable
+    private data class ReplayConfig(
+        val players: List<Player>,
+        val settings: GhamzaSettings,
+        val seed: Long,
+        val firstToken: Long,
+    )
+
+    companion object {
+        private const val MIN_TOKEN: Long = 1L
+        private const val MAX_BYTES: Int = SdkWireBounds.DEFAULT_AUTHORITY_SNAPSHOT_BYTES
     }
-    override fun decode(payload: ByteArray): GhamzaState {
-        val decoded = wire.decode(Envelope.serializer(), payload, MAX_BYTES)
-        require(decoded.version == SCHEMA_VERSION)
-        requireCanonical(decoded.state)
-        return decoded.state
-    }
-    private fun requireCanonical(state: GhamzaState) {
-        require(GhamzaValidation.publicState(state)) { "Invalid authority state" }
-        require(state.hostOnly.history.size <= GhamzaReducer.MAX_HISTORY)
-        val reducer = GhamzaReducer()
-        var replay = reducer.initial(state.players, state.public.settings, requireNotNull(state.hostOnly.seed), state.hostOnly.firstToken)
-        state.hostOnly.history.forEach { action ->
-            val next = reducer.apply(replay, action)
-            require(next != replay) { "Invalid authority history" }
-            replay = next
-        }
-        require(replay == state) { "Authority state does not match its replay proof" }
-    }
-    @Serializable private data class Envelope(val version: Int = SCHEMA_VERSION, val state: GhamzaState)
-    companion object { private const val MAX_BYTES = 1_048_576 }
 }

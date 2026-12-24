@@ -44,7 +44,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> GameRulePresetContro
     val presets by settings.savedGameRules.collectAsState()
     val saved = presets[spec.definition.id]
     val candidate = remember(spec, current) {
-        current.takeIf { id -> spec.definition.supportedPlayerCounts.any { spec.acceptsSettings(id.raw, it) } }
+        current.takeIf { id -> spec.supportedPlayerCounts.any { spec.acceptsSettings(id.raw, it) } }
             ?.let { SavedGameRules(spec.version, it) }
     }
     var writing by remember(room) { mutableStateOf(false) }

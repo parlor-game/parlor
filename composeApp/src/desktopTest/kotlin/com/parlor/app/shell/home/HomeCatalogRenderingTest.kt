@@ -18,13 +18,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.MafiaGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.mafia.MafiaDefinition
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -45,7 +44,7 @@ class HomeCatalogRenderingTest {
             ProvideAppLanguage(AppLanguage.English) {
                 ParlorTheme(reducedMotion = true) {
                     HomeScreen(
-                        games = listOf(DominoGameShellBinding(DominoDefinition())),
+                        games = listOf(dominoTestBinding()),
                         onGameSelected = { starts++ },
                     )
                 }
@@ -61,7 +60,7 @@ class HomeCatalogRenderingTest {
 
     private fun verifyCatalog(language: AppLanguage, fontScale: Float) = runComposeUiTest {
         val local = MafiaGameShellBinding(MafiaDefinition(Json.Default))
-        val nearby = DominoGameShellBinding(DominoDefinition())
+        val nearby = dominoTestBinding()
         val selections = mutableListOf<GameId>()
         val arabic = language == AppLanguage.Arabic
         setContent {

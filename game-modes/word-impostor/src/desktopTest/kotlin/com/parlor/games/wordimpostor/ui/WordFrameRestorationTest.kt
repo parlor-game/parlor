@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.parlor.sdk.testing.GameUiFrame
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)

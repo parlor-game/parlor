@@ -30,6 +30,9 @@ import com.parlor.games.wordimpostor.resources.wi_need_players
 import com.parlor.games.wordimpostor.resources.wi_round
 import com.parlor.games.wordimpostor.resources.wi_topic_food
 import com.parlor.games.wordimpostor.resources.wi_word_food_mango
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.jetbrains.compose.resources.stringResource
@@ -71,7 +74,7 @@ class WordImpostorShowcaseTest {
         }
         waitForIdle()
         onNodeWithText(expectedWarning).assertIsDisplayed()
-        capturePublicGameFrame("setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "setup-${language.tag}-${themeMode.name.lowercase()}-1.0")
         onNodeWithText(targetTopic).performClick()
         assertEquals(WordTopic.Movies, WordImpostorSettings.fromCaseId(caseId.raw)?.topic)
     }
@@ -98,7 +101,7 @@ class WordImpostorShowcaseTest {
                 }
             }
         }
-        capturePublicGameFrame("collector-specimen-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "collector-specimen-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 
     private fun captureStandardJourney(language: AppLanguage, themeMode: ThemeMode) = runComposeUiTest {
@@ -123,7 +126,7 @@ class WordImpostorShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("reveal-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "reveal-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state = state.players.fold(state) { acc, p ->
@@ -131,7 +134,7 @@ class WordImpostorShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("questions-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "questions-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state.public.interactions.forEachIndexed { index, pair ->
@@ -139,13 +142,13 @@ class WordImpostorShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("discussion-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "discussion-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state = reducer.apply(state, WordImpostorAction.OpenVoting(state.public.token))
         }
         waitForIdle()
-        capturePublicGameFrame("voting-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "voting-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             state.players.forEach { p ->
@@ -154,7 +157,7 @@ class WordImpostorShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("guessing-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "guessing-covered-${language.tag}-${themeMode.name.lowercase()}-1.0")
 
         runOnIdle {
             val wordId = checkNotNull(state.hostOnly.wordId)
@@ -163,6 +166,6 @@ class WordImpostorShowcaseTest {
             }
         }
         waitForIdle()
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-1.0")
+        capturePublicGameFrame("word-impostor", "results-${language.tag}-${themeMode.name.lowercase()}-1.0")
     }
 }
