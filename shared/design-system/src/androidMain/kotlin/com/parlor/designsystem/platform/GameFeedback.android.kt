@@ -207,10 +207,15 @@ private class AndroidGameFeedbackHost(
     }
 
     private fun playSound(clipId: String) {
-        val pool = soundPool ?: return
-        val clip = clipMap[clipId] ?: return
-        val sampleId = sampleIds[clipId] ?: return
-        if (!loadedSamples.contains(sampleId)) return
+        val pool = soundPool
+        val clip = clipMap[clipId]
+        val sampleId = sampleIds[clipId]
+        if (pool != null && clip != null && sampleId != null && loadedSamples.contains(sampleId)) {
+            playLoadedSample(pool, clip, sampleId)
+        }
+    }
+
+    private fun playLoadedSample(pool: SoundPool, clip: GameSoundClip, sampleId: Int) {
         if (!hasAudioFocus) {
             hasAudioFocus = audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }

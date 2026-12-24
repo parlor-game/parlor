@@ -287,7 +287,7 @@ class WhodunitFinalTwoRecoveryTest {
         )
     }
 
-    private suspend fun assertValidRecovery(state: WhodunitState, case: ValidatedCase<WhodunitCase>) {
+    private fun assertValidRecovery(state: WhodunitState, case: ValidatedCase<WhodunitCase>) {
         WhodunitStateValidator.requireValidForCase(state, case)
         assertEquals(state, codec.decode(codec.encode(state)))
         val recovered = assertIs<Result.Success<ResumedSession>>(

@@ -47,7 +47,9 @@ internal class TestWhodunitDriver(
             _hostState.value = projection.toHost(reduction.newState)
             _publicState.value = projection.toPublic(reduction.newState)
         }
-        reduction.events.forEach { _events.emit(it) }
+        for (event in reduction.events) {
+            _events.emit(event)
+        }
     }
 
     fun close() = Unit
