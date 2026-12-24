@@ -116,7 +116,7 @@ class LastLightPluginContractTest {
         assertFalse(mp.validateStartOffer(offer.copy(gameVersion = LastLightIds.VERSION + 1), host))
         assertFalse(mp.validateStartOffer(offer.copy(modeId = ModeId("other")), host))
         assertFalse(mp.validateStartOffer(offer.copy(caseId = CaseId("other")), host))
-        assertFalse(mp.validateStartOffer(offer.copy(sessionId = SessionId("")), host))
+        assertFalse(mp.validateStartOffer(offer.copy(sessionId = SessionId("s".repeat(65))), host))
 
         val placeholder = mp.createPeerPlaceholderState(offer, host)
         assertTrue(placeholder.privatePerPlayer.isEmpty())
@@ -183,7 +183,7 @@ class LastLightPluginContractTest {
     fun diModuleRegistersDefinitionAndPlugin() {
         val app = koinApplication {
             modules(
-                module { single { Json } },
+                module { single<Json> { Json } },
                 lastLightModule,
             )
         }

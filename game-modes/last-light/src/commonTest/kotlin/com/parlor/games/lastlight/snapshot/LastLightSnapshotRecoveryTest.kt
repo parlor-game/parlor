@@ -43,7 +43,7 @@ class LastLightSnapshotRecoveryTest {
         val state = fixture.initial()
         val original = snapshot(state)
         val invalid = listOf(
-            original.copy(sessionId = SessionId("")),
+            original.copy(sessionId = SessionId("s".repeat(65))),
             original.copy(sessionId = SessionId("bad\u202Eid")),
             original.copy(gameId = GameId("mafia")),
             original.copy(engineVersion = SemVer(0, 9, 0)),

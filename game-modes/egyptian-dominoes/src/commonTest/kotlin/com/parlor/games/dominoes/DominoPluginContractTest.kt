@@ -136,7 +136,7 @@ class DominoPluginContractTest {
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(gameVersion = DominoIds.VERSION + 1), host))
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(modeId = ModeId("other")), host))
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(caseId = CaseId("invalid")), host))
-        assertFalse(multiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("")), host))
+        assertFalse(multiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("s".repeat(65))), host))
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("bad\u202Eid")), host))
 
         val hostState = multiplayer.createInitialHostState(

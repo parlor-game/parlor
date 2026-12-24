@@ -6,6 +6,7 @@ import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.projection.ProjectionPolicy
 import com.parlor.engine.state.GameState
+import com.parlor.engine.state.GameStateContainer
 import com.parlor.engine.state.Player
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.codec.SdkWireBounds
@@ -91,6 +92,9 @@ object GameSdkContractVerifier {
     ) {
         validateRedactionInputs(secretOwner, otherPlayer, secretSentinels)
         val canonicalText = canonicalState.toString()
+        val containerText = (canonicalState as? GameStateContainer<*, *, *>)?.let {
+            "${it.privatePerPlayer}\n${it.hostOnly}"
+        }.orEmpty()
         val ownerStateText = projectionPolicy.toPlayer(canonicalState, secretOwner).state.toString()
         val publicStateText = projectionPolicy.toPublic(canonicalState).state.toString()
         val otherStateText = projectionPolicy.toPlayer(canonicalState, otherPlayer).state.toString()
@@ -100,6 +104,7 @@ object GameSdkContractVerifier {
         assertTrue(ownerWire.isNotEmpty())
         secretSentinels.forEach { sentinel ->
             val presentInCanonicalOrPrivate = sentinel in canonicalText ||
+                sentinel in containerText ||
                 sentinel in ownerStateText ||
                 sentinel in ownerWire ||
                 appearsInAnyPlayerPrivateProjection(projectionPolicy, canonicalState, secretOwner, sentinel)
@@ -123,11 +128,15 @@ object GameSdkContractVerifier {
     ) {
         validateRedactionInputs(secretOwner, otherPlayer, secretSentinels)
         val canonicalText = canonicalState.toString()
+        val containerText = (canonicalState as? GameStateContainer<*, *, *>)?.let {
+            "${it.privatePerPlayer}\n${it.hostOnly}"
+        }.orEmpty()
         val ownerStateText = projectionPolicy.toPlayer(canonicalState, secretOwner).state.toString()
         val publicStateText = projectionPolicy.toPublic(canonicalState).state.toString()
         val otherStateText = projectionPolicy.toPlayer(canonicalState, otherPlayer).state.toString()
         secretSentinels.forEach { sentinel ->
             val presentInCanonicalOrPrivate = sentinel in canonicalText ||
+                sentinel in containerText ||
                 sentinel in ownerStateText ||
                 appearsInAnyPlayerPrivateProjection(projectionPolicy, canonicalState, secretOwner, sentinel)
             assertTrue(

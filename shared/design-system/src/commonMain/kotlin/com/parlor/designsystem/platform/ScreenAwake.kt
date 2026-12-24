@@ -8,14 +8,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /** Optional convenience, never a wake lock, background task, or manual-lock override. */
 @Composable
 fun ScreenAwakeEffect(sessionId: String, enabled: Boolean) {
-    val provided = LocalScreenAwakeHost.current
-    val owned = provided == null
-    val host = provided ?: rememberScreenAwakeHost()
-    DisposableEffect(host, owned) {
+    val host = LocalScreenAwakeHost.current ?: rememberScreenAwakeHost()
+    DisposableEffect(host) {
         host.prepare()
         onDispose {
             host.setEnabled(false)
-            if (owned) host.close()
+            host.close()
         }
     }
     DisposableEffect(host, sessionId) {
