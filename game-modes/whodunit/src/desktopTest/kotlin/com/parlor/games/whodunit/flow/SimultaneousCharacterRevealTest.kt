@@ -295,7 +295,7 @@ class SimultaneousCharacterRevealTest {
 
     private fun hostStateOf(session: TestWhodunitDriver) = session.hostState.value.state
 
-    private suspend fun revealAndComplete(
+    private fun revealAndComplete(
         session: TestWhodunitDriver,
         playerId: PlayerId,
     ) {

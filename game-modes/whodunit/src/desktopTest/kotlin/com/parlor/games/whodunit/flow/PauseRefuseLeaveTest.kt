@@ -154,7 +154,7 @@ class PauseRefuseLeaveTest {
 
     private fun hostState(s: TestWhodunitDriver) = s.hostState.value.state
 
-    private suspend fun driveToFirstRoundTimer(
+    private fun driveToFirstRoundTimer(
         session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,
@@ -169,7 +169,7 @@ class PauseRefuseLeaveTest {
         session.submit(WhodunitAction.StartDiscussionTimer(180))
     }
 
-    private suspend fun driveToFinalVote(
+    private fun driveToFinalVote(
         session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,

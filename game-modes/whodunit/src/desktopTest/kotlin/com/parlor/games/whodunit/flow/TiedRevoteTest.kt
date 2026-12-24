@@ -137,7 +137,7 @@ class TiedRevoteTest {
     private fun hostState(session: TestWhodunitDriver): WhodunitState = session.hostState.value.state
 
     /** Drive setup through to the open vote ballot in a 4-player Classic game. */
-    private suspend fun driveToClassicVote(
+    private fun driveToClassicVote(
         session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,

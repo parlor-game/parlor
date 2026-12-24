@@ -163,7 +163,7 @@ class TickerAndRerollTest {
         )
     }
 
-    private suspend fun driveToFirstDiscussionTimer(
+    private fun driveToFirstDiscussionTimer(
         session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,

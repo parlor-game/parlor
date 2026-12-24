@@ -39,7 +39,7 @@ internal class TestWhodunitDriver(
     val publicState: StateFlow<PublicProjection<WhodunitState>> = _publicState.asStateFlow()
     val events: SharedFlow<WhodunitEvent> = _events.asSharedFlow()
 
-    suspend fun submit(action: WhodunitAction) {
+    fun submit(action: WhodunitAction) {
         val before = _canonicalState.value
         val reduction = reducer.reduce(before, action, context)
         if (reduction.newState != before) {
@@ -48,26 +48,26 @@ internal class TestWhodunitDriver(
             _publicState.value = projection.toPublic(reduction.newState)
         }
         for (event in reduction.events) {
-            _events.emit(event)
+            check(_events.tryEmit(event)) { "TestWhodunitDriver event buffer overflow" }
         }
     }
 
     fun close() = Unit
 
     private companion object {
-        const val EVENT_BUFFER_CAPACITY: Int = 256
+        const val EVENT_BUFFER_CAPACITY: Int = 1024
     }
 }
 
-internal suspend fun TestWhodunitDriver.ackIntroForAll(players: List<Player>) {
+internal fun TestWhodunitDriver.ackIntroForAll(players: List<Player>) {
     for (player in players) submit(WhodunitAction.AcknowledgeIntro(player.id))
 }
 
-internal suspend fun TestWhodunitDriver.ackBriefingForAll(players: List<Player>) {
+internal fun TestWhodunitDriver.ackBriefingForAll(players: List<Player>) {
     for (player in players) submit(WhodunitAction.AcknowledgeBriefing(player.id))
 }
 
-internal suspend fun TestWhodunitDriver.revealRolesAndAdvance(players: List<Player>) {
+internal fun TestWhodunitDriver.revealRolesAndAdvance(players: List<Player>) {
     val generation = hostState.value.state.public.roleAssignmentGeneration
     for (player in players) {
         submit(WhodunitAction.StartCharacterReveal(player.id, generation))
@@ -76,7 +76,7 @@ internal suspend fun TestWhodunitDriver.revealRolesAndAdvance(players: List<Play
     submit(WhodunitAction.AdvanceFromCharacterReveal)
 }
 
-internal suspend fun TestWhodunitDriver.accuseWithAllOtherVoters(
+internal fun TestWhodunitDriver.accuseWithAllOtherVoters(
     ballot: List<PlayerId>,
     target: PlayerId,
 ) {
@@ -86,7 +86,7 @@ internal suspend fun TestWhodunitDriver.accuseWithAllOtherVoters(
     }
 }
 
-internal suspend fun TestWhodunitDriver.castSplitVote(
+internal fun TestWhodunitDriver.castSplitVote(
     ballot: List<PlayerId>,
     targetA: PlayerId,
     votesForA: Int,
