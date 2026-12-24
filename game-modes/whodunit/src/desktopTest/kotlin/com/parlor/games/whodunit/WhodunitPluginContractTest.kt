@@ -155,7 +155,11 @@ class WhodunitPluginContractTest {
         )
         assertFalse(
             plugin.multiplayer.validateStartOffer(
-                validOffer.copy(contentIdentity = identity.copy(caseVersion = identity.caseVersion + 1)),
+                validOffer.copy(
+                    contentIdentity = identity.copy(
+                        caseVersion = SemVer(identity.caseVersion.major + 1, 0, 0),
+                    ),
+                ),
                 host,
             ),
         )

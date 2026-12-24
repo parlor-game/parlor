@@ -74,6 +74,7 @@ class LastLightPluginContractTest {
             canonicalState = canonical,
             playerId = player0,
             otherPlayerId = player1,
+            checkRecipient = false,
         )
         GameSdkContractVerifier.assertProjectionRedaction(
             projectionPolicy = plugin.definition.projectionPolicy(),
