@@ -423,12 +423,13 @@ private fun isTableActionStillAllowed(
     room: LocalRoom,
 ): Boolean {
     val current = lifecycle.visibility.value
-    return active.value &&
+    val privacyCurrent = active.value &&
         !current.privateContentCovered &&
-        current.privacyEpoch == composedPrivacyEpoch &&
-        recovery.value == composedRecoveryEpoch &&
+        current.privacyEpoch == composedPrivacyEpoch
+    val roomCurrent = recovery.value == composedRecoveryEpoch &&
         room.lifecycle.value == RoomLifecycleState.Active &&
         room.foregroundReady.value
+    return privacyCurrent && roomCurrent
 }
 
 private fun <S : GameState, A : GameAction, E : GameEvent> dispatchTableAction(
