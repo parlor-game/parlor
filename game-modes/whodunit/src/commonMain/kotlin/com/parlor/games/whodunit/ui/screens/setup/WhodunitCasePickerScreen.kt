@@ -117,6 +117,7 @@ fun WhodunitCasePickerScreen(
     modifier: Modifier = Modifier,
     availableCaseIds: Set<String>? = null,
     packControls: (@Composable () -> Unit)? = null,
+    initialSelectedCaseId: String? = null,
 ) {
     val casesResult by produceState<Result<List<CaseSummary>, DataError>?>(
         initialValue = null,
@@ -125,7 +126,7 @@ fun WhodunitCasePickerScreen(
         value = caseCatalog.listCases(WhodunitIds.GameId)
     }
     var filter by remember { mutableStateOf(CaseFilter.All) }
-    var selectedCaseId by remember { mutableStateOf<String?>(null) }
+    var selectedCaseId by remember(initialSelectedCaseId) { mutableStateOf(initialSelectedCaseId) }
 
     val reflow = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val header: @Composable () -> Unit = {

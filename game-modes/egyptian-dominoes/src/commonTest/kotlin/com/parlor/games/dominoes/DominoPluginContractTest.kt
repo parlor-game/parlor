@@ -11,11 +11,13 @@ import com.parlor.games.dominoes.di.dominoModule
 import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoEnd
+import com.parlor.games.dominoes.domain.DominoHostOnly
 import com.parlor.games.dominoes.domain.DominoPhase
 import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoRoster
 import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoSettings
+import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.domain.DominoVariant
 import com.parlor.games.dominoes.protocol.DominoCodec
 import com.parlor.sdk.module.GameEntryCapability
@@ -48,7 +50,7 @@ class DominoPluginContractTest {
         assertEquals(DominoIds.Standard, multiplayer.defaultModeId)
         assertEquals(DominoSettings().caseId, multiplayer.defaultSettingsToken)
         assertTrue(multiplayer.supportsRulePresets)
-        assertEquals(
+        assertEquals<DisconnectedSeatPolicy<DominoState, DominoAction>>(
             DisconnectedSeatPolicy.AbortOnGraceExpiry(DominoAction.Abort),
             multiplayer.disconnectedSeatPolicy,
         )
@@ -134,6 +136,8 @@ class DominoPluginContractTest {
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(gameVersion = DominoIds.VERSION + 1), host))
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(modeId = ModeId("other")), host))
         assertFalse(multiplayer.validateStartOffer(validOffer.copy(caseId = CaseId("invalid")), host))
+        assertFalse(multiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("")), host))
+        assertFalse(multiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("bad\u202Eid")), host))
 
         val hostState = multiplayer.createInitialHostState(
             SessionConfig(
@@ -149,6 +153,8 @@ class DominoPluginContractTest {
         assertEquals(DominoPhase.Playing, hostState.phase)
         assertEquals(DominoPhase.Playing, placeholder.phase)
         assertEquals(players, placeholder.players)
+        assertTrue(placeholder.privatePerPlayer.isEmpty())
+        assertEquals(DominoHostOnly(), placeholder.hostOnly)
 
         val actor = checkNotNull(hostState.public.turn)
         val other = players.first { it.id != actor }.id

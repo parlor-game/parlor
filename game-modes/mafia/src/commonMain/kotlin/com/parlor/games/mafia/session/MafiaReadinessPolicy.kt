@@ -27,6 +27,13 @@ object MafiaReadinessPolicy : GameReadinessPolicy<MafiaState, MafiaAction> {
     private const val NIGHT_ACK_ID = "night_announcement"
     private const val VOTE_ACK_ID = "vote_announcement"
 
+    override fun isGatedAction(state: MafiaState, action: MafiaAction): Boolean = when (action) {
+        MafiaAction.AdvanceFromRoleAssignment -> state.phase == MafiaPhase.RoleAssignment
+        MafiaAction.OpenDiscussion -> state.phase is MafiaPhase.NightAnnouncement
+        MafiaAction.AdvanceFromVoteAnnouncement -> state.phase is MafiaPhase.VoteAnnouncement
+        else -> false
+    }
+
     override fun pendingAck(state: MafiaState): GamePendingAck? = when (state.phase) {
         MafiaPhase.RoleAssignment -> pendingFor(
             id = ROLE_ACK_ID,

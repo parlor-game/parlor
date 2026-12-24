@@ -25,6 +25,15 @@ object WhodunitReadinessPolicy : GameReadinessPolicy<WhodunitState, WhodunitActi
     private const val ACK_INTRO: String = "intro"
     private const val ACK_BRIEFING: String = "briefing"
     private const val ACK_CHARACTER_REVEAL: String = "character_reveal"
+    private const val BRIEFING_CARD_COUNT: Int = 4
+
+    override fun isGatedAction(state: WhodunitState, action: WhodunitAction): Boolean = when (action) {
+        WhodunitAction.AdvanceFromIntro -> state.phase == WhodunitPhase.PublicIntro
+        is WhodunitAction.AdvanceBriefingCard ->
+            state.phase == WhodunitPhase.RulesBriefing && action.index == BRIEFING_CARD_COUNT
+        WhodunitAction.AdvanceFromCharacterReveal -> state.phase is WhodunitPhase.CharacterReveal
+        else -> false
+    }
 
     override fun pendingAck(state: WhodunitState): GamePendingAck? {
         val activeIds = PartyReadiness.activeRoster(state.players, state.public.droppedPlayers)

@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
+import com.parlor.core.versioning.SemVer
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.definition.GameDefinition
 import com.parlor.engine.event.GameEvent
@@ -95,7 +96,6 @@ internal interface MultiplayerGameSpec<S : GameState, A : GameAction, E : GameEv
         isForeground: Boolean = true,
         isConnected: Boolean = true,
         sessionId: String = "",
-        onContinueWithout: ((PlayerId) -> Unit)? = null,
     )
 }
 
@@ -106,7 +106,11 @@ internal fun HostMessage.SessionStarting.toGameStartOffer(room: LocalRoom): Game
     val contentIdentity = when {
         rawVersion == null && rawDigest == null -> null
         rawVersion != null && rawDigest != null -> {
-            val parsedVersion = rawVersion.toIntOrNull() ?: return null
+            val parsedVersion = try {
+                SemVer.parse(rawVersion)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
             GameContentIdentity(caseVersion = parsedVersion, caseDigest = rawDigest)
         }
         else -> return null

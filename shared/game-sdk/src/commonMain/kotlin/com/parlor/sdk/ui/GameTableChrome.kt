@@ -324,6 +324,7 @@ fun GameHeaderAction(
     }
     Box(
         modifier = modifier
+            .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(containerColor)

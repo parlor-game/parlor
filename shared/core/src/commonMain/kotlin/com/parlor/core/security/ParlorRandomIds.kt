@@ -25,6 +25,9 @@ object ParlorRandomIds {
         require(alphabet.length in MIN_ALPHABET_SIZE..MAX_ALPHABET_SIZE) {
             "alphabet must contain $MIN_ALPHABET_SIZE..$MAX_ALPHABET_SIZE characters"
         }
+        require(alphabet.toSet().size == alphabet.length) {
+            "alphabet must not contain duplicate characters"
+        }
         val acceptedRange = BYTE_VALUE_COUNT - (BYTE_VALUE_COUNT % alphabet.length)
         return buildString(length) {
             while (this.length < length) {

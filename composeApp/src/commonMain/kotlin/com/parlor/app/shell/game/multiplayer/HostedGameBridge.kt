@@ -28,14 +28,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Typed game's single-writer, host-authoritative room bridge.
@@ -66,9 +70,14 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
 
     /** Serializes topology callbacks with grace expiry and completed rejoins. */
     private val recoveryTransitionMutex = Mutex()
+
+    /** Serializes room lifecycle pause/resume transitions against state mutations. */
+    private val roomLifecycleMutex = Mutex()
     private val closeMutex = Mutex()
     private val graceJobs = mutableMapOf<PlayerId, Job>()
     private val rejoinJobs = mutableMapOf<PlayerId, Job>()
+    private val graceGeneration = mutableMapOf<PlayerId, Long>()
+    private val rejoinGeneration = mutableMapOf<PlayerId, Long>()
 
     /** Transport-offline seats, including eliminated seated participants. */
     private val offlinePlayers = mutableSetOf<PlayerId>()
@@ -77,6 +86,10 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
     private val retiredPlayers = mutableSetOf<PlayerId>()
     private var pausedByAppLifecycle = false
     private var terminated = false
+    private val _readyForAutomaticHostActions = MutableStateFlow(true)
+    val readyForAutomaticHostActions: StateFlow<Boolean> = _readyForAutomaticHostActions.asStateFlow()
+    private val continueInFlight = MutableStateFlow<Set<PlayerId>>(emptySet())
+    val continueWithoutInFlight: StateFlow<Set<PlayerId>> = continueInFlight.asStateFlow()
     private val _terminalReason = MutableStateFlow<SessionEndReason?>(null)
     val terminalReason = _terminalReason.asStateFlow()
     private val recoveryCounter = GameRecoveryEpoch()
@@ -181,24 +194,59 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
     }
 
     /**
+     * Requests retiring a disconnected seat on the process-retained [bridgeScope],
+     * deduplicated per seat while a request is already in flight.
+     */
+    fun requestContinueWithout(playerId: PlayerId) {
+        if (spec.disconnectedSeatPolicy !is DisconnectedSeatPolicy.ContinueWithout) return
+        if (playerId !in remotePlayers) return
+        var claimed = false
+        continueInFlight.update { current ->
+            if (playerId in current) {
+                claimed = false
+                current
+            } else {
+                claimed = true
+                current + playerId
+            }
+        }
+        if (!claimed) return
+        val job = bridgeScope.launch {
+            continueWithout(playerId)
+        }
+        job.invokeOnCompletion {
+            continueInFlight.update { it - playerId }
+        }
+    }
+
+    /**
      * Permanently retires a disconnected seat when the game's policy is
      * [DisconnectedSeatPolicy.ContinueWithout], before the grace timer expires.
      */
     suspend fun continueWithout(playerId: PlayerId): Boolean {
-        val policy = spec.disconnectedSeatPolicy as? DisconnectedSeatPolicy.ContinueWithout ?: return false
+        val policy = when (val candidate = spec.disconnectedSeatPolicy) {
+            is DisconnectedSeatPolicy.ContinueWithout -> candidate
+            is DisconnectedSeatPolicy.AbortOnGraceExpiry -> return false
+        }
         if (playerId !in remotePlayers) return false
-        val jobsToCancel = lifecycleMutex.withLock {
-            if (terminated || playerId in retiredPlayers) {
-                null
-            } else {
-                listOfNotNull(
-                    graceJobs.remove(playerId),
-                    rejoinJobs.remove(playerId),
-                )
-            }
-        } ?: return false
-        jobsToCancel.forEach { it.cancelAndJoin() }
-        val changed = recoveryTransitionMutex.withLock { retireAndContinue(playerId, policy) }
+        val changed = recoveryTransitionMutex.withLock {
+            val jobsToCancel = lifecycleMutex.withLock {
+                if (terminated || playerId in retiredPlayers) {
+                    null
+                } else {
+                    bumpGraceGenerationLocked(playerId)
+                    bumpRejoinGenerationLocked(playerId)
+                    listOfNotNull(
+                        graceJobs.remove(playerId),
+                        rejoinJobs.remove(playerId),
+                    )
+                }
+            } ?: return@withLock false
+            jobsToCancel.forEach { it.cancel() }
+            val applied = retireAndContinue(playerId, policy.continueWithoutAction)
+            if (!applied) rearmOfflineRecoveryIfNeeded(playerId)
+            applied
+        }
         if (changed) resumeLifecyclePauseIfPossible()
         return changed
     }
@@ -214,6 +262,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                     graceJobs.clear()
                     rejoinJobs.clear()
                     offlinePlayers.clear()
+                    updateReadyForAutomaticHostActionsLocked()
                 }
             }
         } ?: return
@@ -232,6 +281,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                 graceJobs.clear()
                 rejoinJobs.clear()
                 offlinePlayers.clear()
+                updateReadyForAutomaticHostActionsLocked()
             }
         }
         jobsToCancel.forEach { it.cancelAndJoin() }
@@ -301,30 +351,72 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
 
     private suspend fun handleRoomLifecycle(lifecycle: RoomLifecycleState) {
         when (lifecycle) {
-            RoomLifecycleState.Active -> resumeLifecyclePauseIfPossible()
+            RoomLifecycleState.Active,
             is RoomLifecycleState.Suspended,
-            is RoomLifecycleState.Resuming -> {
-                val action = spec.roomLifecycleAction(suspended = true, state = controller.currentState())
-                if (action != null && applyLifecycleAction(action)) {
-                    lifecycleMutex.withLock {
-                        if (!terminated) pausedByAppLifecycle = true
-                    }
-                }
-            }
+            is RoomLifecycleState.Resuming -> syncRoomLifecyclePause()
             RoomLifecycleState.Expired,
             RoomLifecycleState.Closed -> Unit
         }
     }
 
     private suspend fun resumeLifecyclePauseIfPossible() {
-        val shouldResume = lifecycleMutex.withLock {
-            !terminated && pausedByAppLifecycle && offlinePlayers.isEmpty() &&
-                room.lifecycle.value == RoomLifecycleState.Active
+        syncRoomLifecyclePause()
+    }
+
+    private suspend fun syncRoomLifecyclePause() = roomLifecycleMutex.withLock {
+        when (room.lifecycle.value) {
+            RoomLifecycleState.Active -> resumeFromRoomLifecycle()
+            is RoomLifecycleState.Suspended,
+            is RoomLifecycleState.Resuming -> suspendByRoomLifecycle()
+            RoomLifecycleState.Expired,
+            RoomLifecycleState.Closed -> Unit
         }
-        if (!shouldResume) return
-        val action = spec.roomLifecycleAction(suspended = false, state = controller.currentState()) ?: return
-        if (applyLifecycleAction(action)) {
-            lifecycleMutex.withLock { pausedByAppLifecycle = false }
+    }
+
+    private suspend fun suspendByRoomLifecycle() {
+        val activeSession = lifecycleMutex.withLock { !terminated }
+        if (!activeSession || !coordinator.awaitSessionStarted()) return
+        coordinator.applyLifecycleMutation {
+            val stillSuspended = room.lifecycle.value is RoomLifecycleState.Suspended ||
+                room.lifecycle.value is RoomLifecycleState.Resuming
+            val stillOpen = lifecycleMutex.withLock { !terminated }
+            if (!stillSuspended || !stillOpen) return@applyLifecycleMutation false
+            val action = spec.roomLifecycleAction(suspended = true, state = controller.currentState())
+                ?: return@applyLifecycleMutation false
+            val submission = controller.submit(action)
+            val changed = submission is Result.Success && submission.data.stateChanged
+            if (changed) {
+                withContext(NonCancellable) {
+                    lifecycleMutex.withLock {
+                        if (!terminated) pausedByAppLifecycle = true
+                    }
+                }
+            }
+            changed
+        }
+    }
+
+    private suspend fun resumeFromRoomLifecycle() {
+        val shouldResume = lifecycleMutex.withLock {
+            !terminated && pausedByAppLifecycle && offlinePlayers.isEmpty()
+        }
+        if (!shouldResume || !coordinator.awaitSessionStarted()) return
+        coordinator.applyLifecycleMutation {
+            val stillActive = room.lifecycle.value == RoomLifecycleState.Active
+            val canResume = lifecycleMutex.withLock {
+                !terminated && pausedByAppLifecycle && offlinePlayers.isEmpty()
+            }
+            if (!stillActive || !canResume) return@applyLifecycleMutation false
+            val action = spec.roomLifecycleAction(suspended = false, state = controller.currentState())
+                ?: return@applyLifecycleMutation false
+            val submission = controller.submit(action)
+            val changed = submission is Result.Success && submission.data.stateChanged
+            if (changed) {
+                withContext(NonCancellable) {
+                    lifecycleMutex.withLock { pausedByAppLifecycle = false }
+                }
+            }
+            changed
         }
     }
 
@@ -365,8 +457,12 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
             if (terminated || playerId in retiredPlayers) {
                 false
             } else {
-                if (offlinePlayers.add(playerId)) recoveryCounter.advance()
+                if (offlinePlayers.add(playerId)) {
+                    recoveryCounter.advance()
+                    updateReadyForAutomaticHostActionsLocked()
+                }
                 interruptedRejoin = rejoinJobs.remove(playerId)
+                if (interruptedRejoin != null) bumpRejoinGenerationLocked(playerId)
                 true
             }
         }
@@ -398,14 +494,16 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
 
     private suspend fun scheduleGraceExpiry(playerId: PlayerId) {
         lateinit var graceJob: Job
+        var generation = 0L
         graceJob = bridgeScope.launch(start = CoroutineStart.LAZY) {
             delay(rejoinGraceMs)
-            expireGrace(playerId, graceJob)
+            expireGrace(playerId, graceJob, generation)
         }
         val installed = lifecycleMutex.withLock {
             if (terminated || playerId in retiredPlayers || graceJobs[playerId] != null) {
                 false
             } else {
+                generation = bumpGraceGenerationLocked(playerId)
                 graceJobs[playerId] = graceJob
                 true
             }
@@ -413,21 +511,28 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         if (installed) graceJob.start() else graceJob.cancel()
     }
 
-    private suspend fun expireGrace(playerId: PlayerId, graceJob: Job) =
-        recoveryTransitionMutex.withLock {
+    private suspend fun expireGrace(playerId: PlayerId, graceJob: Job, generation: Long) {
+        val shouldResumeLifecycle = recoveryTransitionMutex.withLock {
             var rejoinToCancel: Job? = null
             val ownsDeadline = lifecycleMutex.withLock {
-                if (terminated || playerId in retiredPlayers || graceJobs[playerId] !== graceJob) {
+                if (
+                    terminated ||
+                    playerId in retiredPlayers ||
+                    graceJobs[playerId] !== graceJob ||
+                    graceGeneration[playerId] != generation
+                ) {
                     false
                 } else {
                     graceJobs.remove(playerId)
                     rejoinToCancel = rejoinJobs.remove(playerId)
+                    bumpGraceGenerationLocked(playerId)
+                    bumpRejoinGenerationLocked(playerId)
                     true
                 }
             }
-            if (!ownsDeadline) return@withLock
+            if (!ownsDeadline) return@withLock false
             rejoinToCancel?.cancel()
-            if (playerId !in spec.disconnected(controller.currentState())) return@withLock
+            if (playerId !in spec.disconnected(controller.currentState())) return@withLock false
             when (val policy = spec.disconnectedSeatPolicy) {
                 is DisconnectedSeatPolicy.AbortOnGraceExpiry -> {
                     // Losing a required seat cannot remove its secret hand or turn a
@@ -435,20 +540,24 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                     // domain state, then close the authenticated session.
                     applyLifecycleAction(policy.abortAction)
                     terminate(SessionEndReason.Cancelled)
+                    false
                 }
                 is DisconnectedSeatPolicy.ContinueWithout -> {
-                    if (retireAndContinue(playerId, policy)) {
-                        resumeLifecyclePauseIfPossible()
-                    }
+                    val applied = retireAndContinue(playerId, policy.continueWithoutAction)
+                    if (!applied) rearmOfflineRecoveryIfNeeded(playerId)
+                    applied
                 }
             }
         }
+        if (shouldResumeLifecycle) resumeLifecyclePauseIfPossible()
+    }
 
     private suspend fun scheduleRejoin(playerId: PlayerId) {
         lateinit var rejoinJob: Job
+        var generation = 0L
         rejoinJob = bridgeScope.launch(start = CoroutineStart.LAZY) {
             try {
-                while (ownsRejoinAttempt(playerId, rejoinJob)) {
+                while (ownsRejoinAttempt(playerId, rejoinJob, generation)) {
                     val result = coordinator.resendStart(
                         playerId = playerId,
                         initialRetryMs = startRetryMs,
@@ -457,14 +566,16 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                         commitAckDeadlineMs = startDeadlineMs,
                     )
                     if (result is Result.Success) {
-                        completeRejoin(playerId, rejoinJob)
+                        completeRejoin(playerId, rejoinJob, generation)
                         return@launch
                     }
                     delay(startMaxRetryMs)
                 }
             } finally {
-                lifecycleMutex.withLock {
-                    if (rejoinJobs[playerId] === rejoinJob) rejoinJobs.remove(playerId)
+                withContext(NonCancellable) {
+                    lifecycleMutex.withLock {
+                        if (rejoinJobs[playerId] === rejoinJob) rejoinJobs.remove(playerId)
+                    }
                 }
             }
         }
@@ -472,6 +583,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
             if (terminated || playerId in retiredPlayers || rejoinJobs[playerId] != null) {
                 false
             } else {
+                generation = bumpRejoinGenerationLocked(playerId)
                 rejoinJobs[playerId] = rejoinJob
                 true
             }
@@ -479,23 +591,19 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         if (installed) rejoinJob.start() else rejoinJob.cancel()
     }
 
-    private suspend fun ownsRejoinAttempt(playerId: PlayerId, job: Job): Boolean =
+    private suspend fun ownsRejoinAttempt(playerId: PlayerId, job: Job, generation: Long): Boolean =
         lifecycleMutex.withLock {
             !terminated &&
                 playerId !in retiredPlayers &&
                 playerId in offlinePlayers &&
-                rejoinJobs[playerId] === job
+                rejoinJobs[playerId] === job &&
+                rejoinGeneration[playerId] == generation
         }
 
-    private suspend fun completeRejoin(playerId: PlayerId, rejoinJob: Job) =
-        recoveryTransitionMutex.withLock {
-            val ownsAttempt = lifecycleMutex.withLock {
-                !terminated &&
-                    playerId !in retiredPlayers &&
-                    rejoinJobs[playerId] === rejoinJob &&
-                    playerId in offlinePlayers
-            }
-            if (!ownsAttempt) return@withLock
+    private suspend fun completeRejoin(playerId: PlayerId, rejoinJob: Job, generation: Long) {
+        val completed = recoveryTransitionMutex.withLock {
+            val ownsAttempt = ownsRejoinAttempt(playerId, rejoinJob, generation)
+            if (!ownsAttempt) return@withLock false
 
             val wasGameplayDisconnected =
                 playerId in spec.disconnected(controller.currentState())
@@ -508,71 +616,108 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                 wasGameplayDisconnected &&
                 playerId in spec.disconnected(controller.currentState())
             ) {
-                return@withLock
+                return@withLock false
             }
 
             var graceToCancel: Job? = null
-            val completed = lifecycleMutex.withLock {
+            val finalized = lifecycleMutex.withLock {
                 if (
                     terminated ||
                     playerId in retiredPlayers ||
                     rejoinJobs[playerId] !== rejoinJob ||
+                    rejoinGeneration[playerId] != generation ||
                     playerId !in offlinePlayers
                 ) {
                     false
                 } else {
                     offlinePlayers.remove(playerId)
                     graceToCancel = graceJobs.remove(playerId)
+                    bumpGraceGenerationLocked(playerId)
+                    bumpRejoinGenerationLocked(playerId)
+                    updateReadyForAutomaticHostActionsLocked()
                     true
                 }
             }
-            if (!completed) return@withLock
+            if (!finalized) return@withLock false
             graceToCancel?.cancel()
             if (!changed) coordinator.publishState(incrementRevision = false)
-            resumeLifecyclePauseIfPossible()
+            true
         }
+        if (completed) resumeLifecyclePauseIfPossible()
+    }
+
+    private suspend fun rearmOfflineRecoveryIfNeeded(playerId: PlayerId) {
+        val stillOffline = lifecycleMutex.withLock {
+            !terminated && playerId !in retiredPlayers && playerId in offlinePlayers
+        }
+        if (!stillOffline) return
+        if (room.members.value.any { it.playerId == playerId && it.connected }) {
+            scheduleRejoin(playerId)
+        } else {
+            scheduleGraceExpiry(playerId)
+        }
+    }
 
     /** Atomically orders permanent seat revocation against reconnect recovery. */
     private suspend fun retireAndContinue(
         playerId: PlayerId,
-        policy: DisconnectedSeatPolicy.ContinueWithout<S, A>,
+        continueAction: (PlayerId) -> A,
     ): Boolean {
         if (!coordinator.awaitSessionStarted()) return false
         var retired = false
         var reducerInvariantFailed = false
         val mutation = coordinator.applyLifecycleMutation {
             val state = controller.currentState()
-            if (playerId !in spec.disconnected(state) || !policy.canContinueWithout(state, playerId)) {
+            if (playerId !in spec.disconnected(state) || !spec.disconnectedSeatPolicy.canContinue(state, playerId)) {
                 return@applyLifecycleMutation false
             }
-            when (room.retireDisconnectedMember(playerId)) {
-                is Result.Failure -> false
-                is Result.Success -> {
-                    retired = true
-                    when (val submission = controller.submit(policy.continueWithoutAction(playerId))) {
-                        is Result.Success -> submission.data.stateChanged.also { changed ->
-                            if (!changed) reducerInvariantFailed = true
-                        }
-                        is Result.Failure -> {
-                            reducerInvariantFailed = true
-                            false
-                        }
-                    }
-                }
+            if (room.retireDisconnectedMember(playerId) is Result.Failure) {
+                return@applyLifecycleMutation false
             }
+            retired = true
+            val changed = commitContinueWithout(playerId, continueAction)
+            if (!changed) reducerInvariantFailed = true
+            changed
         }
         if (retired && (reducerInvariantFailed || mutation != HostMutationResult.Applied)) {
             terminate(SessionEndReason.Cancelled)
             return false
         }
-        val applied = mutation == HostMutationResult.Applied
-        if (applied) {
-            lifecycleMutex.withLock {
-                retiredPlayers += playerId
-                offlinePlayers.remove(playerId)
+        return mutation == HostMutationResult.Applied
+    }
+
+    private suspend fun commitContinueWithout(
+        playerId: PlayerId,
+        continueAction: (PlayerId) -> A,
+    ): Boolean {
+        val submission = controller.submit(continueAction(playerId))
+        val changed = submission is Result.Success && submission.data.stateChanged
+        if (changed) {
+            withContext(NonCancellable) {
+                lifecycleMutex.withLock {
+                    retiredPlayers += playerId
+                    offlinePlayers.remove(playerId)
+                    updateReadyForAutomaticHostActionsLocked()
+                }
             }
         }
-        return applied
+        return changed
+    }
+
+    private fun updateReadyForAutomaticHostActionsLocked() {
+        _readyForAutomaticHostActions.value = !terminated && offlinePlayers.isEmpty()
+    }
+
+    private fun bumpGraceGenerationLocked(playerId: PlayerId): Long {
+        val next = (graceGeneration[playerId] ?: 0L) + 1L
+        graceGeneration[playerId] = next
+        return next
+    }
+
+    private fun bumpRejoinGenerationLocked(playerId: PlayerId): Long {
+        val next = (rejoinGeneration[playerId] ?: 0L) + 1L
+        rejoinGeneration[playerId] = next
+        return next
     }
 
     private suspend fun applyLifecycleAction(action: A): Boolean {

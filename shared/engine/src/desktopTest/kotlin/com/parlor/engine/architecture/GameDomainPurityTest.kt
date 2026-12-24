@@ -123,7 +123,7 @@ class GameDomainPurityTest {
             "org.koin.compose.",
         )
         val FORBIDDEN_DOMAIN_IMPORTS = FORBIDDEN_HOST_IMPORTS + "androidx.compose."
-        val FORBIDDEN_PLATFORM_SOURCE_SETS = listOf("androidMain", "iosMain", "desktopMain")
+        val FORBIDDEN_PLATFORM_SOURCE_SETS = listOf("androidMain", "iosMain", "desktopMain", "appleMain", "jvmMain")
         val FORBIDDEN_GAME_GRADLE_DEPENDENCIES = listOf(
             ":shared:session",
             ":shared:networking",

@@ -137,7 +137,7 @@ class MultiplayerRecoveryTest {
         try {
             leaving.attachPeers()
             val before = leaving.session.currentState()
-            val abortAction = assertIs<DisconnectedSeatPolicy.AbortOnGraceExpiry<S, A>>(spec.disconnectedSeatPolicy).abortAction
+            val abortAction = assertIs<DisconnectedSeatPolicy.AbortOnGraceExpiry<A>>(spec.disconnectedSeatPolicy).abortAction
             leaving.host.terminate(SessionEndReason.HostLeft)
             runCurrent()
             leaving.peers.values.forEach {

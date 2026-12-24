@@ -47,7 +47,7 @@ class WordImpostorPluginContractTest {
         assertEquals(WordImpostorIds.Standard, plugin.multiplayer.defaultModeId)
         assertEquals(WordImpostorSettings().caseId, plugin.multiplayer.defaultSettingsToken)
         assertTrue(plugin.multiplayer.supportsRulePresets)
-        assertEquals(
+        assertEquals<DisconnectedSeatPolicy<WordImpostorState, WordImpostorAction>>(
             DisconnectedSeatPolicy.AbortOnGraceExpiry(WordImpostorAction.Abort),
             plugin.multiplayer.disconnectedSeatPolicy,
         )

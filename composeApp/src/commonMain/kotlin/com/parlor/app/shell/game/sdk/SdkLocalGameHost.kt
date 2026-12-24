@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,11 +41,13 @@ import com.parlor.app.resources.local_recovery_error_retry_description
 import com.parlor.app.resources.local_recovery_error_title
 import com.parlor.app.resources.local_recovery_loading
 import com.parlor.app.resources.local_recovery_save_failed
+import com.parlor.app.resources.room_game_private_cover
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellCapabilities
 import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.InvalidGameRouteFallback
+import com.parlor.app.shell.game.multiplayer.RoomGameStatus
 import com.parlor.app.shell.game.multiplayer.dispatchGameBack
 import com.parlor.app.shell.playmode.PlayModePickerScreen
 import com.parlor.core.ids.PlayerId
@@ -91,13 +94,17 @@ import com.parlor.storage.snapshot.SerializedSnapshotWriter
 import com.parlor.storage.snapshot.SnapshotStore
 import com.parlor.storage.snapshot.SnapshotWriteStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 
 private const val LOCAL_PLAY_MODE_KEY = "playMode"
-private const val LOCAL_SOLO_TAG = "solo"
 private val RecoveryCardMaxWidth = 560.dp
 private val RecoveryIndicatorSize = 32.dp
 
@@ -244,7 +251,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalResumeHost(
     }
 
     var activeBack by remember(resumeSessionId) { mutableStateOf(0L) }
-    LaunchedEffect(backRequestId, outcome) {
+    LaunchedEffect(backRequestId) {
         if (backRequestId > 0L) {
             if (outcome is LocalRecoveryOutcome.Restored) {
                 activeBack = backRequestId
@@ -262,12 +269,18 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalResumeHost(
                 if (!discardInFlight) {
                     discardInFlight = true
                     recoveryScope.launch {
-                        when (snapshotStore.delete(resumeSessionId)) {
-                            is Result.Success -> onExit()
-                            is Result.Failure -> {
-                                discardInFlight = false
-                                toastState.show(discardFailedText, ParlorToastSeverity.Danger)
-                            }
+                        val deleted = try {
+                            snapshotStore.delete(resumeSessionId) is Result.Success
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                            false
+                        }
+                        if (deleted) {
+                            onExit()
+                        } else {
+                            discardInFlight = false
+                            toastState.show(discardFailedText, ParlorToastSeverity.Danger)
                         }
                     }
                 }
@@ -355,30 +368,18 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
     modifier: Modifier,
 ) {
     val snapshotStore: SnapshotStore = koinInject()
-    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
     val scope = rememberCoroutineScope()
-    val raw = remember(config, initialState) {
-        PassAndPlaySessionController(
-            definition = plugin.definition,
-            config = config,
-            restoredState = initialState,
-            reducerContext = DefaultReducerContext(
-                clock = hostServices.clock,
-                random = RandomSource.seeded(config.randomSeed),
-            ),
-            scope = scope,
-            publishCompletion = completionObserver?.publisher(plugin.definition, config.sessionId),
-        )
-    }
-    val session: SessionController<S, A, E> = remember(raw, playMode, localFeature.readinessPolicy) {
-        localFeature.readinessPolicy?.let { policy ->
-            PartyAwareSession(
-                delegate = raw,
-                playMode = playMode,
-                gate = policy.asPartyReadinessGate(),
-            )
-        } ?: raw
-    }
+    val handle = rememberLocalTableSession(
+        plugin = plugin,
+        localFeature = localFeature,
+        hostServices = hostServices,
+        config = config,
+        initialState = initialState,
+        playMode = playMode,
+        scope = scope,
+    )
+    val raw = handle.raw
+    val session = handle.session
     val snapshotWriter = remember(config, plugin, localFeature, snapshotStore, playModeTag) {
         createLocalSnapshotWriter(
             plugin = plugin,
@@ -414,10 +415,18 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         if (!exitInFlight) {
             exitInFlight = true
             scope.launch {
-                if (snapshotWriter.persist(raw.canonicalState.value) is Result.Success) {
+                val persisted = try {
+                    snapshotWriter.persist(raw.canonicalState.value) is Result.Success
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                    false
+                }
+                if (persisted) {
                     session.close()
                     onExit()
                 } else {
+                    confirmExit = false
                     exitInFlight = false
                 }
             }
@@ -443,6 +452,61 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
     )
 }
 
+private data class LocalSessionHandle<S : GameState, A : GameAction, E : GameEvent>(
+    val raw: PassAndPlaySessionController<S, A, E>,
+    val session: SessionController<S, A, E>,
+)
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> rememberLocalTableSession(
+    plugin: ParlorGamePlugin<S, A, E>,
+    localFeature: LocalGameFeature<S, A, E>,
+    hostServices: SdkHostServices,
+    config: SessionConfig,
+    initialState: S,
+    playMode: PlayMode,
+    scope: CoroutineScope,
+): LocalSessionHandle<S, A, E> {
+    val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
+    val sessionScope = remember(config, initialState) {
+        CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    }
+    val raw = remember(config, initialState) {
+        PassAndPlaySessionController(
+            definition = plugin.definition,
+            config = config,
+            restoredState = initialState,
+            reducerContext = DefaultReducerContext(
+                clock = hostServices.clock,
+                random = RandomSource.seeded(config.randomSeed),
+            ),
+            scope = sessionScope,
+            publishCompletion = completionObserver?.publisher(plugin.definition, config.sessionId),
+        )
+    }
+    val session: SessionController<S, A, E> = remember(raw, playMode, localFeature.readinessPolicy) {
+        localFeature.readinessPolicy?.let { policy ->
+            PartyAwareSession(
+                delegate = raw,
+                playMode = playMode,
+                gate = policy.asPartyReadinessGate(),
+            )
+        } ?: raw
+    }
+    DisposableEffect(session) {
+        onDispose {
+            CoroutineScope(Dispatchers.Unconfined).launch {
+                try {
+                    session.close()
+                } finally {
+                    sessionScope.cancel()
+                }
+            }
+        }
+    }
+    return LocalSessionHandle(raw = raw, session = session)
+}
+
 private data class LocalExitControls(
     val exitInFlight: Boolean,
     val confirmExit: Boolean,
@@ -465,6 +529,11 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
 ) {
     val scope = rememberCoroutineScope()
     val visibility by hostServices.visibility.collectAsState()
+    LaunchedEffect(session, visibility.privateContentCovered, visibility.privacyEpoch) {
+        if (visibility.privateContentCovered) {
+            session.setActiveViewer(ViewerContext.Public)
+        }
+    }
     val activeViewerContext by session.activeViewer.collectAsState()
     val activeViewerId: PlayerId? = (activeViewerContext as? ViewerContext.Player)?.id
     val hostProjection by requireNotNull(session.hostState).collectAsState()
@@ -500,8 +569,8 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
         host = hostServices,
     )
     ProvideInPlaceBackOwner(controls.inPlaceBack) {
-        if (controls.confirmExit) {
-            SessionExitConfirmation(
+        when {
+            controls.confirmExit -> SessionExitConfirmation(
                 kind = SessionExitKind.Local,
                 onStay = controls.onDismissExit,
                 onExit = controls.onConfirmExit,
@@ -509,8 +578,13 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
                 destructive = false,
                 modifier = modifier,
             )
-        } else {
-            localFeature.Table(session = tableSession, modifier = modifier)
+            visibility.privateContentCovered -> RoomGameStatus(
+                title = stringResource(Res.string.room_game_private_cover),
+                onLeave = controls.onRequestExit,
+                modifier = modifier,
+                enabled = !controls.exitInFlight,
+            )
+            else -> localFeature.Table(session = tableSession, modifier = modifier)
         }
     }
 }
@@ -544,7 +618,8 @@ private fun <S : GameState, A : GameAction, E : GameEvent> createLocalSnapshotWr
             )
         },
         isCompleted = { state ->
-            plugin.definition.completedOutcome(state, localSeat = null) != null ||
+            localFeature.isTerminal(state) ||
+                plugin.definition.completedOutcome(state, localSeat = null) != null ||
                 plugin.multiplayer?.isCompleted(state) == true ||
                 plugin.multiplayer?.isAborted(state) == true
         },
@@ -598,7 +673,7 @@ private suspend fun <S : GameState, A : GameAction, E : GameEvent> loadAndValida
         is SnapshotRecoveryValidation.Valid -> LocalRecoveryOutcome.Restored(
             config = validation.config,
             state = validation.state,
-            playMode = if (persistedPlayMode == LOCAL_SOLO_TAG) PlayMode.Solo else PlayMode.PassAndPlay,
+            playMode = if (persistedPlayMode == LocalSessionStartRequest.SOLO_TAG) PlayMode.Solo else PlayMode.PassAndPlay,
             playModeTag = persistedPlayMode ?: LocalSessionStartRequest.PASS_AND_PLAY_TAG,
         )
         is SnapshotRecoveryValidation.Incompatible -> failed

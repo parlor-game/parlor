@@ -1,6 +1,5 @@
 package com.parlor.games.lastlight.snapshot
 
-import com.parlor.core.ids.SessionId
 import com.parlor.core.versioning.SemVer
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.snapshot.GameSnapshot
@@ -12,8 +11,6 @@ import com.parlor.games.lastlight.domain.state.LastLightState
 import com.parlor.games.lastlight.random.LastLightRandom
 import com.parlor.sdk.local.RestoredSnapshotEnvelope
 import com.parlor.sdk.local.SnapshotRecoveryValidation
-
-data class ResumedLastLightSession(val sessionId: SessionId, val state: LastLightState)
 
 object LastLightSnapshotRecovery {
     val VERSION: SemVer = SemVer(1, 0, 0)

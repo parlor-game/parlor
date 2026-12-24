@@ -265,6 +265,10 @@ class MafiaPluginContractTest {
         )
 
         // Readiness policy during RoleAssignment
+        assertTrue(MafiaReadinessPolicy.isGatedAction(roleAssignment, MafiaAction.AdvanceFromRoleAssignment))
+        assertFalse(MafiaReadinessPolicy.isGatedAction(roleAssignment, MafiaAction.OpenDiscussion))
+        assertFalse(MafiaReadinessPolicy.isGatedAction(roleAssignment, MafiaAction.EndGame))
+        assertFalse(MafiaReadinessPolicy.isGatedAction(roleAssignment, MafiaAction.AcknowledgeRoleViewed(peerId)))
         val roleAck = assertNotNull(MafiaReadinessPolicy.pendingAck(roleAssignment))
         assertEquals(players.map { it.id }.toSet(), roleAck.requiredPlayers)
         assertTrue(roleAck.autoInLocalMode)
@@ -292,6 +296,8 @@ class MafiaPluginContractTest {
         // Clean win publishes completion and party winners
         val townWin = driveToTownWin(players, seed = 77L, host = host)
         assertEquals(MafiaPhase.PostGame, townWin.phase)
+        assertFalse(plugin.local.isTerminal(roleAssignment))
+        assertTrue(plugin.local.isTerminal(townWin))
         assertEquals(Team.Town, townWin.public.winner)
         assertTrue(plugin.multiplayer.isCompleted(townWin))
         val winners = assertNotNull(plugin.multiplayer.partyMatchWinners(townWin))

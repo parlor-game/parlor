@@ -12,6 +12,7 @@ internal fun <S : GameState, A : GameAction> GameReadinessPolicy<S, A>.asPartyRe
     override fun pendingAcks(state: S, hostAction: A): List<PendingAck<A>> {
         val ack = pendingAck(state) ?: return emptyList()
         if (!ack.autoInLocalMode) return emptyList()
+        if (!isGatedAction(state, hostAction)) return emptyList()
         val pending = ack.requiredPlayers.map { playerId ->
             PendingAck(playerId = playerId, ackAction = ackAction(playerId, ack))
         }

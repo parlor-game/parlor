@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -108,15 +109,15 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
         }
         if (result is Result.Failure) error = result.error
     }
-    val setupLookup by produceState<RetainedValueResult<*>?>(null, session) {
-        value = session?.getOrCreateCheckpoint(spec.kind("setup")) {
-            GameHostSetupCheckpoint(spec.kind("setup"), initialSelection.settingsToken, initialSelection.modeId)
+    val setupLookup by key(session) {
+        produceState<RetainedValueResult<*>?>(null) {
+            value = session?.getOrCreateCheckpoint(spec.kind("setup")) {
+                GameHostSetupCheckpoint(spec.kind("setup"), initialSelection.settingsToken, initialSelection.modeId)
+            }
         }
     }
     val setup = (setupLookup as? RetainedValueResult.Ready<*>)?.value as? GameHostSetupCheckpoint
-    val frozen by produceState<List<RoomMember>?>(session?.frozenRoster?.value, session) {
-        session?.frozenRoster?.collect { value = it }
-    }
+    val frozen = key(session) { session?.frozenRoster?.collectAsState()?.value }
     LaunchedEffect(frozen) { if (frozen != null) hasStarted = true }
     val leave: () -> Unit = {
         if (!busy) {

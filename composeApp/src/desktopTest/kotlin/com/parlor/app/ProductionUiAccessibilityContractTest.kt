@@ -451,13 +451,22 @@ class ProductionUiAccessibilityContractTest {
 
     private fun normalizeSourceLineEndings(source: String): String = source.replace("\r\n", "\n")
 
-    private fun productionKotlinFiles(): Sequence<File> = sequenceOf(
-        File(root, "composeApp/src/commonMain"),
-        File(root, "game-modes/mafia/src/commonMain"),
-        File(root, "game-modes/whodunit/src/commonMain"),
-        File(root, "shared/design-system/src/commonMain"),
-    ).flatMap { sourceRoot ->
-        sourceRoot.walkTopDown().asSequence().filter { file -> file.isFile && file.extension == "kt" }
+    private fun productionKotlinFiles(): Sequence<File> {
+        val gameModeRoots = File(root, "game-modes")
+            .listFiles { file -> file.isDirectory }
+            ?.sortedBy(File::getName)
+            ?.map { File(it, "src/commonMain") }
+            ?.filter(File::isDirectory)
+            .orEmpty()
+        assertTrue(gameModeRoots.isNotEmpty(), "No game-modes/*/src/commonMain roots discovered")
+        val sourceRoots = listOf(
+            File(root, "composeApp/src/commonMain"),
+            File(root, "shared/design-system/src/commonMain"),
+            File(root, "shared/game-sdk/src/commonMain"),
+        ) + gameModeRoots
+        return sourceRoots.asSequence().flatMap { sourceRoot ->
+            sourceRoot.walkTopDown().asSequence().filter { file -> file.isFile && file.extension == "kt" }
+        }
     }
 
     private fun lineAt(source: String, offset: Int): Int = source.take(offset).count { it == '\n' } + 1

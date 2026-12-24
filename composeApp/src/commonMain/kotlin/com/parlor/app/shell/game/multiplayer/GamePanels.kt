@@ -6,10 +6,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
@@ -45,6 +45,7 @@ import com.parlor.core.ids.SessionId
 import com.parlor.core.time.Clock
 import com.parlor.designsystem.components.ContinueWithoutDialog
 import com.parlor.designsystem.components.HostDisconnectedOverlay
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.localization.asBidiArgument
@@ -71,7 +72,6 @@ import com.parlor.session.multidevice.ValidatedSessionStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -90,27 +90,28 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     modeId: ModeId = spec.modeId,
 ) {
     val clock: Clock = koinInject()
-    val uiScope = rememberCoroutineScope()
-    val lookup by produceState<RetainedValueResult<*>?>(null, session) {
-        if (session.runtime.value != null) {
-            value = session.getOrCreateRuntime(spec.kind("host")) { error("Runtime already installed") }
-            return@produceState
-        }
-        value = try {
-            val info = session.room.info.value
-            val players = listOf(Player(info.hostPlayerId, info.hostDisplayName, 0)) +
-                roster.mapIndexed { index, member -> Player(member.playerId, member.displayName, index + 1) }
-            require(spec.validRoster(players) && spec.acceptsSettings(caseId.raw, players.size))
-            val matchId = session.room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
-            val config = SessionConfig(matchId, caseId, modeId, players, checkNotNull(session.hostSeed))
-            val initialState = spec.initialHostState(config)
-            session.getOrCreateRuntime(spec.kind("host")) { scope ->
-                HostedGameRuntime(spec, clock, config, initialState, session.room, scope)
+    val lookup by key(session) {
+        produceState<RetainedValueResult<*>?>(null) {
+            if (session.runtime.value != null) {
+                value = session.getOrCreateRuntime(spec.kind("host")) { error("Runtime already installed") }
+                return@produceState
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            RetainedValueResult.CreationFailed(NetError.TransportFailure("session start failed"))
+            value = try {
+                val info = session.room.info.value
+                val players = listOf(Player(info.hostPlayerId, info.hostDisplayName, 0)) +
+                    roster.mapIndexed { index, member -> Player(member.playerId, member.displayName, index + 1) }
+                require(spec.validRoster(players) && spec.acceptsSettings(caseId.raw, players.size))
+                val matchId = session.room.matchProtocol?.sessionId ?: SessionId(SecureIds.id128())
+                val config = SessionConfig(matchId, caseId, modeId, players, checkNotNull(session.hostSeed))
+                val initialState = spec.initialHostState(config)
+                session.getOrCreateRuntime(spec.kind("host")) { scope ->
+                    HostedGameRuntime(spec, clock, config, initialState, session.room, scope)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                RetainedValueResult.CreationFailed(NetError.TransportFailure("session start failed"))
+            }
         }
     }
     val runtime = hostRuntime(lookup, spec)
@@ -127,16 +128,18 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     val gate by runtime.startGate.collectAsState()
     LaunchedEffect(runtime, gate) { if (gate == HostStartGateState.Started) onStarted() }
     val terminal by runtime.bridge.terminalReason.collectAsState()
+    val continueInFlight by runtime.bridge.continueWithoutInFlight.collectAsState()
     val state: S = if (spec.hostViewMode == HostViewMode.HostProjection) {
         requireNotNull(runtime.session.hostState).collectAsState().value.state
     } else {
         runtime.session.privateStateFor(session.room.selfPlayerId).collectAsState().value.state
     }
-    val continueWithout: ((PlayerId) -> Unit)? = if (spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout) {
-        { playerId -> uiScope.launch { runtime.bridge.continueWithout(playerId) } }
-    } else {
-        null
-    }
+    val continueWithout: ((PlayerId) -> Unit)? =
+        if (spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout) {
+            runtime.bridge::requestContinueWithout
+        } else {
+            null
+        }
     when {
         terminal != null || spec.isAborted(state) -> RoomGameStatus(
             stringResource(Res.string.room_game_ended),
@@ -176,6 +179,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
                 isConnected = true,
                 onPartyRematch = onCompleted,
                 onContinueWithout = continueWithout,
+                continueInFlight = continueInFlight,
             )
         }
     }
@@ -191,21 +195,23 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
     busy: Boolean,
     modifier: Modifier,
 ) {
-    val lookup by produceState<RetainedValueResult<*>?>(null, session) {
-        if (session.runtime.value != null) {
-            value = session.getOrCreateRuntime(spec.kind("peer")) { error("Runtime already installed") }
-            return@produceState
-        }
-        value = try {
-            val gameOffer = checkNotNull(start.offer.toGameStartOffer(session.room))
-            val placeholder = spec.peerPlaceholderState(gameOffer)
-            session.getOrCreateRuntime(spec.kind("peer")) { scope ->
-                PeerGameRuntime(spec, start.offer, start.protocol, placeholder, session.room, scope)
+    val lookup by key(session) {
+        produceState<RetainedValueResult<*>?>(null) {
+            if (session.runtime.value != null) {
+                value = session.getOrCreateRuntime(spec.kind("peer")) { error("Runtime already installed") }
+                return@produceState
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            RetainedValueResult.CreationFailed(NetError.TransportFailure("peer start failed"))
+            value = try {
+                val gameOffer = checkNotNull(start.offer.toGameStartOffer(session.room))
+                val placeholder = spec.peerPlaceholderState(gameOffer)
+                session.getOrCreateRuntime(spec.kind("peer")) { scope ->
+                    PeerGameRuntime(spec, start.offer, start.protocol, placeholder, session.room, scope)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                RetainedValueResult.CreationFailed(NetError.TransportFailure("peer start failed"))
+            }
         }
     }
     val runtime = peerRuntime(lookup, spec)
@@ -286,6 +292,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     isConnected: Boolean = true,
     onPartyRematch: (() -> Unit)? = null,
     onContinueWithout: ((PlayerId) -> Unit)? = null,
+    continueInFlight: Set<PlayerId> = emptySet(),
 ) {
     val lifecycle: AppLifecycleCoordinator = koinInject()
     val visibility by lifecycle.visibility.collectAsState()
@@ -301,16 +308,26 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     LaunchedEffect(failure) {
         failure?.let { toast.show(failedCopy, ParlorToastSeverity.Warning); actions.acknowledgeFailure(it) }
     }
-    val missing = state.players.firstOrNull { it.id in spec.disconnected(state) }
-    val ready = roomLifecycle == RoomLifecycleState.Active && foregroundReady && missing == null
-    val continuePolicy = spec.disconnectedSeatPolicy as? DisconnectedSeatPolicy.ContinueWithout
-    val canOfferContinueWithout = isHost &&
-        missing != null &&
-        !spec.isCompleted(state) &&
+    val disconnectedIds = spec.disconnected(state)
+    val disconnectedPlayers = state.players.filter { it.id in disconnectedIds }
+    val hasContinuePolicy = spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout
+    val eligibleMissing = if (hasContinuePolicy) {
+        disconnectedPlayers.firstOrNull { player ->
+            spec.disconnectedSeatPolicy.canContinue(state, player.id)
+        }
+    } else {
+        null
+    }
+    val missing = eligibleMissing ?: disconnectedPlayers.firstOrNull()
+    val roomActive = roomLifecycle == RoomLifecycleState.Active && foregroundReady
+    val ready = roomActive && missing == null
+    val overlayEnabled = isHost &&
         spec.disconnectPresentationMode == DisconnectPresentationMode.OverlayWithContinueWithout &&
-        onContinueWithout != null &&
-        continuePolicy != null &&
-        continuePolicy.canContinueWithout(state, missing.id)
+        onContinueWithout != null
+    val canOfferContinueWithout = overlayEnabled &&
+        roomActive &&
+        eligibleMissing != null &&
+        !spec.isCompleted(state)
     val stillAllowed = {
         val current = lifecycle.visibility.value
         active.value && !current.privateContentCovered && current.privacyEpoch == visibility.privacyEpoch &&
@@ -326,6 +343,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
         )
         canOfferContinueWithout -> HostDisconnectRecoverySurface(
             missing = checkNotNull(missing),
+            busy = busy || checkNotNull(missing).id in continueInFlight,
             onContinueWithout = checkNotNull(onContinueWithout),
             onLeave = onLeave,
             modifier = modifier,
@@ -359,7 +377,6 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
             isForeground = visibility.appVisibility != AppVisibility.Background,
             isConnected = isConnected && roomLifecycle == RoomLifecycleState.Active && foregroundReady,
             sessionId = sessionId,
-            onContinueWithout = onContinueWithout,
         )
     }
 }
@@ -367,11 +384,15 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
 @Composable
 private fun HostDisconnectRecoverySurface(
     missing: Player,
+    busy: Boolean,
     onContinueWithout: (PlayerId) -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier,
 ) {
     var confirmFor by remember(missing.id) { mutableStateOf(false) }
+    InPlaceBackHandler(enabled = confirmFor) {
+        if (!busy) confirmFor = false
+    }
     val playerName = missing.displayName.asBidiArgument()
     if (confirmFor) {
         ContinueWithoutDialog(
@@ -383,10 +404,12 @@ private fun HostDisconnectRecoverySurface(
                 Res.string.room_game_continue_without_dialog_confirm_description,
                 playerName,
             ),
-            onCancel = { confirmFor = false },
+            onCancel = { if (!busy) confirmFor = false },
             onConfirm = {
-                confirmFor = false
-                onContinueWithout(missing.id)
+                if (!busy) {
+                    confirmFor = false
+                    onContinueWithout(missing.id)
+                }
             },
             modifier = modifier.fillMaxSize(),
         )
@@ -401,8 +424,8 @@ private fun HostDisconnectRecoverySurface(
             ),
             leaveLabel = stringResource(Res.string.room_game_leave_session),
             leaveContentDescription = stringResource(Res.string.room_game_leave_session_description),
-            onContinue = { confirmFor = true },
-            onLeave = onLeave,
+            onContinue = { if (!busy) confirmFor = true },
+            onLeave = { if (!busy) onLeave() },
             modifier = modifier.fillMaxSize(),
         )
     }

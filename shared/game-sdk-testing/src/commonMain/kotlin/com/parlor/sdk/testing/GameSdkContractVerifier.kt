@@ -89,18 +89,26 @@ object GameSdkContractVerifier {
         otherPlayer: PlayerId,
         secretSentinels: Collection<String>,
     ) {
-        assertProjectionRedaction(
-            projectionPolicy = projectionPolicy,
-            canonicalState = canonicalState,
-            secretOwner = secretOwner,
-            otherPlayer = otherPlayer,
-            secretSentinels = secretSentinels,
-        )
+        validateRedactionInputs(secretOwner, otherPlayer, secretSentinels)
+        val canonicalText = canonicalState.toString()
+        val ownerStateText = projectionPolicy.toPlayer(canonicalState, secretOwner).state.toString()
+        val publicStateText = projectionPolicy.toPublic(canonicalState).state.toString()
+        val otherStateText = projectionPolicy.toPlayer(canonicalState, otherPlayer).state.toString()
+        val ownerWire = codec.encodePrivate(canonicalState, secretOwner).decodeToString()
         val publicWire = codec.encodePublic(canonicalState).decodeToString()
         val otherWire = codec.encodePrivate(canonicalState, otherPlayer).decodeToString()
-        // Sanity check that the owner's own private projection is encodable.
-        assertTrue(codec.encodePrivate(canonicalState, secretOwner).isNotEmpty())
+        assertTrue(ownerWire.isNotEmpty())
         secretSentinels.forEach { sentinel ->
+            val presentInCanonicalOrPrivate = sentinel in canonicalText ||
+                sentinel in ownerStateText ||
+                sentinel in ownerWire ||
+                appearsInAnyPlayerPrivateProjection(projectionPolicy, canonicalState, secretOwner, sentinel)
+            assertTrue(
+                presentInCanonicalOrPrivate,
+                "Secret sentinel '$sentinel' did not appear in canonical state or any player's private projection",
+            )
+            assertFalse(sentinel in publicStateText, "Public projection leaked secret sentinel '$sentinel'")
+            assertFalse(sentinel in otherStateText, "Other player's projection leaked secret sentinel '$sentinel'")
             assertFalse(sentinel in publicWire, "Public wire payload leaked secret sentinel '$sentinel'")
             assertFalse(sentinel in otherWire, "Other player's private wire payload leaked '$sentinel'")
         }
@@ -113,16 +121,43 @@ object GameSdkContractVerifier {
         otherPlayer: PlayerId,
         secretSentinels: Collection<String>,
     ) {
+        validateRedactionInputs(secretOwner, otherPlayer, secretSentinels)
+        val canonicalText = canonicalState.toString()
+        val ownerStateText = projectionPolicy.toPlayer(canonicalState, secretOwner).state.toString()
+        val publicStateText = projectionPolicy.toPublic(canonicalState).state.toString()
+        val otherStateText = projectionPolicy.toPlayer(canonicalState, otherPlayer).state.toString()
+        secretSentinels.forEach { sentinel ->
+            val presentInCanonicalOrPrivate = sentinel in canonicalText ||
+                sentinel in ownerStateText ||
+                appearsInAnyPlayerPrivateProjection(projectionPolicy, canonicalState, secretOwner, sentinel)
+            assertTrue(
+                presentInCanonicalOrPrivate,
+                "Secret sentinel '$sentinel' did not appear in canonical state or any player's private projection",
+            )
+            assertFalse(sentinel in publicStateText, "Public projection leaked secret sentinel '$sentinel'")
+            assertFalse(sentinel in otherStateText, "Other player's projection leaked secret sentinel '$sentinel'")
+        }
+    }
+
+    private fun validateRedactionInputs(
+        secretOwner: PlayerId,
+        otherPlayer: PlayerId,
+        secretSentinels: Collection<String>,
+    ) {
         require(secretOwner != otherPlayer) { "Distinct players are required for redaction verification" }
         require(secretSentinels.isNotEmpty() && secretSentinels.all { it.isNotBlank() }) {
             "Provide at least one non-blank secret sentinel"
         }
-        val publicStateText = projectionPolicy.toPublic(canonicalState).state.toString()
-        val otherStateText = projectionPolicy.toPlayer(canonicalState, otherPlayer).state.toString()
-        secretSentinels.forEach { sentinel ->
-            assertFalse(sentinel in publicStateText, "Public projection leaked secret sentinel '$sentinel'")
-            assertFalse(sentinel in otherStateText, "Other player's projection leaked secret sentinel '$sentinel'")
-        }
+    }
+
+    private fun <S : GameState> appearsInAnyPlayerPrivateProjection(
+        projectionPolicy: ProjectionPolicy<S>,
+        canonicalState: S,
+        alreadyCheckedOwner: PlayerId,
+        sentinel: String,
+    ): Boolean = canonicalState.players.any { player ->
+        player.id != alreadyCheckedOwner &&
+            sentinel in projectionPolicy.toPlayer(canonicalState, player.id).state.toString()
     }
 
     fun assertDisplayScalarBoundaries(

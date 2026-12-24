@@ -97,6 +97,8 @@ internal fun HostPhaseRouter(
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
 ) {
     require(viewer.isHost) { "A peer must render through PeerPhaseRouter" }
     if (viewer == WhodunitViewer.Unsupported) {
@@ -114,6 +116,8 @@ internal fun HostPhaseRouter(
         verdict = state.public.verdict,
         onBackToLibrary = onBackToLibrary,
         returnToParty = returnToParty,
+        enabled = enabled,
+        privacyEpoch = privacyEpoch,
         modifier = modifier,
     )
 }
@@ -130,6 +134,8 @@ internal fun PeerPhaseRouter(
     payload: WhodunitCase,
     onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
 ) {
     require(!viewer.isHost) { "A host must render through HostPhaseRouter" }
     PeerPhaseScreens(
@@ -139,6 +145,8 @@ internal fun PeerPhaseRouter(
         payload = payload,
         onAction = onAction,
         verdict = state.public.verdict,
+        enabled = enabled,
+        privacyEpoch = privacyEpoch,
         modifier = modifier,
     )
 }
@@ -158,42 +166,50 @@ private fun HostPhaseScreens(
     onBackToLibrary: () -> Unit,
     modifier: Modifier,
     returnToParty: Boolean,
+    enabled: Boolean,
+    privacyEpoch: Long,
 ) {
+    val dispatchAction: (WhodunitAction) -> Unit = { action ->
+        if (enabled) onAction(action)
+    }
     val multiDeviceSelf = (viewer as? WhodunitViewer.MultiDevice)?.selfPlayerId
     val generation = state.public.roleAssignmentGeneration
     val latestState by rememberUpdatedState(state)
-    val latestOnAction by rememberUpdatedState(onAction)
+    val latestOnAction by rememberUpdatedState(dispatchAction)
     var introAdvanceRequested by remember(phase, multiDeviceSelf, generation) { mutableStateOf(false) }
     var briefingAdvanceRequested by remember(phase, multiDeviceSelf, generation) { mutableStateOf(false) }
 
     if (multiDeviceSelf != null) {
-        LaunchedEffect(phase, multiDeviceSelf, generation) {
-            val current = latestState
-            when (phase) {
-                WhodunitPhase.PublicIntro -> if (multiDeviceSelf !in current.public.introAcknowledged) {
-                    latestOnAction(WhodunitAction.AcknowledgeIntro(multiDeviceSelf))
+        LaunchedEffect(phase, multiDeviceSelf, generation, enabled) {
+            runIfEnabled(enabled) {
+                val current = latestState
+                when (phase) {
+                    WhodunitPhase.PublicIntro -> if (multiDeviceSelf !in current.public.introAcknowledged) {
+                        latestOnAction(WhodunitAction.AcknowledgeIntro(multiDeviceSelf))
+                    }
+                    WhodunitPhase.RulesBriefing -> if (multiDeviceSelf !in current.public.briefingReady) {
+                        latestOnAction(WhodunitAction.AcknowledgeBriefing(multiDeviceSelf))
+                    }
+                    else -> Unit
                 }
-                WhodunitPhase.RulesBriefing -> if (multiDeviceSelf !in current.public.briefingReady) {
-                    latestOnAction(WhodunitAction.AcknowledgeBriefing(multiDeviceSelf))
-                }
-                else -> Unit
             }
         }
 
         val active = PartyReadiness.activeRoster(state.players, state.public.droppedPlayers)
         val introReady = PartyReadiness.isComplete(state.public.introAcknowledged, active)
         val briefingReady = PartyReadiness.isComplete(state.public.briefingReady, active)
-        LaunchedEffect(phase, introAdvanceRequested, introReady) {
-            if (phase == WhodunitPhase.PublicIntro && introAdvanceRequested && introReady) {
+        LaunchedEffect(phase, introAdvanceRequested, introReady, enabled) {
+            runIfEnabled(enabled && phase == WhodunitPhase.PublicIntro && introAdvanceRequested && introReady) {
                 latestOnAction(WhodunitAction.AdvanceFromIntro)
             }
         }
-        LaunchedEffect(phase, briefingAdvanceRequested, briefingReady, state.public.briefingCardIndex) {
-            if (phase == WhodunitPhase.RulesBriefing &&
+        LaunchedEffect(phase, briefingAdvanceRequested, briefingReady, state.public.briefingCardIndex, enabled) {
+            val canCompleteBriefing = enabled &&
+                phase == WhodunitPhase.RulesBriefing &&
                 briefingAdvanceRequested &&
                 briefingReady &&
                 state.public.briefingCardIndex == LAST_BRIEFING_CARD_INDEX
-            ) {
+            runIfEnabled(canCompleteBriefing) {
                 latestOnAction(WhodunitAction.AdvanceBriefingCard(BRIEFING_COMPLETION_INDEX))
             }
         }
@@ -207,8 +223,10 @@ private fun HostPhaseScreens(
             intro = payload.publicIntro,
             bedrockClues = payload.bedrockClues,
             onContinue = {
-                introAdvanceRequested = true
-                onAction(WhodunitAction.AdvanceFromIntro)
+                runIfEnabled(enabled) {
+                    introAdvanceRequested = true
+                    dispatchAction(WhodunitAction.AdvanceFromIntro)
+                }
             },
             modifier = modifier,
         )
@@ -216,8 +234,10 @@ private fun HostPhaseScreens(
         is WhodunitPhase.RulesBriefing -> RulesBriefingScreen(
             cardIndex = state.public.briefingCardIndex,
             onAdvance = { next ->
-                if (next == BRIEFING_COMPLETION_INDEX) briefingAdvanceRequested = true
-                onAction(WhodunitAction.AdvanceBriefingCard(next))
+                runIfEnabled(enabled) {
+                    if (next == BRIEFING_COMPLETION_INDEX) briefingAdvanceRequested = true
+                    dispatchAction(WhodunitAction.AdvanceBriefingCard(next))
+                }
             },
             modifier = modifier,
         )
@@ -229,15 +249,19 @@ private fun HostPhaseScreens(
                     selfPlayerId = multiDeviceSelf,
                     isHost = true,
                     payload = payload,
-                    onAction = onAction,
+                    onAction = dispatchAction,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
                     modifier = modifier,
                 )
             } else if (viewer == WhodunitViewer.PassAndPlay) {
                 LocalCharacterRevealSegment(
                     state = state,
                     payload = payload,
-                    onAction = onAction,
+                    onAction = dispatchAction,
                     onSetActiveViewer = onSetActiveViewer,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
                     modifier = modifier,
                 )
             } else {
@@ -250,7 +274,9 @@ private fun HostPhaseScreens(
             state = state,
             payload = payload,
             viewer = viewer,
-            onAction = onAction,
+            onAction = dispatchAction,
+            enabled = enabled,
+            privacyEpoch = privacyEpoch,
             modifier = modifier,
         )
 
@@ -258,7 +284,9 @@ private fun HostPhaseScreens(
             state = state,
             players = state.players,
             viewer = viewer,
-            onAction = onAction,
+            onAction = dispatchAction,
+            enabled = enabled,
+            privacyEpoch = privacyEpoch,
             modifier = modifier,
         )
 
@@ -268,11 +296,13 @@ private fun HostPhaseScreens(
                     state = state,
                     players = state.players,
                     viewer = viewer,
-                    onAction = onAction,
+                    onAction = dispatchAction,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
                     modifier = modifier,
                 )
             } else {
-                TiedRevoteSegment(state = state, onAction = onAction, modifier = modifier)
+                TiedRevoteSegment(state = state, onAction = dispatchAction, modifier = modifier)
             }
         }
 
@@ -284,14 +314,14 @@ private fun HostPhaseScreens(
                     verdict = verdict,
                     killerDisplayName = killerDisplayName(verdict, payload),
                     revealNarrative = revealNarrativeFor(verdict, payload),
-                    onAcknowledge = { onAction(WhodunitAction.AcknowledgeReveal) },
+                    onAcknowledge = { dispatchAction(WhodunitAction.AcknowledgeReveal) },
                     modifier = modifier,
                 )
             }
         }
 
         is WhodunitPhase.PostGame -> PostGameScreen(
-            onReplaySameCase = { onAction(WhodunitAction.BeginReplay) },
+            onReplaySameCase = { dispatchAction(WhodunitAction.BeginReplay) },
             onTryOtherMode = onBackToLibrary,
             onBackToLibrary = onBackToLibrary,
             modifier = modifier,
@@ -316,15 +346,21 @@ private fun PeerPhaseScreens(
     payload: WhodunitCase,
     onAction: (WhodunitAction) -> Unit,
     verdict: Verdict?,
+    enabled: Boolean,
+    privacyEpoch: Long,
     modifier: Modifier,
 ) {
+    val dispatchAction: (WhodunitAction) -> Unit = { action ->
+        if (enabled) onAction(action)
+    }
     val waitingHint = stringResource(Res.string.peer_waiting_for_host)
     val waitingEyebrow = stringResource(Res.string.peer_waiting_eyebrow)
     val selfPlayerId = viewer.selfPlayerId
     val generation = state.public.roleAssignmentGeneration
     val latestState by rememberUpdatedState(state)
-    val latestOnAction by rememberUpdatedState(onAction)
-    LaunchedEffect(phase, selfPlayerId, generation) {
+    val latestOnAction by rememberUpdatedState(dispatchAction)
+    LaunchedEffect(phase, selfPlayerId, generation, enabled) {
+        if (!enabled) return@LaunchedEffect
         val current = latestState
         if (current.phase != phase || current.public.roleAssignmentGeneration != generation) {
             return@LaunchedEffect
@@ -363,7 +399,9 @@ private fun PeerPhaseScreens(
             selfPlayerId = selfPlayerId,
             isHost = false,
             payload = payload,
-            onAction = onAction,
+            onAction = dispatchAction,
+            enabled = enabled,
+            privacyEpoch = privacyEpoch,
             modifier = modifier,
         )
 
@@ -374,7 +412,9 @@ private fun PeerPhaseScreens(
                     state = state,
                     players = state.players,
                     viewer = viewer,
-                    onAction = onAction,
+                    onAction = dispatchAction,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
                     modifier = modifier,
                 )
                 vs is VoteState.Resolved && !vs.wasKiller -> {
@@ -401,7 +441,9 @@ private fun PeerPhaseScreens(
             state = state,
             players = state.players,
             viewer = viewer,
-            onAction = onAction,
+            onAction = dispatchAction,
+            enabled = enabled,
+            privacyEpoch = privacyEpoch,
             modifier = modifier,
         )
 
@@ -411,7 +453,9 @@ private fun PeerPhaseScreens(
                     state = state,
                     players = state.players,
                     viewer = viewer,
-                    onAction = onAction,
+                    onAction = dispatchAction,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
                     modifier = modifier,
                 )
             } else {
@@ -478,6 +522,8 @@ private fun LocalCharacterRevealSegment(
     payload: WhodunitCase,
     onAction: (WhodunitAction) -> Unit,
     onSetActiveViewer: (PlayerId?) -> Unit,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val roster = state.players
@@ -490,8 +536,8 @@ private fun LocalCharacterRevealSegment(
     val latestOnSetActiveViewer by rememberUpdatedState(onSetActiveViewer)
 
     if (currentPlayer == null) {
-        LaunchedEffect(Unit) {
-            latestOnAction(WhodunitAction.AdvanceFromCharacterReveal)
+        LaunchedEffect(enabled) {
+            runIfEnabled(enabled) { latestOnAction(WhodunitAction.AdvanceFromCharacterReveal) }
         }
         LoadingScreen(modifier)
         return
@@ -507,10 +553,10 @@ private fun LocalCharacterRevealSegment(
     val characterId = privateData?.characterId?.raw
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
 
-    var stage by remember(currentPlayer.id, roleAssignmentGeneration) {
+    var stage by remember(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(RevealStage.Handoff)
     }
-    var privacyOpen by remember(currentPlayer.id, roleAssignmentGeneration) {
+    var privacyOpen by remember(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(false)
     }
     val dossierUnlocked = privateData?.dossierUnlocked == true
@@ -527,10 +573,12 @@ private fun LocalCharacterRevealSegment(
     if (privacyOpen) {
         PrivacyConcernDialog(
             policy = PrivacyConcernUiPolicy.HostMayReroll,
-            onContinue = { privacyOpen = false },
+            onContinue = { runIfEnabled(enabled) { privacyOpen = false } },
             onReroll = {
-                privacyOpen = false
-                onAction(WhodunitAction.RequestReroll)
+                runIfEnabled(enabled) {
+                    privacyOpen = false
+                    onAction(WhodunitAction.RequestReroll)
+                }
             },
             modifier = modifier.fillMaxSize(),
         )
@@ -539,19 +587,21 @@ private fun LocalCharacterRevealSegment(
             when (stage) {
                 RevealStage.Handoff -> CharacterRevealHandoffScreen(
                     playerName = currentPlayer.displayName,
-                    onContinue = { stage = RevealStage.Gate },
+                    onContinue = { runIfEnabled(enabled) { stage = RevealStage.Gate } },
                     modifier = Modifier.fillMaxSize(),
-                    footer = { PrivacyConcernAffordance(onOpen = { privacyOpen = true }) },
+                    footer = { PrivacyConcernAffordance(onOpen = { runIfEnabled(enabled) { privacyOpen = true } }) },
                 )
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = currentPlayer.displayName,
                     onRevealed = {
-                        onAction(
-                            WhodunitAction.StartCharacterReveal(
-                                currentPlayer.id,
-                                roleAssignmentGeneration,
-                            ),
-                        )
+                        runIfEnabled(enabled) {
+                            onAction(
+                                WhodunitAction.StartCharacterReveal(
+                                    currentPlayer.id,
+                                    roleAssignmentGeneration,
+                                ),
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -562,7 +612,7 @@ private fun LocalCharacterRevealSegment(
                         DossierRevealScreen(
                             character = character,
                             role = role,
-                            onDone = { stage = RevealStage.Hide },
+                            onDone = { runIfEnabled(enabled) { stage = RevealStage.Hide } },
                             modifier = Modifier.fillMaxSize(),
                             allCharacters = payload.characters,
                             deflectionTargets = privateData.deflectionTargets,
@@ -572,13 +622,15 @@ private fun LocalCharacterRevealSegment(
                 RevealStage.Hide -> HideAndPassScreen(
                     nextPlayerName = nextPlayer?.displayName,
                     onTap = {
-                        onSetActiveViewer(null)
-                        onAction(
-                            WhodunitAction.CompleteCharacterReveal(
-                                currentPlayer.id,
-                                roleAssignmentGeneration,
-                            ),
-                        )
+                        runIfEnabled(enabled) {
+                            onSetActiveViewer(null)
+                            onAction(
+                                WhodunitAction.CompleteCharacterReveal(
+                                    currentPlayer.id,
+                                    roleAssignmentGeneration,
+                                ),
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -586,7 +638,7 @@ private fun LocalCharacterRevealSegment(
 
             if (stage == RevealStage.Hide) {
                 PrivacyConcernAffordance(
-                    onOpen = { privacyOpen = true },
+                    onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -604,6 +656,8 @@ private fun SelfCharacterRevealSegment(
     isHost: Boolean,
     payload: WhodunitCase,
     onAction: (WhodunitAction) -> Unit,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val roster = state.players
@@ -616,8 +670,8 @@ private fun SelfCharacterRevealSegment(
 
     if (selfPlayer.id in rolesViewed) {
         if (isHost && pending.isEmpty()) {
-            LaunchedEffect(rolesViewed) {
-                latestOnAction(WhodunitAction.AdvanceFromCharacterReveal)
+            LaunchedEffect(rolesViewed, enabled) {
+                runIfEnabled(enabled) { latestOnAction(WhodunitAction.AdvanceFromCharacterReveal) }
             }
         }
         val stillPending = pending.firstOrNull { it.id != selfPlayer.id }
@@ -634,10 +688,10 @@ private fun SelfCharacterRevealSegment(
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
 
     val dossierUnlocked = privateData?.dossierUnlocked == true
-    var stage by remember(selfPlayer.id, roleAssignmentGeneration) {
+    var stage by remember(selfPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(if (dossierUnlocked) RevealStage.Dossier else RevealStage.Handoff)
     }
-    var privacyOpen by remember(selfPlayer.id, roleAssignmentGeneration) {
+    var privacyOpen by remember(selfPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(false)
     }
     val privacyPolicy = privacyConcernUiPolicy(isHost)
@@ -656,11 +710,13 @@ private fun SelfCharacterRevealSegment(
     if (privacyOpen) {
         PrivacyConcernDialog(
             policy = privacyPolicy,
-            onContinue = { privacyOpen = false },
+            onContinue = { runIfEnabled(enabled) { privacyOpen = false } },
             onReroll = if (privacyPolicy == PrivacyConcernUiPolicy.HostMayReroll) {
                 {
-                    privacyOpen = false
-                    onAction(WhodunitAction.RequestReroll)
+                    runIfEnabled(enabled) {
+                        privacyOpen = false
+                        onAction(WhodunitAction.RequestReroll)
+                    }
                 }
             } else {
                 null
@@ -672,19 +728,21 @@ private fun SelfCharacterRevealSegment(
             when (stage) {
                 RevealStage.Handoff -> CharacterRevealHandoffScreen(
                     playerName = selfPlayer.displayName,
-                    onContinue = { stage = RevealStage.Gate },
+                    onContinue = { runIfEnabled(enabled) { stage = RevealStage.Gate } },
                     modifier = Modifier.fillMaxSize(),
-                    footer = { PrivacyConcernAffordance(onOpen = { privacyOpen = true }) },
+                    footer = { PrivacyConcernAffordance(onOpen = { runIfEnabled(enabled) { privacyOpen = true } }) },
                 )
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = selfPlayer.displayName,
                     onRevealed = {
-                        onAction(
-                            WhodunitAction.StartCharacterReveal(
-                                selfPlayer.id,
-                                roleAssignmentGeneration,
-                            ),
-                        )
+                        runIfEnabled(enabled) {
+                            onAction(
+                                WhodunitAction.StartCharacterReveal(
+                                    selfPlayer.id,
+                                    roleAssignmentGeneration,
+                                ),
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -695,7 +753,7 @@ private fun SelfCharacterRevealSegment(
                         DossierRevealScreen(
                             character = character,
                             role = role,
-                            onDone = { stage = RevealStage.Hide },
+                            onDone = { runIfEnabled(enabled) { stage = RevealStage.Hide } },
                             modifier = Modifier.fillMaxSize(),
                             allCharacters = payload.characters,
                             deflectionTargets = privateData.deflectionTargets,
@@ -705,12 +763,14 @@ private fun SelfCharacterRevealSegment(
                 RevealStage.Hide -> HideAndPassScreen(
                     nextPlayerName = null,
                     onTap = {
-                        onAction(
-                            WhodunitAction.CompleteCharacterReveal(
-                                selfPlayer.id,
-                                roleAssignmentGeneration,
-                            ),
-                        )
+                        runIfEnabled(enabled) {
+                            onAction(
+                                WhodunitAction.CompleteCharacterReveal(
+                                    selfPlayer.id,
+                                    roleAssignmentGeneration,
+                                ),
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -718,7 +778,7 @@ private fun SelfCharacterRevealSegment(
 
             if (stage == RevealStage.Hide) {
                 PrivacyConcernAffordance(
-                    onOpen = { privacyOpen = true },
+                    onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -738,6 +798,8 @@ private fun RoundSegment(
     payload: WhodunitCase,
     viewer: WhodunitViewer,
     onAction: (WhodunitAction) -> Unit,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val clueThisRound = state.public.revealedClues.firstOrNull { it.roundIndex == roundIndex }
@@ -761,8 +823,8 @@ private fun RoundSegment(
     val latestState by rememberUpdatedState(state)
     val latestOnAction by rememberUpdatedState(onAction)
     val timerId = timer?.timerId
-    LaunchedEffect(timerId, viewer.isHost) {
-        if (timerId != null && viewer.isHost) {
+    LaunchedEffect(timerId, viewer.isHost, enabled) {
+        if (timerId != null && viewer.isHost && enabled) {
             runDiscussionTickerLoop(
                 currentState = { latestState },
                 submitAction = { latestOnAction(it) },
@@ -799,6 +861,8 @@ private fun RoundSegment(
             players = state.players,
             viewer = viewer,
             onAction = onAction,
+            enabled = enabled,
+            privacyEpoch = privacyEpoch,
             modifier = modifier,
         )
         state.public.voteState.let { it is VoteState.Resolved && !it.wasKiller } -> {
@@ -880,6 +944,8 @@ private fun VoteSegment(
     players: List<Player>,
     viewer: WhodunitViewer,
     onAction: (WhodunitAction) -> Unit,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     val vote = state.public.voteState as? VoteState.Collecting ?: return
@@ -898,8 +964,8 @@ private fun VoteSegment(
 
     when (presentation) {
         VoteTurnPresentation.CloseByHost -> {
-            LaunchedEffect(Unit) {
-                latestOnAction(WhodunitAction.CloseVote)
+            LaunchedEffect(enabled) {
+                runIfEnabled(enabled) { latestOnAction(WhodunitAction.CloseVote) }
             }
             HideScreen(
                 line = stringResource(Res.string.whodunit_vote_counting),
@@ -934,11 +1000,11 @@ private fun VoteSegment(
     }
 
     val localVoter = presentation.voterId
-    var ballotOpen by remember(localVoter) { mutableStateOf(false) }
+    var ballotOpen by remember(localVoter, privacyEpoch) { mutableStateOf(false) }
     if (!ballotOpen) {
         VoteHandoffScreen(
             nextVoterName = nextVoterName ?: nextVoterFallback,
-            onContinue = { ballotOpen = true },
+            onContinue = { runIfEnabled(enabled) { ballotOpen = true } },
             modifier = modifier,
         )
     } else {
@@ -950,12 +1016,16 @@ private fun VoteSegment(
             currentVoterName = nextVoterName ?: voterFallback,
             candidates = candidates,
             onVote = { target ->
-                onAction(WhodunitAction.CastVote(localVoter, target))
-                ballotOpen = false
+                runIfEnabled(enabled) {
+                    onAction(WhodunitAction.CastVote(localVoter, target))
+                    ballotOpen = false
+                }
             },
             onRefuse = {
-                onAction(WhodunitAction.RefuseToVote(localVoter))
-                ballotOpen = false
+                runIfEnabled(enabled) {
+                    onAction(WhodunitAction.RefuseToVote(localVoter))
+                    ballotOpen = false
+                }
             },
             modifier = modifier,
         )
@@ -977,4 +1047,8 @@ private fun TiedRevoteSegment(
         onBeginRevote = { onAction(WhodunitAction.OpenVote) },
         modifier = modifier,
     )
+}
+
+private inline fun runIfEnabled(enabled: Boolean, block: () -> Unit) {
+    if (enabled) block()
 }

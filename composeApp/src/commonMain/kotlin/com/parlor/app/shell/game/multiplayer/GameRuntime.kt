@@ -1,6 +1,5 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.sdk.asPartyReadinessGate
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
@@ -22,13 +21,11 @@ import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.security.SecureIds
-import com.parlor.session.PlayMode
 import com.parlor.session.SessionController
 import com.parlor.session.SubmissionReceipt
 import com.parlor.session.multidevice.HostStartGateState
 import com.parlor.session.multidevice.RetainedMultiplayerRuntime
 import com.parlor.session.multidevice.toHostStartGateState
-import com.parlor.session.party.PartyAwareSession
 import com.parlor.session.passandplay.PassAndPlaySessionController
 import com.parlor.session.profile.matchCompletionPublisher
 import kotlinx.coroutines.CancellationException
@@ -63,13 +60,6 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
             room.matchProtocol != null,
         ),
     )
-    private val delegateSession: SessionController<S, A, E> = spec.readinessPolicy?.let { policy ->
-        PartyAwareSession(
-            delegate = raw,
-            playMode = PlayMode.MultiDevice(selfPlayerId = room.selfPlayerId, isHost = true),
-            gate = policy.asPartyReadinessGate(),
-        )
-    } ?: raw
     val bridge = HostedGameBridge(
         spec = spec,
         controller = raw,
@@ -79,7 +69,7 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
         reconcileRoomTopology = true,
         sessionIdGenerator = { config.sessionId.raw },
     )
-    val session: SessionController<S, A, E> = PublishingGameController(delegateSession, bridge)
+    val session: SessionController<S, A, E> = PublishingGameController(raw, bridge)
     val actions = GameActionSubmission(scope, session::submit)
     private val _startGate = MutableStateFlow<HostStartGateState>(HostStartGateState.Starting)
     val startGate = _startGate.asStateFlow()
@@ -90,10 +80,12 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
                 startGate,
                 room.lifecycle,
                 room.foregroundReady,
-            ) { gate, lifecycleState, ready ->
+                bridge.readyForAutomaticHostActions,
+            ) { gate, lifecycleState, ready, bridgeReady ->
                 gate == HostStartGateState.Started &&
                     lifecycleState == RoomLifecycleState.Active &&
-                    ready
+                    ready &&
+                    bridgeReady
             }.distinctUntilChanged().collectLatest { ready ->
                 if (ready) {
                     raw.canonicalState.collect { state ->
@@ -105,35 +97,35 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
             }
         }
         scope.launch {
-            _startGate.value = try {
-                if (!spec.recordHostDeal(null, raw.currentState())) {
-                    HostStartGateState.Failed(NetError.TransportFailure("content history unavailable"))
-                } else {
-                    val contentIdentity = spec.resolveContentIdentity(config.caseId)
-                    when (val announced = bridge.announceStart(config.caseId.raw, config.modeId.raw, contentIdentity)) {
-                        is Result.Failure -> announced.toHostStartGateState()
-                        is Result.Success -> {
-                            val startAction = spec.startAction(config.randomSeed, raw.currentState())
-                            if (startAction == null) {
-                                HostStartGateState.Started
-                            } else {
-                                when (bridge.submitAutomaticHostAction(startAction)) {
-                                    is Result.Success -> HostStartGateState.Started
-                                    is Result.Failure -> HostStartGateState.Failed(
-                                        NetError.TransportFailure("game initialization failed"),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                // I/O/start boundary: never expose codec or private state in an error.
-                HostStartGateState.Failed(NetError.TransportFailure("session start failed"))
+            _startGate.value = runHostStart(config)
+        }
+    }
+
+    private suspend fun runHostStart(config: SessionConfig): HostStartGateState = try {
+        if (!spec.recordHostDeal(null, raw.currentState())) {
+            HostStartGateState.Failed(NetError.TransportFailure("content history unavailable"))
+        } else {
+            val contentIdentity = spec.resolveContentIdentity(config.caseId)
+            when (val announced = bridge.announceStart(config.caseId.raw, config.modeId.raw, contentIdentity)) {
+                is Result.Failure -> announced.toHostStartGateState()
+                is Result.Success -> applyStartAction(config.randomSeed)
             }
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        // I/O/start boundary: never expose codec or private state in an error.
+        HostStartGateState.Failed(NetError.TransportFailure("session start failed"))
+    }
+
+    private suspend fun applyStartAction(seed: Long): HostStartGateState {
+        val startAction = spec.startAction(seed, raw.currentState()) ?: return HostStartGateState.Started
+        val result = bridge.submitAutomaticHostAction(startAction)
+        if (result is Result.Success && result.data.stateChanged) {
+            return HostStartGateState.Started
+        }
+        bridge.terminate(SessionEndReason.Cancelled)
+        return HostStartGateState.Failed(NetError.TransportFailure("game initialization failed"))
     }
 
     override val isMatchCompleted: Boolean
@@ -185,13 +177,7 @@ internal class PeerGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
         protocol = protocol,
         acceptedStartOffer = offer,
     )
-    val session: SessionController<S, A, E> = spec.readinessPolicy?.let { policy ->
-        PartyAwareSession(
-            delegate = bridge.controller,
-            playMode = PlayMode.MultiDevice(selfPlayerId = room.selfPlayerId, isHost = false),
-            gate = policy.asPartyReadinessGate(),
-        )
-    } ?: bridge.controller
+    val session: SessionController<S, A, E> = bridge.controller
     val actions = GameActionSubmission(scope, session::submit, bridge.commandProgress)
     override suspend fun terminate(reason: SessionEndReason) = Unit
     override suspend fun close() {

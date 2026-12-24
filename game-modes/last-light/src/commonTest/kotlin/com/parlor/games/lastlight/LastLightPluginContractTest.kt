@@ -53,8 +53,8 @@ class LastLightPluginContractTest {
         assertEquals(2..6, plugin.multiplayer.supportedPlayerCounts)
         assertEquals(LastLightIds.StandardModeId, plugin.multiplayer.defaultModeId)
         assertEquals(LastLightIds.CaseId, plugin.multiplayer.defaultSettingsToken)
-        assertEquals(
-            DisconnectedSeatPolicy.AbortOnGraceExpiry<LastLightState, LastLightAction>(LastLightAction.EndGame),
+        assertEquals<DisconnectedSeatPolicy<LastLightState, LastLightAction>>(
+            DisconnectedSeatPolicy.AbortOnGraceExpiry(LastLightAction.EndGame),
             plugin.multiplayer.disconnectedSeatPolicy,
         )
         assertEquals(HostViewMode.PrivateSeatOnly, plugin.multiplayer.hostViewMode)
@@ -175,6 +175,8 @@ class LastLightPluginContractTest {
         val valid = assertIs<SnapshotRecoveryValidation.Valid<LastLightState>>(restored)
         assertEquals(state, valid.state)
         assertEquals(config.sessionId, valid.config.sessionId)
+        assertFalse(local.isTerminal(state))
+        assertTrue(local.isTerminal(fixture.accepted(state, LastLightAction.EndGame)))
     }
 
     @Test

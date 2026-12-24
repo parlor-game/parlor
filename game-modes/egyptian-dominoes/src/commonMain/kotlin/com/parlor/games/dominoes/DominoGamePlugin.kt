@@ -101,21 +101,24 @@ private class DominoMultiplayerFeature(
         offer.gameId == definition.id &&
             offer.gameVersion == protocolVersion &&
             offer.modeId == defaultModeId &&
+            DominoRoster.isValidPlayerId(offer.sessionId.raw) &&
             super.validateStartOffer(offer, host)
 
     override suspend fun createInitialHostState(config: SessionConfig, host: SdkHostServices): DominoState =
         definition.createInitialState(config)
 
     override suspend fun createPeerPlaceholderState(offer: GameStartOffer, host: SdkHostServices): DominoState =
-        definition.createInitialState(
-            SessionConfig(
-                sessionId = offer.sessionId,
-                caseId = offer.caseId,
-                modeId = defaultModeId,
-                players = offer.players,
-                randomSeed = PLACEHOLDER_SEED,
+        definition.projectionPolicy().toPublic(
+            definition.createInitialState(
+                SessionConfig(
+                    sessionId = offer.sessionId,
+                    caseId = offer.caseId,
+                    modeId = defaultModeId,
+                    players = offer.players,
+                    randomSeed = PLACEHOLDER_SEED,
+                ),
             ),
-        )
+        ).state
 
     @Composable
     override fun LobbySettings(

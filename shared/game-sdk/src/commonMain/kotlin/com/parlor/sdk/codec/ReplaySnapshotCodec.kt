@@ -40,8 +40,10 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
     private val validateState: (S) -> Boolean = { true },
     private val maxHistory: Int = DEFAULT_MAX_HISTORY,
     private val maxBytes: Int = SdkWireBounds.DEFAULT_AUTHORITY_SNAPSHOT_BYTES,
-    private val json: Json = CanonicalJsonWireFormat.json,
+    json: Json = CanonicalJsonWireFormat.json,
 ) : SnapshotCodec<S> {
+    private val strictFormat: Json =
+        if (json === CanonicalJsonWireFormat.json) CanonicalJsonWireFormat.json else CanonicalJsonWireFormat.strictJson(json)
     private val payloadSerializer = ReplaySnapshotPayload.serializer(configSerializer, actionSerializer)
 
     init {
@@ -55,7 +57,7 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
         val history = extractHistory(state)
         val replayed = replay(config, history)
         require(replayed == state) { "Authority state does not match its deterministic replay proof" }
-        return CanonicalJsonWireFormat.encode(
+        return CanonicalJsonWireFormat.encodeStrict(
             serializer = payloadSerializer,
             value = ReplaySnapshotPayload(
                 schemaVersion = schemaVersion,
@@ -63,16 +65,16 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
                 history = history,
             ),
             maxBytes = maxBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
     }
 
     override fun decode(payload: ByteArray): S {
-        val decoded = CanonicalJsonWireFormat.decode(
+        val decoded = CanonicalJsonWireFormat.decodeStrict(
             serializer = payloadSerializer,
             bytes = payload,
             maxBytes = maxBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
         require(decoded.schemaVersion == schemaVersion) { "Unsupported snapshot schema version" }
         return replay(decoded.config, decoded.history)

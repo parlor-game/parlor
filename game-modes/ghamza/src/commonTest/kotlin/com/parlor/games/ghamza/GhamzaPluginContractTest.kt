@@ -14,6 +14,7 @@ import com.parlor.games.ghamza.domain.GhamzaPhase
 import com.parlor.games.ghamza.domain.GhamzaReducer
 import com.parlor.games.ghamza.domain.GhamzaRoster
 import com.parlor.games.ghamza.domain.GhamzaSettings
+import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.protocol.GhamzaCodec
 import com.parlor.sdk.module.GameEntryCapability
 import com.parlor.sdk.multiplayer.DisconnectedSeatPolicy
@@ -52,7 +53,7 @@ class GhamzaPluginContractTest {
         assertEquals(GhamzaIds.Standard, multiplayer.defaultModeId)
         assertEquals(GhamzaSettings().caseId, multiplayer.defaultSettingsToken)
         assertTrue(multiplayer.supportsRulePresets)
-        assertEquals(
+        assertEquals<DisconnectedSeatPolicy<GhamzaState, GhamzaAction>>(
             DisconnectedSeatPolicy.AbortOnGraceExpiry(GhamzaAction.Abort),
             multiplayer.disconnectedSeatPolicy,
         )

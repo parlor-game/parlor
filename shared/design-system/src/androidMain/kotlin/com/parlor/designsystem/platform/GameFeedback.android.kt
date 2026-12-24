@@ -146,7 +146,17 @@ private class AndroidGameFeedbackHost(
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Audio cache unavailable")
         val target = File(directory, "${ParlorHashes.sha256Hex(bytes)}.wav")
         if (!target.isFile || target.length() != bytes.size.toLong()) {
-            target.writeBytes(bytes)
+            val temp = File.createTempFile(TEMP_CLIP_PREFIX, TEMP_CLIP_SUFFIX, directory)
+            var committed = false
+            try {
+                temp.writeBytes(bytes)
+                committed = temp.renameTo(target)
+                if (!committed && (!target.isFile || target.length() != bytes.size.toLong())) {
+                    throw IOException("Failed to commit cached audio clip")
+                }
+            } finally {
+                if (!committed) temp.delete()
+            }
         }
         return target
     }
@@ -206,10 +216,12 @@ private class AndroidGameFeedbackHost(
         }
         if (!hasAudioFocus) return
         val stream = pool.play(sampleId, 1f, 1f, 1, 0, 1f)
-        if (stream != 0) {
-            if (streams.size == MAX_STREAMS) pool.stop(streams.removeFirst())
-            streams.addLast(stream)
+        if (stream == 0) {
+            if (streams.isEmpty()) stopSound()
+            return
         }
+        if (streams.size == MAX_STREAMS) pool.stop(streams.removeFirst())
+        streams.addLast(stream)
         focusEndsAt = maxOf(focusEndsAt, SystemClock.uptimeMillis() + clip.durationMillis + AUDIO_TAIL_MILLIS)
         mainHandler.removeCallbacks(finishPlayback)
         mainHandler.postAtTime(finishPlayback, focusEndsAt)
@@ -237,6 +249,8 @@ private class AndroidGameFeedbackHost(
     private companion object {
         const val TAG = "ParlorGameFeedback"
         const val AUDIO_CACHE_DIR = "parlor_game_audio"
+        const val TEMP_CLIP_PREFIX = "clip_"
+        const val TEMP_CLIP_SUFFIX = ".wav.tmp"
         const val MAX_STREAMS = 4
         const val AUDIO_TAIL_MILLIS = 40L
     }

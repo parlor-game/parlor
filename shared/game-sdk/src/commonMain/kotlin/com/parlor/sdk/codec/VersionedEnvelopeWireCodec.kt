@@ -52,8 +52,10 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
     private val validatePlayerState: (S, PlayerId) -> Boolean = { _, _ -> true },
     private val maxCommandBytes: Int = SdkWireBounds.DEFAULT_GAME_COMMAND_BYTES,
     private val maxProjectionBytes: Int = SdkWireBounds.DEFAULT_GAME_PROJECTION_BYTES,
-    private val json: Json = CanonicalJsonWireFormat.json,
+    json: Json = CanonicalJsonWireFormat.json,
 ) : GameWireCodec<S, A> {
+    private val strictFormat: Json =
+        if (json === CanonicalJsonWireFormat.json) CanonicalJsonWireFormat.json else CanonicalJsonWireFormat.strictJson(json)
     private val actionEnvelopeSerializer = ActionEnvelope.serializer(actionSerializer)
     private val publicEnvelopeSerializer = PublicEnvelope.serializer(publicSerializer)
     private val privateEnvelopeSerializer = PrivateEnvelope.serializer(privateSerializer)
@@ -70,20 +72,20 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
 
     override fun encodeAction(action: A): ByteArray {
         require(validateAction(action)) { "Invalid game action" }
-        return CanonicalJsonWireFormat.encode(
+        return CanonicalJsonWireFormat.encodeStrict(
             serializer = actionEnvelopeSerializer,
             value = ActionEnvelope(schemaVersion = schemaVersion, action = action),
             maxBytes = maxCommandBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
     }
 
     override fun decodeAction(bytes: ByteArray): A {
-        val envelope = CanonicalJsonWireFormat.decode(
+        val envelope = CanonicalJsonWireFormat.decodeStrict(
             serializer = actionEnvelopeSerializer,
             bytes = bytes,
             maxBytes = maxCommandBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
         require(envelope.schemaVersion == schemaVersion) { "Unsupported action schema version" }
         require(validateAction(envelope.action)) { "Invalid game action" }
@@ -94,20 +96,20 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
         val payload = toPublicPayload(state)
         val sanitized = fromPublicPayload(payload)
         require(validatePublicState(sanitized)) { "Invalid public game state" }
-        return CanonicalJsonWireFormat.encode(
+        return CanonicalJsonWireFormat.encodeStrict(
             serializer = publicEnvelopeSerializer,
             value = PublicEnvelope(schemaVersion = schemaVersion, state = payload),
             maxBytes = maxProjectionBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
     }
 
     override fun decodePublic(bytes: ByteArray): S {
-        val envelope = CanonicalJsonWireFormat.decode(
+        val envelope = CanonicalJsonWireFormat.decodeStrict(
             serializer = publicEnvelopeSerializer,
             bytes = bytes,
             maxBytes = maxProjectionBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
         require(envelope.schemaVersion == schemaVersion) { "Unsupported public projection schema version" }
         val state = fromPublicPayload(envelope.state)
@@ -120,7 +122,7 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
         val payload = toPrivatePayload(state, playerId)
         val playerState = mergePrivatePayload(publicState, playerId, payload)
         require(validatePlayerState(playerState, playerId)) { "Invalid private game state" }
-        return CanonicalJsonWireFormat.encode(
+        return CanonicalJsonWireFormat.encodeStrict(
             serializer = privateEnvelopeSerializer,
             value = PrivateEnvelope(
                 schemaVersion = schemaVersion,
@@ -128,7 +130,7 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
                 state = payload,
             ),
             maxBytes = maxProjectionBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
     }
 
@@ -136,11 +138,11 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
         require(validatePublicState(publicState)) { "Invalid public projection" }
         val canonicalPublic = fromPublicPayload(toPublicPayload(publicState))
         require(publicState == canonicalPublic) { "Public projection required" }
-        val envelope = CanonicalJsonWireFormat.decode(
+        val envelope = CanonicalJsonWireFormat.decodeStrict(
             serializer = privateEnvelopeSerializer,
             bytes = privateBytes,
             maxBytes = maxProjectionBytes,
-            format = json,
+            strictFormat = strictFormat,
         )
         require(envelope.schemaVersion == schemaVersion) { "Unsupported private projection schema version" }
         require(envelope.recipient == playerId) { "Private snapshot recipient mismatch" }

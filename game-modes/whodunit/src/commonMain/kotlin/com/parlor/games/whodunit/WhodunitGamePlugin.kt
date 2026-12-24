@@ -282,6 +282,7 @@ class WhodunitGamePlugin(
                 host = host,
                 onConfirm = onConfirm,
                 onBack = onBack,
+                initialSelectedCaseId = initial.settingsToken.raw,
                 modifier = modifier,
             )
         }
@@ -303,6 +304,8 @@ class WhodunitGamePlugin(
                 onAction = session.onAction,
                 onSetActiveViewer = {},
                 onLeave = session.onLeave,
+                enabled = session.enabled,
+                privacyEpoch = session.privacyEpoch,
                 modifier = modifier,
             )
         }
@@ -372,6 +375,9 @@ class WhodunitGamePlugin(
         override fun supportsLocalPlayMode(playModeTag: String?): Boolean =
             WhodunitPlayModePolicy.supportsLocalPlayModeTag(playModeTag)
 
+        override fun isTerminal(state: WhodunitState): Boolean =
+            state.phase == WhodunitPhase.PostGame
+
         override suspend fun validateRestoredSnapshot(
             envelope: RestoredSnapshotEnvelope<WhodunitState>,
             host: SdkHostServices,
@@ -388,6 +394,12 @@ class WhodunitGamePlugin(
                 supportsLocalPlayMode(playModeTag)
             if (!headerValid || version == null || digest == null) {
                 return SnapshotRecoveryValidation.Incompatible("Snapshot envelope or content identity is invalid")
+            }
+            val stateRecoverable = state.phase != WhodunitPhase.PostGame &&
+                state.public.disconnectedPlayers.isEmpty() &&
+                state.public.droppedPlayers.isEmpty()
+            if (!stateRecoverable) {
+                return SnapshotRecoveryValidation.Incompatible("Snapshot state is not resumable in local play")
             }
             val identity = try {
                 WhodunitContentIdentity(version, digest)
@@ -452,6 +464,8 @@ class WhodunitGamePlugin(
                 onSetActiveViewer = session.onSetActiveViewer,
                 onLeave = session.onLeave,
                 setupSeed = session.hostState.hostOnly.randomSeed,
+                enabled = session.enabled,
+                privacyEpoch = session.privacyEpoch,
                 modifier = modifier,
             )
         }

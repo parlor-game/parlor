@@ -1,6 +1,7 @@
 package com.parlor.sdk.codec
 
 import com.parlor.core.serialization.requireBoundedJsonNesting
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.Json
 object CanonicalJsonWireFormat {
     val json: Json = strictJson(Json)
 
+    @OptIn(ExperimentalSerializationApi::class)
     fun strictJson(base: Json = Json): Json = Json(base) {
         ignoreUnknownKeys = false
         isLenient = false
@@ -21,6 +23,10 @@ object CanonicalJsonWireFormat {
         explicitNulls = true
         coerceInputValues = false
         allowSpecialFloatingPointValues = false
+        prettyPrint = false
+        allowTrailingComma = false
+        allowComments = false
+        decodeEnumsCaseInsensitive = false
     }
 
     fun <T> encode(
@@ -29,11 +35,8 @@ object CanonicalJsonWireFormat {
         maxBytes: Int,
         format: Json = json,
     ): ByteArray {
-        require(maxBytes > 0) { "Maximum payload size must be positive" }
         val strict = if (format === json) json else strictJson(format)
-        val encoded = strict.encodeToString(serializer, value).encodeToByteArray()
-        requireBounded(encoded, maxBytes)
-        return encoded
+        return encodeStrict(serializer, value, maxBytes, strict)
     }
 
     fun <T> decode(
@@ -42,15 +45,36 @@ object CanonicalJsonWireFormat {
         maxBytes: Int,
         format: Json = json,
     ): T {
+        val strict = if (format === json) json else strictJson(format)
+        return decodeStrict(serializer, bytes, maxBytes, strict)
+    }
+
+    internal fun <T> encodeStrict(
+        serializer: KSerializer<T>,
+        value: T,
+        maxBytes: Int,
+        strictFormat: Json,
+    ): ByteArray {
+        require(maxBytes > 0) { "Maximum payload size must be positive" }
+        val encoded = strictFormat.encodeToString(serializer, value).encodeToByteArray()
+        requireBounded(encoded, maxBytes)
+        return encoded
+    }
+
+    internal fun <T> decodeStrict(
+        serializer: KSerializer<T>,
+        bytes: ByteArray,
+        maxBytes: Int,
+        strictFormat: Json,
+    ): T {
         require(maxBytes > 0) { "Maximum payload size must be positive" }
         requireBounded(bytes, maxBytes)
         requireBoundedJsonNesting(bytes)
-        val strict = if (format === json) json else strictJson(format)
-        val decoded = strict.decodeFromString(
+        val decoded = strictFormat.decodeFromString(
             serializer,
             bytes.decodeToString(throwOnInvalidSequence = true),
         )
-        val canonical = strict.encodeToString(serializer, decoded).encodeToByteArray()
+        val canonical = strictFormat.encodeToString(serializer, decoded).encodeToByteArray()
         require(bytes.contentEquals(canonical)) { "Payload is not canonical JSON" }
         return decoded
     }

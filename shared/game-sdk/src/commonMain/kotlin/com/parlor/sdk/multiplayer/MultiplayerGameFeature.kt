@@ -7,6 +7,7 @@ import com.parlor.core.ids.GameId
 import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
+import com.parlor.core.versioning.SemVer
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.session.SessionConfig
@@ -17,7 +18,7 @@ import com.parlor.sdk.host.SdkHostServices
 
 /** Optional content version and digest included in a multiplayer start offer. */
 data class GameContentIdentity(
-    val caseVersion: Int,
+    val caseVersion: SemVer,
     val caseDigest: String,
 )
 
@@ -41,15 +42,20 @@ data class GameLobbySelection(
 )
 
 /** Policy invoked by the host shell when a disconnected player's grace window expires. */
-sealed interface DisconnectedSeatPolicy<S : GameState, A : GameAction> {
-    data class AbortOnGraceExpiry<S : GameState, A : GameAction>(
+sealed interface DisconnectedSeatPolicy<in S : GameState, A : GameAction> {
+    fun canContinue(state: S, playerId: PlayerId): Boolean = false
+
+    data class AbortOnGraceExpiry<A : GameAction>(
         val abortAction: A,
-    ) : DisconnectedSeatPolicy<S, A>
+    ) : DisconnectedSeatPolicy<GameState, A>
 
     data class ContinueWithout<S : GameState, A : GameAction>(
         val continueWithoutAction: (PlayerId) -> A,
         val canContinueWithout: (S, PlayerId) -> Boolean = { _, _ -> true },
-    ) : DisconnectedSeatPolicy<S, A>
+    ) : DisconnectedSeatPolicy<S, A> {
+        override fun canContinue(state: S, playerId: PlayerId): Boolean =
+            canContinueWithout(state, playerId)
+    }
 }
 
 /** Barrier requiring explicit acknowledgments from [requiredPlayers] before advancing. */
@@ -63,6 +69,7 @@ data class GamePendingAck(
 interface GameReadinessPolicy<S : GameState, A : GameAction> {
     fun pendingAck(state: S): GamePendingAck?
     fun ackAction(playerId: PlayerId, ack: GamePendingAck): A
+    fun isGatedAction(state: S, action: A): Boolean = true
 }
 
 /** Controls whether the host device renders only its seated projection or the host projection. */
@@ -89,9 +96,11 @@ data class MultiplayerTableSession<S : GameState, A : GameAction>(
     val sessionId: String,
     val onAction: (A) -> Unit,
     val onLeave: () -> Unit,
-    val onContinueWithout: ((PlayerId) -> Unit)? = null,
     val host: SdkHostServices,
-)
+) {
+    override fun toString(): String =
+        "MultiplayerTableSession(selfPlayerId=$selfPlayerId, isHost=$isHost, enabled=$enabled, privacyEpoch=$privacyEpoch)"
+}
 
 /**
  * Multiplayer contract owned by a game plugin.

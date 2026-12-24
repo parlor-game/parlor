@@ -25,22 +25,11 @@ data class WhodunitContentIdentity(
     }
 
     /** Encodes this content identity for the SDK multiplayer start offer. */
-    fun toGameContentIdentity(): GameContentIdentity {
-        val semVer = SemVer.parse(version)
-        require(
-            semVer.major in 0..MAX_PACKED_MAJOR &&
-                semVer.minor in 0 until VERSION_MINOR_MULTIPLIER &&
-                semVer.patch in 0 until VERSION_MINOR_MULTIPLIER,
-        ) {
-            "Whodunit content version out of packed range"
-        }
-        return GameContentIdentity(
-            caseVersion = semVer.major * VERSION_MAJOR_MULTIPLIER +
-                semVer.minor * VERSION_MINOR_MULTIPLIER +
-                semVer.patch,
+    fun toGameContentIdentity(): GameContentIdentity =
+        GameContentIdentity(
+            caseVersion = SemVer.parse(version),
             caseDigest = digest,
         )
-    }
 }
 
 private fun String.isValidSemVer(): Boolean = try {
@@ -98,6 +87,3 @@ private val IDENTITY_JSON = Json {
 }
 private const val HEX = "0123456789abcdef"
 private const val SHA_256_HEX_LENGTH = 64
-private const val VERSION_MAJOR_MULTIPLIER = 1_000_000
-private const val VERSION_MINOR_MULTIPLIER = 1_000
-private const val MAX_PACKED_MAJOR = 2_000

@@ -48,6 +48,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ParlorIconButtonVariant
+import com.parlor.designsystem.components.SessionExitOverlay
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -73,6 +74,7 @@ import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.pause_open_description
 import com.parlor.games.whodunit.resources.peer_paused_body
 import com.parlor.games.whodunit.resources.peer_paused_eyebrow
+import com.parlor.games.whodunit.resources.summary_game_title
 import com.parlor.games.whodunit.resources.whodunit_data_error_corrupted
 import com.parlor.games.whodunit.resources.whodunit_data_error_disk_full
 import com.parlor.games.whodunit.resources.whodunit_data_error_io
@@ -121,7 +123,12 @@ internal fun WhodunitGameTable(
     modifier: Modifier = Modifier,
     setupSeed: Long? = null,
     returnToParty: Boolean = false,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
 ) {
+    val dispatchAction: (WhodunitAction) -> Unit = { action ->
+        if (enabled) onAction(action)
+    }
     val caseId = state.public.caseId
     val cachedCase = remember(definition, caseId) { definition.validatedCaseFor(caseId) }
     val loadedCaseResult by produceState<Result<ValidatedCase<WhodunitCase>, DataError>?>(
@@ -151,21 +158,22 @@ internal fun WhodunitGameTable(
     }
 
     if (!viewer.isMultiDevice && state.phase == WhodunitPhase.Setup && setupSeed != null) {
-        LaunchedEffect(state.phase, setupSeed) {
-            onAction(WhodunitAction.AssignRoles(setupSeed))
+        LaunchedEffect(state.phase, setupSeed, enabled) {
+            if (enabled) onAction(WhodunitAction.AssignRoles(setupSeed))
         }
     }
 
     if (state.public.paused) {
         if (viewer.isHost) {
             PauseOverlay(
-                onResume = { onAction(WhodunitAction.Resume) },
+                onResume = { dispatchAction(WhodunitAction.Resume) },
                 onResumeLater = onLeave.takeIf { !viewer.isMultiDevice },
                 onEndNow = {
                     if (!viewer.isMultiDevice) {
-                        onAction(WhodunitAction.EndGameEarly(withReveal = false))
+                        dispatchAction(WhodunitAction.EndGameEarly(withReveal = false))
+                    } else {
+                        onLeave()
                     }
-                    onLeave()
                 },
                 modifier = modifier.fillMaxSize(),
             )
@@ -174,41 +182,54 @@ internal fun WhodunitGameTable(
         }
     } else {
         Box(modifier = modifier.fillMaxSize()) {
-            when (viewer) {
-                is WhodunitViewer.MultiDevice -> if (viewer.isHost) {
-                    HostPhaseRouter(
+            SessionExitOverlay(
+                title = stringResource(Res.string.summary_game_title),
+                visible = state.phase !is WhodunitPhase.PostGame || !viewer.isHost,
+                onClick = onLeave,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when (viewer) {
+                    is WhodunitViewer.MultiDevice -> if (viewer.isHost) {
+                        HostPhaseRouter(
+                            viewer = viewer,
+                            state = state,
+                            case = loadedCase,
+                            onAction = dispatchAction,
+                            onSetActiveViewer = onSetActiveViewer,
+                            onBackToLibrary = onLeave,
+                            enabled = enabled,
+                            privacyEpoch = privacyEpoch,
+                            returnToParty = returnToParty,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        PeerPhaseRouter(
+                            viewer = viewer,
+                            state = state,
+                            payload = loadedCase.payload,
+                            onAction = dispatchAction,
+                            enabled = enabled,
+                            privacyEpoch = privacyEpoch,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    WhodunitViewer.PassAndPlay -> HostPhaseRouter(
                         viewer = viewer,
                         state = state,
                         case = loadedCase,
-                        onAction = onAction,
+                        onAction = dispatchAction,
                         onSetActiveViewer = onSetActiveViewer,
                         onBackToLibrary = onLeave,
-                        returnToParty = returnToParty,
+                        enabled = enabled,
+                        privacyEpoch = privacyEpoch,
+                        returnToParty = false,
                         modifier = Modifier.fillMaxSize(),
                     )
-                } else {
-                    PeerPhaseRouter(
-                        viewer = viewer,
-                        state = state,
-                        payload = loadedCase.payload,
-                        onAction = onAction,
+                    WhodunitViewer.Unsupported -> UnsupportedLocalPlayModeScreen(
+                        onBack = onLeave,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                WhodunitViewer.PassAndPlay -> HostPhaseRouter(
-                    viewer = viewer,
-                    state = state,
-                    case = loadedCase,
-                    onAction = onAction,
-                    onSetActiveViewer = onSetActiveViewer,
-                    onBackToLibrary = onLeave,
-                    returnToParty = false,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                WhodunitViewer.Unsupported -> UnsupportedLocalPlayModeScreen(
-                    onBack = onLeave,
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
 
             if (
@@ -217,7 +238,7 @@ internal fun WhodunitGameTable(
                 state.public.voteState !is VoteState.Collecting
             ) {
                 PauseAffordance(
-                    onPause = { onAction(WhodunitAction.Pause) },
+                    onPause = { dispatchAction(WhodunitAction.Pause) },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.statusBars)
@@ -425,6 +446,7 @@ internal fun WhodunitPreLobbySetupFlow(
     onConfirm: (GameLobbySelection) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSelectedCaseId: String? = null,
 ) {
     var pickedSummary by remember { mutableStateOf<CaseSummary?>(null) }
 
@@ -438,6 +460,7 @@ internal fun WhodunitPreLobbySetupFlow(
             host = host,
             onCasePicked = { summary -> pickedSummary = summary },
             onBack = onBack,
+            initialSelectedCaseId = initialSelectedCaseId,
             modifier = modifier,
         )
     } else {
@@ -464,6 +487,7 @@ internal fun WhodunitPackPicker(
     onCasePicked: (CaseSummary) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSelectedCaseId: String? = null,
 ) {
     val pack = WhodunitPacks.resolve()
     if (pack == null) {
@@ -475,6 +499,7 @@ internal fun WhodunitPackPicker(
     WhodunitCasePickerScreen(
         caseCatalog = host.caseCatalog,
         availableCaseIds = available,
+        initialSelectedCaseId = initialSelectedCaseId,
         packControls = {
             host.contentPacks.PackSelector(
                 choices = listOf(ContentPackOption(pack, packTitle)),

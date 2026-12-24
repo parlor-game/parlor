@@ -300,6 +300,41 @@ class WhodunitPluginContractTest {
             host = host,
         )
         assertIs<SnapshotRecoveryValidation.Incompatible<WhodunitState>>(retiredSolo)
+
+        val ctx = DefaultReducerContext(host.clock, RandomSource.seeded(SEED))
+        val disconnected = plugin.definition.reducer().reduce(
+            state = assigned,
+            action = WhodunitAction.MarkPlayerDisconnected(players[1].id),
+            ctx = ctx,
+        ).newState
+        val dropped = plugin.definition.reducer().reduce(
+            state = disconnected,
+            action = WhodunitAction.ContinueWithoutPlayer(players[1].id),
+            ctx = ctx,
+        ).newState
+        val droppedInPlay = assigned.copy(
+            public = assigned.public.copy(droppedPlayers = setOf(players[1].id)),
+        )
+        val ended = plugin.definition.reducer().reduce(
+            state = assigned,
+            action = WhodunitAction.EndGameEarly(withReveal = false),
+            ctx = ctx,
+        ).newState
+        assertFalse(plugin.local.isTerminal(assigned))
+        assertTrue(plugin.local.isTerminal(ended))
+
+        listOf(disconnected, dropped, droppedInPlay, ended).forEach { nonResumable ->
+            val snapshot = validSnapshot.copy(
+                phaseId = nonResumable.phase.id,
+                payload = plugin.definition.snapshotCodec().encode(nonResumable),
+            )
+            assertIs<SnapshotRecoveryValidation.Incompatible<WhodunitState>>(
+                plugin.local.validateRestoredSnapshot(
+                    envelope = RestoredSnapshotEnvelope(snapshot, nonResumable),
+                    host = host,
+                ),
+            )
+        }
     }
 
     @Test
@@ -307,6 +342,9 @@ class WhodunitPluginContractTest {
         val (plugin, host) = createFixture()
         var state = createAssignedState(plugin, host)
 
+        assertTrue(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.AdvanceFromIntro))
+        assertFalse(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.Pause))
+        assertFalse(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.EndGameEarly(withReveal = false)))
         val introAck = assertNotNull(WhodunitReadinessPolicy.pendingAck(state))
         assertTrue(introAck.autoInLocalMode)
         assertEquals(players.map { it.id }.toSet(), introAck.requiredPlayers)
@@ -327,6 +365,9 @@ class WhodunitPluginContractTest {
         state = plugin.definition.reducer().reduce(state, WhodunitAction.AdvanceFromIntro, ctx).newState
         assertEquals(WhodunitPhase.RulesBriefing, state.phase)
 
+        assertFalse(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.AdvanceBriefingCard(1)))
+        assertTrue(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.AdvanceBriefingCard(4)))
+        assertFalse(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.Pause))
         val briefingAck = assertNotNull(WhodunitReadinessPolicy.pendingAck(state))
         assertTrue(briefingAck.autoInLocalMode)
         players.forEach { player ->
@@ -341,6 +382,8 @@ class WhodunitPluginContractTest {
         }
         assertIs<WhodunitPhase.CharacterReveal>(state.phase)
 
+        assertTrue(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.AdvanceFromCharacterReveal))
+        assertFalse(WhodunitReadinessPolicy.isGatedAction(state, WhodunitAction.Pause))
         val revealAck = assertNotNull(WhodunitReadinessPolicy.pendingAck(state))
         assertFalse(revealAck.autoInLocalMode)
         assertEquals(players.map { it.id }.toSet(), revealAck.requiredPlayers)

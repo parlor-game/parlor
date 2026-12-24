@@ -196,6 +196,9 @@ class MafiaGamePlugin(
             override fun supportsLocalPlayMode(playModeTag: String?): Boolean =
                 MafiaSnapshotRecovery.supportsLocalPlayMode(playModeTag)
 
+            override fun isTerminal(state: MafiaState): Boolean =
+                state.phase == MafiaPhase.PostGame
+
             override suspend fun validateRestoredSnapshot(
                 envelope: RestoredSnapshotEnvelope<MafiaState>,
                 host: SdkHostServices,

@@ -20,6 +20,7 @@ data class LocalSessionStartRequest<S : GameState>(
 ) {
     companion object {
         const val PASS_AND_PLAY_TAG: String = "pass_and_play"
+        const val SOLO_TAG: String = "solo"
     }
 }
 
@@ -56,7 +57,11 @@ data class LocalTableSession<S : GameState, A : GameAction>(
     val onSetActiveViewer: (PlayerId?) -> Unit,
     val onLeave: () -> Unit,
     val host: SdkHostServices,
-)
+) {
+    override fun toString(): String =
+        "LocalTableSession(activeViewer=$activeViewer, enabled=$enabled, privacyEpoch=$privacyEpoch, " +
+            "isForeground=$isForeground, sessionId=$sessionId, snapshotWriteFailed=$snapshotWriteFailed)"
+}
 
 /**
  * Local (pass-and-play or solo) gameplay contract owned by a game plugin.
@@ -77,6 +82,8 @@ interface LocalGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     ): SnapshotRecoveryValidation<S>
 
     fun supportsLocalPlayMode(playModeTag: String?): Boolean = true
+
+    fun isTerminal(state: S): Boolean = false
 
     @Composable
     fun Setup(

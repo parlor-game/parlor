@@ -201,6 +201,9 @@ private class LastLightLocalFeature(
     override fun supportsLocalPlayMode(playModeTag: String?): Boolean =
         playModeTag == LastLightSnapshotRecovery.PASS_AND_PLAY_MODE
 
+    override fun isTerminal(state: LastLightState): Boolean =
+        state.phase == GamePhase.FINISHED || state.public.endedEarly
+
     override suspend fun validateRestoredSnapshot(
         envelope: RestoredSnapshotEnvelope<LastLightState>,
         host: SdkHostServices,
