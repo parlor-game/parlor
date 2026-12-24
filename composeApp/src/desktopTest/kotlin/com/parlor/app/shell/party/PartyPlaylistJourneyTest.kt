@@ -17,8 +17,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.parlor.app.shell.game.DefaultGameShellRegistry
-import com.parlor.app.shell.game.LastLightGameShellBinding
 import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
 import com.parlor.app.shell.profile.ProfileCompletionRecorder
 import com.parlor.app.storage.DesktopSnapshotFileSystem
 import com.parlor.core.ids.PartyId
@@ -28,7 +28,6 @@ import com.parlor.core.result.Result
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.protocol.HostMessage
 import com.parlor.networking.protocol.PARTY_WIRE_VERSION
@@ -78,7 +77,7 @@ import kotlin.test.assertIs
 class PartyPlaylistJourneyTest {
     private val hostSettings = InMemorySettingsStore()
     private val guestSettings = InMemorySettingsStore()
-    private val lastLight = LastLightGameShellBinding(LastLightDefinition())
+    private val lastLight = lastLightTestBinding()
     private val dominoes = dominoTestBinding()
     private val registry = DefaultGameShellRegistry(listOf(lastLight, dominoes))
     private val games = registry.all.map { binding ->

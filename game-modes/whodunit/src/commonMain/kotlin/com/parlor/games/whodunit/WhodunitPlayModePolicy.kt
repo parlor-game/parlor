@@ -1,6 +1,12 @@
 package com.parlor.games.whodunit
 
-import com.parlor.session.PlayMode
+import com.parlor.sdk.local.LocalSessionStartRequest
+
+/** Single-device play modes evaluated by [WhodunitPlayModePolicy]. */
+enum class WhodunitLocalMode {
+    PassAndPlay,
+    Solo,
+}
 
 /**
  * Shipping entry policy for Whodunit's single-device flow.
@@ -11,6 +17,13 @@ import com.parlor.session.PlayMode
  * the game flow directly.
  */
 object WhodunitPlayModePolicy {
-    fun supportsLocalEntry(playMode: PlayMode): Boolean =
-        playMode is PlayMode.PassAndPlay
+    internal const val LEGACY_PASS_AND_PLAY_TAG: String = "PassAndPlay"
+
+    fun supportsLocalEntry(mode: WhodunitLocalMode): Boolean =
+        mode == WhodunitLocalMode.PassAndPlay
+
+    fun supportsLocalPlayModeTag(playModeTag: String?): Boolean =
+        playModeTag == null ||
+            playModeTag == LocalSessionStartRequest.PASS_AND_PLAY_TAG ||
+            playModeTag == LEGACY_PASS_AND_PLAY_TAG
 }

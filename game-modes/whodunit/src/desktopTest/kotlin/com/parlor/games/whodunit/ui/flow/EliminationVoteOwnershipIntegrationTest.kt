@@ -23,7 +23,6 @@ import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
-import com.parlor.session.PlayMode
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +41,7 @@ class EliminationVoteOwnershipIntegrationTest {
         .mapIndexed { seat, id -> Player(PlayerId(id), id, seat) }
     private val hostId = players.first().id
     private val deviceModes = players.associate { player ->
-        player.id to PlayMode.MultiDevice(
+        player.id to WhodunitViewer.MultiDevice(
             selfPlayerId = player.id,
             isHost = player.id == hostId,
         )
@@ -118,7 +117,7 @@ class EliminationVoteOwnershipIntegrationTest {
             val vote = assertIs<VoteState.Collecting>(state.public.voteState)
             assertEquals(
                 VoteTurnPresentation.LocalBallot(expectedVoter.id),
-                voteTurnPresentation(PlayMode.PassAndPlay, vote),
+                voteTurnPresentation(WhodunitViewer.PassAndPlay, vote),
             )
             val target = players.first { it.id != expectedVoter.id }.id
             state = step(state, WhodunitAction.CastVote(expectedVoter.id, target))
@@ -127,7 +126,7 @@ class EliminationVoteOwnershipIntegrationTest {
         assertEquals(
             VoteTurnPresentation.CloseByHost,
             voteTurnPresentation(
-                PlayMode.PassAndPlay,
+                WhodunitViewer.PassAndPlay,
                 assertIs<VoteState.Collecting>(state.public.voteState),
             ),
         )

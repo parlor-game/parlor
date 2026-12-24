@@ -101,11 +101,13 @@ internal interface MultiplayerGameSpec<S : GameState, A : GameAction, E : GameEv
 
 internal fun HostMessage.SessionStarting.toGameStartOffer(room: LocalRoom): GameStartOffer? {
     if (caseId.isBlank() || modeId.isBlank()) return null
+    val rawVersion = caseVersion
+    val rawDigest = caseDigest
     val contentIdentity = when {
-        caseVersion == null && caseDigest == null -> null
-        caseVersion != null && caseDigest != null -> {
-            val parsedVersion = caseVersion.toIntOrNull() ?: return null
-            GameContentIdentity(caseVersion = parsedVersion, caseDigest = caseDigest)
+        rawVersion == null && rawDigest == null -> null
+        rawVersion != null && rawDigest != null -> {
+            val parsedVersion = rawVersion.toIntOrNull() ?: return null
+            GameContentIdentity(caseVersion = parsedVersion, caseDigest = rawDigest)
         }
         else -> return null
     }

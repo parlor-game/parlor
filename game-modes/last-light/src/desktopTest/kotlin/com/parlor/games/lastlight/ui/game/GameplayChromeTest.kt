@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -23,15 +22,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import com.parlor.designsystem.components.SessionExitKind
 import com.parlor.designsystem.localization.AppLanguage
-import com.parlor.games.lastlight.ui.LastLightProcessVisibility
-import com.parlor.games.lastlight.ui.flow.common.LastLightExitConfirmation
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -48,10 +42,10 @@ class GameplayChromeTest {
     fun arabic_toolbar_options_and_results_share_one_unbroken_backdrop() = verifyChrome(AppLanguage.Arabic)
 
     @Test
-    fun english_options_and_exit_are_readable_at_double_text_size() = verifyChrome(AppLanguage.English, largeText = true)
+    fun english_options_are_readable_at_double_text_size() = verifyChrome(AppLanguage.English, largeText = true)
 
     @Test
-    fun arabic_options_and_exit_are_readable_at_double_text_size() = verifyChrome(AppLanguage.Arabic, largeText = true)
+    fun arabic_options_are_readable_at_double_text_size() = verifyChrome(AppLanguage.Arabic, largeText = true)
 
     @Test
     fun escape_dismisses_options_locally_without_leaving_or_revealing_the_hand() = runComposeUiTest {
@@ -70,54 +64,24 @@ class GameplayChromeTest {
     fun backgrounded_toolbar_cannot_open_leave_or_options() = runComposeUiTest {
         setContent {
             LastLightTestFrame {
-                TestSessionTable(playingView(), visibility = LastLightProcessVisibility(false, 1L))
+                TestSessionTable(playingView(), isForeground = false, privacyEpoch = 1L)
             }
         }
         onNodeWithTag("game-leave").assertIsNotEnabled()
         onNodeWithTag("game-options").assertIsNotEnabled()
     }
 
-    @Test
-    fun host_and_peer_confirmations_keep_the_destructive_warning_and_disable_duplicate_actions() = runComposeUiTest {
-        var kind by mutableStateOf(SessionExitKind.Host)
-        var pending by mutableStateOf(false)
-        var confirmations = 0
-        setContent {
-            LastLightTestFrame {
-                LastLightExitConfirmation(
-                    kind, onStay = {}, onExit = { confirmations++; pending = true }, exitInFlight = pending,
-                )
-            }
-        }
-        onNodeWithText("Leaving as host ends this room for everyone. This multiplayer session cannot be resumed.")
-            .assertExists()
-        onNodeWithTag("game-confirm-leave").bringIntoView().performClick().assertIsNotEnabled().performClick()
-        onNodeWithTag("game-stay").assertIsNotEnabled()
-        assertEquals(1, confirmations)
-        runOnIdle { kind = SessionExitKind.Peer; pending = false }
-        onNodeWithText("Your membership and rejoin credential will be permanently deleted. You cannot rejoin this session after leaving.")
-            .assertExists()
-        capture("peer-leave")
-        onNodeWithTag("game-confirm-leave").bringIntoView().performClick().assertIsNotEnabled().performClick()
-        assertEquals(2, confirmations)
-    }
-
     private fun verifyChrome(language: AppLanguage, largeText: Boolean = false) = runComposeUiTest {
         var view by mutableStateOf(playingView())
-        var leaveRequested by mutableStateOf(false)
-        var exits = 0
+        var leaveRequests = 0
         setContent {
-            LastLightTestFrame(width = 320.dp, height = 740.dp, fontScale = if (largeText) 2f else 1f, language = language) {
-                if (leaveRequested) {
-                    LastLightExitConfirmation(
-                        SessionExitKind.Local,
-                        onStay = { leaveRequested = false },
-                        onExit = { exits++ },
-                        exitInFlight = false,
-                    )
-                } else {
-                    TestSessionTable(view, onRequestLeave = { leaveRequested = true })
-                }
+            LastLightTestFrame(
+                width = 320.dp,
+                height = 740.dp,
+                fontScale = if (largeText) 2f else 1f,
+                language = language,
+            ) {
+                TestSessionTable(view, onRequestLeave = { leaveRequests++ })
             }
         }
         val name = "${language.tag}-${if (largeText) "large-text" else "compact"}"
@@ -156,33 +120,11 @@ class GameplayChromeTest {
         onNodeWithTag("game-reveal-hand").bringIntoView().performClick()
         onNodeWithTag("game-card-0").bringIntoView().assertIsOff()
         onNodeWithTag("game-leave").performClick()
-        onNodeWithTag("game-table").assertDoesNotExist()
-        onNodeWithTag("game-card-0").assertDoesNotExist()
-        assertEquals(0, exits, "Leave opens the guard, never exits directly")
-        capture("$name-leave")
-        assertWholeExitTitle(language)
-        onNodeWithTag("game-stay").bringIntoView().performClick()
-        onNodeWithTag("game-reveal-hand").bringIntoView().assertIsEnabled()
-        onNodeWithTag("game-card-0").assertDoesNotExist()
+        assertEquals(1, leaveRequests)
         for (result in listOf(roundResultView(), finishedView())) {
             runOnIdle { view = result }
             onAllNodes(hasTestTag("game-table-backdrop")).assertCountEquals(1)
             capture("$name-${result.phase}")
-        }
-    }
-
-    private fun ComposeUiTest.assertWholeExitTitle(language: AppLanguage) {
-        val title = if (language == AppLanguage.Arabic) "العودة إلى الصفحة الرئيسية؟" else "Return home?"
-        val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithText(title, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            it(layouts)
-        }
-        val layout = layouts.single()
-        assertTrue(!layout.hasVisualOverflow, "Exit title must not clip or ellipsize")
-        assertEquals(title.length, layout.getLineEnd(layout.lineCount - 1), "Exit title must remain complete")
-        for (line in 0 until layout.lineCount - 1) {
-            val end = layout.getLineEnd(line, visibleEnd = true)
-            assertTrue(end == title.length || title[end].isWhitespace(), "Exit title splits a word: '$title' at $end")
         }
     }
 

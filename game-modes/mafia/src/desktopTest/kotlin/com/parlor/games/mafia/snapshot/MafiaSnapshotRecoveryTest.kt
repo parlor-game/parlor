@@ -7,8 +7,6 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
-import com.parlor.core.result.DataError
-import com.parlor.core.result.Result
 import com.parlor.core.random.RandomSource
 import com.parlor.core.time.FakeClock
 import com.parlor.engine.reducer.DefaultReducerContext
@@ -16,6 +14,7 @@ import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.Player
 import com.parlor.games.mafia.MafiaDefinition
+import com.parlor.games.mafia.MafiaGamePlugin
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.games.mafia.domain.phase.MafiaPhase
@@ -28,7 +27,9 @@ import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
 import com.parlor.games.mafia.domain.state.team
-import com.parlor.storage.snapshot.InMemorySnapshotStore
+import com.parlor.sdk.local.RestoredSnapshotEnvelope
+import com.parlor.sdk.local.SnapshotRecoveryValidation
+import com.parlor.sdk.testing.FakeSdkHostServices
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant as DateTimeInstant
@@ -46,6 +47,7 @@ class MafiaSnapshotRecoveryTest {
         encodeDefaults = true
     }
     private val definition = MafiaDefinition(json)
+    private val plugin = MafiaGamePlugin(definition)
     private val players = (0 until 5).map { seat ->
         Player(PlayerId("p${seat + 1}"), "Player ${seat + 1}", seat)
     }
@@ -54,14 +56,12 @@ class MafiaSnapshotRecoveryTest {
     fun valid_local_snapshot_restores_full_authoritative_state() = runTest {
         val sessionId = SessionId("mafia-resume")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, state))
+        val result = validateSnapshot(snapshot(sessionId, state))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Success::class)
-        assertThat((result as Result.Success).data.state).isEqualTo(state)
-        assertThat(result.data.sessionId).isEqualTo(sessionId)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Valid::class)
+        val valid = result as SnapshotRecoveryValidation.Valid
+        assertThat(valid.state).isEqualTo(state)
+        assertThat(valid.config.sessionId).isEqualTo(sessionId)
     }
 
     @Test
@@ -69,71 +69,54 @@ class MafiaSnapshotRecoveryTest {
         val sessionId = SessionId("mafia-bad-roster")
         val valid = definition.createInitialState(config(sessionId))
         val corrupted = valid.copy(public = valid.public.copy(roster = valid.public.roster.dropLast(1)))
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
+        val result = validateSnapshot(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
     fun snapshot_from_another_game_is_rejected_before_state_installation() = runTest {
         val sessionId = SessionId("mafia-foreign-game")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, state).copy(gameId = GameId("another-game")))
+        val result = validateSnapshot(snapshot(sessionId, state).copy(gameId = GameId("another-game")))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
     fun unknown_local_play_mode_is_not_silently_changed_to_pass_and_play() = runTest {
         val sessionId = SessionId("mafia-unknown-mode")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(
+        assertFalse(plugin.local.supportsLocalPlayMode("ModifiedMode"))
+        val result = validateSnapshot(
             snapshot(sessionId, state).copy(
                 metadata = mapOf(MAFIA_PLAY_MODE_KEY to "ModifiedMode"),
             ),
         )
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
     fun missing_play_mode_is_rejected_because_mafia_has_no_legacy_snapshot_format() = runTest {
         val sessionId = SessionId("mafia-missing-mode")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, state).copy(metadata = emptyMap()))
+        assertFalse(plugin.local.supportsLocalPlayMode(null))
+        val result = validateSnapshot(snapshot(sessionId, state).copy(metadata = emptyMap()))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
     fun cancellation_during_snapshot_validation_is_not_reported_as_corruption() = runTest {
         val sessionId = SessionId("mafia-cancelled-recovery")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(
-            snapshot(sessionId, state).copy(
-                metadata = ThrowingMetadata(CancellationException("screen disposed")),
-            ),
+        val snap = snapshot(sessionId, state).copy(
+            metadata = ThrowingMetadata(CancellationException("screen disposed")),
         )
 
         assertFailsWith<CancellationException> {
-            loadMafiaResumedSession(store, definition, sessionId)
+            validateSnapshot(snap)
         }
     }
 
@@ -141,15 +124,12 @@ class MafiaSnapshotRecoveryTest {
     fun fatal_error_during_snapshot_validation_is_not_reported_as_corruption() = runTest {
         val sessionId = SessionId("mafia-fatal-recovery")
         val state = definition.createInitialState(config(sessionId))
-        val store = InMemorySnapshotStore()
-        store.save(
-            snapshot(sessionId, state).copy(
-                metadata = ThrowingMetadata(FatalRecoveryError()),
-            ),
+        val snap = snapshot(sessionId, state).copy(
+            metadata = ThrowingMetadata(FatalRecoveryError()),
         )
 
         assertFailsWith<FatalRecoveryError> {
-            loadMafiaResumedSession(store, definition, sessionId)
+            validateSnapshot(snap)
         }
     }
 
@@ -159,13 +139,9 @@ class MafiaSnapshotRecoveryTest {
         val state = nightState(sessionId)
         val phase = state.phase as MafiaPhase.Night
         val corrupted = state.copy(phase = phase.copy(day = phase.day + 1))
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
+        val result = validateSnapshot(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
@@ -182,13 +158,9 @@ class MafiaSnapshotRecoveryTest {
                     com.parlor.games.mafia.domain.state.Team.Mafia
                 })),
         )
-        val store = InMemorySnapshotStore()
-        store.save(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
+        val result = validateSnapshot(snapshot(sessionId, corrupted, encodeThroughValidatedCodec = false))
 
-        val result = loadMafiaResumedSession(store, definition, sessionId)
-
-        assertThat(result).isInstanceOf(Result.Failure::class)
-        assertThat((result as Result.Failure).error).isEqualTo(DataError.CorruptedData)
+        assertThat(result).isInstanceOf(SnapshotRecoveryValidation.Incompatible::class)
     }
 
     @Test
@@ -805,6 +777,20 @@ class MafiaSnapshotRecoveryTest {
             ).newState
         }
         return MafiaReducer.reduce(state, MafiaAction.CloseVote, reducerContext()).newState
+    }
+
+    private suspend fun validateSnapshot(snapshot: GameSnapshot): SnapshotRecoveryValidation<MafiaState> {
+        val decoded = try {
+            definition.snapshotCodec().decode(snapshot.payload)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            return SnapshotRecoveryValidation.Incompatible("Mafia snapshot payload decode failed")
+        }
+        return plugin.local.validateRestoredSnapshot(
+            envelope = RestoredSnapshotEnvelope(snapshot = snapshot, state = decoded),
+            host = FakeSdkHostServices(),
+        )
     }
 
     private fun snapshot(

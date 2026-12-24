@@ -26,7 +26,7 @@ import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
-import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.core.text.DisplayNamePolicy
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -79,8 +79,8 @@ class PostGameScreenLayoutTest {
         height: Dp = 640.dp,
     ): Unit = runComposeUiTest {
         val letter = if (language == AppLanguage.Arabic) "ش" else "W"
-        val longName = letter.repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH)
-        assertTrue(RoomInputPolicy.isValidDisplayName(longName))
+        val longName = letter.repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH)
+        assertTrue(DisplayNamePolicy.isValidDisplayName(longName))
         val labels = if (language == AppLanguage.Arabic) {
             listOf("حرامي", "دكتور", "محقق", "مدني")
         } else {

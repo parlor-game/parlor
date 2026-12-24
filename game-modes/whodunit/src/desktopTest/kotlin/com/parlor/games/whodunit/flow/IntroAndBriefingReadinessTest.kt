@@ -1,7 +1,6 @@
 package com.parlor.games.whodunit.flow
 
 import assertk.assertThat
-import assertk.assertions.contains
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -21,19 +20,17 @@ import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.TestWhodunitDriver
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.content.BundledWhodunitCases
 import com.parlor.games.whodunit.content.WhodunitCase
 import com.parlor.games.whodunit.content.WhodunitPayloadValidator
 import com.parlor.games.whodunit.domain.action.WhodunitAction
-import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
-import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.session.passandplay.PassAndPlaySessionController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -202,9 +199,9 @@ class IntroAndBriefingReadinessTest {
         modeId: ModeId,
         players: List<Player>,
         seed: Long,
-    ): Pair<PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>, CoroutineScope> {
+    ): Pair<TestWhodunitDriver, CoroutineScope> {
         val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val session = PassAndPlaySessionController(
+        val session = TestWhodunitDriver(
             definition = WhodunitDefinition(json),
             config = SessionConfig(
                 sessionId = SessionId("readiness-$seed"),
@@ -213,19 +210,16 @@ class IntroAndBriefingReadinessTest {
                 players = players,
                 randomSeed = seed,
             ),
-            reducerContext = WhodunitReducerContext(
+            context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
                 random = RandomSource.seeded(seed),
                 case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
             ),
-            scope = sessionScope,
         )
         return session to sessionScope
     }
 
-    private fun phaseOf(session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        session.publicState.value.state.phase
+    private fun phaseOf(session: TestWhodunitDriver) = session.publicState.value.state.phase
 
-    private fun stateOf(session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        session.publicState.value.state
+    private fun stateOf(session: TestWhodunitDriver) = session.publicState.value.state
 }

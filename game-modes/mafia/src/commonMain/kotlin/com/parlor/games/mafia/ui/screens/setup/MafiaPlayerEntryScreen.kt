@@ -43,7 +43,7 @@ import com.parlor.games.mafia.resources.player_entry_headline
 import com.parlor.games.mafia.resources.setup_eyebrow
 import com.parlor.games.mafia.resources.setup_back
 import com.parlor.games.mafia.resources.setup_back_description
-import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.core.text.DisplayNamePolicy
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -56,7 +56,7 @@ fun MafiaPlayerEntryScreen(
     val names = remember(playerCount) {
         mutableStateListOf<String>().apply { repeat(playerCount) { add("") } }
     }
-    val normalizedNames = names.map(RoomInputPolicy::normalizeDisplayName)
+    val normalizedNames = names.map(DisplayNamePolicy::normalizeDisplayName)
     val largeText = LocalDensity.current.fontScale >= 1.3f
 
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
@@ -100,7 +100,7 @@ fun MafiaPlayerEntryScreen(
                 label = stringResource(Res.string.player_entry_continue),
                 contentDescription = stringResource(Res.string.player_entry_continue_description),
                 onClick = { onConfirm(normalizedNames) },
-                enabled = RoomInputPolicy.areValidDistinctDisplayNames(normalizedNames),
+                enabled = DisplayNamePolicy.areValidDistinctDisplayNames(normalizedNames),
                 modifier = Modifier.fillMaxWidth(),
             )
             ParlorButton(
@@ -127,7 +127,7 @@ private fun NameField(
     OutlinedTextField(
         value = value,
         onValueChange = { input ->
-            onValueChange(RoomInputPolicy.sanitizeDisplayNameInput(input))
+            onValueChange(DisplayNamePolicy.sanitizeDisplayNameInput(input))
         },
         label = { Text(label, style = ParlorTheme.typography.labelMedium) },
         singleLine = true,

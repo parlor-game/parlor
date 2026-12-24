@@ -9,7 +9,7 @@ import com.parlor.engine.state.Player
 import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.domain.settings.MafiaSettings
-import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.core.text.DisplayNamePolicy
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -76,7 +76,7 @@ class MafiaSessionRulesTest {
             "   ",
             " Alice",
             "Alice ",
-            "A".repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH + 1),
+            "A".repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH + 1),
             "Ali\u0000ce",
             "Ali\u202Ece",
         )
@@ -93,7 +93,7 @@ class MafiaSessionRulesTest {
 
         val international = valid.toMutableList().also {
             it[0] = it[0].copy(displayName = "عبد الرحمن")
-            it[1] = it[1].copy(displayName = "A".repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH))
+            it[1] = it[1].copy(displayName = "A".repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH))
         }
         assertTrue(MafiaSessionRules.isValidRoster(international))
     }

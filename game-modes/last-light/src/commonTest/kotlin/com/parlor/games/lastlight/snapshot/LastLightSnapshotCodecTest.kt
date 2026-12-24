@@ -9,7 +9,7 @@ import com.parlor.games.lastlight.domain.projection.LastLightProjectionPolicy
 import com.parlor.games.lastlight.domain.rules.LastLightRules
 import com.parlor.games.lastlight.domain.state.LastLightHistoryEntry
 import com.parlor.games.lastlight.domain.state.LastLightState
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +41,7 @@ class LastLightSnapshotCodecTest {
                 }
                 assertTrue(++transitions <= LastLightRules.MAX_HISTORY_ENTRIES)
             }
-            assertTrue(codec.encode(restored).size < MAX_SNAPSHOT_PAYLOAD_BYTES)
+            assertTrue(codec.encode(restored).size < SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES)
         }
     }
 
@@ -115,7 +115,9 @@ class LastLightSnapshotCodecTest {
         )
         malformed.forEach { assertFails { codec.decode(it.encodeToByteArray()) } }
         assertFails { codec.decode(byteArrayOf(0xc3.toByte())) }
-        assertFailsWith<IllegalArgumentException> { codec.decode(ByteArray(MAX_SNAPSHOT_PAYLOAD_BYTES + 1)) }
+        assertFailsWith<IllegalArgumentException> {
+            codec.decode(ByteArray(SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES + 1))
+        }
         val excessiveHistory = state.copy(hostOnly = state.hostOnly.copy(
             history = List(LastLightRules.MAX_HISTORY_ENTRIES + 1) { LastLightHistoryEntry(0, listOf(1)) },
         ))

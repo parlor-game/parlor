@@ -317,4 +317,14 @@
     <string name="md_net_error_stale_room">This room has closed or been replaced. Ask the host for a new invitation.</string>
     <string name="setup_standard">Recommended</string>
     <string name="setup_classic">Mafia only</string>
+
+    <!-- Catalog & party presentation -->
+    <string name="mafia_title">Mafia</string>
+    <string name="mafia_subtitle">حرامية وظباط</string>
+    <string name="mafia_tagline">Hidden roles. Quiet choices. A town deciding whom to trust.</string>
+    <string name="mafia_kicker">AFTER DARK</string>
+    <string name="mafia_open">Open Mafia</string>
+    <string name="mafia_open_description">Open the Mafia game.</string>
+    <string name="mafia_genre">Hidden roles</string>
+    <string name="mafia_party_rules">Classic Mafia with roles assigned for the connected group. The town votes by day and Mafia act at night.</string>
 </resources>

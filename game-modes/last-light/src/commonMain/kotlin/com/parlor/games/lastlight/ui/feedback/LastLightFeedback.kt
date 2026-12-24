@@ -5,8 +5,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.staticCompositionLocalOf
+import com.parlor.designsystem.platform.GameFeedbackHost
+import com.parlor.designsystem.platform.GameFeedbackSettings
+import com.parlor.designsystem.platform.GameHapticPattern
+import com.parlor.designsystem.platform.GameSoundClip
+import com.parlor.designsystem.platform.LocalGameFeedbackHost
+import com.parlor.designsystem.platform.rememberGameFeedbackHost
 import com.parlor.games.lastlight.domain.model.GameView
+import com.parlor.games.lastlight.resources.Res
+import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 /**
  * Observes accepted recipient views. Gameplay drawing and card selection never emit feedback.
@@ -23,14 +30,15 @@ fun LastLightFeedbackEffect(
     interruptionEpoch: Long = 0L,
     celebrateAnyWinner: Boolean = false,
 ) {
-    val output = LocalLastLightFeedbackOutput.current ?: rememberLastLightFeedbackOutput()
+    val clips = remember { LastLightFeedbackCue.entries.map(LastLightFeedbackCue::toSoundClip) }
+    val host: GameFeedbackHost = LocalGameFeedbackHost.current ?: rememberGameFeedbackHost(clips)
     val scope = rememberCoroutineScope()
-    val controller = remember(output, scope) { LastLightFeedbackController(output, scope) }
+    val controller = remember(host, scope) { LastLightFeedbackController(host, scope) }
     val frame = game?.feedbackFrame(celebrateAnyWinner)
-    val settings = LastLightFeedbackSettings(soundEnabled, hapticsEnabled)
+    val settings = GameFeedbackSettings(soundEnabled, hapticsEnabled)
 
     DisposableEffect(controller) {
-        output.prepare()
+        host.prepare()
         onDispose { controller.close() }
     }
     LaunchedEffect(controller, sessionKey, frame, connected, foreground, settings, interruptionEpoch) {
@@ -38,36 +46,26 @@ fun LastLightFeedbackEffect(
     }
 }
 
-internal data class LastLightFeedbackSettings(
-    val soundEnabled: Boolean = true,
-    val hapticsEnabled: Boolean = true,
+internal enum class LastLightFeedbackCue(
+    val fileName: String,
+    val durationMillis: Long,
+    val haptic: GameHapticPattern,
 ) {
-    val enabled: Boolean get() = soundEnabled || hapticsEnabled
-}
-
-internal enum class LastLightFeedbackCue(val fileName: String, val durationMillis: Long) {
-    CLICK("ui_tap.wav", 70L),
-    CARD_PLAY("card_place.wav", 240L),
-    CHALLENGE("challenge.wav", 480L),
-    ROUND_END("safe.wav", 640L),
-    LIGHT_OUT("light_out.wav", 520L),
-    WIN("victory.wav", 1_280L),
+    CLICK("ui_tap.wav", 70L, GameHapticPattern.Tap),
+    CARD_PLAY("card_place.wav", 240L, GameHapticPattern.SoftImpact),
+    CHALLENGE("challenge.wav", 480L, GameHapticPattern.Warning),
+    ROUND_END("safe.wav", 640L, GameHapticPattern.Confirm),
+    LIGHT_OUT("light_out.wav", 520L, GameHapticPattern.Emphasis),
+    WIN("victory.wav", 1_280L, GameHapticPattern.Celebration),
     ;
 
     val resourcePath: String get() = "files/audio/$fileName"
+
+    @OptIn(ExperimentalResourceApi::class)
+    fun toSoundClip(): GameSoundClip = GameSoundClip(
+        id = name,
+        durationMillis = durationMillis,
+        haptic = haptic,
+        loadBytes = { Res.readBytes(resourcePath) },
+    )
 }
-
-/** Main-thread, bounded native effects. Unavailable or unprepared samples are dropped, never queued. */
-internal interface LastLightFeedbackOutput {
-    fun prepare()
-    fun play(cue: LastLightFeedbackCue, settings: LastLightFeedbackSettings)
-    fun setForeground(value: Boolean)
-    fun stopSound()
-    fun close()
-}
-
-/** Allows deterministic presentation tests to observe the same effect without opening audio devices. */
-internal val LocalLastLightFeedbackOutput = staticCompositionLocalOf<LastLightFeedbackOutput?> { null }
-
-@Composable
-internal expect fun rememberLastLightFeedbackOutput(): LastLightFeedbackOutput

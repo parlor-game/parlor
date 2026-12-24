@@ -22,27 +22,22 @@ import com.parlor.games.whodunit.domain.reducer.WhodunitReducer
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.games.whodunit.snapshot.InMemorySnapshotFileSystem
 import com.parlor.games.whodunit.snapshot.WHODUNIT_SNAPSHOT_ENGINE_VERSION
 import com.parlor.games.whodunit.ui.flow.ResumedSession
-import com.parlor.games.whodunit.ui.flow.loadResumedSession
 import com.parlor.games.whodunit.ui.flow.validateResumedSessionForCase
-import com.parlor.networking.protocol.HostMessage
-import com.parlor.networking.protocol.ProtocolVersion
-import com.parlor.networking.protocol.SessionEnvelopeHeader
-import com.parlor.storage.snapshot.FileBackedSnapshotStore
+import com.parlor.games.whodunit.ui.flow.validateResumedSnapshotEnvelope
+import com.parlor.sdk.multiplayer.GameStartOffer
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-/** Real content/codec/store boundaries; the filesystem is synthetic, not an iOS durability test. */
+/** Real content/codec/envelope boundaries without storage or transport adapters. */
 @OptIn(ExperimentalResourceApi::class)
 class TestingStoryCompatibilityTest {
     private val fixture = TestingStoryFixtures()
@@ -81,32 +76,31 @@ class TestingStoryCompatibilityTest {
                     payload = fixture.definition.snapshotCodec().encode(assigned),
                     metadata = mapOf("playMode" to "PassAndPlay"),
                 )
-                val store = FileBackedSnapshotStore(InMemorySnapshotFileSystem(), fixture.json)
-                assertIs<Result.Success<Unit>>(store.save(snapshot))
                 val loaded = assertIs<Result.Success<ResumedSession>>(
-                    loadResumedSession(store, fixture.definition, sessionId),
+                    validateResumedSnapshotEnvelope(snapshot, fixture.definition, sessionId),
                 ).data
                 assertEquals(null, loaded.contentIdentity)
                 assertEquals(assigned, loaded.state)
                 // The identical state with known provenance remains valid. A
                 // different structural failure must not make this test green.
-                assertEquals(Result.Success(Unit), validateResumedSessionForCase(
-                    loaded.copy(contentIdentity = case.envelope.contentIdentity()), case,
-                ))
+                assertEquals(
+                    Result.Success(Unit),
+                    validateResumedSessionForCase(
+                        loaded.copy(contentIdentity = case.envelope.contentIdentity()),
+                        case,
+                    ),
+                )
                 val result = validateResumedSessionForCase(loaded, case)
                 if (result != Result.Failure(DataError.CorruptedData)) {
                     acceptedWithoutIdentity += "$caseId/${mode.raw}: $result"
                 }
-                val retained = assertIs<Result.Success<GameSnapshot>>(store.load(sessionId)).data
-                assertEquals(snapshot.metadata, retained.metadata)
-                assertContentEquals(snapshot.payload, retained.payload)
             }
         }
         assertEquals(emptyList(), acceptedWithoutIdentity)
     }
 
     @Test
-    fun currentSaveRoundTripsButOldOrCrossedIdentityIsRetainedAndRejected() = runTest {
+    fun currentSaveRoundTripsButOldOrCrossedIdentityIsRejected() = runTest {
         fixture.retiredIdentities.forEach { (caseId, retired) ->
             val case = fixture.loadCase(caseId)
             val current = case.envelope.contentIdentity()
@@ -130,10 +124,8 @@ class TestingStoryCompatibilityTest {
                             "caseDigest" to identity.digest,
                         ),
                     )
-                    val store = FileBackedSnapshotStore(InMemorySnapshotFileSystem(), fixture.json)
-                    assertIs<Result.Success<Unit>>(store.save(snapshot))
                     val loaded = assertIs<Result.Success<ResumedSession>>(
-                        loadResumedSession(store, fixture.definition, sessionId),
+                        validateResumedSnapshotEnvelope(snapshot, fixture.definition, sessionId),
                     ).data
                     assertEquals(assigned, loaded.state)
                     assertEquals(identity, loaded.contentIdentity)
@@ -143,18 +135,6 @@ class TestingStoryCompatibilityTest {
                     } else {
                         assertEquals(Result.Failure(DataError.CorruptedData), validation)
                     }
-
-                    // Failed compatibility is not permission to rewrite or delete a save.
-                    val retained = assertIs<Result.Success<GameSnapshot>>(store.load(sessionId)).data
-                    assertEquals(snapshot.metadata, retained.metadata)
-                    assertContentEquals(snapshot.payload, retained.payload)
-                    assertEquals(listOf(sessionId), assertIs<Result.Success<List<SessionId>>>(
-                        store.listUnfinished(),
-                    ).data)
-                    assertIs<Result.Success<Unit>>(store.delete(sessionId))
-                    assertEquals(emptyList(), assertIs<Result.Success<List<SessionId>>>(
-                        store.listUnfinished(),
-                    ).data)
                 }
             }
         }
@@ -164,30 +144,31 @@ class TestingStoryCompatibilityTest {
     fun lanOffersMatchOnlyTheExactLoadedRevisionForAllCorrectedCasesAndModes() = runTest {
         fixture.retiredIdentities.forEach { (caseId, retired) ->
             val case = fixture.loadCase(caseId)
-            val identity = case.envelope.contentIdentity()
+            val identity = case.envelope.contentIdentity().toGameContentIdentity()
             fixture.modes.forEach { mode ->
-                val offer = HostMessage.SessionStarting(
-                    startId = "start-testing-content-0001",
-                    caseId = caseId,
-                    modeId = mode.raw,
+                val offer = GameStartOffer(
+                    gameId = WhodunitIds.GameId,
+                    gameVersion = WhodunitIds.VERSION,
+                    sessionId = SessionId("session-testing-content-0001"),
+                    caseId = CaseId(caseId),
+                    modeId = mode,
                     players = fixture.players,
-                    sessionNonce = 91L,
-                    header = SessionEnvelopeHeader(
-                        protocol = ProtocolVersion(),
-                        sessionId = SessionId("session-testing-content-0001"),
-                        gameId = WhodunitIds.GameId,
-                        gameVersion = 1,
-                        messageId = "start-testing-content-0001",
-                        sequence = 0L,
-                    ),
-                    caseVersion = identity.version,
-                    caseDigest = identity.digest,
+                    hostPlayerId = fixture.players.first().id,
+                    selfPlayerId = fixture.players.last().id,
+                    contentIdentity = identity,
                 )
                 assertTrue(offer.matches(case.envelope), "$caseId/${mode.raw}")
                 retired.forEach { old ->
-                    assertFalse(offer.copy(caseVersion = old.version, caseDigest = old.digest).matches(case.envelope))
-                    assertFalse(offer.copy(caseVersion = old.version).matches(case.envelope))
-                    assertFalse(offer.copy(caseDigest = old.digest).matches(case.envelope))
+                    val oldIdentity = old.toGameContentIdentity()
+                    assertFalse(offer.copy(contentIdentity = oldIdentity).matches(case.envelope))
+                    assertFalse(
+                        offer.copy(contentIdentity = identity.copy(caseVersion = oldIdentity.caseVersion))
+                            .matches(case.envelope),
+                    )
+                    assertFalse(
+                        offer.copy(contentIdentity = identity.copy(caseDigest = oldIdentity.caseDigest))
+                            .matches(case.envelope),
+                    )
                 }
             }
         }

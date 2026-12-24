@@ -1,5 +1,8 @@
 package com.parlor.games.lastlight.ui.feedback
 
+import com.parlor.designsystem.platform.GameFeedbackHost
+import com.parlor.designsystem.platform.GameFeedbackSettings
+import com.parlor.designsystem.platform.GameHapticPattern
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -196,9 +199,9 @@ class LastLightFeedbackControllerTest {
     @Test
     fun soundAndHapticsAreIndependentAndEnablingDoesNotReplayMutedEvents() = runTest {
         val fixture = Fixture(this)
-        val muted = LastLightFeedbackSettings(soundEnabled = false, hapticsEnabled = false)
-        val hapticsOnly = LastLightFeedbackSettings(soundEnabled = false, hapticsEnabled = true)
-        val soundOnly = LastLightFeedbackSettings(soundEnabled = true, hapticsEnabled = false)
+        val muted = GameFeedbackSettings(soundEnabled = false, hapticsEnabled = false)
+        val hapticsOnly = GameFeedbackSettings(soundEnabled = false, hapticsEnabled = true)
+        val soundOnly = GameFeedbackSettings(soundEnabled = true, hapticsEnabled = false)
         fixture.accept(frame(), settings = muted)
         fixture.accept(frame(plays = 1), settings = muted)
         fixture.accept(frame(plays = 1), settings = hapticsOnly)
@@ -214,7 +217,7 @@ class LastLightFeedbackControllerTest {
     @Test
     fun pendingVerdictUsesCurrentIndependentPreferences() = runTest {
         val fixture = Fixture(this)
-        val hapticsOnly = LastLightFeedbackSettings(soundEnabled = false, hapticsEnabled = true)
+        val hapticsOnly = GameFeedbackSettings(soundEnabled = false, hapticsEnabled = true)
         fixture.accept(frame())
         val outcome = frame(outcomes = 1, result = LastLightFeedbackCue.ROUND_END)
         fixture.accept(outcome)
@@ -235,7 +238,7 @@ class LastLightFeedbackControllerTest {
         val outcome = frame(outcomes = 1, result = LastLightFeedbackCue.ROUND_END)
         fixture.accept(outcome)
         runCurrent()
-        fixture.accept(outcome, settings = LastLightFeedbackSettings(false, false))
+        fixture.accept(outcome, settings = GameFeedbackSettings(false, false))
         fixture.accept(outcome)
         advanceTimeBy(260)
         runCurrent()
@@ -253,7 +256,7 @@ class LastLightFeedbackControllerTest {
             foreground: Boolean = true,
             epoch: Long = 0L,
             sessionKey: String = "session",
-            settings: LastLightFeedbackSettings = LastLightFeedbackSettings(),
+            settings: GameFeedbackSettings = GameFeedbackSettings(),
         ) {
             controller.accept(sessionKey, frame, connected, foreground, settings, epoch)
         }
@@ -267,9 +270,10 @@ class LastLightFeedbackControllerTest {
     ) = LastLightFeedbackFrame(plays, outcomes, claim, result)
 }
 
-internal class RecordingLastLightFeedback : LastLightFeedbackOutput {
+internal class RecordingLastLightFeedback : GameFeedbackHost {
     val cues = mutableListOf<LastLightFeedbackCue>()
-    val settings = mutableListOf<LastLightFeedbackSettings>()
+    val haptics = mutableListOf<GameHapticPattern>()
+    val settings = mutableListOf<GameFeedbackSettings>()
     val foregroundChanges = mutableListOf<Boolean>()
     var closeCount = 0
     var stopCount = 0
@@ -279,8 +283,9 @@ internal class RecordingLastLightFeedback : LastLightFeedbackOutput {
         prepareCount++
     }
 
-    override fun play(cue: LastLightFeedbackCue, settings: LastLightFeedbackSettings) {
-        cues += cue
+    override fun play(clipId: String, haptic: GameHapticPattern, settings: GameFeedbackSettings) {
+        cues += LastLightFeedbackCue.valueOf(clipId)
+        haptics += haptic
         this.settings += settings
     }
 

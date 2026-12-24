@@ -33,11 +33,11 @@ import com.parlor.app.AppNavigationBar
 import com.parlor.app.AppTopLevelDestination
 import com.parlor.app.shell.fullTextLayout
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
 import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.app.shell.playmode.PlayModePickerScreen
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
@@ -47,14 +47,10 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Image
 
 /** Render the shipping composables, not screenshot-only replicas or production-private state. */
@@ -102,9 +98,9 @@ class HomeCatalogVisualEvidenceTest {
     }
 
     private fun catalogBindings(): List<GameShellBinding> = listOf(
-        WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-        MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-        LastLightGameShellBinding(LastLightDefinition()),
+        whodunitTestBinding(),
+        mafiaTestBinding(),
+        lastLightTestBinding(),
         dominoTestBinding(),
         ghamzaTestBinding(),
         wordImpostorTestBinding(),
@@ -112,7 +108,7 @@ class HomeCatalogVisualEvidenceTest {
 
     @Test
     fun featured_picker_changes_the_game_opened_by_play() = runComposeUiTest {
-        val games = listOf(WhodunitGameShellBinding(WhodunitDefinition(Json.Default)), MafiaGameShellBinding(MafiaDefinition(Json.Default)))
+        val games = listOf(whodunitTestBinding(), mafiaTestBinding())
         var opened: GameId? = null
         setContent {
             ProvideAppLanguage(AppLanguage.English) {
@@ -161,7 +157,7 @@ class HomeCatalogVisualEvidenceTest {
     fun selected_title_autosizes_on_a_small_phone_and_grows_with_accessibility_text() = runComposeUiTest {
         val width = mutableStateOf(520.dp)
         val scale = mutableStateOf(1f)
-        val game = WhodunitGameShellBinding(WhodunitDefinition(Json.Default))
+        val game = whodunitTestBinding()
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, scale.value)) {
                 ProvideAppLanguage(AppLanguage.English) {
@@ -170,7 +166,7 @@ class HomeCatalogVisualEvidenceTest {
                             PlayModePickerScreen(
                                 presentation = game.catalogPresentation(),
                                 capabilities = game.capabilities,
-                                supportedPlayerCounts = game.multiplayerContract.supportedPlayerCounts,
+                                supportedPlayerCounts = checkNotNull(game.multiplayerContract).supportedPlayerCounts,
                                 onModeSelected = {}, onHost = {}, onJoin = {}, onBack = {},
                             )
                         }

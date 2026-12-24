@@ -1,19 +1,20 @@
 package com.parlor.games.whodunit.content
 
 import com.parlor.content.schema.CaseEnvelope
+import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
+import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.networking.protocol.HostMessage
-import com.parlor.networking.protocol.ProtocolVersion
-import com.parlor.networking.protocol.SessionEnvelopeHeader
+import com.parlor.sdk.multiplayer.GameStartOffer
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import kotlinx.coroutines.test.runTest
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,24 +61,18 @@ class WhodunitContentIdentityTest {
         Res.readBytes("files/cases/last-dinner.json").decodeToString(),
     )
 
-    private fun offer(identity: WhodunitContentIdentity) = HostMessage.SessionStarting(
-        startId = "start-012345678901234567890",
-        caseId = "last-dinner",
-        modeId = "classic-vote",
+    private fun offer(identity: WhodunitContentIdentity) = GameStartOffer(
+        gameId = GameId("whodunit"),
+        gameVersion = WhodunitIds.VERSION,
+        sessionId = SessionId("session-0123456789"),
+        caseId = CaseId("last-dinner"),
+        modeId = ModeId("classic-vote"),
         players = listOf(
             Player(PlayerId("p1"), "One", 0),
             Player(PlayerId("p2"), "Two", 1),
         ),
-        sessionNonce = 1L,
-        header = SessionEnvelopeHeader(
-            protocol = ProtocolVersion(),
-            sessionId = SessionId("session-0123456789"),
-            gameId = GameId("whodunit"),
-            gameVersion = 1,
-            messageId = "start-012345678901234567890",
-            sequence = 0L,
-        ),
-        caseVersion = identity.version,
-        caseDigest = identity.digest,
+        hostPlayerId = PlayerId("p1"),
+        selfPlayerId = PlayerId("p2"),
+        contentIdentity = identity.toGameContentIdentity(),
     )
 }

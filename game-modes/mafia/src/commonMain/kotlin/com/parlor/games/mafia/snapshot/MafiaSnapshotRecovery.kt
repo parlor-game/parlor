@@ -1,12 +1,9 @@
 package com.parlor.games.mafia.snapshot
 
-import com.parlor.core.ids.SessionId
-import com.parlor.core.result.DataError
-import com.parlor.core.result.Result
 import com.parlor.core.versioning.SemVer
-import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.domain.phase.MafiaPhase
+import com.parlor.games.mafia.domain.rules.MafiaSessionRules
 import com.parlor.games.mafia.domain.rules.WinCheck
 import com.parlor.games.mafia.domain.settings.MafiaKillTie
 import com.parlor.games.mafia.domain.state.MafiaCoordinationSnapshot
@@ -20,46 +17,48 @@ import com.parlor.games.mafia.domain.state.Team
 import com.parlor.games.mafia.domain.state.VoteRoundRecord
 import com.parlor.games.mafia.domain.state.detectiveSeesAs
 import com.parlor.games.mafia.domain.state.team
-import com.parlor.storage.snapshot.SnapshotStore
-import kotlinx.coroutines.CancellationException
+import com.parlor.games.mafia.ui.flow.passandplay.createLocalMafiaSessionConfig
+import com.parlor.sdk.local.RestoredSnapshotEnvelope
+import com.parlor.sdk.local.SnapshotRecoveryValidation
 
-internal val MAFIA_SNAPSHOT_VERSION = SemVer(1, 0, 0)
-internal const val MAFIA_PLAY_MODE_KEY = "playMode"
-internal const val MAFIA_PASS_AND_PLAY_MODE = "PassAndPlay"
+internal val MAFIA_SNAPSHOT_VERSION = MafiaSnapshotRecovery.SNAPSHOT_VERSION
+internal const val MAFIA_PLAY_MODE_KEY = MafiaSnapshotRecovery.PLAY_MODE_KEY
+internal const val MAFIA_PASS_AND_PLAY_MODE = MafiaSnapshotRecovery.PASS_AND_PLAY_MODE
 
-internal data class ResumedMafiaSession(
-    val sessionId: SessionId,
-    val state: MafiaState,
-)
+/** Storage-independent recovery validation contract for local Mafia snapshots. */
+object MafiaSnapshotRecovery {
+    const val VERSION: Int = 1
+    const val PLAY_MODE_KEY: String = "playMode"
+    const val PASS_AND_PLAY_MODE: String = "PassAndPlay"
+    val SNAPSHOT_VERSION: SemVer = SemVer(VERSION, 0, 0)
 
-internal suspend fun loadMafiaResumedSession(
-    store: SnapshotStore,
-    definition: MafiaDefinition,
-    sessionId: SessionId,
-): Result<ResumedMafiaSession, DataError> = when (val loaded = store.load(sessionId)) {
-    is Result.Failure -> loaded
-    is Result.Success -> try {
-        val snapshot = loaded.data
-        if (
-            snapshot.sessionId != sessionId ||
-            snapshot.gameId != MafiaIds.GameId ||
-            snapshot.engineVersion.major != MAFIA_SNAPSHOT_VERSION.major ||
-            snapshot.engineVersion > MAFIA_SNAPSHOT_VERSION ||
-            snapshot.metadata[MAFIA_PLAY_MODE_KEY] != MAFIA_PASS_AND_PLAY_MODE
-        ) {
-            Result.Failure(DataError.CorruptedData)
-        } else {
-            val state = definition.snapshotCodec().decode(snapshot.payload)
-            if (snapshot.phaseId != state.phase.id || !state.isValidRecoveryState()) {
-                Result.Failure(DataError.CorruptedData)
-            } else {
-                Result.Success(ResumedMafiaSession(sessionId, state))
-            }
+    fun supportsLocalPlayMode(playModeTag: String?): Boolean =
+        playModeTag == PASS_AND_PLAY_MODE
+
+    fun metadata(): Map<String, String> =
+        mapOf(PLAY_MODE_KEY to PASS_AND_PLAY_MODE)
+
+    fun validateRestoredSnapshot(
+        envelope: RestoredSnapshotEnvelope<MafiaState>,
+    ): SnapshotRecoveryValidation<MafiaState> {
+        val snapshot = envelope.snapshot
+        val state = envelope.state
+        val versionValid = snapshot.gameId == MafiaIds.GameId &&
+            snapshot.engineVersion.major == SNAPSHOT_VERSION.major &&
+            snapshot.engineVersion <= SNAPSHOT_VERSION
+        val modeValid = supportsLocalPlayMode(snapshot.metadata[PLAY_MODE_KEY])
+        if (!versionValid || !modeValid || snapshot.phaseId != state.phase.id || !state.isValidRecoveryState()) {
+            return SnapshotRecoveryValidation.Incompatible("Mafia snapshot failed recovery invariants")
         }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-        Result.Failure(DataError.CorruptedData)
+        val config = createLocalMafiaSessionConfig(
+            players = state.players,
+            randomSeed = state.hostOnly.randomSeed,
+            restoredSessionId = snapshot.sessionId,
+        )
+        if (!MafiaSessionRules.isValidConfig(config)) {
+            return SnapshotRecoveryValidation.Incompatible("Mafia restored config is invalid")
+        }
+        return SnapshotRecoveryValidation.Valid(state = state, config = config)
     }
 }
 

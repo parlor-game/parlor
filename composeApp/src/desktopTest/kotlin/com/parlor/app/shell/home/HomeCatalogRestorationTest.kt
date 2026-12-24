@@ -23,22 +23,18 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
 import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.serialization.json.Json
 
 /** Public catalog only; reproduce Nav3's saved Home entry and asynchronous recovery refresh. */
 @OptIn(ExperimentalTestApi::class)
@@ -81,9 +77,9 @@ class HomeCatalogRestorationTest {
         val loading = mutableStateOf(false)
         val selections = mutableListOf<GameId>()
         val games = listOf(
-            WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-            MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-            LastLightGameShellBinding(LastLightDefinition()),
+            whodunitTestBinding(),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
             dominoTestBinding(),
             ghamzaTestBinding(),
             wordImpostorTestBinding(),

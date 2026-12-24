@@ -4,6 +4,7 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
+import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.core.time.FakeClock
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
@@ -30,7 +31,6 @@ import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
 import com.parlor.games.whodunit.snapshot.WhodunitSnapshotCodec
-import com.parlor.networking.room.RoomInputPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -139,7 +139,7 @@ class WhodunitRulesInvariantTest {
         val invalidNames = listOf(
             " Player 1",
             "Player 1 ",
-            "A".repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH + 1),
+            "A".repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH + 1),
             "Player\u0000One",
             "Player\u202eOne",
         )
@@ -160,7 +160,7 @@ class WhodunitRulesInvariantTest {
         val international = players(4).toMutableList().also {
             it[0] = it[0].copy(displayName = "عبد الرحمن")
             it[1] = it[1].copy(
-                displayName = "A".repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH),
+                displayName = "A".repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH),
             )
             it[2] = it[2].copy(displayName = "Player 🎲")
         }

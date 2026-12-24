@@ -2,7 +2,6 @@ package com.parlor.games.whodunit.ui.flow
 
 import com.parlor.core.ids.PlayerId
 import com.parlor.games.whodunit.domain.state.VoteState
-import com.parlor.session.PlayMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -17,14 +16,14 @@ class VoteTurnPolicyTest {
         ballot.forEachIndexed { index, voter ->
             assertEquals(
                 VoteTurnPresentation.LocalBallot(voter),
-                voteTurnPresentation(PlayMode.PassAndPlay, collecting(index)),
+                voteTurnPresentation(WhodunitViewer.PassAndPlay, collecting(index)),
             )
         }
     }
 
     @Test
     fun multi_device_host_can_open_only_the_hosts_own_ballot() {
-        val hostMode = PlayMode.MultiDevice(selfPlayerId = host, isHost = true)
+        val hostMode = WhodunitViewer.MultiDevice(selfPlayerId = host, isHost = true)
 
         assertEquals(
             VoteTurnPresentation.LocalBallot(host),
@@ -42,7 +41,7 @@ class VoteTurnPolicyTest {
 
     @Test
     fun multi_device_peer_can_open_only_its_own_ballot() {
-        val aliceMode = PlayMode.MultiDevice(selfPlayerId = alice, isHost = false)
+        val aliceMode = WhodunitViewer.MultiDevice(selfPlayerId = alice, isHost = false)
 
         assertEquals(
             VoteTurnPresentation.WaitingForVoter(host),
@@ -64,19 +63,19 @@ class VoteTurnPolicyTest {
 
         assertEquals(
             VoteTurnPresentation.CloseByHost,
-            voteTurnPresentation(PlayMode.PassAndPlay, complete),
+            voteTurnPresentation(WhodunitViewer.PassAndPlay, complete),
         )
         assertEquals(
             VoteTurnPresentation.CloseByHost,
             voteTurnPresentation(
-                PlayMode.MultiDevice(selfPlayerId = host, isHost = true),
+                WhodunitViewer.MultiDevice(selfPlayerId = host, isHost = true),
                 complete,
             ),
         )
         assertEquals(
             VoteTurnPresentation.WaitingForHostTally,
             voteTurnPresentation(
-                PlayMode.MultiDevice(selfPlayerId = alice, isHost = false),
+                WhodunitViewer.MultiDevice(selfPlayerId = alice, isHost = false),
                 complete,
             ),
         )
@@ -86,15 +85,15 @@ class VoteTurnPolicyTest {
     fun unsupported_or_malformed_turns_fail_closed() {
         assertEquals(
             VoteTurnPresentation.Unsupported,
-            voteTurnPresentation(PlayMode.Solo, collecting(0)),
+            voteTurnPresentation(WhodunitViewer.Unsupported, collecting(0)),
         )
         assertEquals(
             VoteTurnPresentation.Unsupported,
-            voteTurnPresentation(PlayMode.PassAndPlay, collecting(-1)),
+            voteTurnPresentation(WhodunitViewer.PassAndPlay, collecting(-1)),
         )
         assertEquals(
             VoteTurnPresentation.Unsupported,
-            voteTurnPresentation(PlayMode.PassAndPlay, collecting(ballot.size + 1)),
+            voteTurnPresentation(WhodunitViewer.PassAndPlay, collecting(ballot.size + 1)),
         )
     }
 

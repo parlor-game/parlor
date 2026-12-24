@@ -386,4 +386,15 @@
     <string name="solution_heading">حل القضية</string>
     <string name="solution_motive">الدافع</string>
     <string name="solution_method">الطريقة</string>
+
+    <!-- بيانات الكتالوج ووضع السهرة -->
+    <string name="whodunit_title">من القاتل</string>
+    <string name="whodunit_subtitle">سبعة ألغاز ومذنب واحد بين الضيوف.</string>
+    <string name="whodunit_tagline">تبادلوا الأسرار واكشفوا الأدلة واتهموا بحذر.</string>
+    <string name="whodunit_kicker">ملف القضية</string>
+    <string name="whodunit_open">افتح من القاتل</string>
+    <string name="whodunit_open_description">افتح من القاتل واختر طريقة اللعب.</string>
+    <string name="whodunit_genre">استنتاج</string>
+    <string name="whodunit_party_rules">التصويت الكلاسيكي. يختار بارلور قضية للمجموعة. اجمعوا الأدلة وصوّتوا مرة واحدة في النهاية.</string>
+    <string name="whodunit_pack_collection">مجموعة قضايا لعبة «من القاتل»</string>
 </resources>

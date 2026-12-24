@@ -6,12 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":shared:core"))
-            api(project(":shared:engine"))
-            implementation(project(":shared:design-system"))
-            implementation(project(":shared:session"))
-            implementation(project(":shared:storage"))
-            implementation(project(":shared:networking"))
+            api(project(":shared:game-sdk"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -20,18 +15,18 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core)
-            implementation(libs.koin.compose)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.assertk)
             implementation(libs.koin.test)
-            implementation(project(":shared:networking-testing"))
+            implementation(project(":shared:game-sdk-testing"))
         }
         desktopTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)
+            implementation(project(":shared:game-sdk-testing"))
         }
     }
 }

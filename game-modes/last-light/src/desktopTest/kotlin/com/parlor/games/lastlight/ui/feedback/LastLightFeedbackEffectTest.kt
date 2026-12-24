@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import com.parlor.designsystem.platform.LocalGameFeedbackHost
 import com.parlor.games.lastlight.domain.model.AvailableActions
 import com.parlor.games.lastlight.domain.model.Card
 import com.parlor.games.lastlight.domain.model.CardRank
@@ -25,7 +26,7 @@ class LastLightFeedbackEffectTest {
         var mounted by mutableStateOf(true)
         var game by mutableStateOf(initialView())
         setContent {
-            CompositionLocalProvider(LocalLastLightFeedbackOutput provides output) {
+            CompositionLocalProvider(LocalGameFeedbackHost provides output) {
                 Box {
                     if (mounted) LastLightFeedbackEffect("session", game, connected = true, foreground = true)
                 }

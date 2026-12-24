@@ -26,6 +26,7 @@ import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.TestWhodunitDriver
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.ackBriefingForAll
@@ -39,10 +40,8 @@ import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
-import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.ui.timer.runDiscussionTickerLoop
-import com.parlor.session.passandplay.PassAndPlaySessionController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -129,9 +128,9 @@ class TickerAndRerollTest {
         players: List<Player>,
         seed: Long,
         sessionId: SessionId = SessionId("ticker-reroll-$seed"),
-    ): Pair<PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>, CoroutineScope> {
+    ): Pair<TestWhodunitDriver, CoroutineScope> {
         val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val session = PassAndPlaySessionController(
+        val session = TestWhodunitDriver(
             definition = WhodunitDefinition(json),
             config = SessionConfig(
                 sessionId = sessionId,
@@ -140,28 +139,32 @@ class TickerAndRerollTest {
                 players = players,
                 randomSeed = seed,
             ),
-            reducerContext = WhodunitReducerContext(
+            context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
                 random = RandomSource.seeded(seed),
                 case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
             ),
-            scope = sessionScope,
         )
         return session to sessionScope
     }
 
-    private fun stateOf(s: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        s.publicState.value.state
+    private fun stateOf(s: TestWhodunitDriver) = s.publicState.value.state
 
-    private fun timerOf(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    ) = requireNotNull(stateOf(session).public.timer) { "Expected an active discussion timer" }
+    private fun timerOf(session: TestWhodunitDriver) =
+        requireNotNull(stateOf(session).public.timer) { "Expected an active discussion timer" }
 
-    private fun hostState(s: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        s.hostState.value.state
+    private fun hostState(s: TestWhodunitDriver) = s.hostState.value.state
+
+    private suspend fun runTicker(session: TestWhodunitDriver, timerId: String) {
+        runDiscussionTickerLoop(
+            currentState = { session.publicState.value.state },
+            submitAction = { session.submit(it) },
+            timerId = timerId,
+        )
+    }
 
     private suspend fun driveToFirstDiscussionTimer(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+        session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,
         totalSeconds: Int = 180,
@@ -186,7 +189,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 1L)
         val timerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runDiscussionTickerLoop(session, timerId) }
+        val tickerJob = scope.launch { runTicker(session, timerId) }
 
         // Five real-seconds of virtual time → five ticks; remainingSeconds
         // moves from 180 → 175. The ticker must not double-tick when virtual
@@ -206,7 +209,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 2L)
         val timerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runDiscussionTickerLoop(session, timerId) }
+        val tickerJob = scope.launch { runTicker(session, timerId) }
 
         // Tick 3 seconds → 177.
         advanceTimeBy(3.seconds + 1.milliseconds); runCurrent()
@@ -239,7 +242,7 @@ class TickerAndRerollTest {
         val events = mutableListOf<WhodunitEvent>()
         val collector = scope.launch { session.events.collect { events += it } }
 
-        val tickerJob = scope.launch { runDiscussionTickerLoop(session, timerId) }
+        val tickerJob = scope.launch { runTicker(session, timerId) }
 
         // Advance beyond the complete authored timer.
         advanceTimeBy(180.seconds + 1.milliseconds); runCurrent()
@@ -285,7 +288,7 @@ class TickerAndRerollTest {
         val timerId = timerOf(session).timerId
 
         // A single ticker — the production case.
-        val onlyTicker: Job = scope.launch { runDiscussionTickerLoop(session, timerId) }
+        val onlyTicker: Job = scope.launch { runTicker(session, timerId) }
 
         advanceTimeBy(5.seconds + 1.milliseconds); runCurrent()
         // After 5 virtual seconds, a single ticker has produced exactly 5
@@ -306,7 +309,7 @@ class TickerAndRerollTest {
         driveToFirstDiscussionTimer(session, players, 5L)
         val firstTimerId = timerOf(session).timerId
 
-        val tickerJob = scope.launch { runDiscussionTickerLoop(session, firstTimerId) }
+        val tickerJob = scope.launch { runTicker(session, firstTimerId) }
 
         advanceTimeBy(2.seconds + 1.milliseconds); runCurrent()
         assertThat(timerOf(session).remainingSeconds).isEqualTo(178)

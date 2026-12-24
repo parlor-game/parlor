@@ -75,9 +75,16 @@ import com.parlor.games.whodunit.resources.case_picker_offline
 import com.parlor.games.whodunit.resources.case_picker_players_format
 import com.parlor.games.whodunit.resources.case_picker_subtitle
 import com.parlor.games.whodunit.resources.case_picker_title
+import com.parlor.games.whodunit.resources.data_error_corrupted
+import com.parlor.games.whodunit.resources.data_error_disk_full
+import com.parlor.games.whodunit.resources.data_error_io
+import com.parlor.games.whodunit.resources.data_error_not_found
+import com.parlor.games.whodunit.resources.data_error_permission_denied
+import com.parlor.games.whodunit.resources.data_error_unknown
 import com.parlor.games.whodunit.resources.library_load_error_format
 import com.parlor.games.whodunit.resources.whodunit_list_separator
-import com.parlor.games.whodunit.ui.dataErrorMessage
+import com.parlor.sdk.host.CaseCatalogPort
+import com.parlor.sdk.host.asCaseCatalogPort
 import org.jetbrains.compose.resources.stringResource
 
 /** Bilingual, offline story shelf used by local and host setup. */
@@ -90,11 +97,32 @@ fun WhodunitCasePickerScreen(
     availableCaseIds: Set<String>? = null,
     packControls: (@Composable () -> Unit)? = null,
 ) {
+    val caseCatalog = remember(repository) { repository.asCaseCatalogPort() }
+    WhodunitCasePickerScreen(
+        caseCatalog = caseCatalog,
+        onCasePicked = onCasePicked,
+        onBack = onBack,
+        modifier = modifier,
+        availableCaseIds = availableCaseIds,
+        packControls = packControls,
+    )
+}
+
+/** Bilingual, offline story shelf backed by the SDK [CaseCatalogPort]. */
+@Composable
+fun WhodunitCasePickerScreen(
+    caseCatalog: CaseCatalogPort,
+    onCasePicked: (CaseSummary) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    availableCaseIds: Set<String>? = null,
+    packControls: (@Composable () -> Unit)? = null,
+) {
     val casesResult by produceState<Result<List<CaseSummary>, DataError>?>(
         initialValue = null,
-        key1 = repository,
+        key1 = caseCatalog,
     ) {
-        value = repository.listCases(WhodunitIds.GameId)
+        value = caseCatalog.listCases(WhodunitIds.GameId)
     }
     var filter by remember { mutableStateOf(CaseFilter.All) }
     var selectedCaseId by remember { mutableStateOf<String?>(null) }
@@ -513,5 +541,17 @@ private fun localizedModeNames(modeIds: List<String>): String {
         }
     }
 }
+
+@Composable
+private fun dataErrorMessage(error: DataError): String = stringResource(
+    when (error) {
+        is DataError.NotFound -> Res.string.data_error_not_found
+        is DataError.CorruptedData -> Res.string.data_error_corrupted
+        is DataError.IoError -> Res.string.data_error_io
+        is DataError.DiskFull -> Res.string.data_error_disk_full
+        is DataError.PermissionDenied -> Res.string.data_error_permission_denied
+        is DataError.Unknown -> Res.string.data_error_unknown
+    },
+)
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

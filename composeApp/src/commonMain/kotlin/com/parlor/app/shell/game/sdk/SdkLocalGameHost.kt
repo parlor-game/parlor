@@ -51,7 +51,6 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
 import com.parlor.core.result.Result
-import com.parlor.core.versioning.SemVer
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackOwner
@@ -477,7 +476,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
     } else {
         publicProjection.state
     }
-    val tableSession = LocalTableSession(
+    val tableSession = LocalTableSession<S, A>(
         state = viewerState,
         hostState = hostProjection.state,
         activeViewer = activeViewerId,
@@ -525,7 +524,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> createLocalSnapshotWr
     playModeTag: String,
 ): SerializedSnapshotWriter<S> {
     val codec = plugin.definition.snapshotCodec()
-    val engineVersion = SemVer(localFeature.snapshotEngineVersion, 0, 0)
+    val engineVersion = localFeature.snapshotEngineSemVer
     return SerializedSnapshotWriter(
         store = snapshotStore,
         sessionId = config.sessionId,
@@ -569,9 +568,9 @@ private suspend fun <S : GameState, A : GameAction, E : GameEvent> loadAndValida
         return failed
     }
     val snapshot = (loaded as? Result.Success)?.data ?: return failed
-    val expectedVersion = SemVer(localFeature.snapshotEngineVersion, 0, 0)
+    val expectedVersion = localFeature.snapshotEngineSemVer
     val versionValid = snapshot.gameId == definition.id &&
-        snapshot.engineVersion.major == expectedVersion.major &&
+        snapshot.engineVersion.major == localFeature.snapshotEngineVersion &&
         snapshot.engineVersion <= expectedVersion
     val persistedPlayMode = snapshot.metadata[LOCAL_PLAY_MODE_KEY]
     if (!versionValid || !localFeature.supportsLocalPlayMode(persistedPlayMode)) return failed

@@ -4,7 +4,7 @@ import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.engine.snapshot.SnapshotCodec
 import com.parlor.games.mafia.domain.state.MafiaObservableStateValidator
 import com.parlor.games.mafia.domain.state.MafiaState
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 
 /**
@@ -50,8 +50,8 @@ class MafiaSnapshotCodec(
     }
 
     private fun requireValidPayloadSize(payload: ByteArray) {
-        require(payload.size <= MAX_SNAPSHOT_PAYLOAD_BYTES) {
-            "Mafia snapshot exceeds $MAX_SNAPSHOT_PAYLOAD_BYTES bytes"
+        require(payload.size <= SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES) {
+            "Mafia snapshot exceeds ${SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES} bytes"
         }
     }
 }

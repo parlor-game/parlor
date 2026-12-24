@@ -3,6 +3,7 @@ package com.parlor.sdk.local
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
+import com.parlor.core.versioning.SemVer
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.session.SessionConfig
@@ -65,6 +66,7 @@ data class LocalTableSession<S : GameState, A : GameAction>(
  */
 interface LocalGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     val snapshotEngineVersion: Int
+    val snapshotEngineSemVer: SemVer get() = SemVer(snapshotEngineVersion, 0, 0)
     val readinessPolicy: GameReadinessPolicy<S, A>? get() = null
 
     fun snapshotMetadata(state: S, config: SessionConfig): Map<String, String> = emptyMap()

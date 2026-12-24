@@ -1,9 +1,10 @@
 package com.parlor.games.whodunit.content
 
 import com.parlor.content.schema.CaseEnvelope
+import com.parlor.core.security.ParlorHashes
 import com.parlor.core.versioning.SemVer
-import com.parlor.networking.protocol.HostMessage
-import com.parlor.networking.security.SecureHashes
+import com.parlor.sdk.multiplayer.GameContentIdentity
+import com.parlor.sdk.multiplayer.GameStartOffer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +22,24 @@ data class WhodunitContentIdentity(
         require(digest.length == SHA_256_HEX_LENGTH && digest.all { it in HEX }) {
             "Invalid Whodunit content digest"
         }
+    }
+
+    /** Encodes this content identity for the SDK multiplayer start offer. */
+    fun toGameContentIdentity(): GameContentIdentity {
+        val semVer = SemVer.parse(version)
+        require(
+            semVer.major in 0..MAX_PACKED_MAJOR &&
+                semVer.minor in 0 until VERSION_MINOR_MULTIPLIER &&
+                semVer.patch in 0 until VERSION_MINOR_MULTIPLIER,
+        ) {
+            "Whodunit content version out of packed range"
+        }
+        return GameContentIdentity(
+            caseVersion = semVer.major * VERSION_MAJOR_MULTIPLIER +
+                semVer.minor * VERSION_MINOR_MULTIPLIER +
+                semVer.patch,
+            caseDigest = digest,
+        )
     }
 }
 
@@ -50,7 +69,7 @@ fun CaseEnvelope.contentIdentity(): WhodunitContentIdentity {
         encoded.canonicalized(),
     ).encodeToByteArray()
     val digest = try {
-        SecureHashes.sha256(canonical).toLowerHex()
+        ParlorHashes.sha256Hex(canonical)
     } finally {
         canonical.fill(0)
     }
@@ -61,10 +80,8 @@ fun CaseEnvelope.contentIdentity(): WhodunitContentIdentity {
 }
 
 /** Requires the peer's independently loaded case to match the host exactly. */
-fun HostMessage.SessionStarting.matches(case: CaseEnvelope): Boolean {
-    val expected = case.contentIdentity()
-    return caseVersion == expected.version && caseDigest == expected.digest
-}
+fun GameStartOffer.matches(case: CaseEnvelope): Boolean =
+    contentIdentity == case.contentIdentity().toGameContentIdentity()
 
 private fun JsonElement.canonicalized(): JsonElement = when (this) {
     is JsonArray -> JsonArray(map(JsonElement::canonicalized))
@@ -75,21 +92,12 @@ private fun JsonElement.canonicalized(): JsonElement = when (this) {
     else -> this
 }
 
-private fun ByteArray.toLowerHex(): String = buildString(size * HEX_CHARACTERS_PER_BYTE) {
-    for (byte in this@toLowerHex) {
-        val value = byte.toInt() and UNSIGNED_BYTE_MASK
-        append(HEX[value ushr HALF_BYTE_BITS])
-        append(HEX[value and HALF_BYTE_MASK])
-    }
-}
-
 private val IDENTITY_JSON = Json {
     encodeDefaults = true
     explicitNulls = true
 }
 private const val HEX = "0123456789abcdef"
 private const val SHA_256_HEX_LENGTH = 64
-private const val HEX_CHARACTERS_PER_BYTE = 2
-private const val UNSIGNED_BYTE_MASK = 0xff
-private const val HALF_BYTE_BITS = 4
-private const val HALF_BYTE_MASK = 0x0f
+private const val VERSION_MAJOR_MULTIPLIER = 1_000_000
+private const val VERSION_MINOR_MULTIPLIER = 1_000
+private const val MAX_PACKED_MAJOR = 2_000

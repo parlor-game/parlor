@@ -28,7 +28,7 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.invitation.JoinInvitation
-import com.parlor.networking.room.DiscoveredRoom
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.transport.HostedGameProtocol
 import com.parlor.networking.transport.ResumableSessionSelection
 import com.parlor.networking.transport.RoomTransport
@@ -58,7 +58,7 @@ private data class ShellRoutingState(
     val step: ShellStep,
     val name: String,
     val code: String,
-    val discoveredRoom: DiscoveredRoom?,
+    val discoveredRoom: DiscoveredRoomSelection?,
     val localPlayMode: PlayMode,
     val lobbySelection: GameLobbySelection,
     val roomActionsReady: Boolean,

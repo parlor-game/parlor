@@ -36,7 +36,7 @@ import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.ui.flow.ResumedSession
 import com.parlor.games.whodunit.ui.flow.validateResumedSessionForCase
-import com.parlor.session.PlayMode
+import com.parlor.sdk.local.LocalSessionStartRequest
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -358,6 +358,6 @@ class WhodunitCaseBindingTest {
         sessionId = SessionId("case-binding-resume"),
         state = state,
         contentIdentity = case.envelope.contentIdentity(),
-        playMode = PlayMode.PassAndPlay,
+        playModeTag = LocalSessionStartRequest.PASS_AND_PLAY_TAG,
     )
 }

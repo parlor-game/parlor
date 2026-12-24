@@ -9,7 +9,7 @@ import com.parlor.games.lastlight.domain.model.GamePhase
 import com.parlor.games.lastlight.domain.projection.LastLightProjectionPolicy
 import com.parlor.games.lastlight.domain.state.LastLightHostOnly
 import com.parlor.games.lastlight.domain.state.LastLightPrivate
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -191,7 +191,7 @@ class LastLightProjectionTest {
             assertFails { decode(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":1,\"hostOnly\":{}").encodeToByteArray()) }
             assertFails { decode(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":1,\"schemaVersion\":1").encodeToByteArray()) }
             assertFails { decode(" $text".encodeToByteArray()) }
-            assertFails { decode(ByteArray(MAX_SNAPSHOT_PAYLOAD_BYTES + 1)) }
+            assertFails { decode(ByteArray(SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES + 1)) }
             assertFails { decode(byteArrayOf(0xc3.toByte())) }
         }
     }

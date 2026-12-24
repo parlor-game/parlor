@@ -3,9 +3,6 @@ package com.parlor.app.di
 import com.parlor.app.build.PARLOR_VERSION_NAME
 import com.parlor.app.shell.game.DefaultGameShellRegistry
 import com.parlor.app.shell.game.GameShellRegistry
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.sdk.SdkGameShellBinding
 import com.parlor.app.shell.game.sdk.SdkHostServicesImpl
 import com.parlor.content.datasource.CachedCaseDataSource
@@ -22,6 +19,9 @@ import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.registry.GameRegistry
 import com.parlor.games.dominoes.DominoGamePlugin
 import com.parlor.games.ghamza.GhamzaGamePlugin
+import com.parlor.games.lastlight.LastLightGamePlugin
+import com.parlor.games.mafia.MafiaGamePlugin
+import com.parlor.games.whodunit.WhodunitGamePlugin
 import com.parlor.games.wordimpostor.WordImpostorGamePlugin
 import com.parlor.sdk.host.SdkHostServices
 import com.parlor.storage.content.ContentHistoryStore
@@ -56,17 +56,13 @@ val contentModule: Module = module {
             caseRepositoryProvider = { get() },
         )
     }
-    single { WhodunitGameShellBinding(get(), get()) }
-    single { MafiaGameShellBinding(get()) }
-    single { LastLightGameShellBinding(get()) }
-
     single<GameShellRegistry> {
         val hostServices: SdkHostServices = get()
         DefaultGameShellRegistry(
             listOf(
-                get<WhodunitGameShellBinding>(),
-                get<MafiaGameShellBinding>(),
-                get<LastLightGameShellBinding>(),
+                SdkGameShellBinding(get<WhodunitGamePlugin>(), hostServices),
+                SdkGameShellBinding(get<MafiaGamePlugin>(), hostServices),
+                SdkGameShellBinding(get<LastLightGamePlugin>(), hostServices),
                 SdkGameShellBinding(get<DominoGamePlugin>(), hostServices),
                 SdkGameShellBinding(get<GhamzaGamePlugin>(), hostServices),
                 SdkGameShellBinding(get<WordImpostorGamePlugin>(), hostServices),

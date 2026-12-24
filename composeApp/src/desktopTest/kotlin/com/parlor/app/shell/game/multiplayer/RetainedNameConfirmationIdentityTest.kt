@@ -19,26 +19,25 @@ import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellLaunch
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.sdk.dominoTestBinding
-import com.parlor.app.shell.game.sdk.ghamzaTestBinding
-import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
+import com.parlor.app.shell.game.GameShellRegistry
+import com.parlor.core.ids.GameId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastState
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.games.dominoes.DominoIds
 import com.parlor.games.dominoes.di.dominoModule
+import com.parlor.games.ghamza.GhamzaIds
 import com.parlor.games.ghamza.di.ghamzaModule
-import com.parlor.games.lastlight.LastLightDefinition
+import com.parlor.games.lastlight.LastLightIds
 import com.parlor.games.lastlight.di.lastLightModule
-import com.parlor.games.mafia.MafiaDefinition
+import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.di.mafiaModule
-import com.parlor.games.whodunit.WhodunitDefinition
+import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.di.whodunitModule
+import com.parlor.games.wordimpostor.WordImpostorIds
 import com.parlor.games.wordimpostor.di.wordImpostorModule
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
@@ -60,6 +59,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.koin.compose.KoinApplication
+import org.koin.compose.koinInject
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,61 +68,61 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class RetainedNameConfirmationIdentityTest {
     @Test
-    fun whodunit_retains_the_first_confirmed_peer_identity() = verify(WhodunitGameShellBinding(WhodunitDefinition(Json)))
+    fun whodunit_retains_the_first_confirmed_peer_identity() = verify(WhodunitIds.GameId)
 
     @Test
-    fun mafia_retains_the_first_confirmed_peer_identity() = verify(MafiaGameShellBinding(MafiaDefinition(Json)))
+    fun mafia_retains_the_first_confirmed_peer_identity() = verify(MafiaIds.GameId)
 
     @Test
-    fun last_light_retains_the_first_confirmed_peer_identity() = verify(LastLightGameShellBinding(LastLightDefinition()))
+    fun last_light_retains_the_first_confirmed_peer_identity() = verify(LastLightIds.GameId)
 
     @Test
-    fun dominoes_retains_the_first_confirmed_peer_identity() = verify(dominoTestBinding())
+    fun dominoes_retains_the_first_confirmed_peer_identity() = verify(DominoIds.Game)
 
     @Test
-    fun ghamza_retains_the_first_confirmed_peer_identity() = verify(ghamzaTestBinding())
+    fun ghamza_retains_the_first_confirmed_peer_identity() = verify(GhamzaIds.Game)
 
     @Test
     fun word_impostor_retains_the_first_confirmed_peer_identity() =
-        verify(wordImpostorTestBinding())
+        verify(WordImpostorIds.Game)
 
     @Test
     fun whodunit_retains_the_first_confirmed_room_code() =
-        verify(WhodunitGameShellBinding(WhodunitDefinition(Json)), mutateName = false)
+        verify(WhodunitIds.GameId, mutateName = false)
 
     @Test
-    fun mafia_retains_the_first_confirmed_room_code() = verify(MafiaGameShellBinding(MafiaDefinition(Json)), mutateName = false)
+    fun mafia_retains_the_first_confirmed_room_code() = verify(MafiaIds.GameId, mutateName = false)
 
     @Test
     fun last_light_retains_the_first_confirmed_room_code() =
-        verify(LastLightGameShellBinding(LastLightDefinition()), mutateName = false)
+        verify(LastLightIds.GameId, mutateName = false)
 
     @Test
-    fun dominoes_retains_the_first_confirmed_room_code() = verify(dominoTestBinding(), mutateName = false)
+    fun dominoes_retains_the_first_confirmed_room_code() = verify(DominoIds.Game, mutateName = false)
 
     @Test
-    fun ghamza_retains_the_first_confirmed_room_code() = verify(ghamzaTestBinding(), mutateName = false)
+    fun ghamza_retains_the_first_confirmed_room_code() = verify(GhamzaIds.Game, mutateName = false)
 
     @Test
     fun word_impostor_retains_the_first_confirmed_room_code() =
-        verify(wordImpostorTestBinding(), mutateName = false)
+        verify(WordImpostorIds.Game, mutateName = false)
 
     @Test
     fun whodunit_retains_the_first_confirmed_host_identity() =
-        verify(WhodunitGameShellBinding(WhodunitDefinition(Json)), isHost = true)
+        verify(WhodunitIds.GameId, isHost = true)
 
     @Test
-    fun mafia_retains_the_first_confirmed_host_identity() = verify(MafiaGameShellBinding(MafiaDefinition(Json)), isHost = true)
+    fun mafia_retains_the_first_confirmed_host_identity() = verify(MafiaIds.GameId, isHost = true)
 
     @Test
     fun last_light_retains_the_first_confirmed_host_identity() =
-        verify(LastLightGameShellBinding(LastLightDefinition()), isHost = true)
+        verify(LastLightIds.GameId, isHost = true)
 
-    private fun verify(binding: GameShellBinding, mutateName: Boolean = true, isHost: Boolean = false) {
-        for (language in AppLanguage.entries) verify(binding, language, mutateName, isHost)
+    private fun verify(gameId: GameId, mutateName: Boolean = true, isHost: Boolean = false) {
+        for (language in AppLanguage.entries) verify(gameId, language, mutateName, isHost)
     }
 
-    private fun verify(binding: GameShellBinding, language: AppLanguage, mutateName: Boolean, isHost: Boolean) {
+    private fun verify(gameId: GameId, language: AppLanguage, mutateName: Boolean, isHost: Boolean) {
         val job = SupervisorJob()
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val owner = ProcessMultiplayerSessionOwner(CoroutineScope(job + dispatcher))
@@ -136,6 +136,7 @@ class RetainedNameConfirmationIdentityTest {
         val host = if (arabic) "افتح غرفة وأظهر الرمز لأصدقائك للانضمام." else "Open a room and show a code your friends can join."
         val hostConfirm = if (arabic) "احفظ اسمك وتابع لإعداد طاولتك." else "Save your name and continue to set up your table."
         val connect = if (arabic) "الاتصال بالمضيف باستخدام الرمز المُدخل." else "Connect to the host using the entered room code."
+        var resolvedBinding: GameShellBinding? = null
         try {
             runComposeUiTest {
                 setContent {
@@ -147,6 +148,9 @@ class RetainedNameConfirmationIdentityTest {
                         single { owner }
                         single { AppLifecycleCoordinator(transport).apply { notifyActive() } }
                     }) }) {
+                        val registry: GameShellRegistry = koinInject()
+                        val binding = checkNotNull(registry.byId(gameId))
+                        resolvedBinding = binding
                         CompositionLocalProvider(
                             LocalDensity provides Density(1f),
                             LocalParlorToastState provides toast,
@@ -176,7 +180,7 @@ class RetainedNameConfirmationIdentityTest {
                 }
                 runOnIdle { assertEquals(0, transport.joinCalls.get(), "Name confirmation must not join") }
                 if (isHost) {
-                    if (binding is WhodunitGameShellBinding) {
+                    if (gameId == WhodunitIds.GameId) {
                         // Complete the real public case/mode setup, not a substituted route.
                         val story = hasContentDescription(if (arabic) "المتابعة بقصة " else "Continue with ", substring = true)
                         waitUntil(timeoutMillis = 5_000) { onAllNodes(story).fetchSemanticsNodes().size == 1 }
@@ -187,7 +191,7 @@ class RetainedNameConfirmationIdentityTest {
                     }
                     waitUntil(timeoutMillis = 5_000) { transport.hostStarted.isCompleted }
                     runOnIdle {
-                        assertEquals(original, transport.displayName.get(), "${binding.definition.id}/$language/host")
+                        assertEquals(original, transport.displayName.get(), "${gameId.raw}/$language/host")
                         assertEquals(1, transport.hostCalls.get())
                         assertEquals(0, transport.joinCalls.get())
                     }
@@ -209,8 +213,8 @@ class RetainedNameConfirmationIdentityTest {
                 }
                 waitUntil(timeoutMillis = 5_000) { transport.joinStarted.isCompleted }
                 runOnIdle {
-                    val contract = checkNotNull(binding.multiplayerContract)
-                    assertEquals(original, transport.displayName.get(), "${binding.definition.id}/$language")
+                    val contract = checkNotNull(checkNotNull(resolvedBinding).multiplayerContract)
+                    assertEquals(original, transport.displayName.get(), "${gameId.raw}/$language")
                     assertEquals("ABCDEF", transport.roomCode.get(), "A stale confirmation cannot select another room")
                     assertEquals(
                         HostedGameProtocol(contract.gameId, contract.gameVersion),

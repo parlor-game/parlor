@@ -26,7 +26,7 @@ import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.mafia.ui.screens.night.MafiaKillVoteScreen
 import com.parlor.games.mafia.ui.screens.night.PickableTarget
 import com.parlor.games.mafia.ui.screens.vote.VoteAnnouncementScreen
-import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.core.text.DisplayNamePolicy
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -67,8 +67,8 @@ class MafiaTallyLayoutTest {
 
     private fun verifyTally(language: AppLanguage, fontScale: Float, night: Boolean): Unit = runComposeUiTest {
         val arabic = language == AppLanguage.Arabic
-        val longName = (if (arabic) "ش" else "W").repeat(RoomInputPolicy.MAX_DISPLAY_NAME_LENGTH)
-        assertTrue(RoomInputPolicy.isValidDisplayName(longName))
+        val longName = (if (arabic) "ش" else "W").repeat(DisplayNamePolicy.MAX_DISPLAY_NAME_LENGTH)
+        assertTrue(DisplayNamePolicy.isValidDisplayName(longName))
         val first = PlayerId("tally-first")
         val second = PlayerId("tally-second")
         val names = linkedMapOf(

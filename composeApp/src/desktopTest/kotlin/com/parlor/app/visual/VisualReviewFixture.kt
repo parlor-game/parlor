@@ -17,15 +17,15 @@ import com.parlor.app.AppNavigationBar
 import com.parlor.app.AppTopLevelDestination
 import com.parlor.app.shell.game.DefaultGameShellRegistry
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.multiplayer.GameHostSetupCheckpoint
 import com.parlor.app.shell.game.multiplayer.HostRoomControls
 import com.parlor.app.shell.game.multiplayer.MultiplayerGameSpec
 import com.parlor.app.shell.game.multiplayer.kind
 import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
 import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.app.shell.home.HomeScreen
 import com.parlor.app.shell.party.PartyScreen
@@ -51,17 +51,14 @@ import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.ghamza.domain.GhamzaProjection
 import com.parlor.games.ghamza.ui.GhamzaTable
 import com.parlor.games.ghamza.ui.completedMatchOutcome
-import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.lastlight.domain.model.AvailableActions
 import com.parlor.games.lastlight.domain.model.Card
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.domain.model.GamePhase
 import com.parlor.games.lastlight.ui.game.GameplayScreen
 import com.parlor.games.lastlight.ui.theme.LastLightTheme
-import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.domain.settings.MafiaSettingsPresets
 import com.parlor.games.mafia.ui.screens.setup.MafiaSetupScreen
-import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.ui.screens.setup.PlayerCountScreen
 import com.parlor.networking.protocol.GameProtocolRef
 import com.parlor.networking.room.LocalRoom
@@ -80,7 +77,6 @@ import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.serialization.json.Json
 import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 
@@ -112,13 +108,13 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
         initialPreferredDisplayName = displayName,
     )
     private val profile = InMemoryProfileStatsStore()
-    private val whodunit = WhodunitGameShellBinding(WhodunitDefinition(Json.Default))
-    private val mafia = MafiaGameShellBinding(MafiaDefinition(Json.Default))
+    private val whodunit = whodunitTestBinding()
+    private val mafia = mafiaTestBinding()
     private val dominoes = dominoTestBinding()
     private val ghamza = ghamzaTestBinding()
     private val wordImpostor = wordImpostorTestBinding()
     private val games: List<GameShellBinding> = listOf(
-        whodunit, mafia, LastLightGameShellBinding(LastLightDefinition()), dominoes, ghamza, wordImpostor,
+        whodunit, mafia, lastLightTestBinding(), dominoes, ghamza, wordImpostor,
     )
     private val host = PlayerId("visual-host")
     private val hostRoom = object : LocalRoom by InMemoryHostRoom(InMemoryRoomBus(), host, displayName) {
@@ -180,7 +176,7 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
                 onModeSelected = {}, onHost = {}, onJoin = {}, onBack = {},
                 presentation = whodunit.catalogPresentation(),
                 capabilities = whodunit.capabilities,
-                supportedPlayerCounts = whodunit.multiplayerContract.supportedPlayerCounts,
+                supportedPlayerCounts = checkNotNull(whodunit.multiplayerContract).supportedPlayerCounts,
             )
             ReviewScreen.HostLobby -> DominoHostLobby()
             ReviewScreen.PartyLobby -> PartyScreen(
@@ -190,7 +186,8 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
             ReviewScreen.Results -> Results(showCardOnly = false)
             ReviewScreen.ShareCard -> Results(showCardOnly = true)
             ReviewScreen.Whodunit -> PlayerCountScreen(
-                whodunit.definition.supportedPlayerCounts, whodunit.multiplayerContract.supportedPlayerCounts,
+                whodunit.definition.supportedPlayerCounts,
+                checkNotNull(whodunit.multiplayerContract).supportedPlayerCounts,
                 onCountSelected = {}, onBack = {},
             )
             ReviewScreen.Mafia -> MafiaSetupScreen(6, MafiaSettingsPresets.forPlayerCount(6), {})

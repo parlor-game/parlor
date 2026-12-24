@@ -17,19 +17,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.platform.ScreenAwakeEffect
 import com.parlor.games.lastlight.domain.model.CardId
 import com.parlor.games.lastlight.domain.model.GamePhase
 import com.parlor.games.lastlight.domain.model.GameView
-import com.parlor.games.lastlight.ui.LocalLastLightProcessVisibility
-import com.parlor.games.lastlight.ui.LocalLastLightVisibilityReader
 import com.parlor.games.lastlight.ui.PendingAction
-import com.parlor.games.lastlight.ui.awake.LastLightScreenAwakeEffect
 import com.parlor.games.lastlight.ui.feedback.LastLightFeedbackEffect
 import com.parlor.games.lastlight.ui.game.GameplayScreen
 import com.parlor.games.lastlight.ui.game.TableBackdrop
 import com.parlor.games.lastlight.ui.theme.LastLightTheme
 
-/** Common recipient-only table for local, host and peer controllers. */
+/** Common recipient-only table for local, host and peer sessions. */
 @Composable
 internal fun LastLightSessionTable(
     sessionId: String,
@@ -46,6 +44,8 @@ internal fun LastLightSessionTable(
     onReturnToLobby: () -> Unit,
     onRequestLeave: () -> Unit,
     privacyEpoch: Long = 0L,
+    isForeground: Boolean = true,
+    canToggleAwake: () -> Boolean = { isForeground },
     modifier: Modifier = Modifier,
     connected: Boolean = true,
     celebrateAnyWinner: Boolean = false,
@@ -55,20 +55,15 @@ internal fun LastLightSessionTable(
     var hapticsEnabled by rememberSaveable(sessionId) { mutableStateOf(true) }
     var keepScreenAwake by rememberSaveable(sessionId) { mutableStateOf(false) }
     var optionsOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
-    val visibility = LocalLastLightProcessVisibility.current
-    val visibilityReader = LocalLastLightVisibilityReader.current
-    LastLightScreenAwakeEffect(
-        sessionId,
-        enabled = keepScreenAwake && visibility.isForeground && connected && view.phase == GamePhase.PLAYING,
+    ScreenAwakeEffect(
+        sessionId = sessionId,
+        enabled = keepScreenAwake && isForeground && connected && view.phase == GamePhase.PLAYING,
     )
-    val epochKey = privacyEpoch to visibility.concealmentEpoch
-    var observedEpochKey by remember(sessionId) { mutableStateOf(epochKey) }
+    var observedEpoch by remember(sessionId) { mutableLongStateOf(privacyEpoch) }
     var interruptionEpoch by remember(sessionId) { mutableLongStateOf(0L) }
-    // Either source can interrupt privacy independently; maxOf would miss a change
-    // in the smaller counter. Mask in this composition, then commit the observed pair.
-    val effectiveEpoch = interruptionEpoch + if (observedEpochKey == epochKey) 0L else 1L
+    val effectiveEpoch = interruptionEpoch + if (observedEpoch == privacyEpoch) 0L else 1L
     SideEffect {
-        observedEpochKey = epochKey
+        observedEpoch = privacyEpoch
         interruptionEpoch = effectiveEpoch
     }
 
@@ -78,7 +73,7 @@ internal fun LastLightSessionTable(
         sessionKey = sessionId,
         game = view,
         connected = connected,
-        foreground = visibility.isForeground,
+        foreground = isForeground,
         soundEnabled = soundEnabled,
         hapticsEnabled = hapticsEnabled,
         interruptionEpoch = effectiveEpoch,
@@ -91,7 +86,7 @@ internal fun LastLightSessionTable(
                     LastLightTableToolbar(
                         onRequestLeave = onRequestLeave,
                         onOptions = { optionsOpen = true },
-                        enabled = visibility.isForeground,
+                        enabled = isForeground,
                     )
                     Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         if (cover != null) {
@@ -103,7 +98,7 @@ internal fun LastLightSessionTable(
                                     isHost = isHost,
                                     canSendAction = canSendAction && !optionsOpen,
                                     pendingAction = pendingAction,
-                                    privateContentVisible = privateContentVisible && visibility.isForeground && !optionsOpen,
+                                    privateContentVisible = privateContentVisible && isForeground && !optionsOpen,
                                     canAdvanceRound = canAdvanceRound,
                                     canReturnToLobby = canReturnToLobby,
                                     onPlay = onPlay,
@@ -124,10 +119,9 @@ internal fun LastLightSessionTable(
                         keepScreenAwake = keepScreenAwake,
                         onSoundChanged = { soundEnabled = it },
                         onHapticsChanged = { hapticsEnabled = it },
-                        onKeepScreenAwakeChanged = {
-                            val current = visibilityReader?.invoke() ?: visibility
-                            if (current.isForeground && current.concealmentEpoch == visibility.concealmentEpoch) {
-                                keepScreenAwake = it
+                        onKeepScreenAwakeChanged = { enabled ->
+                            if (canToggleAwake()) {
+                                keepScreenAwake = enabled
                             }
                         },
                         onClose = { optionsOpen = false },

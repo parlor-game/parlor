@@ -27,11 +27,12 @@ import com.parlor.games.mafia.domain.state.MafiaPublic
 import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.PublicPlayerSlot
 import com.parlor.games.mafia.snapshot.MafiaSnapshotCodec
+import com.parlor.sdk.codec.CanonicalJsonWireFormat
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.minutes
 
 class MafiaDefinition(
-    private val json: Json,
+    private val json: Json = CanonicalJsonWireFormat.json,
 ) : GameDefinition<MafiaState, MafiaAction, MafiaEvent> {
 
     override val id = MafiaIds.GameId

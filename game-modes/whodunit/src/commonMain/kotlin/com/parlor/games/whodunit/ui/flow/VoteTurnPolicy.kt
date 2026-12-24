@@ -2,8 +2,34 @@ package com.parlor.games.whodunit.ui.flow
 
 import com.parlor.core.ids.PlayerId
 import com.parlor.games.whodunit.domain.state.VoteState
-import com.parlor.session.PlayMode
-import com.parlor.session.isHost
+
+/**
+ * Device-local viewer identity for rendering Whodunit phases and votes.
+ *
+ * Pass-and-play shares one trusted local device across every player.
+ * Multi-device locks each device (host or peer) to its own seated player.
+ */
+internal sealed interface WhodunitViewer {
+    val isHost: Boolean
+    val isMultiDevice: Boolean
+
+    data object PassAndPlay : WhodunitViewer {
+        override val isHost: Boolean = true
+        override val isMultiDevice: Boolean = false
+    }
+
+    data class MultiDevice(
+        val selfPlayerId: PlayerId,
+        override val isHost: Boolean,
+    ) : WhodunitViewer {
+        override val isMultiDevice: Boolean = true
+    }
+
+    data object Unsupported : WhodunitViewer {
+        override val isHost: Boolean = true
+        override val isMultiDevice: Boolean = false
+    }
+}
 
 /**
  * Device-local presentation decision for one authoritative voting turn.
@@ -26,26 +52,26 @@ internal sealed interface VoteTurnPresentation {
  * identity the UI may place in CastVote/RefuseToVote actions.
  */
 internal fun voteTurnPresentation(
-    playMode: PlayMode,
+    viewer: WhodunitViewer,
     vote: VoteState.Collecting,
 ): VoteTurnPresentation {
     if (vote.currentVoterIndex !in 0..vote.ballotPlayerIds.size) {
         return VoteTurnPresentation.Unsupported
     }
     val nextVoter = vote.ballotPlayerIds.getOrNull(vote.currentVoterIndex)
-        ?: return if (playMode.isHost) {
+        ?: return if (viewer.isHost) {
             VoteTurnPresentation.CloseByHost
         } else {
             VoteTurnPresentation.WaitingForHostTally
         }
 
-    return when (playMode) {
-        PlayMode.PassAndPlay -> VoteTurnPresentation.LocalBallot(nextVoter)
-        is PlayMode.MultiDevice -> if (playMode.selfPlayerId == nextVoter) {
+    return when (viewer) {
+        WhodunitViewer.PassAndPlay -> VoteTurnPresentation.LocalBallot(nextVoter)
+        is WhodunitViewer.MultiDevice -> if (viewer.selfPlayerId == nextVoter) {
             VoteTurnPresentation.LocalBallot(nextVoter)
         } else {
             VoteTurnPresentation.WaitingForVoter(nextVoter)
         }
-        PlayMode.Solo -> VoteTurnPresentation.Unsupported
+        WhodunitViewer.Unsupported -> VoteTurnPresentation.Unsupported
     }
 }

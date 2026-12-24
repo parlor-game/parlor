@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
@@ -36,7 +36,6 @@ import com.parlor.games.whodunit.resources.setup_player_entry_confirm_descriptio
 import com.parlor.games.whodunit.resources.setup_player_entry_eyebrow
 import com.parlor.games.whodunit.resources.setup_player_entry_field_format
 import com.parlor.games.whodunit.resources.setup_player_entry_headline
-import com.parlor.networking.room.RoomInputPolicy
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -49,7 +48,7 @@ fun PlayerEntryScreen(
     val names = remember(playerCount) {
         mutableStateListOf<String>().apply { repeat(playerCount) { add("") } }
     }
-    val normalizedNames = names.map(RoomInputPolicy::normalizeDisplayName)
+    val normalizedNames = names.map(DisplayNamePolicy::normalizeDisplayName)
 
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -76,7 +75,7 @@ fun PlayerEntryScreen(
                     index = index,
                     value = current,
                     onValueChange = { input ->
-                        names[index] = RoomInputPolicy.sanitizeDisplayNameInput(input)
+                        names[index] = DisplayNamePolicy.sanitizeDisplayNameInput(input)
                     },
                     isLast = index == names.lastIndex,
                 )
@@ -88,7 +87,7 @@ fun PlayerEntryScreen(
                 onClick = {
                     onConfirm(normalizedNames)
                 },
-                enabled = RoomInputPolicy.areValidDistinctDisplayNames(normalizedNames),
+                enabled = DisplayNamePolicy.areValidDistinctDisplayNames(normalizedNames),
                 modifier = Modifier.fillMaxWidth(),
             )
             ParlorButton(

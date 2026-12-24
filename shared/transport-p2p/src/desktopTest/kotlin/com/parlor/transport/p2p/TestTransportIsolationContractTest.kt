@@ -59,9 +59,6 @@ class TestTransportIsolationContractTest {
         assertEquals(
             setOf(
                 "composeApp/build.gradle.kts",
-                "game-modes/last-light/build.gradle.kts",
-                "game-modes/mafia/build.gradle.kts",
-                "game-modes/whodunit/build.gradle.kts",
                 "shared/session/build.gradle.kts",
             ),
             consumers.map { it.relativeTo(repositoryRoot).invariantSeparatorsPath }.toSet(),
@@ -70,6 +67,31 @@ class TestTransportIsolationContractTest {
             assertTrue(
                 networkingFixtureDependenciesAreTestOnly(buildFile.readText()),
                 "${buildFile.relativeTo(repositoryRoot)} must keep the fake test-only",
+            )
+        }
+    }
+
+    @Test
+    fun `game sdk testkit is isolated from shipping source sets`() {
+        val shippingHits = declaredInputs.asSequence()
+            .filter { it.kind == 'S' && it.module != ":shared:game-sdk-testing" }
+            .map { it.file }
+            .filter { file -> "com.parlor.sdk.testing" in file.readText() }
+            .map { it.relativeTo(repositoryRoot).invariantSeparatorsPath }
+            .toList()
+        assertEquals(emptyList(), shippingHits)
+
+        val coordinate = "project(\":shared:game-sdk-testing\")"
+        val consumers = declaredInputs.asSequence()
+            .filter { it.kind == 'B' }
+            .map { it.file }
+            .filter { coordinate in it.readText() }
+            .toList()
+        assertTrue(consumers.isNotEmpty(), "Expected at least one test consumer of :shared:game-sdk-testing")
+        consumers.forEach { buildFile ->
+            assertTrue(
+                gameSdkFixtureDependenciesAreTestOnly(buildFile.readText()),
+                "${buildFile.relativeTo(repositoryRoot)} must keep :shared:game-sdk-testing test-only",
             )
         }
     }
@@ -89,13 +111,49 @@ class TestTransportIsolationContractTest {
         assertFalse(networkingFixtureDependenciesAreTestOnly("commonTest.dependencies {}"))
     }
 
-    private fun networkingFixtureDependenciesAreTestOnly(text: String): Boolean {
+    @Test
+    fun `game sdk testkit dependency guard rejects shipping declarations`() {
+        val coordinate = "project(\":shared:game-sdk-testing\")"
+        val commonTestBlock = "commonTest.dependencies { implementation($coordinate) }"
+        val desktopTestBlock = "desktopTest.dependencies { implementation($coordinate) }"
+        assertTrue(gameSdkFixtureDependenciesAreTestOnly(commonTestBlock))
+        assertTrue(gameSdkFixtureDependenciesAreTestOnly(desktopTestBlock))
+        assertTrue(gameSdkFixtureDependenciesAreTestOnly("$commonTestBlock\n$desktopTestBlock"))
+        listOf("commonMain", "androidMain", "iosMain", "desktopMain").forEach { sourceSet ->
+            val shippingBlock = "$sourceSet.dependencies { implementation($coordinate) }"
+            assertFalse(gameSdkFixtureDependenciesAreTestOnly(shippingBlock))
+            assertFalse(gameSdkFixtureDependenciesAreTestOnly("$commonTestBlock\n$shippingBlock"))
+            assertFalse(gameSdkFixtureDependenciesAreTestOnly("$shippingBlock\n$desktopTestBlock"))
+        }
+        assertFalse(gameSdkFixtureDependenciesAreTestOnly("$commonTestBlock\nimplementation($coordinate)"))
+        assertFalse(gameSdkFixtureDependenciesAreTestOnly("commonTest.dependencies {}"))
+    }
+
+    private fun networkingFixtureDependenciesAreTestOnly(text: String): Boolean =
+        fixtureDependenciesAreTestOnly(
+            text = text,
+            coordinate = "project(\":shared:networking-testing\")",
+            allowedBlockPattern = """\bcommonTest\.dependencies\s*\{[^{}]*}""",
+        )
+
+    private fun gameSdkFixtureDependenciesAreTestOnly(text: String): Boolean =
+        fixtureDependenciesAreTestOnly(
+            text = text,
+            coordinate = "project(\":shared:game-sdk-testing\")",
+            allowedBlockPattern = """\b(?:commonTest|desktopTest)\.dependencies\s*\{[^{}]*}""",
+        )
+
+    private fun fixtureDependenciesAreTestOnly(
+        text: String,
+        coordinate: String,
+        allowedBlockPattern: String,
+    ): Boolean {
         // The reviewed declarations use flat dependency blocks. Refuse a new
         // shape instead of accidentally accepting dependencies after a closing
         // brace, and inspect every occurrence rather than only the first one.
-        val blocks = Regex("""\bcommonTest\.dependencies\s*\{[^{}]*}""")
+        val blocks = Regex(allowedBlockPattern)
             .findAll(text).map { it.range }.toList()
-        val dependencies = Regex(Regex.escape("project(\":shared:networking-testing\")"))
+        val dependencies = Regex(Regex.escape(coordinate))
             .findAll(text).map { it.range }.toList()
         return dependencies.isNotEmpty() && dependencies.all { dependency ->
             blocks.any { block -> dependency.first > block.first && dependency.last < block.last }

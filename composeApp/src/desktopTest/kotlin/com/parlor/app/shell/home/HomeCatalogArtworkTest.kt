@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.app.shell.game.sdk.dominoTestBinding
 import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
 import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.AppLanguage
@@ -33,10 +33,6 @@ import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -92,9 +88,9 @@ class HomeCatalogArtworkTest {
     @Test
     fun shipping_bindings_supply_six_distinct_language_independent_motifs() {
         val bindings = listOf(
-            WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-            MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-            LastLightGameShellBinding(LastLightDefinition()),
+            whodunitTestBinding(),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
             dominoTestBinding(),
             ghamzaTestBinding(),
             wordImpostorTestBinding(),

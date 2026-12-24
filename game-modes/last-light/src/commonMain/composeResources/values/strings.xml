@@ -123,4 +123,12 @@
     <string name="game_challenge_help_hide">Hide challenge guide</string>
     <string name="game_challenge_help_body">Challenge the latest claim instead of playing. Every card must match the table rank or be Wild. One mismatch penalizes the claimant; a truthful claim penalizes you. A challenge ends the round. Emptying your hand does not win: the last survivor wins.</string>
     <string name="summary_game_title">Last Light</string>
+    <string name="lastlight_title">Last Light</string>
+    <string name="lastlight_subtitle">A bluffing card game for 2–6 players.</string>
+    <string name="lastlight_tagline">Make your claim. Call their bluff. Keep your light.</string>
+    <string name="lastlight_open">Play Last Light</string>
+    <string name="lastlight_open_description">Open Last Light and choose local or nearby play</string>
+    <string name="lastlight_kicker">Cards, claims &amp; courage</string>
+    <string name="lastlight_genre">Bluffing</string>
+    <string name="lastlight_party_rules">Bluff to stay lit. The last player whose light is still burning wins.</string>
 </resources>

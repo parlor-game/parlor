@@ -386,4 +386,15 @@
     <string name="solution_heading">Case solution</string>
     <string name="solution_motive">Motive</string>
     <string name="solution_method">Method</string>
+
+    <!-- Catalog and party metadata -->
+    <string name="whodunit_title">Whodunit</string>
+    <string name="whodunit_subtitle">Seven mysteries. One guilty guest.</string>
+    <string name="whodunit_tagline">Trade secrets, reveal evidence, and accuse carefully.</string>
+    <string name="whodunit_kicker">CASE FILE</string>
+    <string name="whodunit_open">Open Whodunit</string>
+    <string name="whodunit_open_description">Open Whodunit and pick how you want to play.</string>
+    <string name="whodunit_genre">Deduction</string>
+    <string name="whodunit_party_rules">Classic Vote. Parlor selects a case for this group. Gather clues and vote once at the end.</string>
+    <string name="whodunit_pack_collection">Whodunit case collection</string>
 </resources>

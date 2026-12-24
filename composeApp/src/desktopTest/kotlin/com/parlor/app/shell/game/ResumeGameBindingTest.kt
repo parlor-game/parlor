@@ -111,12 +111,7 @@ class ResumeGameBindingTest {
         val selection = object : ResumableSessionSelection {}
         val settings = InMemorySettingsStore(initialReducedMotion = true, initialLanguageOverride = language.tag)
         val rootEpoch = mutableStateOf(0)
-        val retryDescription = when {
-            gameId.raw in setOf("whodunit", "mafia", "last-light") ->
-                if (language == AppLanguage.Arabic) "أعد تنفيذ عملية الشبكة المحلية." else "Retry the local-network operation."
-            language == AppLanguage.Arabic -> "جرّب تاني"
-            else -> "Try again"
-        }
+        val retryDescription = if (language == AppLanguage.Arabic) "جرّب تاني" else "Try again"
         var expected: HostedGameProtocol? = null
         try {
             runComposeUiTest {

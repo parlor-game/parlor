@@ -6,23 +6,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.content.validation.ValidatedCase
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.engine.projection.PrivateProjection
 import com.parlor.engine.state.Player
 import com.parlor.games.whodunit.content.WhodunitCase
 import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.event.Verdict
-import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.rules.WhodunitRoundPolicy
 import com.parlor.games.whodunit.domain.state.PartyReadiness
@@ -64,6 +61,7 @@ import com.parlor.games.whodunit.ui.screens.postgame.CaseSolution
 import com.parlor.games.whodunit.ui.screens.postgame.PostGameScreen
 import com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealGateScreen
 import com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealHandoffScreen
+import com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealWaitingScreen
 import com.parlor.games.whodunit.ui.screens.reveal.DossierRevealScreen
 import com.parlor.games.whodunit.ui.screens.reveal.HideAndPassScreen
 import com.parlor.games.whodunit.ui.screens.reveal.RevealStageScreen
@@ -81,53 +79,39 @@ import com.parlor.games.whodunit.ui.screens.vote.TiedRevoteScreen
 import com.parlor.games.whodunit.ui.screens.vote.VoteBallotScreen
 import com.parlor.games.whodunit.ui.screens.vote.VoteHandoffScreen
 import com.parlor.games.whodunit.ui.timer.runDiscussionTickerLoop
-import com.parlor.session.PlayMode
-import com.parlor.session.SessionController
-import com.parlor.session.ViewerContext
-import com.parlor.session.isHost
-import com.parlor.session.selfPlayerId
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Host/local dispatch for the Whodunit per-phase UI.
  *
- * Peers use [PeerPhaseRouter], whose type requires a complete own-player
- * projection from one authoritative revision. Keeping these entry points
- * separate prevents a peer screen from accidentally combining independently
- * collected public and private flows.
+ * Peers use [PeerPhaseRouter], whose parameter guarantees a seated own-player
+ * projection from one authoritative revision.
  */
 @Composable
 internal fun HostPhaseRouter(
-    playMode: PlayMode,
-    phase: WhodunitPhase,
+    viewer: WhodunitViewer,
     state: WhodunitState,
     case: ValidatedCase<WhodunitCase>,
-    payload: WhodunitCase,
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    scope: kotlinx.coroutines.CoroutineScope,
+    onAction: (WhodunitAction) -> Unit,
+    onSetActiveViewer: (PlayerId?) -> Unit,
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
 ) {
-    require(playMode.isHost) { "A peer must render through PeerPhaseRouter" }
-    if (playMode is PlayMode.Solo) {
+    require(viewer.isHost) { "A peer must render through PeerPhaseRouter" }
+    if (viewer == WhodunitViewer.Unsupported) {
         UnsupportedLocalPlayModeScreen(onBackToLibrary, modifier)
         return
     }
-    // The verdict lives on state.public so it travels in the public slice of
-    // each PlayerSnapshot and persists in the game snapshot. No side-channel
-    // event listener or resume-time outcome guess is required.
-    val verdict = state.public.verdict
     HostPhaseScreens(
-        playMode = playMode,
-        phase = phase,
+        viewer = viewer,
+        phase = state.phase,
         state = state,
         case = case,
-        payload = payload,
-        session = session,
-        scope = scope,
-        verdict = verdict,
+        payload = case.payload,
+        onAction = onAction,
+        onSetActiveViewer = onSetActiveViewer,
+        verdict = state.public.verdict,
         onBackToLibrary = onBackToLibrary,
         returnToParty = returnToParty,
         modifier = modifier,
@@ -135,66 +119,63 @@ internal fun HostPhaseRouter(
 }
 
 /**
- * Peer-only router. [projection] is the sole rendering source for this tree:
- * its public fields and own-private bucket were decoded from the same host
+ * Peer-only router. [state] is the sole rendering source for this tree: its
+ * public fields and own-private bucket were decoded from the same host
  * snapshot and therefore cannot cross role-assignment generations.
  */
 @Composable
 internal fun PeerPhaseRouter(
-    playMode: PlayMode.MultiDevice,
-    projection: PrivateProjection<WhodunitState>,
+    viewer: WhodunitViewer.MultiDevice,
+    state: WhodunitState,
     payload: WhodunitCase,
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+    onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    require(!playMode.isHost) { "A host must render through HostPhaseRouter" }
-    require(projection.playerId == playMode.selfPlayerId) {
-        "Peer projection belongs to another player"
-    }
-    val state = projection.state
+    require(!viewer.isHost) { "A host must render through HostPhaseRouter" }
     PeerPhaseScreens(
-        playMode = playMode,
+        viewer = viewer,
         phase = state.phase,
         state = state,
         payload = payload,
-        session = session,
+        onAction = onAction,
         verdict = state.public.verdict,
         modifier = modifier,
     )
 }
 
 // ==================================================================== Host screens ==
-//
-// What PassAndPlay and MultiDevice-host render. UI buttons just
-// submit the host action; PartyAwareSession (wrapping the session in local
-// modes) issues per-player acks underneath. The router stays free of any
-// readiness ceremony knowledge.
 
 @Composable
 private fun HostPhaseScreens(
-    playMode: PlayMode,
+    viewer: WhodunitViewer,
     phase: WhodunitPhase,
     state: WhodunitState,
     case: ValidatedCase<WhodunitCase>,
     payload: WhodunitCase,
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    scope: kotlinx.coroutines.CoroutineScope,
+    onAction: (WhodunitAction) -> Unit,
+    onSetActiveViewer: (PlayerId?) -> Unit,
     verdict: Verdict?,
     onBackToLibrary: () -> Unit,
     modifier: Modifier,
     returnToParty: Boolean,
 ) {
-    val multiDeviceSelf = (playMode as? PlayMode.MultiDevice)?.selfPlayerId
-    var introAdvanceRequested by remember(phase, multiDeviceSelf) { mutableStateOf(false) }
-    var briefingAdvanceRequested by remember(phase, multiDeviceSelf) { mutableStateOf(false) }
+    val multiDeviceSelf = (viewer as? WhodunitViewer.MultiDevice)?.selfPlayerId
+    val generation = state.public.roleAssignmentGeneration
+    val latestState by rememberUpdatedState(state)
+    val latestOnAction by rememberUpdatedState(onAction)
+    var introAdvanceRequested by remember(phase, multiDeviceSelf, generation) { mutableStateOf(false) }
+    var briefingAdvanceRequested by remember(phase, multiDeviceSelf, generation) { mutableStateOf(false) }
 
     if (multiDeviceSelf != null) {
-        LaunchedEffect(phase, multiDeviceSelf) {
+        LaunchedEffect(phase, multiDeviceSelf, generation) {
+            val current = latestState
             when (phase) {
-                WhodunitPhase.PublicIntro ->
-                    session.submit(WhodunitAction.AcknowledgeIntro(multiDeviceSelf))
-                WhodunitPhase.RulesBriefing ->
-                    session.submit(WhodunitAction.AcknowledgeBriefing(multiDeviceSelf))
+                WhodunitPhase.PublicIntro -> if (multiDeviceSelf !in current.public.introAcknowledged) {
+                    latestOnAction(WhodunitAction.AcknowledgeIntro(multiDeviceSelf))
+                }
+                WhodunitPhase.RulesBriefing -> if (multiDeviceSelf !in current.public.briefingReady) {
+                    latestOnAction(WhodunitAction.AcknowledgeBriefing(multiDeviceSelf))
+                }
                 else -> Unit
             }
         }
@@ -204,7 +185,7 @@ private fun HostPhaseScreens(
         val briefingReady = PartyReadiness.isComplete(state.public.briefingReady, active)
         LaunchedEffect(phase, introAdvanceRequested, introReady) {
             if (phase == WhodunitPhase.PublicIntro && introAdvanceRequested && introReady) {
-                session.submit(WhodunitAction.AdvanceFromIntro)
+                latestOnAction(WhodunitAction.AdvanceFromIntro)
             }
         }
         LaunchedEffect(phase, briefingAdvanceRequested, briefingReady, state.public.briefingCardIndex) {
@@ -213,7 +194,7 @@ private fun HostPhaseScreens(
                 briefingReady &&
                 state.public.briefingCardIndex == LAST_BRIEFING_CARD_INDEX
             ) {
-                session.submit(WhodunitAction.AdvanceBriefingCard(BRIEFING_COMPLETION_INDEX))
+                latestOnAction(WhodunitAction.AdvanceBriefingCard(BRIEFING_COMPLETION_INDEX))
             }
         }
     }
@@ -227,7 +208,7 @@ private fun HostPhaseScreens(
             bedrockClues = payload.bedrockClues,
             onContinue = {
                 introAdvanceRequested = true
-                scope.launch { session.submit(WhodunitAction.AdvanceFromIntro) }
+                onAction(WhodunitAction.AdvanceFromIntro)
             },
             modifier = modifier,
         )
@@ -236,31 +217,27 @@ private fun HostPhaseScreens(
             cardIndex = state.public.briefingCardIndex,
             onAdvance = { next ->
                 if (next == BRIEFING_COMPLETION_INDEX) briefingAdvanceRequested = true
-                scope.launch { session.submit(WhodunitAction.AdvanceBriefingCard(next)) }
+                onAction(WhodunitAction.AdvanceBriefingCard(next))
             },
             modifier = modifier,
         )
 
         is WhodunitPhase.CharacterReveal -> {
-            // The iOS Compose build miscompiles the implicit last branch of
-            // a nested exhaustive PlayMode when here. Use the same resolved
-            // seat as the readiness effects and keep the fallback explicit.
             if (multiDeviceSelf != null) {
-                SessionBackedSelfCharacterRevealSegment(
-                    session = session,
+                SelfCharacterRevealSegment(
+                    state = state,
                     selfPlayerId = multiDeviceSelf,
                     isHost = true,
                     payload = payload,
+                    onAction = onAction,
                     modifier = modifier,
                 )
-            } else if (playMode is PlayMode.PassAndPlay) {
+            } else if (viewer == WhodunitViewer.PassAndPlay) {
                 LocalCharacterRevealSegment(
-                    session = session,
-                    roster = state.players,
-                    rolesViewed = state.public.rolesViewed,
-                    droppedPlayers = state.public.droppedPlayers,
-                    roleAssignmentGeneration = state.public.roleAssignmentGeneration,
+                    state = state,
                     payload = payload,
+                    onAction = onAction,
+                    onSetActiveViewer = onSetActiveViewer,
                     modifier = modifier,
                 )
             } else {
@@ -269,39 +246,37 @@ private fun HostPhaseScreens(
         }
 
         is WhodunitPhase.Round -> RoundSegment(
-            session = session,
             roundIndex = phase.index,
             state = state,
             payload = payload,
-            playMode = playMode,
+            viewer = viewer,
+            onAction = onAction,
             modifier = modifier,
         )
 
         is WhodunitPhase.FinalVote -> VoteSegment(
-            session = session,
             state = state,
             players = state.players,
+            viewer = viewer,
+            onAction = onAction,
             modifier = modifier,
-            playMode = playMode,
         )
 
         is WhodunitPhase.TiedRevote -> {
-            // After "Begin Revote" voteState transitions Tied → Collecting and
-            // the same vote UI takes over. While still Tied, show the revote
-            // explainer card.
             if (state.public.voteState is VoteState.Collecting) {
-                VoteSegment(session, state, state.players, playMode, modifier)
+                VoteSegment(
+                    state = state,
+                    players = state.players,
+                    viewer = viewer,
+                    onAction = onAction,
+                    modifier = modifier,
+                )
             } else {
-                TiedRevoteSegment(session, state, modifier)
+                TiedRevoteSegment(state = state, onAction = onAction, modifier = modifier)
             }
         }
 
         is WhodunitPhase.Reveal -> {
-            // The reducer always sets `state.public.verdict` before entering
-            // Reveal. If it's null here, something has gone wrong — render a
-            // benign loading state instead of guessing the outcome (a wrong
-            // guess would tell players the killer won when they actually won,
-            // or name the wrong character).
             if (verdict == null) {
                 LoadingScreen(modifier)
             } else {
@@ -309,16 +284,14 @@ private fun HostPhaseScreens(
                     verdict = verdict,
                     killerDisplayName = killerDisplayName(verdict, payload),
                     revealNarrative = revealNarrativeFor(verdict, payload),
-                    onAcknowledge = { scope.launch { session.submit(WhodunitAction.AcknowledgeReveal) } },
+                    onAcknowledge = { onAction(WhodunitAction.AcknowledgeReveal) },
                     modifier = modifier,
                 )
             }
         }
 
         is WhodunitPhase.PostGame -> PostGameScreen(
-            onReplaySameCase = {
-                scope.launch { session.submit(WhodunitAction.BeginReplay) }
-            },
+            onReplaySameCase = { onAction(WhodunitAction.BeginReplay) },
             onTryOtherMode = onBackToLibrary,
             onBackToLibrary = onBackToLibrary,
             modifier = modifier,
@@ -334,41 +307,34 @@ private fun HostPhaseScreens(
 }
 
 // ==================================================================== Peer screens ==
-//
-// What a non-host MultiDevice peer renders. Most phases are "waiting on
-// host" covers; two are peer-interactive (the peer's own character reveal,
-// and casting the peer's own ballot when it's their turn).
 
 @Composable
 private fun PeerPhaseScreens(
-    playMode: PlayMode.MultiDevice,
+    viewer: WhodunitViewer.MultiDevice,
     phase: WhodunitPhase,
     state: WhodunitState,
     payload: WhodunitCase,
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+    onAction: (WhodunitAction) -> Unit,
     verdict: Verdict?,
     modifier: Modifier,
 ) {
     val waitingHint = stringResource(Res.string.peer_waiting_for_host)
     val waitingEyebrow = stringResource(Res.string.peer_waiting_eyebrow)
-    val selfPlayerId = playMode.selfPlayerId
+    val selfPlayerId = viewer.selfPlayerId
     val generation = state.public.roleAssignmentGeneration
-    LaunchedEffect(session, phase, selfPlayerId, generation) {
-        // Command waiting/pause covers can remove this subtree. A remount is
-        // not a new readiness ceremony: only the host's own-seat readiness
-        // projection decides whether an acknowledgement is still needed. Read
-        // the same atomic player flow directly: its Compose collector may lag
-        // behind a command outcome that has already removed the waiting cover.
-        val current = session.privateStateFor(selfPlayerId).value.state
+    val latestState by rememberUpdatedState(state)
+    val latestOnAction by rememberUpdatedState(onAction)
+    LaunchedEffect(phase, selfPlayerId, generation) {
+        val current = latestState
         if (current.phase != phase || current.public.roleAssignmentGeneration != generation) {
             return@LaunchedEffect
         }
         when (phase) {
             WhodunitPhase.PublicIntro -> if (selfPlayerId !in current.public.introAcknowledged) {
-                session.submit(WhodunitAction.AcknowledgeIntro(selfPlayerId))
+                latestOnAction(WhodunitAction.AcknowledgeIntro(selfPlayerId))
             }
             WhodunitPhase.RulesBriefing -> if (selfPlayerId !in current.public.briefingReady) {
-                session.submit(WhodunitAction.AcknowledgeBriefing(selfPlayerId))
+                latestOnAction(WhodunitAction.AcknowledgeBriefing(selfPlayerId))
             }
             else -> Unit
         }
@@ -393,30 +359,24 @@ private fun PeerPhaseScreens(
         )
 
         is WhodunitPhase.CharacterReveal -> SelfCharacterRevealSegment(
-            session = session,
             state = state,
-            selfPlayerId = playMode.selfPlayerId,
+            selfPlayerId = selfPlayerId,
             isHost = false,
             payload = payload,
+            onAction = onAction,
             modifier = modifier,
         )
 
         is WhodunitPhase.Round -> {
-            // Elimination mode opens a vote inside the Round phase (after the
-            // discussion timer). Peers must be able to cast their ballot —
-            // showing the waiting screen here would leave Elimination peers
-            // unable to participate in any round vote.
             val vs = state.public.voteState
             when {
                 vs is VoteState.Collecting -> VoteSegment(
-                    session = session,
                     state = state,
                     players = state.players,
+                    viewer = viewer,
+                    onAction = onAction,
                     modifier = modifier,
-                    playMode = playMode,
                 )
-                // The host is holding on the "innocent eliminated" announcement
-                // — peers see the same card, read-only, until the host advances.
                 vs is VoteState.Resolved && !vs.wasKiller -> {
                     val accusedName = state.players
                         .firstOrNull { it.id == vs.accusedPlayerId }
@@ -438,16 +398,22 @@ private fun PeerPhaseScreens(
         }
 
         is WhodunitPhase.FinalVote -> VoteSegment(
-            session = session,
             state = state,
             players = state.players,
+            viewer = viewer,
+            onAction = onAction,
             modifier = modifier,
-            playMode = playMode,
         )
 
         is WhodunitPhase.TiedRevote -> {
             if (state.public.voteState is VoteState.Collecting) {
-                VoteSegment(session, state, state.players, playMode, modifier)
+                VoteSegment(
+                    state = state,
+                    players = state.players,
+                    viewer = viewer,
+                    onAction = onAction,
+                    modifier = modifier,
+                )
             } else {
                 PeerWaitingForHostScreen(
                     eyebrow = waitingEyebrow,
@@ -461,8 +427,6 @@ private fun PeerPhaseScreens(
 
         is WhodunitPhase.Reveal -> {
             if (verdict == null) {
-                // Peer is waiting for the host's next atomic PlayerSnapshot that
-                // carries the verdict. Show a loading state rather than guess.
                 LoadingScreen(modifier)
             } else {
                 RevealStageScreen(
@@ -494,12 +458,6 @@ private fun killerCharIdFromVerdict(verdict: Verdict): String = when (verdict) {
     is Verdict.KillerWins -> verdict.killerCharacterId
 }
 
-/**
- * Resolves the killer's display name from the verdict, not from the vote
- * target. The two diverge for [com.parlor.games.whodunit.domain.event.KillerWinCause.SurvivedToFinalTwo]
- * — the killer was never accused — and for [com.parlor.games.whodunit.domain.event.KillerWinCause.TieUnresolved],
- * where no single accused exists.
- */
 private fun killerDisplayName(verdict: Verdict, payload: WhodunitCase): String {
     val killerCharId = killerCharIdFromVerdict(verdict)
     return payload.characters.firstOrNull { it.id == killerCharId }?.displayName.orEmpty()
@@ -511,69 +469,40 @@ private fun revealNarrativeFor(
 ): String = payload.revealNarratives[killerCharIdFromVerdict(verdict)] ?: ""
 
 // =================================================================== Character reveal ==
-//
-// CharacterReveal is the simultaneous-reveal phase: every active-roster
-// player has to be added to `state.public.rolesViewed` before the host's
-// `AdvanceFromCharacterReveal` succeeds. `phase.playerIndex` is vestigial
-// (always 0) and MUST NOT be used to drive the UI.
-//
-// Three distinct UIs live below — one per topology — with no shared
-// "is selfPlayerId null?" branch:
-//
-//   - [LocalCharacterRevealSegment]   Pass-and-play. One device passed
-//     around the table, full Handoff → Gate → Dossier → Hide ceremony so
-//     each player only sees their own role.
-//
-//   - [SelfCharacterRevealSegment]    MultiDevice (host as player, or peer).
-//     Each device only ever renders for its own self player, then waits
-//     while peers finish. The host's Advance is auto-issued by the reducer's
-//     gate (or by PartyAwareSession in local modes — not used here).
 
 private enum class RevealStage { Handoff, Gate, Dossier, Hide }
 
-/**
- * Pass-and-play character-reveal flow.
- *
- * Drives a single local cursor: the first active-roster player not yet in
- * `rolesViewed`. After the current player taps "Hide and Pass", the reducer
- * adds them to `rolesViewed` and the recomposition picks the next pending
- * player. Once everyone has confirmed, the segment submits the host's
- * `AdvanceFromCharacterReveal` exactly once and the phase moves on.
- */
 @Composable
 private fun LocalCharacterRevealSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    roster: List<Player>,
-    rolesViewed: Set<PlayerId>,
-    droppedPlayers: Set<PlayerId>,
-    roleAssignmentGeneration: Long,
+    state: WhodunitState,
     payload: WhodunitCase,
+    onAction: (WhodunitAction) -> Unit,
+    onSetActiveViewer: (PlayerId?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
+    val roster = state.players
+    val rolesViewed = state.public.rolesViewed
+    val droppedPlayers = state.public.droppedPlayers
+    val roleAssignmentGeneration = state.public.roleAssignmentGeneration
     val pending = roster.filter { it.id !in droppedPlayers && it.id !in rolesViewed }
     val currentPlayer = pending.firstOrNull()
+    val latestOnAction by rememberUpdatedState(onAction)
+    val latestOnSetActiveViewer by rememberUpdatedState(onSetActiveViewer)
 
-    // Everyone has confirmed — advance the phase. The LaunchedEffect runs
-    // once per "all done" entry; the next state snapshot moves us out.
     if (currentPlayer == null) {
         LaunchedEffect(Unit) {
-            session.submit(WhodunitAction.AdvanceFromCharacterReveal)
+            latestOnAction(WhodunitAction.AdvanceFromCharacterReveal)
         }
         LoadingScreen(modifier)
         return
     }
 
     val nextPlayer = pending.getOrNull(1)
-
-    // Inform the session who is "holding" the device. PassAndPlaySessionController
-    // uses activeViewer as part of the privacy ceremony.
     LaunchedEffect(currentPlayer.id) {
-        session.setActiveViewer(ViewerContext.Player(currentPlayer.id))
+        latestOnSetActiveViewer(currentPlayer.id)
     }
 
-    val privateProjection by session.privateStateFor(currentPlayer.id).collectAsState()
-    val privateData = privateProjection.state.privatePerPlayer[currentPlayer.id]
+    val privateData = state.privatePerPlayer[currentPlayer.id]
     val role = privateData?.role
     val characterId = privateData?.characterId?.raw
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
@@ -586,9 +515,6 @@ private fun LocalCharacterRevealSegment(
     }
     val dossierUnlocked = privateData?.dossierUnlocked == true
 
-    // The reducer, not the tap, authorizes private disclosure. Waiting for the
-    // projected unlock also keeps a rejected/stale network command on the
-    // retryable gate instead of showing cached dossier data optimistically.
     LaunchedEffect(currentPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
         when {
             dossierUnlocked && stage == RevealStage.Gate -> stage = RevealStage.Dossier
@@ -604,7 +530,7 @@ private fun LocalCharacterRevealSegment(
             onContinue = { privacyOpen = false },
             onReroll = {
                 privacyOpen = false
-                scope.launch { session.submit(WhodunitAction.RequestReroll) }
+                onAction(WhodunitAction.RequestReroll)
             },
             modifier = modifier.fillMaxSize(),
         )
@@ -620,14 +546,12 @@ private fun LocalCharacterRevealSegment(
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = currentPlayer.displayName,
                     onRevealed = {
-                        scope.launch {
-                            session.submit(
-                                WhodunitAction.StartCharacterReveal(
-                                    currentPlayer.id,
-                                    roleAssignmentGeneration,
-                                )
-                            )
-                        }
+                        onAction(
+                            WhodunitAction.StartCharacterReveal(
+                                currentPlayer.id,
+                                roleAssignmentGeneration,
+                            ),
+                        )
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -648,17 +572,13 @@ private fun LocalCharacterRevealSegment(
                 RevealStage.Hide -> HideAndPassScreen(
                     nextPlayerName = nextPlayer?.displayName,
                     onTap = {
-                        scope.launch {
-                            session.setActiveViewer(ViewerContext.Public)
-                            session.submit(
-                                WhodunitAction.CompleteCharacterReveal(
-                                    currentPlayer.id,
-                                    roleAssignmentGeneration,
-                                )
-                            )
-                        }
-                        // The keyed remember(currentPlayer.id) resets `stage` to
-                        // Handoff when the cursor advances on recomposition.
+                        onSetActiveViewer(null)
+                        onAction(
+                            WhodunitAction.CompleteCharacterReveal(
+                                currentPlayer.id,
+                                roleAssignmentGeneration,
+                            ),
+                        )
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -673,79 +593,39 @@ private fun LocalCharacterRevealSegment(
                         .padding(ParlorTheme.spacing.l),
                 )
             }
-
         }
     }
 }
 
-/**
- * Multi-device character-reveal flow.
- *
- * Renders only for the local device's own [selfPlayerId]. [state] must be the
- * complete own-player projection from one revision; the public assignment
- * generation and private dossier are deliberately read from that one object.
- *
- * Stages:
- *  - self in `rolesViewed`  → waiting screen (others are still viewing).
- *  - self pending           → Handoff → Gate → Dossier → Hide, then submit
- *                             `CompleteCharacterReveal(self)`.
- */
-@Composable
-private fun SessionBackedSelfCharacterRevealSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    selfPlayerId: PlayerId,
-    isHost: Boolean,
-    payload: WhodunitCase,
-    modifier: Modifier = Modifier,
-) {
-    val projection by session.privateStateFor(selfPlayerId).collectAsState()
-    require(projection.playerId == selfPlayerId) {
-        "Self reveal received another player's projection"
-    }
-    SelfCharacterRevealSegment(
-        session = session,
-        state = projection.state,
-        selfPlayerId = selfPlayerId,
-        isHost = isHost,
-        payload = payload,
-        modifier = modifier,
-    )
-}
-
 @Composable
 private fun SelfCharacterRevealSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
     state: WhodunitState,
     selfPlayerId: PlayerId,
     isHost: Boolean,
     payload: WhodunitCase,
+    onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val roster = state.players
     val rolesViewed = state.public.rolesViewed
     val droppedPlayers = state.public.droppedPlayers
     val roleAssignmentGeneration = state.public.roleAssignmentGeneration
     val selfPlayer = roster.firstOrNull { it.id == selfPlayerId } ?: return
     val pending = roster.filter { it.id !in droppedPlayers && it.id !in rolesViewed }
+    val latestOnAction by rememberUpdatedState(onAction)
 
     if (selfPlayer.id in rolesViewed) {
         if (isHost && pending.isEmpty()) {
-            LaunchedEffect(session, rolesViewed) {
-                session.submit(WhodunitAction.AdvanceFromCharacterReveal)
+            LaunchedEffect(rolesViewed) {
+                latestOnAction(WhodunitAction.AdvanceFromCharacterReveal)
             }
         }
-        // Self has confirmed; wait while the rest of the table catches up.
         val stillPending = pending.firstOrNull { it.id != selfPlayer.id }
-        com.parlor.games.whodunit.ui.screens.reveal.CharacterRevealWaitingScreen(
+        CharacterRevealWaitingScreen(
             activePlayerName = stillPending?.displayName ?: selfPlayer.displayName,
             modifier = modifier,
         )
         return
-    }
-
-    LaunchedEffect(selfPlayer.id) {
-        session.setActiveViewer(ViewerContext.Player(selfPlayer.id))
     }
 
     val privateData: WhodunitPrivate? = state.privatePerPlayer[selfPlayer.id]
@@ -780,7 +660,7 @@ private fun SelfCharacterRevealSegment(
             onReroll = if (privacyPolicy == PrivacyConcernUiPolicy.HostMayReroll) {
                 {
                     privacyOpen = false
-                    scope.launch { session.submit(WhodunitAction.RequestReroll) }
+                    onAction(WhodunitAction.RequestReroll)
                 }
             } else {
                 null
@@ -799,14 +679,12 @@ private fun SelfCharacterRevealSegment(
                 RevealStage.Gate -> CharacterRevealGateScreen(
                     playerName = selfPlayer.displayName,
                     onRevealed = {
-                        scope.launch {
-                            session.submit(
-                                WhodunitAction.StartCharacterReveal(
-                                    selfPlayer.id,
-                                    roleAssignmentGeneration,
-                                )
-                            )
-                        }
+                        onAction(
+                            WhodunitAction.StartCharacterReveal(
+                                selfPlayer.id,
+                                roleAssignmentGeneration,
+                            ),
+                        )
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -827,15 +705,12 @@ private fun SelfCharacterRevealSegment(
                 RevealStage.Hide -> HideAndPassScreen(
                     nextPlayerName = null,
                     onTap = {
-                        scope.launch {
-                            session.setActiveViewer(ViewerContext.Public)
-                            session.submit(
-                                WhodunitAction.CompleteCharacterReveal(
-                                    selfPlayer.id,
-                                    roleAssignmentGeneration,
-                                )
-                            )
-                        }
+                        onAction(
+                            WhodunitAction.CompleteCharacterReveal(
+                                selfPlayer.id,
+                                roleAssignmentGeneration,
+                            ),
+                        )
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -850,7 +725,6 @@ private fun SelfCharacterRevealSegment(
                         .padding(ParlorTheme.spacing.l),
                 )
             }
-
         }
     }
 }
@@ -859,14 +733,13 @@ private fun SelfCharacterRevealSegment(
 
 @Composable
 private fun RoundSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
     roundIndex: Int,
     state: WhodunitState,
     payload: WhodunitCase,
-    playMode: PlayMode,
+    viewer: WhodunitViewer,
+    onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val clueThisRound = state.public.revealedClues.firstOrNull { it.roundIndex == roundIndex }
     val timer = state.public.timer
     val display = resolveRoundDisplayConfig(
@@ -878,34 +751,23 @@ private fun RoundSegment(
     val tagline = display.tagline
     val discussionSeconds = display.discussionSeconds
     val authorityLabel = stringResource(
-        if (playMode is PlayMode.MultiDevice) {
+        if (viewer.isMultiDevice) {
             Res.string.round_context_host
         } else {
             Res.string.round_context_table
         },
     )
 
-    // Real-time discussion ticker. Keyed on the timer's stable id so:
-    //  - a new round starting its own timer spawns a fresh loop,
-    //  - composition rebuilds within the same round reuse the existing loop
-    //    (no duplicate `TimerTicked` dispatches),
-    //  - clearing the timer (TimerExpired / AdvanceFromDiscussion) cancels
-    //    the LaunchedEffect.
-    // Keep this effect in the replaceable game presentation, not the retained
-    // runtime: local/host Leave confirmations intentionally exclude their time
-    // by disposing this effect. Remount starts from canonical remaining seconds
-    // and never subtracts a background/modal wall-clock interval.
+    val latestState by rememberUpdatedState(state)
+    val latestOnAction by rememberUpdatedState(onAction)
     val timerId = timer?.timerId
-    LaunchedEffect(timerId, session) {
-        // Only the AUTHORITATIVE controller (host / pass-and-play, hostState != null)
-        // drives the timer reducer. A peer's ShadowSessionController has
-        // hostState == null and forwards every submit to the host — running the
-        // ticker there would spam the host with one TimerTicked per second that
-        // its authority gate rejects (TimerTicked is HostOnly), pure wasted
-        // chatter competing with real actions. Peers render the countdown from
-        // the host's snapshots instead. Perf/UX: cuts peer→host network noise.
-        if (timerId != null && session.hostState != null) {
-            runDiscussionTickerLoop(session, timerId)
+    LaunchedEffect(timerId, viewer.isHost) {
+        if (timerId != null && viewer.isHost) {
+            runDiscussionTickerLoop(
+                currentState = { latestState },
+                submitAction = { latestOnAction(it) },
+                timerId = timerId,
+            )
         }
     }
 
@@ -915,17 +777,13 @@ private fun RoundSegment(
             title = title,
             tagline = tagline,
             authorityLabel = authorityLabel,
-            onContinue = { scope.launch { session.submit(WhodunitAction.RevealNextClue) } },
+            onContinue = { onAction(WhodunitAction.RevealNextClue) },
             modifier = modifier,
         )
         timer == null && state.public.voteState == VoteState.Idle -> ClueRevealScreen(
             clue = clueThisRound,
             authorityLabel = authorityLabel,
-            onContinue = {
-                scope.launch {
-                    session.submit(WhodunitAction.StartDiscussionTimer(discussionSeconds))
-                }
-            },
+            onContinue = { onAction(WhodunitAction.StartDiscussionTimer(discussionSeconds)) },
             modifier = modifier,
         )
         timer != null -> DiscussionScreen(
@@ -933,24 +791,16 @@ private fun RoundSegment(
             revealedClues = state.public.revealedClues,
             suspects = state.players.filter { it.id !in state.public.eliminatedPlayers }.map { it.displayName },
             authorityLabel = authorityLabel,
-            onAdvance = { scope.launch { session.submit(WhodunitAction.AdvanceFromDiscussion) } },
+            onAdvance = { onAction(WhodunitAction.AdvanceFromDiscussion) },
             modifier = modifier,
         )
-        // If voteState transitioned to Collecting (Elimination mode after
-        // discussion), the phase is still Round but voting is open.
         state.public.voteState is VoteState.Collecting -> VoteSegment(
-            session = session,
             state = state,
             players = state.players,
-            playMode = playMode,
+            viewer = viewer,
+            onAction = onAction,
             modifier = modifier,
         )
-        // Elimination mode: the room voted off a non-killer and the game
-        // continues. The reducer holds on `Resolved(wasKiller = false)` so
-        // we can surface "[Name] was innocent. The killer is still among
-        // you." (design doc §13). The host's Continue submits
-        // AcknowledgeRevealCard, which clears the announcement and advances
-        // the round.
         state.public.voteState.let { it is VoteState.Resolved && !it.wasKiller } -> {
             val resolved = state.public.voteState as VoteState.Resolved
             val accusedName = state.players
@@ -958,9 +808,7 @@ private fun RoundSegment(
                 ?.displayName ?: ""
             EliminationInnocentOutcomeScreen(
                 eliminatedPlayerName = accusedName,
-                onContinue = {
-                    scope.launch { session.submit(WhodunitAction.AcknowledgeRevealCard) }
-                },
+                onContinue = { onAction(WhodunitAction.AcknowledgeRevealCard) },
                 modifier = modifier,
             )
         }
@@ -969,7 +817,7 @@ private fun RoundSegment(
             title = title,
             tagline = tagline,
             authorityLabel = authorityLabel,
-            onContinue = { scope.launch { session.submit(WhodunitAction.RevealNextClue) } },
+            onContinue = { onAction(WhodunitAction.RevealNextClue) },
             modifier = modifier,
         )
     }
@@ -981,18 +829,6 @@ private data class RoundDisplayConfig(
     val discussionSeconds: Int,
 )
 
-/**
- * Resolve round title/tagline/discussionSeconds for a given round and player
- * count, following this fallback order:
- *  1. Exact player-count bucket in `roundConfigByPlayerCount`.
- *  2. Nearest available bucket (by absolute distance to the player count).
- *  3. On a tie, prefer the lower bucket.
- *  4. If no bucket has the requested round (or no buckets are authored),
- *     fall back to the hardcoded defaults.
- *
- * `roundIndex` is 1-based to match the router; the JSON `rounds` list is
- * indexed `roundIndex - 1`.
- */
 @Composable
 private fun resolveRoundDisplayConfig(
     payload: WhodunitCase,
@@ -1040,22 +876,14 @@ private const val BRIEFING_COMPLETION_INDEX = 4
 
 @Composable
 private fun VoteSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
     state: WhodunitState,
     players: List<Player>,
-    playMode: PlayMode,
+    viewer: WhodunitViewer,
+    onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
-    val vote = state.public.voteState as? VoteState.Collecting
-
-    if (vote == null) {
-        // Not in a collecting state — could be Idle (vote not yet opened) or
-        // Resolved/Tied/NoResolution (handled by phase router). Render nothing.
-        return
-    }
-
-    val presentation = voteTurnPresentation(playMode, vote)
+    val vote = state.public.voteState as? VoteState.Collecting ?: return
+    val presentation = voteTurnPresentation(viewer, vote)
     val nextVoter = when (presentation) {
         is VoteTurnPresentation.LocalBallot -> presentation.voterId
         is VoteTurnPresentation.WaitingForVoter -> presentation.voterId
@@ -1066,13 +894,12 @@ private fun VoteSegment(
     val nextVoterName = nextVoter?.let { id -> players.firstOrNull { it.id == id }?.displayName }
     val nextVoterFallback = stringResource(Res.string.vote_next_voter_fallback)
     val voterFallback = stringResource(Res.string.vote_voter_fallback)
+    val latestOnAction by rememberUpdatedState(onAction)
 
     when (presentation) {
         VoteTurnPresentation.CloseByHost -> {
-            // Everyone has voted or abstained. Only the authoritative device
-            // closes; peers wait for the resulting snapshot.
             LaunchedEffect(Unit) {
-                session.submit(WhodunitAction.CloseVote)
+                latestOnAction(WhodunitAction.CloseVote)
             }
             HideScreen(
                 line = stringResource(Res.string.whodunit_vote_counting),
@@ -1107,8 +934,6 @@ private fun VoteSegment(
     }
 
     val localVoter = presentation.voterId
-    // Keying by the policy-owned voter identity closes any ballot as soon as
-    // the authoritative turn moves to another player.
     var ballotOpen by remember(localVoter) { mutableStateOf(false) }
     if (!ballotOpen) {
         VoteHandoffScreen(
@@ -1119,22 +944,18 @@ private fun VoteSegment(
     } else {
         val candidates = players
             .filter { it.id in vote.candidatePlayerIds }
-            .filter { it.id != localVoter }   // can't vote for yourself
+            .filter { it.id != localVoter }
             .map { it.id to it.displayName }
         VoteBallotScreen(
             currentVoterName = nextVoterName ?: voterFallback,
             candidates = candidates,
             onVote = { target ->
-                scope.launch {
-                    session.submit(WhodunitAction.CastVote(localVoter, target))
-                    ballotOpen = false
-                }
+                onAction(WhodunitAction.CastVote(localVoter, target))
+                ballotOpen = false
             },
             onRefuse = {
-                scope.launch {
-                    session.submit(WhodunitAction.RefuseToVote(localVoter))
-                    ballotOpen = false
-                }
+                onAction(WhodunitAction.RefuseToVote(localVoter))
+                ballotOpen = false
             },
             modifier = modifier,
         )
@@ -1143,18 +964,17 @@ private fun VoteSegment(
 
 @Composable
 private fun TiedRevoteSegment(
-    session: SessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
     state: WhodunitState,
+    onAction: (WhodunitAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val tied = state.public.voteState as? VoteState.Tied ?: return
     val tiedNames = tied.tiedPlayerIds.mapNotNull { id ->
         state.players.firstOrNull { it.id == id }?.displayName
     }
     TiedRevoteScreen(
         tiedNames = tiedNames,
-        onBeginRevote = { scope.launch { session.submit(WhodunitAction.OpenVote) } },
+        onBeginRevote = { onAction(WhodunitAction.OpenVote) },
         modifier = modifier,
     )
 }

@@ -12,6 +12,7 @@ import com.parlor.core.result.EmptyOk
 import com.parlor.core.result.Result
 import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.lastlight.snapshot.LastLightSnapshotRecovery
+import com.parlor.sdk.local.SnapshotRecoveryValidation
 import com.parlor.storage.secure.SecureStorage
 import com.parlor.storage.settings.SettingsStore
 import com.parlor.storage.snapshot.SnapshotStore
@@ -91,7 +92,7 @@ class AndroidResumeUiRuntimeTest : InstrumentationTestCase() {
             assertEquals(EmptyOk, store.save(sibling))
             assertEquals(EmptyOk, secure.put(credentialKey, SYNTHETIC_CREDENTIAL))
             if (game == AndroidResumeGame.LastLight) {
-                assertTrue(LastLightSnapshotRecovery.load(store, LastLightDefinition(), selected.sessionId) is Result.Success)
+                assertLastLightSnapshotValid(store, selected.sessionId)
             }
             val ui = AndroidPublicRecoveryUi(instrumentation)
             activity = launchHome()
@@ -166,7 +167,7 @@ class AndroidResumeUiRuntimeTest : InstrumentationTestCase() {
             assertEquals(Result.Success(listOf(sibling.sessionId)), store.listUnfinished())
             assertEquals(Result.Success(sibling), store.load(sibling.sessionId))
             if (game == AndroidResumeGame.LastLight) {
-                assertTrue(LastLightSnapshotRecovery.load(store, LastLightDefinition(), sibling.sessionId) is Result.Success)
+                assertLastLightSnapshotValid(store, sibling.sessionId)
             }
             val credential = secure.get(credentialKey)
             assertTrue(credential is Result.Success && credential.data?.contentEquals(SYNTHETIC_CREDENTIAL) == true)
@@ -184,6 +185,14 @@ class AndroidResumeUiRuntimeTest : InstrumentationTestCase() {
                 settings.setReducedMotion(previousMotion)
             }
         }
+    }
+
+    private suspend fun assertLastLightSnapshotValid(store: SnapshotStore, sessionId: SessionId) {
+        val loaded = store.load(sessionId)
+        assertTrue(loaded is Result.Success)
+        val snapshot = (loaded as Result.Success).data
+        val state = LastLightDefinition().snapshotCodec().decode(snapshot.payload)
+        assertTrue(LastLightSnapshotRecovery.validate(snapshot, state) is SnapshotRecoveryValidation.Valid)
     }
 
     private fun launchHome(): Activity {

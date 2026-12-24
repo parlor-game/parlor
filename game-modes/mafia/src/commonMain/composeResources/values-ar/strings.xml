@@ -317,4 +317,14 @@
     <string name="md_net_error_stale_room">الغرفة دي اتقفلت أو اتبدلت. اطلب من المضيف دعوة جديدة.</string>
     <string name="setup_standard">مقترح</string>
     <string name="setup_classic">مافيا فقط</string>
+
+    <!-- Catalog & party presentation -->
+    <string name="mafia_title">حرامية وظباط</string>
+    <string name="mafia_subtitle">Mafia</string>
+    <string name="mafia_tagline">أدوار خفية واختيارات صامتة وبلدة تقرر بمن تثق.</string>
+    <string name="mafia_kicker">بعد حلول الظلام</string>
+    <string name="mafia_open">افتح حرامية وظباط</string>
+    <string name="mafia_open_description">افتح لعبة حرامية وظباط.</string>
+    <string name="mafia_genre">أدوار سرية</string>
+    <string name="mafia_party_rules">المافيا الكلاسيكية بأدوار تناسب عدد اللاعبين المتصلين. يصوّت أهل المدينة نهارًا وتتحرك المافيا ليلًا.</string>
 </resources>

@@ -2,7 +2,7 @@ package com.parlor.games.lastlight.protocol
 
 import com.parlor.core.ids.PlayerId
 import com.parlor.games.lastlight.domain.action.LastLightAction
-import com.parlor.networking.protocol.MAX_COMMAND_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -65,6 +65,8 @@ class LastLightActionCodecTest {
         )
         malformed.forEach { assertFails { LastLightActionCodec.decode(it.encodeToByteArray()) } }
         assertFails { LastLightActionCodec.decode(byteArrayOf(0xc3.toByte())) }
-        assertFailsWith<IllegalArgumentException> { LastLightActionCodec.decode(ByteArray(MAX_COMMAND_PAYLOAD_BYTES + 1)) }
+        assertFailsWith<IllegalArgumentException> {
+            LastLightActionCodec.decode(ByteArray(SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES + 1))
+        }
     }
 }

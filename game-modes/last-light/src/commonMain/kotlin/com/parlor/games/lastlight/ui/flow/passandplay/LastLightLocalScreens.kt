@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
@@ -44,6 +45,7 @@ import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.games.lastlight.domain.rules.LastLightRules
 import com.parlor.games.lastlight.resources.Res
 import com.parlor.games.lastlight.resources.game_hand_hidden
 import com.parlor.games.lastlight.resources.local_action_rejected
@@ -51,20 +53,14 @@ import com.parlor.games.lastlight.resources.local_back
 import com.parlor.games.lastlight.resources.local_handoff_body
 import com.parlor.games.lastlight.resources.local_handoff_continue
 import com.parlor.games.lastlight.resources.local_handoff_title
-import com.parlor.games.lastlight.resources.local_loading
 import com.parlor.games.lastlight.resources.local_player_label
-import com.parlor.games.lastlight.resources.local_recovery_body
-import com.parlor.games.lastlight.resources.local_recovery_discard
-import com.parlor.games.lastlight.resources.local_recovery_discard_failed
-import com.parlor.games.lastlight.resources.local_recovery_retry
-import com.parlor.games.lastlight.resources.local_recovery_title
 import com.parlor.games.lastlight.resources.local_seats
 import com.parlor.games.lastlight.resources.local_setup_body
 import com.parlor.games.lastlight.resources.local_setup_duplicate
 import com.parlor.games.lastlight.resources.local_setup_eyebrow
 import com.parlor.games.lastlight.resources.local_setup_start
 import com.parlor.games.lastlight.resources.local_setup_title
-import com.parlor.networking.room.RoomInputPolicy
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -76,23 +72,31 @@ internal fun LastLightLocalSetupScreen(
     actionsEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val normalized = names.map(RoomInputPolicy::normalizeDisplayName)
+    val normalized = names.map(DisplayNamePolicy::normalizeDisplayName)
     val duplicate = normalized.filter(String::isNotBlank).let { it.size != it.toSet().size }
     val largeText = LocalDensity.current.fontScale >= 1.3f
+    val minPlayers = LastLightRules.MIN_PLAYERS
+    val maxPlayers = LastLightRules.MAX_PLAYERS
     LocalPage(modifier) {
         if (!largeText) {
             CatalogArtworkBadge(artwork = ParlorArtwork.Cards, modifier = Modifier.size(56.dp))
         }
         EyebrowLabel(stringResource(Res.string.local_setup_eyebrow))
         LocalHeading(stringResource(Res.string.local_setup_title))
-        Text(stringResource(Res.string.local_setup_body), style = ParlorTheme.typography.bodyMedium,
-            color = ParlorTheme.colors.textSecondary, textAlign = TextAlign.Center)
+        Text(
+            text = stringResource(Res.string.local_setup_body),
+            style = ParlorTheme.typography.bodyMedium,
+            color = ParlorTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
         ParlorSettingSection(stringResource(Res.string.local_seats)) {
             ParlorNumberSegments(
-                options = (2..6).map { it.toString() },
-                selectedIndex = names.size - 2,
+                options = (minPlayers..maxPlayers).map { it.toString() },
+                selectedIndex = names.size - minPlayers,
                 enabled = actionsEnabled,
-                onSelect = { index -> onNamesChanged(List(index + 2) { names.getOrNull(it).orEmpty() }) },
+                onSelect = { index ->
+                    onNamesChanged(List(index + minPlayers) { names.getOrNull(it).orEmpty() })
+                },
             )
             names.forEachIndexed { index, name ->
                 PlayerNameField(
@@ -100,7 +104,9 @@ internal fun LastLightLocalSetupScreen(
                     value = name,
                     isLast = index == names.lastIndex,
                     enabled = actionsEnabled,
-                    onValueChange = { next -> onNamesChanged(names.toMutableList().also { it[index] = next }) },
+                    onValueChange = { next ->
+                        onNamesChanged(names.toMutableList().also { it[index] = next })
+                    },
                 )
             }
             if (duplicate) {
@@ -112,9 +118,11 @@ internal fun LastLightLocalSetupScreen(
             }
         }
         LocalButton(
-            Res.string.local_setup_start,
-            onStart,
-            actionsEnabled && names.size in 2..6 && RoomInputPolicy.areValidDistinctDisplayNames(normalized),
+            resource = Res.string.local_setup_start,
+            onClick = onStart,
+            enabled = actionsEnabled &&
+                names.size in minPlayers..maxPlayers &&
+                DisplayNamePolicy.areValidDistinctDisplayNames(normalized),
         )
         LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
     }
@@ -148,7 +156,7 @@ private fun PlayerNameField(
             }
         },
         value = value,
-        onValueChange = { onValueChange(RoomInputPolicy.sanitizeDisplayNameInput(it)) },
+        onValueChange = { onValueChange(DisplayNamePolicy.sanitizeDisplayNameInput(it)) },
         label = { Text(stringResource(Res.string.local_player_label, index + 1)) },
         enabled = enabled,
         singleLine = true,
@@ -156,7 +164,10 @@ private fun PlayerNameField(
         keyboardOptions = KeyboardOptions(imeAction = if (isLast) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(
             onNext = { focusManager.moveFocus(FocusDirection.Next) },
-            onDone = { focusManager.clearFocus(); keyboardController?.hide() },
+            onDone = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
         ),
         modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
     )
@@ -182,41 +193,6 @@ internal fun LastLightHandoffScreen(
         error = if (rejected) stringResource(Res.string.local_action_rejected) else null,
         modifier = Modifier.semantics { paneTitle = title },
     )
-}
-
-@Composable
-internal fun LastLightRecoveryScreen(
-    onRetry: () -> Unit,
-    onDiscard: () -> Unit,
-    onBack: () -> Unit,
-    actionsEnabled: Boolean,
-    discardFailed: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    LocalPage(modifier) {
-        LocalHeading(stringResource(Res.string.local_recovery_title))
-        Text(
-            stringResource(Res.string.local_recovery_body),
-            style = ParlorTheme.typography.bodyLarge,
-            color = ParlorTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-        )
-        if (discardFailed) {
-            Text(
-                stringResource(Res.string.local_recovery_discard_failed),
-                color = ParlorTheme.colors.semanticDanger,
-                textAlign = TextAlign.Center,
-            )
-        }
-        LocalButton(Res.string.local_recovery_retry, onRetry, actionsEnabled)
-        LocalButton(Res.string.local_recovery_discard, onDiscard, actionsEnabled, secondary = true)
-        LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
-    }
-}
-
-@Composable
-internal fun LastLightLoadingScreen(modifier: Modifier = Modifier) {
-    LocalPage(modifier) { Text(stringResource(Res.string.local_loading), color = ParlorTheme.colors.textSecondary) }
 }
 
 @Composable
@@ -252,7 +228,7 @@ private fun LocalHeading(text: String) {
 
 @Composable
 private fun LocalButton(
-    resource: org.jetbrains.compose.resources.StringResource,
+    resource: StringResource,
     onClick: () -> Unit,
     enabled: Boolean,
     secondary: Boolean = false,

@@ -188,22 +188,17 @@ class ProductionUiAccessibilityContractTest {
 
     @Test
     fun fullscreen_recovery_and_confirmation_states_hide_or_replace_interactive_content() {
-        val whodunitPeer = read(
-            "game-modes/whodunit/src/commonMain/kotlin/com/parlor/games/whodunit/ui/flow/" +
-                "multiplayer/" +
-                "WhodunitPeerSessionFlow.kt",
+        val gamePanels = read(
+            "composeApp/src/commonMain/kotlin/com/parlor/app/shell/game/multiplayer/" +
+                "GamePanels.kt",
         )
-        val mafiaPeer = read(
-            "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/flow/" +
-                "multidevice/MafiaPeerLobbyFlow.kt",
+        val peerLobby = read(
+            "composeApp/src/commonMain/kotlin/com/parlor/app/shell/game/multiplayer/" +
+                "PeerGameLobby.kt",
         )
-        val whodunitHost = read(
-            "game-modes/whodunit/src/commonMain/kotlin/com/parlor/games/whodunit/ui/flow/" +
-                "WhodunitGameFlow.kt",
-        )
-        val mafiaHost = read(
-            "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/flow/" +
-                "multidevice/MafiaMultiDeviceHostFlow.kt",
+        val hostedLobby = read(
+            "composeApp/src/commonMain/kotlin/com/parlor/app/shell/game/multiplayer/" +
+                "HostedGameLobby.kt",
         )
         val reveal = read(
             "game-modes/whodunit/src/commonMain/kotlin/com/parlor/games/whodunit/ui/flow/" +
@@ -214,12 +209,15 @@ class ProductionUiAccessibilityContractTest {
                 "safety/PrivacyConcernOverlay.kt",
         )
 
-        assertContains(whodunitPeer, ".coveredByReconnectingOverlay(hostLost)")
-        assertContains(mafiaPeer, ".coveredByReconnectingOverlay(hostLost)")
-        assertContains(whodunitPeer, "onHostLostChanged = { hostLost = it }")
-        assertContains(mafiaPeer, "onHostLostChanged = { hostLost = it }")
-        assertContains(whodunitHost, "when (val gate = startGate)")
-        assertContains(mafiaHost, "when (val gate = startGate)")
+        assertContains(gamePanels, "gate is HostStartGateState.Failed -> RoomGameStatus(")
+        assertContains(gamePanels, "gate != HostStartGateState.Started -> RoomGameStatus(")
+        assertContains(gamePanels, "connection.hostLost || connection.selfOffline -> RoomGameStatus(")
+        assertContains(gamePanels, "visibility.privateContentCovered -> RoomGameStatus(")
+        assertContains(gamePanels, "canOfferContinueWithout -> HostDisconnectRecoverySurface(")
+        assertContains(gamePanels, "ContinueWithoutDialog(")
+        assertContains(gamePanels, "HostDisconnectedOverlay(")
+        assertContains(peerLobby, "confirm -> SessionExitConfirmation(")
+        assertContains(hostedLobby, "model.confirm -> SessionExitConfirmation(")
         assertTrue(Regex("if \\(privacyOpen\\)").findAll(reveal).count() == 2)
         assertContains(privacyDialog, "variant = ParlorButtonVariant.Destructive")
 

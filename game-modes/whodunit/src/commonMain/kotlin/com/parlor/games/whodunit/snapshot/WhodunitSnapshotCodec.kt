@@ -5,6 +5,7 @@ import com.parlor.engine.snapshot.SnapshotCodec
 import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -125,13 +126,12 @@ class WhodunitSnapshotCodec(
     }
 
     private fun requireValidPayloadSize(payload: ByteArray) {
-        require(payload.size <= MAX_SNAPSHOT_PAYLOAD_BYTES) {
-            "Whodunit snapshot exceeds $MAX_SNAPSHOT_PAYLOAD_BYTES bytes"
+        require(payload.size <= SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES) {
+            "Whodunit snapshot exceeds ${SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES} bytes"
         }
     }
 
     private companion object {
-        const val MAX_SNAPSHOT_PAYLOAD_BYTES = 256 * 1024
         const val LEGACY_MAX_TIE_DEBATE_SECONDS = 60
         val RESERVED_WRAPPER_KEYS = setOf("kind", "schemaVersion", "state")
     }

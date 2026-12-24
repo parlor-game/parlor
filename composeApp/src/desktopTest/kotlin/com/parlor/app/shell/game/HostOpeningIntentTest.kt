@@ -81,12 +81,7 @@ class HostOpeningIntentTest {
             modeId = "classic-vote".takeIf { id == "whodunit" })
         val settings = InMemorySettingsStore(initialReducedMotion = true, initialLanguageOverride = language.tag)
         val epoch = mutableStateOf(0)
-        val retry = when {
-            id in setOf("whodunit", "mafia", "last-light") ->
-                if (language == AppLanguage.Arabic) "أعد تنفيذ عملية الشبكة المحلية." else "Retry the local-network operation."
-            language == AppLanguage.Arabic -> "جرّب تاني"
-            else -> "Try again"
-        }
+        val retry = if (language == AppLanguage.Arabic) "جرّب تاني" else "Try again"
         try {
             runBlocking {
                 assertIs<Result.Failure<NetError>>(owner.acquire(route, hostSeed = 7L) {
@@ -118,10 +113,7 @@ class HostOpeningIntentTest {
                 runOnIdle { epoch.value++ }
                 onNodeWithContentDescription(retry).assertExists()
                 runOnIdle { assertEquals(1, transport.hostCalls.get(), "Root recreation must not open a new room") }
-                if (id !in setOf("whodunit", "mafia", "last-light")) {
-                    onNodeWithContentDescription(retry).performScrollTo()
-                }
-                onNodeWithContentDescription(retry).assertIsDisplayed().performClick()
+                onNodeWithContentDescription(retry).performScrollTo().assertIsDisplayed().performClick()
                 waitUntil(timeoutMillis = 5_000) {
                     transport.hostCalls.get() == 2 && owner.state.value is ProcessMultiplayerState.Failed
                 }

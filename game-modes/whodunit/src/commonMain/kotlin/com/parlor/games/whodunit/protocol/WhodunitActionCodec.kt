@@ -2,7 +2,7 @@ package com.parlor.games.whodunit.protocol
 
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.whodunit.domain.action.WhodunitAction
-import com.parlor.networking.protocol.MAX_COMMAND_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -11,16 +11,9 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Codec for sending [WhodunitAction] payloads over the wire as `ByteArray`.
  *
- * Used by the multi-device path: a peer submits a `WhodunitAction` to the
- * host by wrapping the encoded bytes in
- * `com.parlor.networking.protocol.PeerMessage.ClientCommand(payload)`. The
- * shared coordinator authenticates, orders, and acknowledges the command;
- * the host then decodes back to a typed `WhodunitAction` and feeds it to the
- * same reducer that pass-and-play uses.
- *
- * The action schema intentionally remains strict JSON inside the bounded CBOR
- * room envelope. Stable serial names provide explicit compatibility while
- * malformed, unknown, or oversized commands fail closed.
+ * The action schema intentionally remains strict JSON inside the bounded wire
+ * envelope. Stable serial names provide explicit compatibility while malformed,
+ * unknown, or oversized commands fail closed.
  */
 object WhodunitActionCodec {
 
@@ -30,13 +23,13 @@ object WhodunitActionCodec {
         encodeDefaults = true
     }
 
-    /** Encode an action to JSON bytes suitable for `PeerMessage.ClientCommand.payload`. */
+    /** Encode an action to strict JSON bytes within protocol payload bounds. */
     fun encode(action: WhodunitAction): ByteArray =
         json.encodeToString(WhodunitAction.serializer(), action.requireValidRevealGeneration())
             .encodeToByteArray()
             .also(::requireBounded)
 
-    /** Decode a `PeerMessage.ClientCommand.payload` back to a typed action. */
+    /** Decode wire action bytes back to a typed [WhodunitAction]. */
     fun decode(bytes: ByteArray): WhodunitAction {
         requireBounded(bytes)
         requireBoundedJsonNesting(bytes)
@@ -46,12 +39,21 @@ object WhodunitActionCodec {
             .requireValidRevealGeneration()
     }
 
+    internal fun isValidAction(action: WhodunitAction): Boolean {
+        val generation = when (action) {
+            is WhodunitAction.StartCharacterReveal -> action.roleAssignmentGeneration
+            is WhodunitAction.CompleteCharacterReveal -> action.roleAssignmentGeneration
+            else -> return true
+        }
+        return generation > 0L
+    }
+
     /**
      * The pre-v4 game-action contract advertised structured actions even though
      * its reducer silently ignored them. They are deliberately absent from the
-     * v4 action model. Recognising the retired discriminator here turns an old payload
-     * into an explicit, auditable InvalidAction result instead of relying on
-     * an incidental unknown-subclass serialization error.
+     * shipping action model. Recognising the retired discriminator here turns an
+     * old payload into an explicit, auditable error instead of relying on an
+     * incidental unknown-subclass serialization error.
      */
     private fun rejectRetiredAction(encoded: String) {
         val root = json.parseToJsonElement(encoded) as? JsonObject ?: return
@@ -62,18 +64,13 @@ object WhodunitActionCodec {
     }
 
     private fun requireBounded(bytes: ByteArray) {
-        require(bytes.size <= MAX_COMMAND_PAYLOAD_BYTES) {
-            "Whodunit action exceeds $MAX_COMMAND_PAYLOAD_BYTES bytes"
+        require(bytes.size <= SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES) {
+            "Whodunit action exceeds ${SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES} bytes"
         }
     }
 
     private fun WhodunitAction.requireValidRevealGeneration(): WhodunitAction = also {
-        val generation = when (this) {
-            is WhodunitAction.StartCharacterReveal -> roleAssignmentGeneration
-            is WhodunitAction.CompleteCharacterReveal -> roleAssignmentGeneration
-            else -> return@also
-        }
-        require(generation > 0L) { "Reveal action has an invalid assignment generation" }
+        require(isValidAction(this)) { "Reveal action has an invalid assignment generation" }
     }
 
     private const val TYPE_DISCRIMINATOR = "type"

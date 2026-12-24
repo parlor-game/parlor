@@ -19,6 +19,7 @@ import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.TestWhodunitDriver
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.ackBriefingForAll
@@ -39,7 +40,6 @@ import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.session.passandplay.PassAndPlaySessionController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -112,9 +112,9 @@ class TiedRevoteTest {
         modeId: ModeId,
         players: List<Player>,
         seed: Long,
-    ): Pair<PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>, CoroutineScope> {
+    ): Pair<TestWhodunitDriver, CoroutineScope> {
         val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val session = PassAndPlaySessionController(
+        val session = TestWhodunitDriver(
             definition = WhodunitDefinition(json),
             config = SessionConfig(
                 sessionId = SessionId("tied-test-$seed"),
@@ -123,27 +123,22 @@ class TiedRevoteTest {
                 players = players,
                 randomSeed = seed,
             ),
-            reducerContext = WhodunitReducerContext(
+            context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
                 random = RandomSource.seeded(seed),
                 case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
             ),
-            scope = sessionScope,
         )
         return session to sessionScope
     }
 
-    private fun stateOf(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    ): WhodunitState = session.publicState.value.state
+    private fun stateOf(session: TestWhodunitDriver): WhodunitState = session.publicState.value.state
 
-    private fun hostState(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    ): WhodunitState = session.hostState.value.state
+    private fun hostState(session: TestWhodunitDriver): WhodunitState = session.hostState.value.state
 
     /** Drive setup through to the open vote ballot in a 4-player Classic game. */
     private suspend fun driveToClassicVote(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+        session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,
     ) {

@@ -11,7 +11,7 @@ import com.parlor.games.lastlight.domain.state.LastLightPrivate
 import com.parlor.games.lastlight.domain.state.LastLightPublic
 import com.parlor.games.lastlight.domain.state.LastLightState
 import com.parlor.games.lastlight.domain.state.detached
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
 
 /**
@@ -27,12 +27,16 @@ object LastLightProjectionCodec {
         return wire.encode(
             PublicEnvelope.serializer(),
             PublicEnvelope(public = redacted.public, phase = redacted.phase, players = redacted.players),
-            MAX_SNAPSHOT_PAYLOAD_BYTES,
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
         )
     }
 
     fun decodePublic(payload: ByteArray): LastLightState {
-        val envelope = wire.decode(PublicEnvelope.serializer(), payload, MAX_SNAPSHOT_PAYLOAD_BYTES)
+        val envelope = wire.decode(
+            PublicEnvelope.serializer(),
+            payload,
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
+        )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light projection version" }
         val state = LastLightState(
             public = envelope.public.detached(),
@@ -47,11 +51,19 @@ object LastLightProjectionCodec {
 
     fun encodePrivate(private: LastLightPrivate): ByteArray {
         requireValidPrivate(private)
-        return wire.encode(PrivateEnvelope.serializer(), PrivateEnvelope(private = private), MAX_SNAPSHOT_PAYLOAD_BYTES)
+        return wire.encode(
+            PrivateEnvelope.serializer(),
+            PrivateEnvelope(private = private),
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
+        )
     }
 
     fun decodePrivate(payload: ByteArray): LastLightPrivate {
-        val envelope = wire.decode(PrivateEnvelope.serializer(), payload, MAX_SNAPSHOT_PAYLOAD_BYTES)
+        val envelope = wire.decode(
+            PrivateEnvelope.serializer(),
+            payload,
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
+        )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light private version" }
         requireValidPrivate(envelope.private)
         return envelope.private.copy(hand = envelope.private.hand.immutableSnapshot())

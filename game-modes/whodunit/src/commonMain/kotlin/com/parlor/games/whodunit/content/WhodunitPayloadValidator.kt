@@ -8,6 +8,7 @@ import com.parlor.core.result.Result
 import com.parlor.core.result.ValidationError
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.domain.rules.WhodunitRules
+import com.parlor.sdk.codec.CanonicalJsonWireFormat
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -25,7 +26,7 @@ import kotlinx.serialization.json.Json
  * 17. roundConfigByPlayerCount (if present) well-formed
  */
 class WhodunitPayloadValidator(
-    private val json: Json,
+    private val json: Json = CanonicalJsonWireFormat.json,
 ) : PayloadValidator<WhodunitCase> {
 
     override val gameId: String = WhodunitIds.GameId.raw

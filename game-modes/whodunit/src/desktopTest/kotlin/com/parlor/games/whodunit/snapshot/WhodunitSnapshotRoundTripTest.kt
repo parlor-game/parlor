@@ -1,8 +1,6 @@
 package com.parlor.games.whodunit.snapshot
 
 import assertk.assertThat
-import assertk.assertions.contains
-import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
@@ -24,26 +22,22 @@ import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.TestWhodunitDriver
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.ackBriefingForAll
 import com.parlor.games.whodunit.ackIntroForAll
 import com.parlor.games.whodunit.castSplitVote
-import com.parlor.games.whodunit.revealRolesAndAdvance
 import com.parlor.games.whodunit.content.BundledWhodunitCases
 import com.parlor.games.whodunit.content.WhodunitCase
 import com.parlor.games.whodunit.content.WhodunitPayloadValidator
 import com.parlor.games.whodunit.domain.action.WhodunitAction
-import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
-import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.VoteState
-import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.session.passandplay.PassAndPlaySessionController
-import com.parlor.storage.snapshot.FileBackedSnapshotStore
-import com.parlor.storage.snapshot.SnapshotStore
+import com.parlor.games.whodunit.revealRolesAndAdvance
+import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -51,25 +45,16 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlin.test.Test
+import kotlin.time.Instant
 
 /**
- * Phase 6.1 round-trip: persist a real Whodunit session's snapshot through
- * `FileBackedSnapshotStore` + an in-memory `SnapshotFileSystem`, then decode
- * via `WhodunitSnapshotCodec` and assert the deserialized state is
- * byte-identical to the original.
- *
- * Specifically pins `VoteState.Collecting.isSecondRound` so the tied-revote
- * fix from commit 5a3f60d survives serialization — a regression here would
- * silently break the killer-wins-on-second-tie path after a process death.
+ * Round-trips real Whodunit mid-round and tied-revote states through
+ * [WhodunitSnapshotCodec] and [GameSnapshot] envelopes.
  */
 @OptIn(ExperimentalResourceApi::class, ExperimentalCoroutinesApi::class)
 class WhodunitSnapshotRoundTripTest {
@@ -112,32 +97,27 @@ class WhodunitSnapshotRoundTripTest {
         return (result as Result.Success).data.payload
     }
 
-    private fun TestScope.buildSession(
+    private fun buildSession(
         payload: WhodunitCase,
         modeId: ModeId,
         players: List<Player>,
         seed: Long,
         sessionId: SessionId,
-    ): Pair<PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>, CoroutineScope> {
-        val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val session = PassAndPlaySessionController(
-            definition = WhodunitDefinition(json),
-            config = SessionConfig(
-                sessionId = sessionId,
-                caseId = CaseId("last-dinner"),
-                modeId = modeId,
-                players = players,
-                randomSeed = seed,
-            ),
-            reducerContext = WhodunitReducerContext(
-                clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
-                random = RandomSource.seeded(seed),
-                case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
-            ),
-            scope = sessionScope,
-        )
-        return session to sessionScope
-    }
+    ): TestWhodunitDriver = TestWhodunitDriver(
+        definition = WhodunitDefinition(json),
+        config = SessionConfig(
+            sessionId = sessionId,
+            caseId = CaseId("last-dinner"),
+            modeId = modeId,
+            players = players,
+            randomSeed = seed,
+        ),
+        context = WhodunitReducerContext(
+            clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
+            random = RandomSource.seeded(seed),
+            case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
+        ),
+    )
 
     private fun fourPlayers() = listOf(
         Player(PlayerId("p1"), "Alice", seat = 0),
@@ -146,19 +126,15 @@ class WhodunitSnapshotRoundTripTest {
         Player(PlayerId("p4"), "Diego", seat = 3),
     )
 
-    private fun buildStore(fs: InMemorySnapshotFileSystem): SnapshotStore =
-        FileBackedSnapshotStore(fileSystem = fs, json = json)
-
     @Test
-    fun mid_round_state_round_trips_through_file_backed_store() = runTest {
+    fun mid_round_state_round_trips_through_snapshot_codec() = runTest {
         val payload = loadCase()
         val players = fourPlayers()
         val seed = 12345L
         val sessionId = SessionId("test-round-trip")
-        val (session, _) = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
+        val session = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
         val codec = WhodunitDefinition(json).snapshotCodec()
 
-        // Drive partway: setup → into Round 1, clue revealed, discussion timer running.
         session.submit(WhodunitAction.AssignRoles(seed))
         session.ackIntroForAll(players)
         session.submit(WhodunitAction.AdvanceFromIntro)
@@ -173,26 +149,18 @@ class WhodunitSnapshotRoundTripTest {
         assertThat(originalState.public.revealedClues).hasSize(1)
         assertThat(originalState.public.timer).isNotNull()
 
-        val fs = InMemorySnapshotFileSystem()
-        val store = buildStore(fs)
-
         val snapshot = GameSnapshot(
             sessionId = sessionId,
             gameId = WhodunitIds.GameId,
-            engineVersion = engineVersion,
+            engineVersion = WHODUNIT_SNAPSHOT_ENGINE_VERSION,
             createdAt = Instant.fromEpochSeconds(1_700_000_000),
             phaseId = originalState.phase.id,
             payload = codec.encode(originalState),
         )
+        val serialized = json.encodeToString(GameSnapshot.serializer(), snapshot)
+        val restoredSnapshot = json.decodeFromString(GameSnapshot.serializer(), serialized)
+        val decoded = codec.decode(restoredSnapshot.payload)
 
-        assertThat(store.save(snapshot) is Result.Success).isTrue()
-        val loaded = store.load(sessionId)
-        assertThat(loaded).isInstanceOf(Result.Success::class)
-        val loadedSnapshot = (loaded as Result.Success).data
-        val decoded = codec.decode(loadedSnapshot.payload)
-
-        // Full state equality — the encoder/decoder + file backing must
-        // preserve every field, including private/host-only buckets.
         assertThat(decoded).isEqualTo(originalState)
     }
 
@@ -202,11 +170,9 @@ class WhodunitSnapshotRoundTripTest {
         val players = fourPlayers()
         val seed = 222L
         val sessionId = SessionId("tied-revote-roundtrip")
-        val (session, _) = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
+        val session = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
         val codec = WhodunitDefinition(json).snapshotCodec()
 
-        // Drive into a 2-2 tied vote and open the revote so the state captures
-        // VoteState.Collecting(isSecondRound = true).
         session.submit(WhodunitAction.AssignRoles(seed))
         session.ackIntroForAll(players)
         session.submit(WhodunitAction.AdvanceFromIntro)
@@ -232,75 +198,9 @@ class WhodunitSnapshotRoundTripTest {
         val collecting = tiedRevoteState.public.voteState as VoteState.Collecting
         assertThat(collecting.isSecondRound).isTrue()
 
-        val fs = InMemorySnapshotFileSystem()
-        val store = buildStore(fs)
-
-        val snapshot = GameSnapshot(
-            sessionId = sessionId,
-            gameId = WhodunitIds.GameId,
-            engineVersion = engineVersion,
-            createdAt = Instant.fromEpochSeconds(1_700_000_001),
-            phaseId = tiedRevoteState.phase.id,
-            payload = codec.encode(tiedRevoteState),
-        )
-        store.save(snapshot)
-
-        val loaded = (store.load(sessionId) as Result.Success).data
-        val decoded = codec.decode(loaded.payload)
-
-        // Full equality plus an explicit assertion on the marker so a future
-        // diff that drops the field surfaces here directly.
+        val decoded = codec.decode(codec.encode(tiedRevoteState))
         assertThat(decoded).isEqualTo(tiedRevoteState)
         val decodedCollecting = decoded.public.voteState as VoteState.Collecting
         assertThat(decodedCollecting.isSecondRound).isTrue()
-    }
-
-    @Test
-    fun listUnfinished_reflects_saved_and_deleted_sessions() = runTest {
-        val fs = InMemorySnapshotFileSystem()
-        val store = buildStore(fs)
-        val payload = loadCase()
-        val codec = WhodunitDefinition(json).snapshotCodec()
-        val (session, _) = buildSession(
-            payload, WhodunitIds.ClassicVoteModeId, fourPlayers(), seed = 1L,
-            sessionId = SessionId("first"),
-        )
-        session.submit(WhodunitAction.AssignRoles(1L))
-        val s1 = session.hostState.value.state
-
-        store.save(
-            GameSnapshot(
-                sessionId = SessionId("first"),
-                gameId = WhodunitIds.GameId,
-                engineVersion = engineVersion,
-                createdAt = Instant.fromEpochSeconds(1_700_000_000),
-                phaseId = s1.phase.id,
-                payload = codec.encode(s1),
-            ),
-        )
-        store.save(
-            GameSnapshot(
-                sessionId = SessionId("second"),
-                gameId = WhodunitIds.GameId,
-                engineVersion = engineVersion,
-                createdAt = Instant.fromEpochSeconds(1_700_000_002),
-                phaseId = s1.phase.id,
-                payload = codec.encode(s1),
-            ),
-        )
-
-        val before = (store.listUnfinished() as Result.Success).data
-        assertThat(before.map { it.raw }.toSet()).isEqualTo(setOf("first", "second"))
-
-        store.delete(SessionId("first"))
-        val after = (store.listUnfinished() as Result.Success).data
-        assertThat(after.map { it.raw }).containsExactly("second")
-    }
-
-    @Test
-    fun loading_unknown_session_returns_not_found() = runTest {
-        val store = buildStore(InMemorySnapshotFileSystem())
-        val result = store.load(SessionId("never-saved"))
-        assertThat(result).isInstanceOf(Result.Failure::class)
     }
 }
