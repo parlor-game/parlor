@@ -223,10 +223,20 @@ def capture_variant(device, language, theme, capture):
         timeout=50,
     )
     host_marker = localized(
-        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS|5 rounds|Start in three steps",
-        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات|[5٥] جولات|ابدأ في ثلاث خطوات",
+        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS|5 rounds|Start in three steps|Hide details",
+        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات|[5٥] جولات|ابدأ في ثلاث خطوات|اخفي التفاصيل",
     )
-    capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
+    full_rules = localized("Full rules", "القواعد كاملة")
+    try:
+        host_code = lobby_view(device, host_marker)
+    except AssertionError:
+        # On very tall viewports (e.g. iPhone 17 Pro Max 956pt at default font scale in Arabic),
+        # the collapsed 1-player hosted lobby can be shorter than invitation_bottom + viewport_height,
+        # so the invitation card remains in view even at max scroll. Expanding inline "Full rules"
+        # adds genuine lobby content height so the invitation scrolls completely offscreen.
+        device.press(full_rules, scroll=6)
+        host_code = lobby_view(device, host_marker)
+    capture("host-lobby", host_marker, code=host_code)
     device.press(localized("Leave", "خروج"), scroll=24)
 
     device.press(party, scroll=6)
