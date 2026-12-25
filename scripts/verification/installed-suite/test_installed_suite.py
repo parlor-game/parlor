@@ -2760,3 +2760,38 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         captured_paths = [c.args[2] for c in snap.call_args_list]
         self.assertIn("audit/android/mafia/mafia-vote-result.png", captured_paths)
         self.assertIn("audit/android/mafia/mafia-postgame.png", captured_paths)
+
+    def test_finish_story_taps_visible_move_on_without_scrolling_and_retries_if_swallowed(self):
+        from social import finish_story
+
+        device = MagicMock(spec=Device)
+        device.maybe.return_value = True
+        device.tree.return_value = {
+            "nodes": [{"label": "Press and hold the wax seal to reveal your dossier.",
+                       "bounds": {"x": 20, "y": 200, "width": 200, "height": 200}}]
+        }
+        device.wait.return_value = {"label": "The room has chosen correctly."}
+        move_taps = {"count": 0}
+
+        def press(pattern, **kwargs):
+            if "Move On" in pattern:
+                move_taps["count"] += 1
+
+        def find(pattern, enabled=False):
+            if "Begin the Investigation" in pattern:
+                return {"label": "Begin the Investigation"}
+            if "Move On" in pattern:
+                # First Move On tap is swallowed (Move On stays visible); second tap transitions.
+                if enabled:
+                    return {"label": "Move On"}
+                return {"label": "Move On"} if move_taps["count"] == 1 else None
+            return None
+
+        device.press.side_effect = press
+        device.find.side_effect = find
+        with patch("social.time.sleep"):
+            outcome = finish_story(device, "en")
+        self.assertEqual("The investigators win", outcome)
+        move_calls = [c for c in device.press.call_args_list if "Move On" in c.args[0]]
+        self.assertEqual(5, len(move_calls))
+        self.assertTrue(all(c.kwargs.get("scroll") == 0 for c in move_calls))
