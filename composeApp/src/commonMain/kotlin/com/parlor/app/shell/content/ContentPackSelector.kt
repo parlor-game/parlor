@@ -83,24 +83,57 @@ internal fun ContentPackSelector(
                     verticalArrangement = Arrangement.spacedBy(PackChipGap),
                 ) {
                     choices.forEach { choice ->
-                        val active = choice == selected
-                        Text(
-                            choice.label,
-                            Modifier.heightIn(min = spacing.xxl).background(
-                                if (active) ParlorTheme.colors.surfaceHigher else ParlorTheme.colors.surfaceElevated,
-                                RoundedCornerShape(ParlorTheme.radii.subtle),
-                            ).selectable(
-                                selected = active, enabled = enabled, role = Role.RadioButton,
-                                onClick = { onSelect(choice.pack) },
-                            ).padding(spacing.s),
-                            color = if (active) ParlorTheme.colors.accentEmber else ParlorTheme.colors.textPrimary,
-                            style = ParlorTheme.typography.labelLarge,
+                        ContentPackChip(
+                            label = choice.label,
+                            selected = choice == selected,
+                            enabled = enabled,
+                            onClick = { onSelect(choice.pack) },
                         )
                     }
                 }
             }
             selected?.let { ContentPackDetails(it, history, enabled) }
         }
+    }
+}
+
+@Composable
+private fun ContentPackChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val spacing = ParlorTheme.spacing
+    val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
+    Box(
+        modifier = Modifier
+            .heightIn(min = spacing.xxl)
+            .clip(shape)
+            .background(
+                if (selected) colors.accentEmber.copy(alpha = SELECTED_PACK_CHIP_ALPHA)
+                else colors.surfaceHigher,
+            )
+            .border(
+                width = ParlorTheme.borders.hairline,
+                color = if (selected) colors.accentEmber else colors.borderSubtle,
+                shape = shape,
+            )
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = spacing.m, vertical = spacing.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) colors.accentEmber else colors.textPrimary,
+            style = ParlorTheme.typography.labelLarge,
+        )
     }
 }
 
@@ -232,5 +265,6 @@ internal suspend fun ContentHistoryStore.tryRecord(pack: ContentPack, itemId: St
     false
 }
 
+private const val SELECTED_PACK_CHIP_ALPHA = 0.14f
 private val PackChipGap = 6.dp
 private val CompactResetRowMinWidth = 300.dp

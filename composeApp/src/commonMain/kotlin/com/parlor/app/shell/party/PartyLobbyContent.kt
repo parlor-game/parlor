@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -350,6 +351,7 @@ private fun PartyGameOptionTile(
         }
         Text(
             text = title,
+            modifier = Modifier.clearAndSetSemantics {},
             style = if (isSelected) {
                 ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
             } else {

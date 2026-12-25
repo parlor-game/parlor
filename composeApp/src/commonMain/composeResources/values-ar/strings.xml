@@ -301,6 +301,7 @@
     <string name="party_playlist_editor">أنشئ قائمة لعب</string>
     <string name="party_playlist_edit">عدّل قائمة اللعب</string>
     <string name="party_playlist_empty">أضف الألعاب بالترتيب الذي تريد اللعب به.</string>
+    <string name="party_playlist_waiting_players">يحتاج انضمام لاعبين أكثر قبل إضافة ألعاب إلى قائمة اللعب.</string>
     <string name="party_playlist_add">أضف %1$s</string>
     <string name="party_playlist_remove">أزل %1$d · %2$s</string>
     <string name="party_playlist_save">احفظ قائمة اللعب</string>

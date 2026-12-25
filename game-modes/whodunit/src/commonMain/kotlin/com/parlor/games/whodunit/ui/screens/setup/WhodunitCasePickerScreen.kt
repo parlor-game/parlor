@@ -292,14 +292,25 @@ private fun ContinueCaseButton(current: CaseSummary, onContinue: (CaseSummary) -
 @Composable
 private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
-    FlowRow(
-        modifier = Modifier.fillMaxWidth()
+    val containerModifier = if (compactTypography) {
+        Modifier.fillMaxWidth().selectableGroup()
+    } else {
+        Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(ParlorTheme.radii.pill))
             .background(ParlorTheme.colors.surfaceInset)
             .padding(ParlorTheme.spacing.xxs)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs),
+            .selectableGroup()
+    }
+    FlowRow(
+        modifier = containerModifier,
+        horizontalArrangement = if (compactTypography) {
+            Arrangement.spacedBy(ParlorTheme.spacing.s)
+        } else {
+            Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally)
+        },
+        verticalArrangement = Arrangement.spacedBy(
+            if (compactTypography) ParlorTheme.spacing.s else ParlorTheme.spacing.xxs,
+        ),
     ) {
         CaseFilter.entries.forEach { option ->
             val label = when (option) {
@@ -337,7 +348,7 @@ private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
                         onClick = { onSelected(option) },
                     )
                     .padding(
-                        horizontal = ParlorTheme.spacing.xs,
+                        horizontal = if (compactTypography) ParlorTheme.spacing.m else ParlorTheme.spacing.xs,
                         vertical = ParlorTheme.spacing.s,
                     ),
             ) {
@@ -458,31 +469,50 @@ private fun CaseRow(
                 }
             }
             SectionDivider()
+            val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = playersLabel,
-                        style = ParlorTheme.typography.labelMedium,
-                        color = if (selected) colors.accentEmber else colors.textPrimary,
-                    )
-                    Text(
-                        text = "·",
-                        style = ParlorTheme.typography.labelMedium,
-                        color = colors.textTertiary,
-                    )
-                    Text(
-                        text = modeNames,
-                        style = ParlorTheme.typography.labelMedium,
-                        color = colors.textSecondary,
-                    )
+                if (compactTypography) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = playersLabel,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = if (selected) colors.accentEmber else colors.textPrimary,
+                        )
+                        Text(
+                            text = modeNames,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = playersLabel,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = if (selected) colors.accentEmber else colors.textPrimary,
+                        )
+                        Text(
+                            text = "·",
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textTertiary,
+                        )
+                        Text(
+                            text = modeNames,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

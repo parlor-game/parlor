@@ -78,11 +78,17 @@ fun LibrarySurface(
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(EDGE_SCRIM_FADE_HEIGHT)
+                    .height(TOP_SCRIM_BUFFER_HEIGHT)
+                    .background(statusBarColor),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(TOP_SCRIM_FADE_HEIGHT)
                     .background(
                         Brush.verticalGradient(
                             0f to statusBarColor,
-                            1f to colors.transparent,
+                            1f to statusBarColor.copy(alpha = 0f),
                         ),
                     ),
             )
@@ -96,10 +102,10 @@ fun LibrarySurface(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(EDGE_SCRIM_FADE_HEIGHT)
+                        .height(BOTTOM_SCRIM_FADE_HEIGHT)
                         .background(
                             Brush.verticalGradient(
-                                0f to colors.transparent,
+                                0f to colors.surfaceCanvas.copy(alpha = 0f),
                                 1f to colors.surfaceCanvas,
                             ),
                         ),
@@ -133,4 +139,6 @@ private const val QUIET_HEADER_WASH_ALPHA = 0.40f
 private const val HEADER_WASH_STOP = 0.34f
 private const val STATUS_BAR_SCRIM_TOP_ALPHA = 1f
 private const val STATUS_BAR_SCRIM_BOTTOM_ALPHA = 1f
-private val EDGE_SCRIM_FADE_HEIGHT = 6.dp
+private val TOP_SCRIM_BUFFER_HEIGHT = 4.dp
+private val TOP_SCRIM_FADE_HEIGHT = 14.dp
+private val BOTTOM_SCRIM_FADE_HEIGHT = 12.dp

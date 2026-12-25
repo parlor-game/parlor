@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -192,6 +193,7 @@ fun SessionExitConfirmation(
     destructive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    ForceDarkStatusBar()
     val copy = kind.resources()
     val title = stringResource(copy.title)
     Column(

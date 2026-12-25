@@ -53,6 +53,7 @@ import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.SessionExitOverlay
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.Player
@@ -722,6 +723,7 @@ internal fun ErrorScreen(error: DataError, onBack: () -> Unit, modifier: Modifie
  */
 @Composable
 internal fun PeerHostPausedBanner(modifier: Modifier = Modifier) {
+    ForceDarkStatusBar()
     val title = stringResource(Res.string.peer_paused_eyebrow)
     Box(
         modifier = modifier

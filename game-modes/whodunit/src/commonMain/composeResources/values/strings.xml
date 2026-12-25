@@ -37,9 +37,11 @@
     <string name="setup_mode_classic_title">Classic Vote</string>
     <string name="setup_mode_classic_body">Investigate the full case. One vote at the end. Best for story and deduction.</string>
     <string name="setup_mode_classic_meta">25–35 min  ·  %1$d–%2$d players</string>
+    <string name="setup_mode_classic_meta_fixed">25–35 min  ·  %1$d players</string>
     <string name="setup_mode_elimination_title">Elimination</string>
     <string name="setup_mode_elimination_body">Vote after every round. Find the killer before they survive. Best for fast, tense games.</string>
     <string name="setup_mode_elimination_meta">15–25 min  ·  %1$d–%2$d players</string>
+    <string name="setup_mode_elimination_meta_fixed">15–25 min  ·  %1$d players</string>
     <string name="setup_mode_choose_format">Choose %1$s</string>
     <string name="setup_mode_choose_description_format">Choose %1$s mode and proceed to player setup.</string>
     <string name="setup_back">Back</string>

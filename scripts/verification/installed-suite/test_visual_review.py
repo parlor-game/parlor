@@ -385,8 +385,99 @@ class VisualEvidenceTest(unittest.TestCase):
     def test_settings_capture_rejects_home_catalog_and_requires_settings_marker(self):
         with self.assertRaises(AssertionError):
             validate_screen([{"label": "Game library"}, {"label": "Party room"}], r"Appearance|Reduce motion")
-        validate_screen([{"label": "APPEARANCE"}, {"label": "Reduce motion"}], r"Appearance|Reduce motion")
-        validate_screen([{"label": "المظهر"}], r"المظهر|تقليل الحركة")
+        with self.assertRaises(AssertionError):
+            validate_screen(
+                [{"label": "Appearance"}, {"label": "Party room"}],
+                r"Appearance|Reduce motion",
+                forbidden="Party room",
+            )
+        validate_screen([{"label": "APPEARANCE"}, {"label": "Reduce motion"}], r"Appearance|Reduce motion",
+                        forbidden="Party room")
+        validate_screen([{"label": "المظهر"}], r"المظهر|تقليل الحركة", forbidden="غرفة جماعية")
+
+    def test_ios_settings_capture_nudges_top_scroll_when_controls_fit_without_scrolling(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep") as sleep:
+            device, capture = MagicMock(platform="ios"), MagicMock()
+            device.tree.return_value = {"nodes": [
+                {"label": "Changes apply immediately and stay on this device."},
+                {"label": "Appearance"},
+            ]}
+            capture_variant(device, "en", "light", capture)
+        device.scroll.assert_any_call("up")
+        sleep.assert_any_call(0.8)
+        self.assertEqual("settings", capture.call_args_list[0].args[0])
+        self.assertIn("forbidden", capture.call_args_list[0].kwargs)
+
+    def test_tall_viewport_party_night_uses_game_rules_subpage_distinct_from_playlist_editor(self):
+        # Host lobby succeeds, Party lobby fails to isolate room code on tall 956pt viewport.
+        lobby_results = ["ABCDEF", AssertionError("invitation stayed visible")]
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", side_effect=lobby_results), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            screen = {"name": "settings"}
+
+            def press(pattern, **kwargs):
+                if pattern == "View game rules":
+                    screen["name"] = "rules"
+                elif pattern == "Back to party":
+                    screen["name"] = "party-lobby"
+                elif pattern == "Make a playlist|Edit playlist":
+                    screen["name"] = "playlist"
+
+            def tree(*args, **kwargs):
+                if screen["name"] == "rules":
+                    return {"nodes": [{"label": "Whodunit"}, {"label": "Back to party"}]}
+                if screen["name"] == "playlist":
+                    return {"nodes": [{"label": "Make a playlist"},
+                                      {"label": "Add games in the order you want to play them."}]}
+                return {"nodes": [{"label": "Changes apply immediately and stay on this device."},
+                                  {"label": "Appearance"}]}
+
+            device.press.side_effect = press
+            device.tree.side_effect = tree
+            capture_variant(device, "en", "light", capture)
+
+        pressed = [c.args[0] for c in device.press.call_args_list if c.args]
+        self.assertIn("View game rules", pressed)
+        self.assertIn("Make a playlist|Edit playlist", pressed)
+        self.assertLess(pressed.index("View game rules"), pressed.index("Make a playlist|Edit playlist"))
+        party_night_call = next(c for c in capture.call_args_list if c.args[0] == "party-night")
+        playlist_call = next(c for c in capture.call_args_list if c.args[0] == "party-playlist-editor")
+        self.assertEqual("Back to party", party_night_call.args[1])
+        self.assertIn("Add games in the order", playlist_call.args[1])
+
+    def test_leave_party_retries_in_place_without_scroll_when_first_tap_is_swallowed(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            device.tree.return_value = {"nodes": [
+                {"label": "Changes apply immediately and stay on this device."},
+                {"label": "Appearance"},
+            ]}
+            confirm_attempts = {"count": 0}
+
+            def wait(pattern, **kwargs):
+                if pattern == r"Leave this party\?":
+                    confirm_attempts["count"] += 1
+                    if confirm_attempts["count"] == 1:
+                        raise AssertionError("Leave confirmation not shown after first tap")
+                return {"label": pattern}
+
+            device.wait.side_effect = wait
+            device.find.return_value = {"label": "Leave party", "pinned_ref": "leave-btn"}
+            capture_variant(device, "en", "light", capture)
+
+        self.assertEqual(2, confirm_attempts["count"])
+        leave_presses = [c for c in device.press.call_args_list if c.args and c.args[0] == "Leave party"]
+        self.assertEqual([call("Leave party", scroll=12), call("Leave party", scroll=0), call("Leave party", scroll=4)],
+                         leave_presses)
 
     def test_party_night_waits_for_lobby_ready_and_playlist_editor_detects_top_prompt_without_double_tap(self):
         with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \

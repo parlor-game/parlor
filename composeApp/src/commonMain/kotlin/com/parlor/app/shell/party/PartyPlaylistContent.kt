@@ -38,6 +38,7 @@ import com.parlor.app.resources.party_playlist_remove
 import com.parlor.app.resources.party_playlist_save
 import com.parlor.app.resources.party_playlist_scoreboard
 import com.parlor.app.resources.party_playlist_unknown_game
+import com.parlor.app.resources.party_playlist_waiting_players
 import com.parlor.app.resources.party_preset_delete
 import com.parlor.app.resources.party_preset_full
 import com.parlor.app.resources.party_preset_heading
@@ -144,6 +145,9 @@ internal fun PartyPlaylistEditor(
                     PlaylistOption(label, editable) { games = games.filterIndexed { position, _ -> position != index } }
                 }
             }
+        }
+        if (titles.keys.none { seatCount in it.playerCounts }) {
+            PartyDetail(stringResource(Res.string.party_playlist_waiting_players))
         }
         titles.forEach { (game, title) ->
             val label = stringResource(Res.string.party_playlist_add, title)

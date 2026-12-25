@@ -2330,7 +2330,7 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             outcome = finish_story(device, "en")
         self.assertEqual("The investigators win", outcome)
         device.press.assert_any_call(
-            r"Move On|Advance from discussion to the next round or the vote\.", scroll=14
+            r"Move On|Advance from discussion to the next round or the vote\.", scroll=24
         )
         device.press.assert_any_call("Confirm accusation", scroll=14)
         device.press.assert_any_call(
@@ -2451,3 +2451,135 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
                 tree.assert_not_called()
                 sleep.assert_not_called()
                 self.assertEqual(1, action.call_count)
+
+    def test_start_story_uses_scroll_24_for_public_intro_continue_at_200_percent_font(self):
+        from social import start_story
+
+        device = MagicMock(spec=Device)
+        with patch("social.story_library"), patch("social.disabled"):
+            start_story(device, "en")
+        device.press.assert_any_call(
+            r"Continue|Advance from the public intro to the rules briefing\.", scroll=24
+        )
+
+    def test_set_language_and_set_visual_press_bottom_dock_tabs_without_scrolling_home(self):
+        from scenarios import GAMES_TAB, SETTINGS, set_language, set_visual
+
+        device = MagicMock(spec=Device)
+        device.platform = "android"
+        device.tree.return_value = {"nodes": [{"label": "Light", "states": ["selected"]}]}
+        set_language(device, "en")
+        self.assertEqual(call(SETTINGS, scroll=0), device.press.call_args_list[0])
+        device.reset_mock()
+        device.tree.return_value = {"nodes": [{"label": "Light", "states": ["selected"]}]}
+        set_visual(device, "en", "light", return_to_games=True)
+        self.assertEqual(call(SETTINGS, scroll=0), device.press.call_args_list[0])
+        self.assertEqual(call(GAMES_TAB, scroll=0), device.press.call_args_list[-1])
+
+    def test_audit_sensitive_ui_allows_whodunit_public_and_covered_labels_but_blocks_codes_and_secrets(self):
+        from audit_extras import _nodes_have_sensitive_ui
+
+        # Public & covered Whodunit screens that contain 6-letter uppercase English words
+        # ("SCREEN", "REVEAL", "PAUSED") must NOT trigger false-positive room-code skips.
+        for nodes in (
+            [{"label": "PRIVATE SCREEN"}, {"label": "Pass to Profile Lantern."}, {"label": "Continue"}],
+            [{"label": "PUBLIC SCREEN"}, {"label": "ROUND 1 · CLUE"}, {"label": "Begin Discussion"}],
+            [{"label": "PUBLIC SCREEN"}, {"label": "Discussion"}, {"label": "PAUSED"}, {"label": "Move On"}],
+            [{"label": "THE REVEAL"}, {"label": "YES."}, {"label": "The room has chosen correctly."}],
+        ):
+            with self.subTest(allowed=nodes):
+                self.assertFalse(_nodes_have_sensitive_ui(nodes))
+
+        # Real room codes, invitation chrome, and private role/dossier UI MUST remain blocked.
+        for nodes in (
+            [{"label": "ABCDEF"}],
+            [{"label": "K7M3P9"}],
+            [{"label": "PRIVATE SCREEN · K7M3P9"}],
+            [{"label": "ROOM CODE"}],
+            [{"label": "Room QR code"}],
+            [{"label": "parlor://join?c=ABCDEF"}],
+            [{"label": "Press and hold the wax seal to reveal your dossier."}],
+            [{"label": "YOUR SECRET."}],
+            [{"label": "YOUR MOTIVE."}],
+            [{"label": "YOUR ALIBI."}],
+            [{"label": "Your job"}],
+            [{"label": "Hide hand"}],
+        ):
+            with self.subTest(blocked=nodes):
+                self.assertTrue(_nodes_have_sensitive_ui(nodes))
+
+    def test_last_light_table_options_reads_all_windows_and_handles_android_privacy_rehandoff(self):
+        from audit_extras import play_last_light_pass_and_play
+
+        device = MagicMock(spec=Device)
+        device.platform = "android"
+        device.name = "TestSeat1"
+        state = {"phase": "show_hand", "dialog_open": False, "turns": 0}
+
+        def find(pattern, enabled=False, exact=False):
+            if pattern == "LAST LIGHT STANDING":
+                return {"label": "LAST LIGHT STANDING"} if state["phase"] == "finished" else None
+            if pattern == "Show hand":
+                return {"label": "Show hand"} if state["phase"] == "show_hand" else None
+            if pattern == r"Pass the device to .+":
+                return {"label": "Pass the device to Casey"} if state["phase"] == "rehandoff" else None
+            return None
+
+        def maybe(pattern):
+            if pattern == "Table options":
+                # Opening the Android Compose Dialog bumps privacyEpoch -> background re-covers.
+                state["dialog_open"] = True
+                state["phase"] = "rehandoff"
+                return True
+            return False
+
+        def tree(format="compact", *, limit=450, **options):
+            if options.get("scope") == "all" and state["dialog_open"]:
+                return {
+                    "nodes": [
+                        {"label": "Table options", "window_id": 1, "role": "button",
+                         "bounds": {"x": 672, "y": 63, "width": 355, "height": 126}},
+                        {"label": "Pass the device to Casey", "window_id": 1},
+                        {"label": "Table options", "window_id": 2},
+                        {"label": "Sound", "window_id": 2},
+                        {"label": "Haptics", "window_id": 2},
+                        {"label": "Done", "window_id": 2, "role": "button",
+                         "bounds": {"x": 100, "y": 1800, "width": 880, "height": 120}},
+                    ],
+                    "truncated": False,
+                }
+            return {
+                "nodes": [
+                    {"label": "Table options", "window_id": 1},
+                    {"label": "Pass the device to Casey", "window_id": 1},
+                ],
+                "truncated": False,
+            }
+
+        def action(name, **params):
+            if name == "pointer.click" and params.get("y") == 1860:
+                state["dialog_open"] = False
+            return {}
+
+        def press(pattern, **kwargs):
+            if pattern == r"I am .+":
+                state["phase"] = "finished"
+
+        device.find.side_effect = find
+        device.maybe.side_effect = maybe
+        device.tree.side_effect = tree
+        device.action.side_effect = action
+        device.press.side_effect = press
+
+        report = {"journeys": []}
+        with patch("audit_extras.catalog"), patch("audit_extras.save_audit_screenshot") as snap, \
+                patch("audit_extras.time.sleep"):
+            play_last_light_pass_and_play(device, Path("/tmp/audit"), report)
+
+        # Must click the Dialog's Done button (window_id=2, y=1860), NOT background Table options.
+        device.action.assert_any_call("pointer.click", x=540, y=1860, settle="fast")
+        # Must wait for Show hand OR Pass the device to .+ after closing the dialog.
+        device.wait.assert_any_call(r"Show hand|Pass the device to .+", scroll=4, timeout=15)
+        captured_paths = [c.args[2] for c in snap.call_args_list]
+        self.assertIn("audit/android/lastlight/lastlight-options-dialog.png", captured_paths)
+        self.assertIn("audit/android/lastlight/lastlight-results.png", captured_paths)

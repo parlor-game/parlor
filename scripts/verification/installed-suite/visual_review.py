@@ -46,9 +46,11 @@ def has_result_private(nodes):
                for node in nodes for value in labels(node))
 
 
-def validate_screen(nodes, marker, *, code=None, results=False):
+def validate_screen(nodes, marker, *, code=None, results=False, forbidden=None):
     if not matching(nodes, marker):
         raise AssertionError("Expected the requested localized screen to be visible")
+    if forbidden and matching(nodes, forbidden):
+        raise AssertionError("Unexpected screen remained visible in the screenshot")
     if has_invitation(nodes, code):
         raise AssertionError("Invitation may be visible in the screenshot")
     if results and has_result_private(nodes):
@@ -140,6 +142,7 @@ def capture_variant(device, language, theme, capture):
     # a delayed tab switch can never snap the Home catalog.
     device.wait(settings_marker, scroll=6)
     # The appearance picker may be below the fold at large text sizes.
+    scrolled_settings = False
     for _ in range(12):
         nodes = visible_nodes(device)
         if matching(nodes, settings) and matching(nodes, settings_marker):
@@ -147,9 +150,18 @@ def capture_variant(device, language, theme, capture):
         if matching(nodes, settings):
             break
         device.scroll("up")
+        scrolled_settings = True
     if not matching(visible_nodes(device), settings_marker):
         device.wait(settings_marker, scroll=6)
-    capture("settings", settings_marker)
+    if getattr(device, "platform", None) == "ios" and not scrolled_settings:
+        # On tall iOS viewports (e.g. iPhone 17 Pro Max at default font scale),
+        # all Settings controls fit without scrolling and selecting English/Light
+        # on a fresh simulator causes no scroll or palette change, so x86sim's
+        # IOSurface can still present the prior Home frame. Trigger a top-edge
+        # bounce scroll so CAMetalLayer + UITabBar commit a fresh Settings frame.
+        device.scroll("up")
+        time.sleep(0.8)
+    capture("settings", settings_marker, forbidden=party)
     device.press(GAMES_TAB)
     device.wait(party, scroll=4)
     capture("home-catalog", party)
@@ -225,12 +237,12 @@ def capture_variant(device, language, theme, capture):
         r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
     )
     editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
+    rules_button = localized("View game rules", "عرض قواعد اللعبة")
     back_to_party = localized("Back to party", "العودة إلى المجموعة")
     playlist_open = localized(
         rf"{back_to_party}|Add games in the order.*|Save playlist",
         rf"{back_to_party}|أضف الألعاب بالترتيب.*|احفظ قائمة اللعب",
     )
-    opened_editor = False
     try:
         party_code = lobby_view(device, party_marker)
         capture("party-night", party_marker, code=party_code)
@@ -238,32 +250,47 @@ def capture_variant(device, language, theme, capture):
         # On very tall viewports (e.g. iPhone 17 Pro Max 956pt at default font scale),
         # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
         # so the room-code card stays in view at max scroll. Open the public Party
-        # playlist editor sub-route (zero room code) for the party-night capture.
+        # game rules subpage (zero room code, distinct from the playlist editor) for
+        # the party-night capture, then return to the Party lobby before opening the
+        # playlist editor.
         time.sleep(0.8)
-        for _ in range(2):
-            if matching(visible_nodes(device), playlist_open):
+        for attempt in range(2):
+            if matching(visible_nodes(device), back_to_party):
                 break
-            device.press(editor_marker, scroll=8)
+            rules_scroll = 0 if attempt and device.find(rules_button, enabled=True) else 8
+            device.press(rules_button, scroll=rules_scroll)
             time.sleep(0.6)
-            if matching(visible_nodes(device), playlist_open):
+            if matching(visible_nodes(device), back_to_party):
                 break
-        device.wait(playlist_open, scroll=8)
-        capture("party-night", playlist_open)
-        opened_editor = True
-    if not opened_editor:
-        for _ in range(2):
-            if matching(visible_nodes(device), playlist_open):
-                break
-            device.press(editor_marker, scroll=8)
-            time.sleep(0.6)
-            if matching(visible_nodes(device), playlist_open):
-                break
-        device.wait(playlist_open, scroll=8)
+        device.wait(back_to_party, scroll=8)
+        capture("party-night", back_to_party)
+        device.press(back_to_party, scroll=12)
+        wait_network(device, party_lobby_ready, rationale=rationale, timeout=20)
+    for attempt in range(2):
+        if matching(visible_nodes(device), playlist_open):
+            break
+        editor_scroll = 0 if attempt and device.find(editor_marker, enabled=True) else 8
+        device.press(editor_marker, scroll=editor_scroll)
+        time.sleep(0.6)
+        if matching(visible_nodes(device), playlist_open):
+            break
+    device.wait(playlist_open, scroll=8)
     capture("party-playlist-editor", playlist_open)
     device.press(back_to_party, scroll=12)
     leave_party = localized("Leave party", "مغادرة الغرفة")
+    leave_confirm = localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟")
+    device.wait(rf"{party_lobby_ready}|{leave_party}", scroll=8)
     device.press(leave_party, scroll=12)
-    device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))
+    try:
+        device.wait(leave_confirm, timeout=10)
+    except AssertionError:
+        # On tall iOS viewports the entire 1-player Party lobby fits without
+        # scrolling, so an initial downward-swipe bounce before tapping Leave party
+        # can swallow the tap; retry once in place without scrolling.
+        if not device.find(leave_party, enabled=True):
+            raise
+        device.press(leave_party, scroll=0)
+        device.wait(leave_confirm)
     device.press(leave_party, scroll=4)
     device.wait(party, scroll=8)
 

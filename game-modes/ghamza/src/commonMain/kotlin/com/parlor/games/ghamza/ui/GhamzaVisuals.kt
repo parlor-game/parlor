@@ -98,7 +98,13 @@ private fun BoxScope.GhamzaEdgeScrims() {
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(GHAMZA_EDGE_FADE_HEIGHT)
+                .height(GHAMZA_TOP_SOLID_BUFFER)
+                .background(canvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GHAMZA_TOP_FADE_HEIGHT)
                 .background(Brush.verticalGradient(listOf(canvas, transparent))),
         )
     }
@@ -106,7 +112,7 @@ private fun BoxScope.GhamzaEdgeScrims() {
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(GHAMZA_EDGE_FADE_HEIGHT)
+                .height(GHAMZA_BOTTOM_FADE_HEIGHT)
                 .background(Brush.verticalGradient(listOf(transparent, canvas))),
         )
         Spacer(
@@ -118,7 +124,9 @@ private fun BoxScope.GhamzaEdgeScrims() {
     }
 }
 
-private val GHAMZA_EDGE_FADE_HEIGHT = 6.dp
+private val GHAMZA_TOP_SOLID_BUFFER = 4.dp
+private val GHAMZA_TOP_FADE_HEIGHT = 14.dp
+private val GHAMZA_BOTTOM_FADE_HEIGHT = 12.dp
 
 @Composable
 internal fun GhamzaPanel(
@@ -282,11 +290,12 @@ internal fun GhamzaHeaderAction(
     contentDescription: String,
     onClick: () -> Unit,
     accent: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)

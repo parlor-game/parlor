@@ -139,24 +139,27 @@ internal fun WordGuessing(
     }
     ParlorSpotlight {
         Icon(ParlorIcons.Eye, null, Modifier.size(44.dp), tint = ParlorTheme.colors.accentEmber)
-        WordTitle(stringResource(Res.string.wi_guessing))
+        WordTitle(stringResource(Res.string.wi_guessing), textAlign = TextAlign.Center)
         WordStatusPill(stringResource(Res.string.wi_guess_count, state.public.guessCount, state.public.settings.impostors))
         when {
             !revealed -> {
-                WordBody(stringResource(Res.string.wi_reveal_hint))
+                WordBody(stringResource(Res.string.wi_reveal_hint), textAlign = TextAlign.Center)
                 WordButton(stringResource(Res.string.wi_reveal), enabled) { revealed = true }
             }
-            own.role != WordRole.Impostor -> WordBody(stringResource(Res.string.wi_guess_wait))
-            own.guess != null -> WordBody(stringResource(Res.string.wi_guess_recorded), emphasized = true)
+            own.role != WordRole.Impostor -> WordBody(stringResource(Res.string.wi_guess_wait), textAlign = TextAlign.Center)
+            own.guess != null -> WordBody(stringResource(Res.string.wi_guess_recorded), emphasized = true, textAlign = TextAlign.Center)
             else -> {
                 val choice = selected
-                WordBody(stringResource(Res.string.wi_guess_hint))
+                WordBody(stringResource(Res.string.wi_guess_hint), textAlign = TextAlign.Center)
                 if (choice == null) {
                     own.choices.forEach { id ->
                         WordButton(stringResource(WordContentResources.word(id)), enabled, true) { selected = id }
                     }
                 } else {
-                    WordTitle(stringResource(Res.string.wi_guess_confirm, stringResource(WordContentResources.word(choice))))
+                    WordTitle(
+                        stringResource(Res.string.wi_guess_confirm, stringResource(WordContentResources.word(choice))),
+                        textAlign = TextAlign.Center,
+                    )
                     WordButton(stringResource(Res.string.wi_lock_guess), enabled) {
                         onAction(WordImpostorAction.Guess(self, state.public.token, choice))
                         revealed = false

@@ -133,11 +133,17 @@ private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(EDGE_SCRIM_FADE_HEIGHT)
+                .height(TOP_SCRIM_BUFFER_HEIGHT)
+                .background(colors.surfaceCanvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(TOP_SCRIM_FADE_HEIGHT)
                 .background(
                     Brush.verticalGradient(
                         0f to colors.surfaceCanvas,
-                        1f to colors.transparent,
+                        1f to colors.surfaceCanvas.copy(alpha = 0f),
                     ),
                 ),
         )
@@ -151,10 +157,10 @@ private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(EDGE_SCRIM_FADE_HEIGHT)
+                    .height(BOTTOM_SCRIM_FADE_HEIGHT)
                     .background(
                         Brush.verticalGradient(
-                            0f to colors.transparent,
+                            0f to colors.surfaceCanvas.copy(alpha = 0f),
                             1f to colors.surfaceCanvas,
                         ),
                     ),
@@ -169,7 +175,9 @@ private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
     }
 }
 
-private val EDGE_SCRIM_FADE_HEIGHT = 6.dp
+private val TOP_SCRIM_BUFFER_HEIGHT = 4.dp
+private val TOP_SCRIM_FADE_HEIGHT = 14.dp
+private val BOTTOM_SCRIM_FADE_HEIGHT = 12.dp
 
 /** Elevated card panel with responsive padding and vertical spacing for table beats. */
 @Composable

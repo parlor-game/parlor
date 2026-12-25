@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
@@ -44,6 +45,7 @@ fun ContinueWithoutDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    ForceDarkStatusBar()
     val colors = ParlorTheme.colors
     Box(
         modifier = modifier

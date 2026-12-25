@@ -103,7 +103,7 @@ def start_story(device, language="en", *, on_screen=None):
     if on_screen is not None:
         on_screen("whodunit-public-intro")
     device.press(r"متابعة|الانتقال من المقدمة إلى شرح القواعد\." if arabic
-                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=14)
+                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=24)
     if on_screen is not None:
         device.wait(r"متابعة|الانتقال إلى البطاقة التالية\." if arabic
                     else r"Continue|Advance to the next briefing card\.", scroll=5)
@@ -162,10 +162,10 @@ def finish_story(device, language="en", *, on_screen=None):
         press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=14)
         if round_index == 0 and on_screen is not None:
             device.wait(r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\." if arabic
-                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=14)
+                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=24)
             on_screen("whodunit-discussion")
         press(r"Move On|Advance from discussion to the next round or the vote\.",
-              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=14)
+              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=24)
     for index, name in enumerate(PLAYERS):
         pass_to(name, before_tap=(lambda: on_screen("whodunit-vote-handoff"))
                 if index == 0 and on_screen is not None else None)

@@ -48,9 +48,16 @@ from social import (
 )
 from ui_driver import folded_label, labels, matching
 
+INVITATION_ROOM_CODE = re.compile(rf"\b{ROOM_CODE}\b")
+INVITATION_CHROME = re.compile(
+    r"parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة|رمز الغرفة"
+)
 INVITATION_SENSITIVE = re.compile(
     rf"\b{ROOM_CODE}\b|parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة|رمز الغرفة"
 )
+# Known 6-letter all-caps English UI words on public/covered Whodunit & pause
+# screens that happen to fall inside the room-code alphabet (no I/O/0/1).
+_PUBLIC_UPPERCASE_WORDS = frozenset({"SCREEN", "REVEAL", "PAUSED"})
 AUDIT_PRIVATE_EXTRA = re.compile(
     r"YOUR SECRET\.|YOUR MOTIVE\.|YOUR ALIBI\.|"
     r"Choose your target|Protect a player|Inspect a player|Who do you suspect\?|"
@@ -74,11 +81,20 @@ LAST_LIGHT_PAP_PLAYERS = ("Alex", "Blair", "Casey")
 MAFIA_PAP_PLAYERS = ("Alex", "Blair", "Casey", "Drew", "Eden")
 
 
+def _has_invitation_text(text):
+    if INVITATION_CHROME.search(text):
+        return True
+    return any(
+        match.group(0) not in _PUBLIC_UPPERCASE_WORDS
+        for match in INVITATION_ROOM_CODE.finditer(text)
+    )
+
+
 def _nodes_have_sensitive_ui(nodes):
     for node in nodes:
         for text in labels(node):
             if (
-                INVITATION_SENSITIVE.search(text)
+                _has_invitation_text(text)
                 or re.search(PRIVATE, text, re.I)
                 or AUDIT_PRIVATE_EXTRA.search(text)
             ):
@@ -199,6 +215,20 @@ def capture_lobby_settings(label, seats, output_dir, report=None):
     except Exception:
         pass
     return capture_phase(label, seats, output_dir, report)
+
+
+def _wait_all_windows(device, pattern, *, timeout=15):
+    """Wait for a control across all native windows (needed for Android Compose Dialog windows)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        nodes = observed_nodes(device, scope="all")
+        matches = matching(nodes, pattern)
+        if matches:
+            return matches[0]
+        time.sleep(0.25)
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    sample = f" (visible={seen})" if seen else ""
+    raise AssertionError(f"{device.name}: expected dialog control {pattern} across all windows{sample}")
 
 
 def _press_dialog_button(device, dialog_title_pattern, button_pattern, timeout=20):
@@ -464,7 +494,13 @@ def play_last_light_pass_and_play(device, output_dir, report):
                 )
                 captured.add("table")
                 if device.maybe("Table options"):
-                    device.wait(r"Sound|Haptics|Done", timeout=15)
+                    try:
+                        _wait_all_windows(device, r"Sound|Haptics|Done", timeout=15)
+                    except AssertionError:
+                        if not device.find("Table options", enabled=True):
+                            raise
+                        device.press("Table options", scroll=0)
+                        _wait_all_windows(device, r"Sound|Haptics|Done", timeout=15)
                     save_audit_screenshot(
                         device,
                         output_dir,
@@ -473,10 +509,18 @@ def play_last_light_pass_and_play(device, output_dir, report):
                         allow_system_sheet=True,
                     )
                     try:
-                        _press_dialog_button(device, r"Table options", r"^Done$", timeout=10)
+                        _press_dialog_button(device, r"Sound|Haptics|Keep screen awake", r"^Done$", timeout=10)
                     except AssertionError:
-                        device.press(r"^Done$", scroll=6)
-                    device.wait("Show hand", scroll=4, timeout=15)
+                        try:
+                            device.press(r"^Done$", scroll=6)
+                        except AssertionError:
+                            if device.platform == "android":
+                                device.action("keyboard.press", keys=["back"])
+                            else:
+                                raise
+                    device.wait(r"Show hand|Pass the device to .+", scroll=4, timeout=15)
+                    if not device.find("Show hand"):
+                        return True
             if device.maybe(r"Challenge .+"):
                 return True
             device.press("Show hand", scroll=5)

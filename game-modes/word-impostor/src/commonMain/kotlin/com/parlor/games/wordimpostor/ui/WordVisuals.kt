@@ -115,7 +115,13 @@ internal fun WordFrame(
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(WORD_TOP_SOLID_BUFFER)
+                    .background(colors.surfaceCanvas),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(WORD_TOP_FADE_HEIGHT)
                     .background(
                         Brush.verticalGradient(
                             0f to colors.surfaceCanvas,
@@ -133,7 +139,7 @@ internal fun WordFrame(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(WORD_BOTTOM_FADE_HEIGHT)
                         .background(
                             Brush.verticalGradient(
                                 0f to colors.surfaceCanvas.copy(alpha = 0f),
@@ -151,6 +157,10 @@ internal fun WordFrame(
         }
     }
 }
+
+private val WORD_TOP_SOLID_BUFFER = 4.dp
+private val WORD_TOP_FADE_HEIGHT = 14.dp
+private val WORD_BOTTOM_FADE_HEIGHT = 12.dp
 
 /** Only composed after the player's local reveal gate opens. No outgoing face is retained for animation. */
 @Composable

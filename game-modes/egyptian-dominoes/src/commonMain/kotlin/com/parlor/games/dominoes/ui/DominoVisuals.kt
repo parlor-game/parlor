@@ -84,7 +84,13 @@ private fun BoxScope.DominoEdgeScrims() {
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DOMINO_EDGE_FADE_HEIGHT)
+                .height(DOMINO_TOP_SOLID_BUFFER)
+                .background(canvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DOMINO_TOP_FADE_HEIGHT)
                 .background(Brush.verticalGradient(listOf(canvas, transparent))),
         )
     }
@@ -92,7 +98,7 @@ private fun BoxScope.DominoEdgeScrims() {
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DOMINO_EDGE_FADE_HEIGHT)
+                .height(DOMINO_BOTTOM_FADE_HEIGHT)
                 .background(Brush.verticalGradient(listOf(transparent, canvas))),
         )
         Spacer(
@@ -104,7 +110,9 @@ private fun BoxScope.DominoEdgeScrims() {
     }
 }
 
-private val DOMINO_EDGE_FADE_HEIGHT = 6.dp
+private val DOMINO_TOP_SOLID_BUFFER = 4.dp
+private val DOMINO_TOP_FADE_HEIGHT = 14.dp
+private val DOMINO_BOTTOM_FADE_HEIGHT = 12.dp
 
 @Composable
 internal fun DominoTitle(text: String) {
