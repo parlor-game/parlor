@@ -111,6 +111,7 @@ internal fun LastLightTableOptions(
                 .verticalScroll(rememberScrollState()),
             accent = LastLightColors.Outline,
             padding = 20.dp,
+            opaque = true,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (LocalDensity.current.fontScale < 1.3f) TableControlGlyph(TableGlyph.Options, Modifier.size(28.dp))

@@ -90,7 +90,10 @@ fun App() = App(koinInject<SettingsStore>())
 
 @Suppress("LongMethod") // Declarative root composition; stateful effects are separately tested.
 @Composable
-internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) -> Unit)? = null) {
+internal fun App(
+    settings: SettingsStore,
+    onSystemBarsApplied: ((isLight: Boolean, isForcedDark: Boolean) -> Unit)? = null,
+) {
     val preferredDisplayName by settings.preferredDisplayName.collectAsState()
     val languageTag by settings.languageOverride.collectAsState(initial = null)
     val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
@@ -128,9 +131,10 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
             reducedMotion = effectiveReducedMotion,
         ) {
             val darkStatusBar = remember { DarkStatusBarController() }
-            if (onPaletteApplied != null) {
-                val useLightStatusBars = ParlorTheme.colors.isLight && !darkStatusBar.isForcedDark
-                SideEffect { onPaletteApplied(useLightStatusBars) }
+            if (onSystemBarsApplied != null) {
+                val forcedDark = darkStatusBar.isForcedDark
+                val useLightStatusBars = ParlorTheme.colors.isLight && !forcedDark
+                SideEffect { onSystemBarsApplied(useLightStatusBars, forcedDark) }
             }
             val shareAction = rememberResultShareAction(toast = toastState)
             CompositionLocalProvider(

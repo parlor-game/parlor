@@ -85,6 +85,14 @@ def lobby_view(device, marker):
     for _ in range(16):
         nodes = visible_nodes(device)
         if matching(nodes, marker) and not has_invitation(nodes, code):
+            if getattr(device, "platform", None) == "ios":
+                # Wait past iOS rubber-band overscroll bounce so the invitation card
+                # does not spring back into view before capture_screen validates it (#406).
+                time.sleep(0.65)
+                settled = visible_nodes(device)
+                if not (matching(settled, marker) and not has_invitation(settled, code)):
+                    device.scroll("down")
+                    continue
             return code
         device.scroll("down")
     seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []

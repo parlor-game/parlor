@@ -512,3 +512,23 @@ class VisualEvidenceTest(unittest.TestCase):
         self.assertEqual(1, len(party_waits))
         self.assertIn("ROOM CODE", party_waits[0])
         self.assertIn("Make a playlist", party_waits[0])
+
+    def test_lobby_view_settles_ios_rubber_band_overscroll_before_returning(self):
+        marker = {"label": "5 rounds"}
+        code = {"label": "ABCDEF"}
+        device = MagicMock(platform="ios")
+        # 1st read: finds room code; 2nd read: marker visible without code;
+        # 3rd read (post-settle): invitation bounced back into view;
+        # 4th read (after extra scroll): marker visible without code;
+        # 5th read (post-settle): stays isolated cleanly.
+        device.tree.side_effect = [
+            {"nodes": [code]},
+            {"nodes": [marker]},
+            {"nodes": [code, marker]},
+            {"nodes": [marker]},
+            {"nodes": [marker]},
+        ]
+        with patch("visual_review.time.sleep") as sleep:
+            self.assertEqual("ABCDEF", lobby_view(device, r"5 rounds|Start in three steps"))
+        self.assertEqual([call(0.65), call(0.65)], sleep.call_args_list)
+        device.scroll.assert_called_once_with("down")

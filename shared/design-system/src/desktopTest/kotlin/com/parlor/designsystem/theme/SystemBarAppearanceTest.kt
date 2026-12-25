@@ -136,4 +136,62 @@ class SystemBarAppearanceTest {
         waitForIdle()
         assertFalse(controller.isForcedDark)
     }
+
+    @Test
+    fun ios_interface_style_honors_forced_dark_in_system_and_light_modes() {
+        assertEquals(
+            IosInterfaceStyleOverride.Unspecified,
+            resolveIosInterfaceStyle(ThemeMode.System, isForcedDark = false),
+        )
+        assertEquals(
+            IosInterfaceStyleOverride.Dark,
+            resolveIosInterfaceStyle(ThemeMode.System, isForcedDark = true),
+        )
+        assertEquals(
+            IosInterfaceStyleOverride.Light,
+            resolveIosInterfaceStyle(ThemeMode.Light, isForcedDark = false),
+        )
+        assertEquals(
+            IosInterfaceStyleOverride.Dark,
+            resolveIosInterfaceStyle(ThemeMode.Light, isForcedDark = true),
+        )
+        assertEquals(
+            IosInterfaceStyleOverride.Dark,
+            resolveIosInterfaceStyle(ThemeMode.Dark, isForcedDark = false),
+        )
+        assertEquals(
+            IosInterfaceStyleOverride.Dark,
+            resolveIosInterfaceStyle(ThemeMode.Dark, isForcedDark = true),
+        )
+    }
+
+    @Test
+    fun force_dark_status_bar_drives_ios_system_mode_override_lifecycle() = runComposeUiTest {
+        var showDarkCover by mutableStateOf(false)
+        val observed = mutableListOf<IosInterfaceStyleOverride>()
+
+        setContent {
+            ParlorTheme(themeMode = ThemeMode.System, reducedMotion = true) {
+                val controller = remember { DarkStatusBarController() }
+                val overrideStyle = resolveIosInterfaceStyle(ThemeMode.System, controller.isForcedDark)
+                SideEffect { observed.add(overrideStyle) }
+                CompositionLocalProvider(LocalDarkStatusBarController provides controller) {
+                    if (showDarkCover) {
+                        ForceDarkStatusBar()
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Unspecified, observed.last())
+
+        runOnIdle { showDarkCover = true }
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Dark, observed.last())
+
+        runOnIdle { showDarkCover = false }
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Unspecified, observed.last())
+    }
 }

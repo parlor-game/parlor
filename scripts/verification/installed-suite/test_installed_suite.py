@@ -2583,3 +2583,180 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         captured_paths = [c.args[2] for c in snap.call_args_list]
         self.assertIn("audit/android/lastlight/lastlight-options-dialog.png", captured_paths)
         self.assertIn("audit/android/lastlight/lastlight-results.png", captured_paths)
+
+    def test_reset_ios_retries_uninstall_skips_when_already_removed_and_retries_install(self):
+        import subprocess
+        from run import reset_ios
+
+        work = Path("/tmp/parlor-work")
+        err = subprocess.CalledProcessError(1, "x86sim")
+        # Uninstall fails once, get_app_container confirms app is already gone, install fails once then succeeds.
+        with patch("run.time.sleep") as sleep, patch(
+            "run.command",
+            side_effect=["", err, err, err, ""],
+        ) as cmd:
+            reset_ios("phone-1", "me.parlor.ios.debug", work)
+        sleep.assert_any_call(1.5)
+        self.assertEqual(
+            [
+                call("x86sim", "--phone", "phone-1", "terminate", "me.parlor.ios.debug", timeout=60),
+                call("x86sim", "--phone", "phone-1", "uninstall", "me.parlor.ios.debug", timeout=120),
+                call("x86sim", "--phone", "phone-1", "get_app_container", "me.parlor.ios.debug", "app", timeout=30),
+                call("x86sim", "--phone", "phone-1", "install", str(work / "parlor-extracted" / "Parlor.app"), timeout=300),
+                call("x86sim", "--phone", "phone-1", "install", str(work / "parlor-extracted" / "Parlor.app"), timeout=300),
+            ],
+            cmd.call_args_list,
+        )
+
+    def test_scroll_nudge_uses_gentle_band_without_changing_signature(self):
+        device = Device(ui=MagicMock(), platform="ios", app_id="a", name="TestSeat1", font=None)
+        device._nudge_next_scroll = True
+        with patch.object(device, "_viewport", return_value={"width": 400, "height": 1000}), \
+                patch.object(device, "action") as action, \
+                patch("ui_driver.time.sleep"):
+            device.scroll("down")
+            device.scroll("down")
+        self.assertFalse(device._nudge_next_scroll)
+        first = action.call_args_list[0].kwargs
+        second = action.call_args_list[1].kwargs
+        self.assertEqual((540, 360), (first["y"], first["end_y"]))
+        self.assertEqual((560, 220), (second["y"], second["end_y"]))
+
+    def test_ios_field_clear_retries_backend_failed_but_append_does_not(self):
+        class ClientError(Exception):
+            def __init__(self, code):
+                super().__init__(code)
+                self.code = code
+
+        device = Device(ui=MagicMock(), platform="ios", app_id="a", name="TestSeat1", font=None)
+        with patch.object(device, "wait", return_value={"pinned_ref": "f1"}), \
+                patch.object(device, "click_node"), \
+                patch.object(device, "action", side_effect=[ClientError("backend_failed"), {}]) as action, \
+                patch.object(device, "maybe", return_value=False), \
+                patch.object(device, "_dismiss_ios_keyboard"), \
+                patch("ui_driver.time.sleep") as sleep:
+            device.field("Player 1", "Alex", clear=True)
+        self.assertEqual(2, action.call_count)
+        sleep.assert_any_call(1.0)
+
+        # Without clear=True, text.insert is non-idempotent and must NOT retry backend_failed.
+        device = Device(ui=MagicMock(), platform="ios", app_id="a", name="TestSeat1", font=None)
+        with patch.object(device, "wait", return_value={"pinned_ref": "f1"}), \
+                patch.object(device, "click_node"), \
+                patch.object(device, "action", side_effect=[ClientError("backend_failed")]) as action, \
+                patch("ui_driver.time.sleep"), \
+                self.assertRaises(ClientError):
+            device.field("Player 1", "Alex", clear=False)
+        self.assertEqual(1, action.call_count)
+
+    def test_dominoes_rechecks_draw_or_pass_when_no_playable_tile_on_rack_cycle(self):
+        from matches import dominoes
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        host.platform = "android"
+        host._node_bounds.return_value = None
+        phase = {"step": 0}
+
+        def tree(*args, **kwargs):
+            step = phase["step"]
+            if step == 0:
+                return {"nodes": [
+                    {"label": "Your move"},
+                    {"label": "Hide tiles", "pinned_ref": "hide", "role": "button"},
+                    {"label": "Tile 6-6, Does not fit this turn", "pinned_ref": "t1", "states": ["disabled"]},
+                ]}
+            if step == 1:
+                return {"nodes": [
+                    {"label": "Your move"},
+                    {"label": "Hide tiles", "pinned_ref": "hide", "role": "button"},
+                    {"label": "Draw one tile", "pinned_ref": "draw", "role": "button"},
+                ]}
+            return {"nodes": [{"label": "Table champions"}, {"label": "Points · 10"}]}
+
+        def scroll(direction, **kwargs):
+            if direction == "down" and phase["step"] == 0:
+                phase["step"] = 1
+
+        def click_node(node):
+            if node.get("pinned_ref") == "draw":
+                phase["step"] = 2
+
+        host.tree.side_effect = tree
+        host.scroll.side_effect = scroll
+        host.click_node.side_effect = click_node
+        host.find.side_effect = lambda pattern, *a, **k: (
+            {"label": "Table champions"} if phase["step"] == 2 and "Table champions" in pattern else None
+        )
+        dominoes([host])
+        host.scroll.assert_any_call("down")
+        host.click_node.assert_any_call({"label": "Draw one tile", "pinned_ref": "draw", "role": "button"})
+
+    def test_finish_story_retries_continue_until_begin_investigation_appears(self):
+        from social import finish_story
+
+        device = MagicMock(spec=Device)
+        # Card 3 ("67%") needs one extra Continue tap before Begin the Investigation appears.
+        begin_checks = iter([None, None, None, None, {"label": "Begin the Investigation"}])
+
+        def find(pattern, *args, **kwargs):
+            if "Begin the Investigation" in pattern:
+                return next(begin_checks)
+            return None
+
+        device.find.side_effect = find
+        device.press.side_effect = lambda pattern, **kwargs: (
+            (_ for _ in ()).throw(StopIteration("reached-begin"))
+            if "Begin the Investigation" in pattern else None
+        )
+        with patch("social.time.sleep"), self.assertRaisesRegex(StopIteration, "reached-begin"):
+            finish_story(device, "en")
+        continue_taps = [c for c in device.press.call_args_list if "next briefing card" in c.args[0]]
+        self.assertEqual(4, len(continue_taps))
+
+    def test_mafia_pass_and_play_abstains_day_one_to_guarantee_vote_result_capture(self):
+        from audit_extras import play_mafia_pass_and_play
+        import matches
+
+        device = MagicMock(spec=Device)
+        device.platform = "android"
+        device.name = "TestSeat1"
+        screens = iter([
+            [{"label": "Pass the device to Alex"}, {"label": "I'm Alex · continue", "pinned_ref": "c1", "role": "button"}],
+            [{"label": "Day 1 · Dawn"}, {"label": "Continue", "pinned_ref": "d1", "role": "button"}],
+            [{"label": "Open vote", "pinned_ref": "ov1", "role": "button"}],
+            [{"label": "Pass the device to Blair"}, {"label": "I'm Blair · continue", "pinned_ref": "c2", "role": "button"}],
+            [{"label": "Cast your vote"}, {"label": "Alex", "pinned_ref": "p1", "role": "button"},
+             {"label": "Abstain", "pinned_ref": "ab1", "role": "button"}],
+            [{"label": "Day 1 · Verdict"}, {"label": "Continue", "pinned_ref": "v1", "role": "button"}],
+            [{"label": "Choose your target"}, {"label": "Alex", "pinned_ref": "p2", "role": "button"}],
+            [{"label": "Cast your vote"}, {"label": "Blair", "pinned_ref": "p3", "role": "button"}],
+            [{"label": "Town wins"}],
+        ])
+        current = {"nodes": []}
+
+        def tree(*args, **kwargs):
+            try:
+                current["nodes"] = next(screens)
+            except StopIteration:
+                pass
+            return {"nodes": current["nodes"]}
+
+        device.tree.side_effect = tree
+        device.find.side_effect = lambda pattern, *a, **k: (
+            {"label": "Town wins"}
+            if pattern == matches.MAFIA_VERDICT and any(n.get("label") == "Town wins" for n in current["nodes"])
+            else None
+        )
+        report = {"journeys": []}
+        with patch("audit_extras.catalog"), patch("audit_extras.save_audit_screenshot") as snap, \
+                patch("audit_extras.time.sleep"):
+            play_mafia_pass_and_play(device, Path("/tmp/audit"), report)
+
+        pressed = [c.args[0] for c in device.press.call_args_list if c.args]
+        self.assertIn(r"^Abstain$", pressed)
+        self.assertIn(r"Cast vote|Submit vote", pressed)
+        self.assertIn(r"Submit vote|Cast vote", pressed)
+        captured_paths = [c.args[2] for c in snap.call_args_list]
+        self.assertIn("audit/android/mafia/mafia-vote-result.png", captured_paths)
+        self.assertIn("audit/android/mafia/mafia-postgame.png", captured_paths)

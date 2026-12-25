@@ -8,7 +8,9 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.parlor.app.di.allModules
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.shell.multiplayer.IncomingJoinLinks
+import com.parlor.designsystem.theme.IosInterfaceStyleOverride
 import com.parlor.designsystem.theme.ThemeMode
+import com.parlor.designsystem.theme.resolveIosInterfaceStyle
 import com.parlor.storage.settings.SettingsStore
 import kotlin.concurrent.Volatile
 import org.koin.compose.koinInject
@@ -37,15 +39,11 @@ fun MainViewController() = ComposeUIViewController(
         val settings: SettingsStore = koinInject()
         val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
         val themeMode = ThemeMode.fromTag(themeModeTag)
-        App(settings) { isLight ->
-            val style = when (themeMode) {
-                ThemeMode.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                ThemeMode.Light -> if (!isLight) {
-                    UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                } else {
-                    UIUserInterfaceStyle.UIUserInterfaceStyleLight
-                }
-                ThemeMode.System -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+        App(settings) { _, isForcedDark ->
+            val style = when (resolveIosInterfaceStyle(themeMode, isForcedDark)) {
+                IosInterfaceStyleOverride.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                IosInterfaceStyleOverride.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+                IosInterfaceStyleOverride.Unspecified -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
             }
             controller.overrideUserInterfaceStyle = style
             controller.parentViewController?.overrideUserInterfaceStyle = style

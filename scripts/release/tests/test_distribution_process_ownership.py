@@ -68,7 +68,7 @@ class DistributionOwnedProcessTest(unittest.TestCase):
 
                     def interrupt_after_child_starts(seconds):
                         nonlocal interrupted
-                        if marker.exists() and not interrupted:
+                        if marker.exists() and marker.read_text().strip() and not interrupted:
                             interrupted = True
                             raise KeyboardInterrupt
                         original_sleep(seconds)
@@ -98,16 +98,18 @@ class DistributionOwnedProcessTest(unittest.TestCase):
                 # Safety when exercising a broken runner: terminate only the PID
                 # reported by this private fixture, never process-name matching.
                 if marker.exists():
-                    pid = int(marker.read_text().splitlines()[0])
-                    try:
-                        os.kill(pid, signal.SIGTERM if os.name == 'nt' else signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    except OSError as error:
-                        # Windows reports an already-exited PID as invalid
-                        # parameter or access denied instead of ESRCH.
-                        if os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 87):
-                            raise
+                    lines = marker.read_text().splitlines()
+                    if lines:
+                        pid = int(lines[0])
+                        try:
+                            os.kill(pid, signal.SIGTERM if os.name == 'nt' else signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        except OSError as error:
+                            # Windows reports an already-exited PID as invalid
+                            # parameter or access denied instead of ESRCH.
+                            if os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 87):
+                                raise
                 unrelated.terminate()
                 unrelated.wait(timeout=5)
 

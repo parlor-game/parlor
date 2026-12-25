@@ -34,7 +34,7 @@ MODULE_CONSUMERS = {
     ":shared:core": "all shared modules, game modules, and app composition",
     ":shared:engine": "session/content layers, games, and app registries",
     ":shared:session": "game runtimes and app-owned multiplayer composition",
-    ":shared:networking": "session coordinators, P2pKit adapter, games, and app UI",
+    ":shared:networking": "session coordinators, P2pKit adapter, and app UI",
     ":shared:storage": "session/game recovery and platform app storage bindings",
     ":shared:transport-p2p": "app composition and transport contract tests only",
     ":shared:design-system": "game UIs and the app shell",

@@ -598,7 +598,24 @@ def play_mafia_pass_and_play(device, output_dir, report):
         if matches._find_cached(device, nodes, r"Protect a player|Inspect a player|Who do you suspect\?"):
             device.press(r"Skip(?: \(.*\))?", scroll=6)
             return True
-        if matches._find_cached(device, nodes, r"Choose your target|Cast your vote"):
+        if matches._find_cached(device, nodes, r"Cast your vote"):
+            if "vote-result" not in captured:
+                # Abstaining on Day 1 deterministically enters VoteAnnouncement ("Day 1 · Verdict")
+                # regardless of random role assignment (eliminating the lone Mafia on Day 1 would
+                # jump straight to PostGame, skipping mafia-vote-result.png).
+                device.press(r"^Abstain$", scroll=5)
+                return True
+            candidate = (
+                matches._find_cached(device, nodes, rf"^(?:{player_pattern})$", enabled=True)
+                or matches._find_cached(device, nodes, player_pattern, enabled=True)
+            )
+            if candidate:
+                device.click_node(candidate)
+            else:
+                device.press(player_pattern, scroll=5)
+            device.press(r"Cast vote|Submit vote", scroll=5)
+            return True
+        if matches._find_cached(device, nodes, r"Choose your target"):
             candidate = (
                 matches._find_cached(device, nodes, rf"^(?:{player_pattern})$", enabled=True)
                 or matches._find_cached(device, nodes, player_pattern, enabled=True)
@@ -642,6 +659,8 @@ def play_mafia_pass_and_play(device, output_dir, report):
         return False
 
     matches.drive([device], matches.MAFIA_VERDICT, move, budget=320, idle_seconds=75)
+    if "vote-result" not in captured:
+        raise AssertionError("Mafia pass-and-play audit did not capture mafia-vote-result.png")
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/mafia/mafia-postgame.png", report)
     device.press(r"Back to home|Exit Mafia game|Back to games|Leave.*", scroll=6)
     report["journeys"].append({"audit": "mafia-pass-and-play", "checks": ["setup", "role-handoffs", "night-day-vote", "terminal-verdict"]})

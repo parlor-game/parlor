@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             } else {
-                App(loadedSettings) { isLight ->
+                App(loadedSettings) { isLight, _ ->
                     WindowCompat.getInsetsController(window, window.decorView)
                         .isAppearanceLightStatusBars = isLight
                 }

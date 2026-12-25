@@ -150,8 +150,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          # v5.7.4: Android DaemonInstrumentation focus/bounds (#153), Linux X11/AT-SPI (#154-#156), and x86sim focus/keyboard (#158, #159).
-          ref: 90ee90a4519805aa5075b50d58a0639474278b28
+          # v5.8.3: Android cold-boot liveness (#161), x86sim v1.2.0 type error recovery (#165), and focus/keyboard fixes (#153-#159).
+          ref: b0e34eebf6c77f0c501a9a637739b1de0032e3bd
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts
