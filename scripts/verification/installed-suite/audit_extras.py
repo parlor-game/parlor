@@ -285,7 +285,8 @@ def audit_whodunit_story_library(device, output_dir, report):
                 device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-scrolled.png", report
             )
     device.press(r"Return to the previous screen\.|Back", scroll=6)
-    device.press(BACK, scroll=5)
+    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), rf"Game library|{folded_label('Party room')}"):
+        device.press(BACK, scroll=5)
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
@@ -309,7 +310,8 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.wait("حزم محتوى بلا إنترنت", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-ar.png", report)
     device.press(r"العودة إلى الشاشة السابقة\.|رجوع|Back", scroll=6)
-    device.press(r"رجوع|العودة إلى الشاشة الرئيسية\.|Back", scroll=5)
+    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), rf"مكتبة الألعاب|{folded_label('غرفة جماعية')}"):
+        device.press(r"رجوع|العودة إلى الشاشة الرئيسية\.|Back", scroll=5)
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
     report["journeys"].append({"audit": "whodunit-case-catalog", "checks": ["en-7-cases", "en-large", "ar-rtl"]})

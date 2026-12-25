@@ -41,14 +41,27 @@ def has_invitation(nodes, code=None):
                for node in nodes for value in labels(node))
 
 
+def has_result_private(nodes):
+    return any(RESULT_PRIVATE.search(value) or any(name in value for name in PLAYERS)
+               for node in nodes for value in labels(node))
+
+
 def validate_screen(nodes, marker, *, code=None, results=False):
     if not matching(nodes, marker):
         raise AssertionError("Expected the requested localized screen to be visible")
     if has_invitation(nodes, code):
         raise AssertionError("Invitation may be visible in the screenshot")
-    if results and any(RESULT_PRIVATE.search(value) or any(name in value for name in PLAYERS)
-                       for node in nodes for value in labels(node)):
+    if results and has_result_private(nodes):
         raise AssertionError("Private story material may be visible in the result screenshot")
+
+
+def results_view(device, heading):
+    for _ in range(14):
+        nodes = visible_nodes(device)
+        if matching(nodes, heading) and not has_result_private(nodes):
+            return
+        device.scroll("down")
+    device.wait(heading, scroll=8)
 
 
 def lobby_view(device, marker):
@@ -209,12 +222,21 @@ def capture_variant(device, language, theme, capture):
         # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
         # so the room-code card stays in view at max scroll. Open the public Party
         # playlist editor sub-route (zero room code) for the party-night capture.
-        device.press(editor_marker, scroll=8)
+        time.sleep(0.8)
+        for _ in range(2):
+            device.press(editor_marker, scroll=8)
+            time.sleep(0.6)
+            if matching(visible_nodes(device), back_to_party):
+                break
         device.wait(back_to_party, scroll=8)
         capture("party-night", rf"{editor_marker}|{back_to_party}")
         opened_editor = True
     if not opened_editor:
-        device.press(editor_marker, scroll=8)
+        for _ in range(2):
+            device.press(editor_marker, scroll=8)
+            time.sleep(0.6)
+            if matching(visible_nodes(device), back_to_party):
+                break
         device.wait(back_to_party, scroll=8)
     capture("party-playlist-editor", back_to_party)
     device.press(back_to_party, scroll=8)
@@ -227,7 +249,7 @@ def capture_variant(device, language, theme, capture):
     start_story(device, language)
     finish_story(device, language)
     heading = localized("Whodunit match highlights", "ملخص مباراة من القاتل")
-    device.wait(heading, scroll=8)
+    results_view(device, heading)
     capture("results-share-card", heading, results=True)
     device.wait(localized("Share summary|Share the public results summary",
                           "مشاركة الملخص|مشاركة ملخص النتائج العامة"), enabled=True, scroll=8)

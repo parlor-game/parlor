@@ -159,13 +159,13 @@ def finish_story(device, language="en", *, on_screen=None):
             device.wait(r"ابدأ النقاش|شغّل عداد النقاش\." if arabic
                         else r"Begin Discussion|Start the discussion timer\.", scroll=5)
             on_screen("whodunit-clue-reveal")
-        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=5)
+        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=10)
         if round_index == 0 and on_screen is not None:
             device.wait(r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\." if arabic
-                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=5)
+                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=12)
             on_screen("whodunit-discussion")
         press(r"Move On|Advance from discussion to the next round or the vote\.",
-              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=5)
+              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=12)
     for index, name in enumerate(PLAYERS):
         pass_to(name, before_tap=(lambda: on_screen("whodunit-vote-handoff"))
                 if index == 0 and on_screen is not None else None)
