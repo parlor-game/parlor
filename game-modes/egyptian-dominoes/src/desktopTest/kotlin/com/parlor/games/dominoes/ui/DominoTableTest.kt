@@ -27,6 +27,12 @@ import com.parlor.games.dominoes.domain.DominoAction
 import com.parlor.games.dominoes.domain.DominoProjection
 import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoSettings
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.assertFullText
+import com.parlor.sdk.testing.assertWordOnSingleLine
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.reachable
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -73,7 +79,7 @@ class DominoTableTest {
                     { state = reducer.apply(state, it) }, {})
             }
         }
-        capturePublicGameFrame("table-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("egyptian-dominoes", "table-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
         // Deliberately leave the old screen scrolled far below the header.
         onNodeWithText(if (arabic) "ورّيني قطعي" else "Show my tiles").reachable()
         runOnIdle { state = completed }
@@ -85,7 +91,7 @@ class DominoTableTest {
             assertTrue(names.fetchSemanticsNodes().isNotEmpty())
             names.fetchSemanticsNodes().indices.forEach { index -> names[index].assertWordOnSingleLine("Player") }
         }
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("egyptian-dominoes", "results-${language.tag}-${themeMode.name.lowercase()}-2.0")
         val rematch = if (arabic) "العبوا تاني · صفّر النقط" else "Play again · reset scores"
         val pointsLabel = if (arabic) "النقاط ·" else "Points ·"
         val firstScore = onAllNodesWithText(pointsLabel, substring = true, useUnmergedTree = true)[0]
@@ -97,7 +103,7 @@ class DominoTableTest {
         assertEquals(completed.public.token + 1, state.public.token)
         assertTrue(state.public.scores.values.all { it == 0 })
         onAllNodes(hasContentDescription("${if (arabic) "قطعة" else "Tile"} ", substring = true), true).assertCountEquals(0)
-        capturePublicGameFrame("rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("egyptian-dominoes", "rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
     }
 
     private fun completeMatch(reducer: DominoReducer, initial: DominoState): DominoState {

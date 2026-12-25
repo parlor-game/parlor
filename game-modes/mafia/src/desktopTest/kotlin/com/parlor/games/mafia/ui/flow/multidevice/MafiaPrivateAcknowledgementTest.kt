@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -22,7 +21,6 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
-import com.parlor.core.result.Result
 import com.parlor.core.time.FakeClock
 import com.parlor.designsystem.components.InPlaceBackOwner
 import com.parlor.designsystem.components.ProvideInPlaceBackOwner
@@ -31,27 +29,18 @@ import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.reducer.DefaultReducerContext
 import com.parlor.engine.session.SessionConfig
-import com.parlor.engine.session.SubmitError
 import com.parlor.engine.state.Player
 import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.domain.action.MafiaAction
-import com.parlor.games.mafia.domain.event.MafiaEvent
 import com.parlor.games.mafia.domain.projection.MafiaProjectionPolicy
 import com.parlor.games.mafia.domain.reducer.MafiaReducer
 import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.Role
-import com.parlor.session.SessionController
-import com.parlor.session.SubmissionReceipt
-import com.parlor.session.ViewerContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalTestApi::class)
@@ -77,7 +66,7 @@ class MafiaPrivateAcknowledgementTest {
         val role = if (detective) Role.Detective else Role.Mafia
         val self = canonical.privatePerPlayer.entries.first { it.value.role == role }.key
         val state = MafiaProjectionPolicy.toPlayer(canonical, self).state
-        val session = PendingSession(state, self)
+        val submitted = mutableListOf<MafiaAction>()
         val back = InPlaceBackOwner()
         val arabic = language == AppLanguage.Arabic
         val reveal = if (arabic) "اكشف" else "Reveal"
@@ -86,19 +75,33 @@ class MafiaPrivateAcknowledgementTest {
             val target = checkNotNull(state.privatePerPlayer.getValue(self).pendingDetectiveResult).target
             val targetName = state.players.first { it.id == target }.displayName
             if (arabic) "$targetName من الحرامية." else "$targetName is Mafia."
-        } else if (arabic) "حرامي" else "Mafia"
+        } else if (arabic) {
+            "حرامي"
+        } else {
+            "Mafia"
+        }
         val privateNodeCount = if (!detective && !arabic) 2 else 1
-        val expected = if (detective) MafiaAction.AcknowledgeDetectiveResult(self) else MafiaAction.AcknowledgeRoleViewed(self)
+        val expected = if (detective) {
+            MafiaAction.AcknowledgeDetectiveResult(self)
+        } else {
+            MafiaAction.AcknowledgeRoleViewed(self)
+        }
         var mounted by mutableStateOf(true)
+        var privacyEpoch by mutableStateOf(0L)
         setContent {
-            val scope = rememberCoroutineScope()
             CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                 ProvideAppLanguage(language) {
                     ParlorTheme(reducedMotion = true) {
                         ProvideInPlaceBackOwner(back) {
                             if (mounted) {
                                 MafiaMultiDevicePhaseRouter(
-                                    state, self, false, session, scope, {}, Modifier.size(320.dp, 740.dp),
+                                    state = state,
+                                    selfPlayerId = self,
+                                    isHost = false,
+                                    onAction = { submitted += it },
+                                    onLeave = {},
+                                    modifier = Modifier.size(320.dp, 740.dp),
+                                    privacyEpoch = privacyEpoch,
                                 )
                             }
                         }
@@ -119,39 +122,45 @@ class MafiaPrivateAcknowledgementTest {
         }
         onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(0)
         runOnIdle {
-            assertEquals(listOf(expected), session.submitted)
-            assertFalse(session.outcome.isCompleted)
-            assertEquals(state, session.privateStateFor(self).value.state)
+            assertEquals(listOf(expected), submitted)
         }
         onNodeWithText(reveal).performScrollTo().performClick()
         runOnIdle { retainedHide() }
         onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(privateNodeCount)
         runOnIdle {
-            assertEquals(listOf(expected), session.submitted)
+            assertEquals(listOf(expected), submitted)
             mounted = false
-            session.outcome.complete(Result.Failure(SubmitError.SessionSuspended))
         }
         runOnIdle { mounted = true }
         onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(0)
         onNodeWithText(reveal).performScrollTo().performClick()
         onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(privateNodeCount)
         runOnIdle {
-            assertEquals(listOf(expected), session.submitted)
+            privacyEpoch += 1L
+        }
+        onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(0)
+        onNodeWithText(reveal).performScrollTo().performClick()
+        onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(privateNodeCount)
+        runOnIdle {
+            assertEquals(listOf(expected), submitted)
             assertTrue(back.handleBack())
         }
         onAllNodesWithText(privateText, useUnmergedTree = true).assertCountEquals(0)
-        runOnIdle { assertEquals(listOf(expected), session.submitted) }
+        runOnIdle { assertEquals(listOf(expected), submitted) }
     }
 
     private fun privateScreenState(detective: Boolean): MafiaState {
         val seed = 1357L
         val context = DefaultReducerContext(
-            FakeClock(Instant.fromEpochSeconds(1_700_000_000)), RandomSource.seeded(seed),
+            FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
+            RandomSource.seeded(seed),
         )
         var state = MafiaDefinition(Json).createInitialState(
             SessionConfig(
-                sessionId = SessionId("private-ack-test"), caseId = CaseId("default"),
-                modeId = MafiaIds.ClassicModeId, randomSeed = seed,
+                sessionId = SessionId("private-ack-test"),
+                caseId = CaseId("default"),
+                modeId = MafiaIds.ClassicModeId,
+                randomSeed = seed,
                 players = List(6) { Player(PlayerId("player-$it"), "Player $it", it) },
             ),
         )
@@ -166,31 +175,5 @@ class MafiaPrivateAcknowledgementTest {
             state = MafiaReducer.reduce(state, MafiaAction.SubmitDetectiveInspect(investigator, target), context).newState
         }
         return state
-    }
-}
-
-private class PendingSession(state: MafiaState, self: PlayerId) : SessionController<MafiaState, MafiaAction, MafiaEvent> {
-    val submitted = mutableListOf<MafiaAction>()
-    val outcome = CompletableDeferred<Result<SubmissionReceipt, SubmitError>>()
-    override val publicState = MutableStateFlow(MafiaProjectionPolicy.toPublic(state))
-    override val hostState = null
-    override val canonicalState = null
-    override val events = MutableSharedFlow<MafiaEvent>()
-    override val activeViewer = MutableStateFlow<ViewerContext>(ViewerContext.Player(self))
-    private val own = MutableStateFlow(MafiaProjectionPolicy.toPlayer(state, self))
-
-    override fun privateStateFor(playerId: PlayerId) = own
-
-    override suspend fun submit(action: MafiaAction): Result<SubmissionReceipt, SubmitError> {
-        submitted += action
-        return outcome.await()
-    }
-
-    override suspend fun setActiveViewer(viewer: ViewerContext) {
-        activeViewer.value = viewer
-    }
-
-    override suspend fun close() {
-        outcome.cancel()
     }
 }

@@ -23,25 +23,18 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.core.ids.GameId
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -62,12 +55,12 @@ class HomeCatalogPartialPointerTest {
 
     private fun verifyPartialPointer(language: AppLanguage) = runComposeUiTest {
         val games = listOf(
-            WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-            MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-            LastLightGameShellBinding(LastLightDefinition()),
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            whodunitTestBinding(),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         val selected = mutableListOf<GameId>()
         var scrollState: HomeCatalogScrollState? = null

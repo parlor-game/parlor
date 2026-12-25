@@ -58,6 +58,14 @@ object MafiaActionAuthority {
         is MafiaAction.AcknowledgeVoteAnnouncement -> AuthorityScope.SelfActor(action.by)
     }
 
+    fun isPlayerAction(action: MafiaAction): Boolean = when (action) {
+        is MafiaAction.MarkPlayerDisconnected,
+        is MafiaAction.MarkPlayerReconnected,
+        is MafiaAction.ContinueWithoutPlayer,
+        -> false
+        else -> true
+    }
+
     /**
      * True iff the wire-attested [senderId] is permitted to submit [action]
      * given the host identity [hostId] and the set of game-dropped players.

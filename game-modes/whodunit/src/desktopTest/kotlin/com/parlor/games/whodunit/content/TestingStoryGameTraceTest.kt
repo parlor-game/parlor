@@ -14,7 +14,7 @@ import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.ui.flow.ResumedSession
 import com.parlor.games.whodunit.ui.flow.validateResumedSessionForCase
-import com.parlor.session.PlayMode
+import com.parlor.sdk.local.LocalSessionStartRequest
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -169,7 +169,7 @@ private class StoryDriver(
                     sessionId = com.parlor.core.ids.SessionId("testing-story-recovery"),
                     state = restored,
                     contentIdentity = identity,
-                    playMode = PlayMode.PassAndPlay,
+                    playModeTag = LocalSessionStartRequest.PASS_AND_PLAY_TAG,
                 ),
                 case,
             ),

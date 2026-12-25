@@ -1,7 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.games.ghamza.GhamzaDefinition
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaPhase
 import com.parlor.games.ghamza.domain.GhamzaRules
@@ -18,7 +17,7 @@ class GhamzaMultiplayerTest {
     fun private_roles_confirmed_attempts_final_guess_and_rematch_work_for_all_seat_and_attempt_counts() = runTest {
         for (count in 3..12) for (attempts in 1..3) {
             val fixture = MultiplayerGameFixture(
-                this, GhamzaGameShellBinding(GhamzaDefinition()), gamePlayers(count), seed = (count * attempts).toLong(),
+                this, ghamzaTestSpec(), gamePlayers(count), seed = (count * attempts).toLong(),
                 caseId = GhamzaSettings(attempts, 1).caseId,
             )
             try {

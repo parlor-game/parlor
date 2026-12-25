@@ -1,11 +1,9 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
-import com.parlor.games.ghamza.GhamzaDefinition
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaSettings
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.networking.protocol.CommandStatus
 import com.parlor.networking.protocol.PeerMessage
@@ -20,7 +18,7 @@ import kotlin.test.assertNull
 class MultiplayerConcurrentActionsTest {
     @Test
     fun same_revision_physical_winks_are_serialized_without_losing_or_duplicating_attempts() = runTest {
-        val fixture = MultiplayerGameFixture(this, GhamzaGameShellBinding(GhamzaDefinition()),
+        val fixture = MultiplayerGameFixture(this, ghamzaTestSpec(),
             gamePlayers(5), caseId = GhamzaSettings(attempts = 3).caseId)
         try {
             fixture.attachPeers()
@@ -51,7 +49,7 @@ class MultiplayerConcurrentActionsTest {
 
     @Test
     fun simultaneous_private_votes_require_deliberate_retry_and_do_not_publish_partial_totals() = runTest {
-        val fixture = MultiplayerGameFixture(this, WordImpostorGameShellBinding(WordImpostorDefinition()), gamePlayers(5))
+        val fixture = MultiplayerGameFixture(this, wordImpostorTestSpec(), gamePlayers(5))
         try {
             fixture.attachPeers()
             fixture.players.forEach { fixture.perform(WordImpostorAction.Ready(it.id, 1), it.id) }

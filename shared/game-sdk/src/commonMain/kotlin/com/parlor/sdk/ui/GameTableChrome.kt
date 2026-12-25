@@ -1,0 +1,356 @@
+package com.parlor.sdk.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.StickyActionLayout
+import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ParlorAccent
+import com.parlor.designsystem.theme.ParlorAccentScope
+import com.parlor.designsystem.theme.ParlorTheme
+
+/** Visual emphasis for [GameActionButton]. */
+enum class GameButtonTone {
+    Primary,
+    Secondary,
+    Destructive,
+}
+
+/**
+ * Responsive scrolling container for game table screens.
+ *
+ * Resets scroll position whenever [resetKey] changes so a new phase or beat
+ * opens at its heading rather than inheriting the previous scroll offset.
+ */
+@Composable
+fun GameScrollFrame(
+    resetKey: Any,
+    modifier: Modifier = Modifier,
+    accent: ParlorAccent? = null,
+    maxWidth: Dp = 760.dp,
+    bottomActions: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val renderFrame: @Composable () -> Unit = {
+        val scroll = key(resetKey) { rememberScrollState() }
+        val compact = LocalDensity.current.fontScale >= 1.5f
+        val colors = ParlorTheme.colors
+        val spacing = ParlorTheme.spacing
+        Box(
+            modifier = modifier.fillMaxSize().background(colors.surfaceCanvas),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val body: @Composable () -> Unit = {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxWidth)
+                        .fillMaxSize()
+                        .verticalScroll(scroll)
+                        .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                    content = content,
+                )
+            }
+            if (bottomActions != null) {
+                StickyActionLayout(content = { body() }, actions = { bottomActions() })
+            } else {
+                body()
+            }
+        }
+    }
+    if (accent != null) {
+        ParlorAccentScope(accent, renderFrame)
+    } else {
+        renderFrame()
+    }
+}
+
+/** Elevated card panel with responsive padding and vertical spacing for table beats. */
+@Composable
+fun GamePanel(
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val compact = LocalDensity.current.fontScale >= 1.5f
+    val spacing = ParlorTheme.spacing
+    ParlorCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = ParlorTheme.radii.elevated,
+        contentPadding = if (compact) spacing.m else spacing.l,
+        hero = hero,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+            content = content,
+        )
+    }
+}
+
+/** Compact rounded pill for phase status, turn indicators, or counts. */
+@Composable
+fun GameStatusPill(
+    text: String,
+    accent: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (accent) colors.surfaceHero else colors.surfaceHigher)
+            .border(
+                width = ParlorTheme.borders.hairline,
+                color = if (accent) colors.borderAccent.copy(alpha = 0.55f) else colors.borderSubtle,
+                shape = shape,
+            )
+            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
+    ) {
+        Text(
+            text = text,
+            style = ParlorTheme.typography.labelSmall,
+            color = if (accent) colors.accentEmber else colors.textSecondary,
+        )
+    }
+}
+
+/** Semantic heading that steps down smoothly on narrow or enlarged-text viewports. */
+@Composable
+fun GameTitleText(
+    text: String,
+    textAlign: TextAlign? = null,
+    modifier: Modifier = Modifier,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Use a compact heading tier when enlarged text meets narrow widths; never cap font scale.
+        val style = if (maxWidth / fontScale < 180.dp) {
+            ParlorTheme.typography.headingLarge
+        } else {
+            ParlorTheme.typography.displayMedium
+        }
+        Text(
+            text = text,
+            style = style,
+            color = ParlorTheme.colors.textPrimary,
+            textAlign = textAlign,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+    }
+}
+
+/** Body copy styled for table instructions, prompts, and summaries. */
+@Composable
+fun GameBodyText(
+    text: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    textAlign: TextAlign? = null,
+) {
+    val colors = ParlorTheme.colors
+    Text(
+        text = text,
+        style = if (emphasized) ParlorTheme.typography.labelLarge else ParlorTheme.typography.bodyMedium,
+        color = if (emphasized) colors.textPrimary else colors.textSecondary,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
+/** Accessible full-width action button with haptic feedback and minimum 52dp touch target. */
+@Composable
+fun GameActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tone: GameButtonTone = GameButtonTone.Primary,
+    trailingBadge: String? = null,
+) {
+    val colors = ParlorTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+
+    val containerColor = when {
+        !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
+        !enabled -> colors.semanticMuted
+        tone == GameButtonTone.Secondary -> colors.surfaceHigher
+        tone == GameButtonTone.Destructive -> colors.semanticDanger
+        else -> colors.accentEmber
+    }
+    val contentColor = when {
+        !enabled -> colors.textTertiary
+        tone == GameButtonTone.Secondary -> colors.textPrimary
+        else -> colors.textOnAccent
+    }
+    val borderColor = when {
+        !enabled -> colors.borderSubtle
+        tone == GameButtonTone.Secondary -> colors.borderElevated
+        else -> colors.transparent
+    }
+    val pressedTint = if (pressed && enabled) {
+        when (tone) {
+            GameButtonTone.Secondary -> colors.accentEmber.copy(alpha = 0.12f)
+            GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
+            GameButtonTone.Primary -> colors.accentEmberGlow.copy(alpha = 0.28f)
+        }
+    } else {
+        colors.transparent
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(containerColor)
+            .background(pressedTint)
+            .border(ParlorTheme.borders.hairline, borderColor, shape)
+            .semantics {
+                if (trailingBadge != null) {
+                    contentDescription = text
+                    stateDescription = trailingBadge
+                }
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                },
+            )
+            .padding(
+                horizontal = ParlorTheme.spacing.m,
+                vertical = ParlorTheme.spacing.s + ParlorTheme.spacing.xs,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = text,
+                style = ParlorTheme.typography.labelLarge,
+                color = contentColor,
+                textAlign = TextAlign.Center,
+            )
+            if (trailingBadge != null) {
+                Text(
+                    text = trailingBadge,
+                    style = ParlorTheme.typography.labelLarge,
+                    color = contentColor,
+                )
+            }
+        }
+    }
+}
+
+/** Pill-shaped top-bar action with a 48dp minimum touch target and vector icon support. */
+@Composable
+fun GameHeaderAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = label,
+    icon: ImageVector? = null,
+    accent: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val containerColor: Color = when {
+        !enabled -> colors.surfaceInset
+        accent -> colors.surfaceHero
+        else -> colors.surfaceElevated
+    }
+    val borderColor: Color = when {
+        !enabled -> colors.borderSubtle
+        accent -> colors.borderAccent.copy(alpha = 0.6f)
+        else -> colors.borderSubtle
+    }
+    val contentColor: Color = when {
+        !enabled -> colors.textTertiary
+        accent -> colors.accentEmber
+        else -> colors.textPrimary
+    }
+    Box(
+        modifier = modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(containerColor)
+            .border(width = ParlorTheme.borders.hairline, color = borderColor, shape = shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(ParlorTheme.iconSize.m),
+                    tint = contentColor,
+                )
+            }
+            Text(
+                text = label,
+                style = ParlorTheme.typography.labelMedium,
+                color = contentColor,
+            )
+        }
+    }
+}

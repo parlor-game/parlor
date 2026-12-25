@@ -151,4 +151,12 @@
     <string name="game_challenge_help_hide">إخفاء دليل التحدي</string>
     <string name="game_challenge_help_body">تحدَّ الادعاء الأخير بدلًا من لعب أوراق. يجب أن تطابق كل ورقة رتبة الطاولة أو تكون ورقة حرة. ورقة واحدة غير مطابقة تعاقب صاحب الادعاء؛ والادعاء الصادق يعاقبك أنت. ينهي التحدي الجولة. نفاد أوراقك لا يعني الفوز: يفوز آخر لاعب باقٍ.</string>
     <string name="summary_game_title">الضوء الأخير</string>
+    <string name="lastlight_title">الضوء الأخير</string>
+    <string name="lastlight_subtitle">لعبة ورق وخداع للاعبَين إلى ٦ لاعبين.</string>
+    <string name="lastlight_tagline">قدّم ادعاءك. اكشف خداعهم. حافظ على ضوئك.</string>
+    <string name="lastlight_open">العب الضوء الأخير</string>
+    <string name="lastlight_open_description">افتح الضوء الأخير واختر اللعب على جهاز واحد أو مع الأجهزة القريبة</string>
+    <string name="lastlight_kicker">ورق وادعاءات وجرأة</string>
+    <string name="lastlight_genre">خداع</string>
+    <string name="lastlight_party_rules">خادع خصومك ليبقى نورك مضاءً. يفوز آخر لاعب يبقى نوره مضاءً.</string>
 </resources>

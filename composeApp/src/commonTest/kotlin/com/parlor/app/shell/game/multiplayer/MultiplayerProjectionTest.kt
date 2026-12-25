@@ -1,18 +1,14 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
-import com.parlor.core.ids.CaseId
+import com.parlor.app.shell.game.sdk.dominoTestSpec
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.state.GameState
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.session.multidevice.PlayerSnapshotPayload
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,9 +19,9 @@ import kotlin.test.assertTrue
 class MultiplayerProjectionTest {
     @Test
     fun projections_are_recipient_bound_and_host_entropy_never_leaves_the_authority() {
-        verifyProjections(DominoGameShellBinding(DominoDefinition()))
-        verifyProjections(GhamzaGameShellBinding(GhamzaDefinition()))
-        verifyProjections(WordImpostorGameShellBinding(WordImpostorDefinition()))
+        verifyProjections(dominoTestSpec())
+        verifyProjections(ghamzaTestSpec())
+        verifyProjections(wordImpostorTestSpec())
     }
 
     private fun <S : GameState, A : GameAction, E : GameEvent> verifyProjections(spec: MultiplayerGameSpec<S, A, E>) {

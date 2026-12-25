@@ -15,7 +15,6 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
-import com.parlor.core.result.Result
 import com.parlor.core.time.FakeClock
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
@@ -25,8 +24,6 @@ import com.parlor.engine.state.Player
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.domain.action.WhodunitAction
-import com.parlor.games.whodunit.domain.event.WhodunitEvent
-import com.parlor.games.whodunit.session.WhodunitReadinessGate
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.projection.WhodunitProjectionPolicy
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducer
@@ -34,23 +31,17 @@ import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
 import com.parlor.games.whodunit.testing.whodunitPeerCaseForTest
-import com.parlor.session.PlayMode
-import com.parlor.session.SessionController
-import com.parlor.session.SubmissionReceipt
-import com.parlor.session.multidevice.ShadowSessionController
-import com.parlor.session.party.PartyAwareSession
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
- * Real peer router and passive controller, with explicit host-only reductions.
+ * Real peer router with explicit host-only reductions and seated projections.
  * The cover deliberately removes the router for a frame before delivering an
- * authoritative snapshot. This tests Compose ownership, not P2pKit transport.
+ * authoritative snapshot. This tests Compose ownership, not transport.
  */
 @OptIn(ExperimentalTestApi::class)
 class PeerReadinessRemountTest {
@@ -71,22 +62,12 @@ class PeerReadinessRemountTest {
         verifyAcknowledgedPauseReturn(WhodunitPhase.RulesBriefing)
 
     @Test
-    fun freshIntroSnapshotWinsOverAStaleComposeProjection() =
-        verifyAcknowledgedSnapshotAheadOfUi(WhodunitPhase.PublicIntro)
-
-    @Test
-    fun freshBriefingSnapshotWinsOverAStaleComposeProjection() =
-        verifyAcknowledgedSnapshotAheadOfUi(WhodunitPhase.RulesBriefing)
-
-    @Test
     fun unlockedDossierSurvivesCommandCoverRemountWithoutReturningToHandoff() = runComposeUiTest {
         val fixture = Fixture(WhodunitPhase.RulesBriefing)
         fixture.advanceHostToCharacterReveal()
         fixture.publishSnapshot()
         setContent { PeerContent(fixture) }
 
-        // Peer submits StartCharacterReveal; commandProgress unmounts PeerPhaseRouter
-        // until the host commits dossierUnlocked = true and commandProgress returns to Idle.
         runOnIdle {
             fixture.routerVisible = false
             fixture.hostAction(
@@ -109,8 +90,6 @@ class PeerReadinessRemountTest {
         fixture.publishSnapshot()
         setContent { PeerContent(fixture) }
 
-        // Command cover clears one frame before the dossierUnlocked=true snapshot renders,
-        // remounting MultiDeviceCharacterRevealSegment at RevealStage.Handoff.
         runOnIdle { fixture.routerVisible = false }
         onNodeWithTag(COVER_TAG).assertExists()
         runOnIdle { fixture.routerVisible = true }
@@ -124,35 +103,6 @@ class PeerReadinessRemountTest {
             fixture.publishSnapshot()
         }
         onNodeWithContentDescription("Hide the dossier and pass the phone.").assertExists()
-    }
-
-    @Test
-    fun phaseChangeBeforeEffectDoesNotSendThePreviousPhaseAcknowledgement() = runComposeUiTest {
-        val fixture = Fixture(WhodunitPhase.PublicIntro)
-        fixture.advanceHostToBriefing()
-        fixture.publishSnapshot(updateUi = false)
-        setContent { PeerContent(fixture) }
-
-        runOnIdle { assertTrue(fixture.outgoing.isEmpty()) }
-        runOnIdle { fixture.publishSnapshot() }
-        runOnIdle {
-            assertEquals(listOf<WhodunitAction>(WhodunitAction.AcknowledgeBriefing(fixture.selfId)), fixture.outgoing)
-        }
-    }
-
-    @Test
-    fun replayBeforeEffectDoesNotAcknowledgeTheStaleAssignmentGeneration() = runComposeUiTest {
-        val fixture = Fixture(WhodunitPhase.PublicIntro)
-        val previousGeneration = fixture.renderedProjection.state.public.roleAssignmentGeneration
-        fixture.hostAction(WhodunitAction.EndGameEarly(withReveal = false))
-        fixture.hostAction(WhodunitAction.BeginReplay)
-        fixture.publishSnapshot(updateUi = false)
-        assertEquals(previousGeneration + 1, fixture.hostState.public.roleAssignmentGeneration)
-        setContent { PeerContent(fixture) }
-
-        runOnIdle { assertTrue(fixture.outgoing.isEmpty()) }
-        runOnIdle { fixture.publishSnapshot() }
-        runOnIdle { assertEquals(listOf(fixture.ownAcknowledgement), fixture.outgoing) }
     }
 
     @Test
@@ -194,8 +144,6 @@ class PeerReadinessRemountTest {
         runOnIdle { assertEquals(listOf(fixture.ownAcknowledgement), fixture.outgoing) }
         runOnIdle { fixture.routerVisible = false }
         onNodeWithTag(COVER_TAG).assertExists()
-        // Model a definitive rejection: the host did not apply the first ACK.
-        // Remount may submit this idempotent readiness again, not cache success.
         runOnIdle {
             fixture.publishSnapshot()
             fixture.routerVisible = true
@@ -212,16 +160,6 @@ class PeerReadinessRemountTest {
         runOnIdle { assertEquals(List(2) { fixture.ownAcknowledgement }, fixture.outgoing) }
     }
 
-    @Test
-    fun aReplacementControllerRechecksReadinessInTheSamePhase() = runComposeUiTest {
-        val fixture = Fixture(WhodunitPhase.PublicIntro)
-        setContent { PeerContent(fixture) }
-
-        runOnIdle { assertEquals(listOf(fixture.ownAcknowledgement), fixture.outgoing) }
-        runOnIdle { fixture.replaceController() }
-        runOnIdle { assertEquals(List(2) { fixture.ownAcknowledgement }, fixture.outgoing) }
-    }
-
     private fun verifyCommandCoverRemount(phase: WhodunitPhase) = runComposeUiTest {
         val fixture = Fixture(phase)
         fixture.hostAction(fixture.acknowledgementFor(fixture.otherId))
@@ -231,9 +169,7 @@ class PeerReadinessRemountTest {
         runOnIdle {
             assertEquals(listOf(fixture.ownAcknowledgement), fixture.outgoing)
             assertFalse(fixture.selfIsReady())
-            assertNull(fixture.session.hostState)
-            assertNull(fixture.session.canonicalState)
-            val own = fixture.session.privateStateFor(fixture.selfId).value.state
+            val own = fixture.renderedState
             assertEquals(setOf(fixture.selfId), own.privatePerPlayer.keys)
             assertTrue(own.hostOnly.seatToCharacter.isEmpty())
             assertEquals(0L, own.hostOnly.randomSeed)
@@ -285,29 +221,16 @@ class PeerReadinessRemountTest {
         }
     }
 
-    private fun verifyAcknowledgedSnapshotAheadOfUi(phase: WhodunitPhase) = runComposeUiTest {
-        val fixture = Fixture(phase)
-        fixture.hostAction(fixture.ownAcknowledgement)
-        // The retained own-player flow has committed before its Compose
-        // collector. A fresh mount must not trust the stale render parameter.
-        fixture.publishSnapshot(updateUi = false)
-        setContent { PeerContent(fixture) }
-
-        runOnIdle { assertTrue(fixture.outgoing.isEmpty()) }
-        runOnIdle { fixture.publishSnapshot() }
-        runOnIdle { assertTrue(fixture.outgoing.isEmpty()) }
-    }
-
     @Composable
     private fun PeerContent(fixture: Fixture) {
         ProvideAppLanguage(AppLanguage.English) {
             ParlorTheme(reducedMotion = true) {
                 if (fixture.routerVisible) {
                     PeerPhaseRouter(
-                        playMode = fixture.playMode,
-                        projection = fixture.renderedProjection,
+                        viewer = fixture.viewer,
+                        state = fixture.renderedState,
                         payload = fixture.case.payload,
-                        session = fixture.session,
+                        onAction = { action -> fixture.outgoing += action },
                     )
                 } else {
                     Text("Command or pause cover", Modifier.testTag(COVER_TAG))
@@ -322,7 +245,7 @@ class PeerReadinessRemountTest {
         val players = (1..4).map { Player(PlayerId("p$it"), "Player $it", it - 1) }
         val selfId = players[1].id
         val otherId = players[0].id
-        val playMode = PlayMode.MultiDevice(selfPlayerId = selfId, isHost = false)
+        val viewer = WhodunitViewer.MultiDevice(selfPlayerId = selfId, isHost = false)
         private val context = WhodunitReducerContext(
             FakeClock(Instant.fromEpochMilliseconds(0)),
             RandomSource.seeded(SEED),
@@ -331,12 +254,7 @@ class PeerReadinessRemountTest {
         var hostState = initialState(phase)
             private set
         val outgoing = mutableListOf<WhodunitAction>()
-        private var mirror = newMirror()
-        var session by mutableStateOf<SessionController<WhodunitState, WhodunitAction, WhodunitEvent>>(
-            PartyAwareSession(mirror, playMode, WhodunitReadinessGate),
-        )
-            private set
-        var renderedProjection by mutableStateOf(mirror.privateStateFor(selfId).value)
+        var renderedState by mutableStateOf(WhodunitProjectionPolicy.toPlayer(hostState, selfId).state)
             private set
         var routerVisible by mutableStateOf(true)
         val ownAcknowledgement: WhodunitAction get() = acknowledgementFor(selfId)
@@ -357,12 +275,6 @@ class PeerReadinessRemountTest {
             hostState = reduce(hostState, action)
         }
 
-        fun advanceHostToBriefing() {
-            players.forEach { hostAction(WhodunitAction.AcknowledgeIntro(it.id)) }
-            hostAction(WhodunitAction.AdvanceFromIntro)
-            assertEquals(WhodunitPhase.RulesBriefing, hostState.phase)
-        }
-
         fun advanceHostToCharacterReveal() {
             players.forEach { hostAction(WhodunitAction.AcknowledgeBriefing(it.id)) }
             while (hostState.phase == WhodunitPhase.RulesBriefing) {
@@ -371,38 +283,28 @@ class PeerReadinessRemountTest {
             assertTrue(hostState.phase is WhodunitPhase.CharacterReveal)
         }
 
-        fun publishSnapshot(updateUi: Boolean = true) {
+        fun publishSnapshot() {
             val public = WhodunitProjectionPolicy.toPublic(hostState)
             val own = WhodunitProjectionPolicy.toPlayer(hostState, selfId)
             assertTrue(
                 WhodunitStateValidator.isValidPeerProjectionForCase(
-                    public.state, own.state.privatePerPlayer[selfId], selfId, case,
+                    public.state,
+                    own.state.privatePerPlayer[selfId],
+                    selfId,
+                    case,
                 ),
             )
-            mirror.installPlayerSnapshot(public, own)
-            if (updateUi) renderedProjection = own
+            renderedState = own.state
         }
-
-        fun replaceController() {
-            mirror = newMirror()
-            session = PartyAwareSession(mirror, playMode, WhodunitReadinessGate)
-        }
-
-        private fun newMirror() = ShadowSessionController<WhodunitState, WhodunitAction, WhodunitEvent>(
-            selfPlayerId = selfId,
-            sendActionToHost = { action ->
-                outgoing += action
-                Result.Success(SubmissionReceipt(stateChanged = false, awaitingAuthority = true))
-            },
-            initialPublic = WhodunitProjectionPolicy.toPublic(hostState),
-            initialPrivate = WhodunitProjectionPolicy.toPlayer(hostState, selfId),
-        )
 
         private fun initialState(phase: WhodunitPhase): WhodunitState {
             var state = WhodunitDefinition(Json { encodeDefaults = true }).createInitialState(
                 SessionConfig(
-                    SessionId("peer-readiness"), CaseId(case.envelope.caseId),
-                    WhodunitIds.ClassicVoteModeId, players, SEED,
+                    SessionId("peer-readiness"),
+                    CaseId(case.envelope.caseId),
+                    WhodunitIds.ClassicVoteModeId,
+                    players,
+                    SEED,
                 ),
             )
             state = reduce(state, WhodunitAction.AssignRoles(SEED))

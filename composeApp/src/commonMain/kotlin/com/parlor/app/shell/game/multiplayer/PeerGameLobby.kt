@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -70,14 +71,14 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
             is Result.Failure -> error = result.error
         }
     }
-    val lookup by produceState<RetainedValueResult<*>?>(null, session) {
-        value = session?.getOrCreateCheckpoint(spec.kind("start")) { GamePeerStartCheckpoint(spec.kind("start")) }
+    val lookup by key(session) {
+        produceState<RetainedValueResult<*>?>(null) {
+            value = session?.getOrCreateCheckpoint(spec.kind("start")) { GamePeerStartCheckpoint(spec.kind("start")) }
+        }
     }
     val checkpoint = (lookup as? RetainedValueResult.Ready<*>)?.value as? GamePeerStartCheckpoint
     LaunchedEffect(checkpoint, session) { if (checkpoint != null && session != null) checkpoint.start(spec, session, owner) }
-    val start by produceState<GameStartState>(checkpoint?.state?.value ?: GameStartState.Waiting, checkpoint) {
-        checkpoint?.state?.collect { value = it }
-    }
+    val start = key(checkpoint) { checkpoint?.state?.collectAsState()?.value ?: GameStartState.Waiting }
     val accepted = (start as? GameStartState.Started)?.value
     LaunchedEffect(accepted) { if (accepted != null) hasStarted = true }
     val leave: () -> Unit = {

@@ -24,6 +24,7 @@ internal val bundledWhodunitCaseIds: List<String> = listOf(
 
 object WhodunitPacks {
     const val BUILT_IN_ID = "case-collection"
+    const val DEFAULT_CASE_ID = "last-dinner"
     private val bundled = ContentPack(
         ContentPackMetadata(
             id = BUILT_IN_ID,

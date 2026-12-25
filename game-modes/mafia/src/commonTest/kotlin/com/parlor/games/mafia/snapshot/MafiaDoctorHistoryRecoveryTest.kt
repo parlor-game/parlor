@@ -1,13 +1,13 @@
 package com.parlor.games.mafia.snapshot
 
 import com.parlor.core.ids.PlayerId
-import com.parlor.core.result.DataError
-import com.parlor.core.result.Result
 import com.parlor.engine.snapshot.GameSnapshot
+import com.parlor.games.mafia.MafiaGamePlugin
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.games.mafia.domain.phase.MafiaPhase
 import com.parlor.games.mafia.domain.projection.MafiaProjectionPolicy
+import com.parlor.games.mafia.domain.reducer.MafiaReducer
 import com.parlor.games.mafia.domain.settings.MafiaRoleCounts
 import com.parlor.games.mafia.domain.settings.MafiaSettings
 import com.parlor.games.mafia.domain.state.MafiaHostOnly
@@ -16,9 +16,9 @@ import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
 import com.parlor.games.mafia.testing.MafiaDoctorFixture
-import com.parlor.session.SubmissionReceipt
-import com.parlor.session.passandplay.PassAndPlaySessionController
-import com.parlor.storage.snapshot.InMemorySnapshotStore
+import com.parlor.sdk.local.RestoredSnapshotEnvelope
+import com.parlor.sdk.local.SnapshotRecoveryValidation
+import com.parlor.sdk.testing.FakeSdkHostServices
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -307,61 +307,63 @@ class MafiaDoctorHistoryRecoveryTest {
     }
 
     @Test
-    fun resumed_local_controller_enforces_the_persisted_repeat_setting(): Unit = runTest {
+    fun resumed_local_state_enforces_the_persisted_repeat_setting(): Unit = runTest {
+        val plugin = MafiaGamePlugin()
+        val host = FakeSdkHostServices()
         for (enabled in listOf(false, true)) {
             val game = MafiaDoctorFixture(base.copy(doctorCanProtectSamePlayerConsecutively = enabled))
             game.firstNight()
             val target = game.civilianTargets.first()
             game.resolveNight(target)
             game.nextNight()
-            val store = InMemorySnapshotStore()
-            store.save(snapshot(game, game.state, game.definition.snapshotCodec().encode(game.state)))
-            val loaded = assertIs<Result.Success<ResumedMafiaSession>>(
-                loadMafiaResumedSession(store, game.definition, game.config.sessionId),
+            val encoded = game.definition.snapshotCodec().encode(game.state)
+            val snap = snapshot(game, game.state, encoded)
+            val decoded = game.definition.snapshotCodec().decode(snap.payload)
+            val loaded = assertIs<SnapshotRecoveryValidation.Valid<MafiaState>>(
+                plugin.local.validateRestoredSnapshot(RestoredSnapshotEnvelope(snap, decoded), host),
             )
-            val session = PassAndPlaySessionController(
-                definition = game.definition,
-                config = game.config,
-                reducerContext = game.context,
-                scope = backgroundScope,
-                restoredState = loaded.data.state,
+            val reduction = MafiaReducer.reduce(
+                loaded.state,
+                MafiaAction.SubmitDoctorProtect(game.doctor, target),
+                game.context,
             )
-            try {
-                val submitted = assertIs<Result.Success<SubmissionReceipt>>(
-                    session.submit(MafiaAction.SubmitDoctorProtect(game.doctor, target)),
-                )
-                assertEquals(enabled, submitted.data.stateChanged)
-                assertEquals(enabled, session.currentState().privatePerPlayer.getValue(game.doctor).nightChoiceSubmitted)
-                assertEquals(game.settings, session.currentState().public.settings)
-            } finally {
-                session.close()
-            }
+            val stateChanged = reduction.newState != loaded.state
+            assertEquals(enabled, stateChanged)
+            assertEquals(enabled, reduction.newState.privatePerPlayer.getValue(game.doctor).nightChoiceSubmitted)
+            assertEquals(game.settings, reduction.newState.public.settings)
         }
     }
 
     private suspend fun assertRoundTrip(game: MafiaDoctorFixture, state: MafiaState) {
+        val plugin = MafiaGamePlugin()
         assertTrue(state.isValidRecoveryState(), "Invalid legal phase ${state.phase}")
         val codec = game.definition.snapshotCodec()
         val encoded = codec.encode(state)
-        assertEquals(state, codec.decode(encoded))
-        val store = InMemorySnapshotStore()
-        assertIs<Result.Success<Unit>>(store.save(snapshot(game, state, encoded)))
-        val loaded = assertIs<Result.Success<ResumedMafiaSession>>(
-            loadMafiaResumedSession(store, game.definition, game.config.sessionId),
+        val decoded = codec.decode(encoded)
+        assertEquals(state, decoded)
+        val snap = snapshot(game, state, encoded)
+        val loaded = assertIs<SnapshotRecoveryValidation.Valid<MafiaState>>(
+            plugin.local.validateRestoredSnapshot(
+                RestoredSnapshotEnvelope(snap, decoded),
+                FakeSdkHostServices(),
+            ),
         )
-        assertEquals(state, loaded.data.state)
+        assertEquals(state, loaded.state)
+        assertEquals(game.config.sessionId, loaded.config.sessionId)
     }
 
     private suspend fun assertRejected(game: MafiaDoctorFixture, forged: MafiaState) {
+        val plugin = MafiaGamePlugin()
         assertFalse(forged.isValidRecoveryState(), "Accepted impossible phase ${forged.phase}")
         assertFailsWith<IllegalArgumentException> { game.definition.snapshotCodec().encode(forged) }
         val raw = game.json.encodeToString(MafiaState.serializer(), forged).encodeToByteArray()
         assertFailsWith<IllegalArgumentException> { game.definition.snapshotCodec().decode(raw) }
-        val store = InMemorySnapshotStore()
-        assertIs<Result.Success<Unit>>(store.save(snapshot(game, forged, raw)))
-        assertEquals(
-            Result.Failure(DataError.CorruptedData),
-            loadMafiaResumedSession(store, game.definition, game.config.sessionId),
+        val snap = snapshot(game, forged, raw)
+        assertIs<SnapshotRecoveryValidation.Incompatible<MafiaState>>(
+            plugin.local.validateRestoredSnapshot(
+                RestoredSnapshotEnvelope(snap, forged),
+                FakeSdkHostServices(),
+            ),
         )
     }
 

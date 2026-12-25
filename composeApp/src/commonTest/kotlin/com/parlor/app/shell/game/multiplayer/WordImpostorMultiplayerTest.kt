@@ -1,7 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
-import com.parlor.games.wordimpostor.WordImpostorDefinition
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorPhase
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
@@ -20,7 +19,7 @@ class WordImpostorMultiplayerTest {
             val settings = WordImpostorSettings(WordTopic.entries[(count + impostors) % WordTopic.entries.size], impostors, 1)
             if (!settings.supports(count)) continue
             val fixture = MultiplayerGameFixture(
-                this, WordImpostorGameShellBinding(WordImpostorDefinition()), gamePlayers(count),
+                this, wordImpostorTestSpec(), gamePlayers(count),
                 seed = (count * impostors).toLong(), caseId = settings.caseId,
             )
             try {

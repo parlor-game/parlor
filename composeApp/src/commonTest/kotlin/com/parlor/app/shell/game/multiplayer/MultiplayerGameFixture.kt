@@ -110,7 +110,8 @@ internal class MultiplayerGameFixture<S : GameState, A : GameAction, E : GameEve
                     }
                 }
             }
-            val announcing = scope.async { host.announceStart(caseId.raw, spec.modeId.raw) }
+            val contentIdentity = spec.resolveContentIdentity(caseId)
+            val announcing = scope.async { host.announceStart(caseId.raw, spec.modeId.raw, contentIdentity) }
             testScope.runCurrent()
             waiting.forEach { (id, result) -> starts[id] = assertIs<Result.Success<ValidatedSessionStart>>(result.await()).data }
             assertIs<Result.Success<Unit>>(announcing.await())

@@ -2,7 +2,7 @@ package com.parlor.games.mafia.protocol
 
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.mafia.domain.action.MafiaAction
-import com.parlor.networking.protocol.MAX_COMMAND_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -11,11 +11,10 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Codec for sending [MafiaAction] payloads over the wire as `ByteArray`.
  *
- * Mirrors [com.parlor.games.whodunit.protocol.WhodunitActionCodec]: a peer
- * submits a `MafiaAction` to the host by wrapping the encoded bytes in
- * `PeerMessage.ClientCommand(payload)`; the shared coordinator authenticates,
- * orders, and acknowledges the command before the host decodes it to a typed
- * action and feeds it to the same reducer that pass-and-play uses.
+ * A peer submits a `MafiaAction` to the host over the transport-independent
+ * command wire; the shared coordinator authenticates, orders, and acknowledges
+ * the command before the host decodes it to a typed action and feeds it to
+ * the same reducer that pass-and-play uses.
  */
 object MafiaActionCodec {
 
@@ -35,7 +34,10 @@ object MafiaActionCodec {
         requireBoundedJsonNesting(bytes)
         val encoded = bytes.decodeToString(throwOnInvalidSequence = true)
         rejectRetiredAction(encoded)
-        return json.decodeFromString(MafiaAction.serializer(), encoded)
+        val decoded = json.decodeFromString(MafiaAction.serializer(), encoded)
+        val canonical = json.encodeToString(MafiaAction.serializer(), decoded).encodeToByteArray()
+        require(bytes.contentEquals(canonical)) { "Mafia action payload is not canonical" }
+        return decoded
     }
 
     private fun rejectRetiredAction(encoded: String) {
@@ -47,8 +49,8 @@ object MafiaActionCodec {
     }
 
     private fun requireBounded(bytes: ByteArray) {
-        require(bytes.size <= MAX_COMMAND_PAYLOAD_BYTES) {
-            "Mafia action exceeds $MAX_COMMAND_PAYLOAD_BYTES bytes"
+        require(bytes.isNotEmpty() && bytes.size <= SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES) {
+            "Mafia action size is outside 1..${SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES} bytes"
         }
     }
 

@@ -16,10 +16,11 @@ import com.parlor.games.mafia.ui.screens.handoff.MafiaRoleRevealGateScreen
 internal fun MafiaPrivateAcknowledgement(
     player: Player,
     onAcknowledged: () -> Unit,
+    privacyEpoch: Long = 0L,
     content: @Composable (onHidden: () -> Unit) -> Unit,
 ) {
-    var activeReveal by remember(player.id) { mutableStateOf<Any?>(null) }
-    DisposableEffect(player.id) {
+    var activeReveal by remember(player.id, privacyEpoch) { mutableStateOf<Any?>(null) }
+    DisposableEffect(player.id, privacyEpoch) {
         onDispose { activeReveal = null }
     }
     val reveal = activeReveal

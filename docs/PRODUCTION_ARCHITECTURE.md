@@ -9,8 +9,9 @@ physical acceptance and publication are separate gates, not implied by packaging
 
 ```mermaid
 flowchart TD
-    App[Compose app shell and catalog]
+    App[Compose app shell, catalog, and SDK host runtime]
     Games[Six game modules]
+    GameSdk[Game SDK contracts and UI primitives]
     Engine[Shared engine]
     Session[Host-authoritative session coordinator]
     Protocol[Versioned transport-independent protocol]
@@ -18,10 +19,11 @@ flowchart TD
     Kit[P2pKit 0.7.0-rc3 LAN discovery and authenticated encrypted TCP]
 
     App --> Games
+    App --> GameSdk
     App --> Session
     App --> Adapter
-    Games --> Engine
-    Games -->|Whodunit, Mafia, Last Light adapters| Session
+    Games --> GameSdk
+    GameSdk --> Engine
     Session --> Engine
     Session --> Protocol
     Protocol --> Engine
@@ -30,10 +32,14 @@ flowchart TD
 ```
 
 The arrows show dependencies between the selected modules. The app composition
-root provides the concrete transport through the networking interfaces.
-Only `:shared:transport-p2p` imports P2pKit. Game modules supply rules,
-serialization, projection, and authority policy; they do not own discovery,
-admission, reconnect, ordering, or a P2pKit instance.
+root wires every game plugin through `SdkGameShellBinding` and provides the
+concrete transport through the networking interfaces. Only
+`:shared:transport-p2p` imports P2pKit. Game modules depend solely on
+`:shared:game-sdk` (never on `:shared:session`, `:shared:networking`,
+`:shared:storage`, or `:shared:transport-p2p`); they supply rules,
+serialization, projection, and authority policy while the host shell owns
+discovery, admission, reconnect, ordering, local snapshot persistence, and
+P2pKit lifecycle.
 
 Android and iOS entry points connect platform lifecycle and permission signals
 to shared policies. The Swift host imports the dynamic `ComposeApp` framework.
@@ -43,15 +49,17 @@ framework for each required Apple target.
 
 | Layer | Responsibility |
 |---|---|
-| `:composeApp` | Catalog, setup, permissions/privacy rationale, root navigation, DI, platform storage wiring. |
+| `:composeApp` | Catalog, setup, permissions/privacy rationale, root navigation, DI, unified SDK host runtime (`SdkGameShellBinding`, `SdkHostServicesImpl`, `SdkMultiplayerAdapter`, `SdkLocalGameHost`), and platform storage wiring. |
 | `:shared:engine` | Generic game definitions, reducers, projections, snapshots, immutable registration. |
 | `:shared:engine-testing` | Non-shipping fixture proving a second game definition can register without changing production catalogs. |
+| `:shared:game-sdk` | Plugin, multiplayer/local/party feature, wire/replay codec, roster, host-services, and table-UI contracts shared by all game modules. |
+| `:shared:game-sdk-testing` | Test-only SDK contract verifier (`GameSdkContractVerifier`), deterministic `FakeSdkHostServices`, and desktop `GameUiFrame` harness. |
 | `:shared:content-testing` | Ktor remote case adapter shared by content and Whodunit tests. |
 | `:shared:session` | Local controllers and the transport-independent host/peer authoritative coordinators. |
 | `:shared:networking` | Protocol envelopes, validation, room contracts, admission and lifecycle events. |
-| `:shared:networking-testing` | Non-shipping in-memory transport fixture for cross-module protocol and game tests. |
+| `:shared:networking-testing` | Non-shipping in-memory transport fixture for `:composeApp` and `:shared:session` tests (isolated from all game modules). |
 | `:shared:transport-p2p` | P2pKit factories, discovery, room-code admission, host approval, seat binding, reconnect, and cleanup. |
-| `:game-modes:*` | A game's state/actions/events, reducer, rules, projections, codecs, screens, and bridge callbacks. |
+| `:game-modes:*` | Pure `commonMain` `ParlorGamePlugin` modules owning state/actions/events, reducer, rules, projections, codecs, UI, and EN/AR resources. |
 | `:shared:storage` | Persistent settings and authenticated, platform-protected snapshots. |
 
 ## Multiplayer authority and synchronization
@@ -276,31 +284,38 @@ the diagnostic boundary. See `PRIVACY_AND_COMPLIANCE.md` and
 
 ## Game-module contract
 
-Each shipping game contributes:
+Each shipping game is a pure `commonMain` module depending on `:shared:game-sdk`
+and contributes:
 
 - a stable `GameDefinition<State, Action, Event>`;
-- pure reducer and validation rules;
+- pure reducer and validation rules in `domain/`;
 - public, per-player-private, and host-only projections;
-- versioned action and snapshot codecs;
-- a `GameShellBinding` whose `definition` uses that stable game ID and owns
-  catalog presentation, setup/lobby/resume entry points, and game UI;
-- UI/resources and a Koin module; and
-- reducer, authority, privacy, serialization, lifecycle, and full-game tests.
+- versioned wire and snapshot codecs (`GameWireCodec` / `SnapshotCodec`);
+- a `ParlorGamePlugin<State, Action, Event>` exposing catalog presentation,
+  optional `MultiplayerGameFeature` / `PartyGameFeature`, and optional
+  `LocalGameFeature`;
+- Compose UI, EN/AR `composeResources`, and a Koin module; and
+- reducer, authority, privacy, codec, lifecycle, and UI tests using
+  `:shared:game-sdk-testing`.
 
-The composition root lists installed modules and shell bindings explicitly.
-`DefaultGameRegistry` and `DefaultGameShellRegistry` reject duplicate game IDs
-before routing or catalog construction. The non-shipping engine-testing fixture
-registers and completes a second minimal definition, while networking-testing
-supplies the in-memory transport fixture, without either entering production
-catalogs. See `HOW_TO_ADD_A_GAME.md`.
+At the composition root (`ContentModule.kt`), every installed plugin is wrapped
+in `SdkGameShellBinding` (which implements `GameShellBinding` and
+`PartyGameShell`) and registered in `DefaultGameShellRegistry`;
+`DefaultGameRegistry` derives from it and `GameShellRouter` stays game-id
+neutral. Both registries reject duplicate game IDs before routing or catalog
+construction. The non-shipping engine-testing fixture registers and completes a
+second minimal definition, while `:shared:networking-testing` and
+`:shared:game-sdk-testing` remain isolated to test source sets.
 
-The installed games are Whodunit, Mafia, Last Light, Egyptian Dominoes, Ghamza
-and Word Impostor. The latter three expose Host/Join through the typed adapter in
-`composeApp/shell/game/multiplayer/`; bindings supply rules/codecs/settings/UI,
-while the existing coordinators remain the sole protocol and recovery owners.
-The adapter's retained start/setup/action state survives route recreation.
-There are no new shared-core game switches or additional transports. See
-`THREE_GAMES_INTEGRATION.md` for rules, projection contracts and acceptance tests.
+All six installed games — Whodunit, Mafia, Last Light, Egyptian Dominoes,
+Ghamza, and Word Impostor — run on this unified SDK host runtime (`SdkGameShellBinding`,
+`SdkMultiplayerAdapter`, `SdkLocalGameHost`, and `SdkHostServicesImpl`), while
+the shared session coordinators remain the sole protocol and recovery owners.
+Retained start, setup, and action state survives route recreation without
+central game switches or extra transports. `GameDomainPurityTest`,
+`TestTransportIsolationContractTest`, and `verifyGameShellDispatch` enforce the
+SDK and shell boundaries in CI. See [GAME_SDK_ARCHITECTURE.md](GAME_SDK_ARCHITECTURE.md),
+[HOW_TO_ADD_A_GAME.md](HOW_TO_ADD_A_GAME.md), and `THREE_GAMES_INTEGRATION.md`.
 
 ## Persistence, content, and diagnostics
 

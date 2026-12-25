@@ -20,26 +20,19 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,7 +50,7 @@ class HomeCatalogArtworkTest {
     }
 
     private fun verifyFeedbackCorners(language: AppLanguage, theme: ThemeMode, accent: ParlorAccent) = runComposeUiTest {
-        val original = DominoGameShellBinding(DominoDefinition())
+        val original = dominoTestBinding()
         val binding = object : GameShellBinding by original {
             @Composable
             override fun catalogPresentation() = original.catalogPresentation().copy(accent = accent)
@@ -95,12 +88,12 @@ class HomeCatalogArtworkTest {
     @Test
     fun shipping_bindings_supply_six_distinct_language_independent_motifs() {
         val bindings = listOf(
-            WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-            MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-            LastLightGameShellBinding(LastLightDefinition()),
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            whodunitTestBinding(),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         val expected = listOf(ParlorArtwork.CaseFile, ParlorArtwork.Moon, ParlorArtwork.Cards,
             ParlorArtwork.Tiles, ParlorArtwork.Wink, ParlorArtwork.Conversation)
@@ -129,7 +122,7 @@ class HomeCatalogArtworkTest {
     private fun checkHomeConsumption(language: AppLanguage, theme: ThemeMode) = runComposeUiTest {
         var artwork by mutableStateOf(ParlorArtwork.Tiles)
         var label = ""
-        val original = DominoGameShellBinding(DominoDefinition())
+        val original = dominoTestBinding()
         val binding = object : GameShellBinding by original {
             @Composable
             override fun catalogPresentation() = original.catalogPresentation().copy(artwork = artwork)

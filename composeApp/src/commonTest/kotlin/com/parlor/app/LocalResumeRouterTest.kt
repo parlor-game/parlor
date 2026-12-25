@@ -9,11 +9,11 @@ import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.app.shell.game.DefaultGameShellRegistry
 import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellRouter
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
 import com.parlor.games.lastlight.LastLightDefinition
 import com.parlor.games.lastlight.LastLightIds
-import com.parlor.app.shell.game.WhodunitGameShellBinding
 import com.parlor.games.mafia.MafiaDefinition
 import com.parlor.games.mafia.MafiaIds
 import com.parlor.games.whodunit.WhodunitDefinition
@@ -40,9 +40,9 @@ class LocalResumeRouterTest {
     private val router = GameShellRouter(
         DefaultGameShellRegistry(
             listOf(
-                WhodunitGameShellBinding(WhodunitDefinition(json)),
-                MafiaGameShellBinding(MafiaDefinition(json)),
-                LastLightGameShellBinding(LastLightDefinition(json)),
+                whodunitTestBinding(WhodunitDefinition(json)),
+                mafiaTestBinding(MafiaDefinition(json)),
+                lastLightTestBinding(LastLightDefinition(json)),
             ),
         ),
     )

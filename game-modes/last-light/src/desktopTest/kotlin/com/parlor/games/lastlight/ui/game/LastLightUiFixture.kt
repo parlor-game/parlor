@@ -20,6 +20,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
+import com.parlor.designsystem.platform.GameFeedbackHost
+import com.parlor.designsystem.platform.GameFeedbackSettings
+import com.parlor.designsystem.platform.GameHapticPattern
+import com.parlor.designsystem.platform.LocalGameFeedbackHost
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.games.lastlight.domain.model.AvailableActions
@@ -32,12 +36,6 @@ import com.parlor.games.lastlight.domain.model.PlayerView
 import com.parlor.games.lastlight.domain.model.PublicClaim
 import com.parlor.games.lastlight.domain.model.RoundOutcome
 import com.parlor.games.lastlight.ui.PendingAction
-import com.parlor.games.lastlight.ui.LastLightProcessVisibility
-import com.parlor.games.lastlight.ui.LocalLastLightProcessVisibility
-import com.parlor.games.lastlight.ui.feedback.LastLightFeedbackCue
-import com.parlor.games.lastlight.ui.feedback.LastLightFeedbackOutput
-import com.parlor.games.lastlight.ui.feedback.LastLightFeedbackSettings
-import com.parlor.games.lastlight.ui.feedback.LocalLastLightFeedbackOutput
 import com.parlor.games.lastlight.ui.flow.common.LastLightSessionTable
 import com.parlor.games.lastlight.ui.theme.LastLightColors
 import com.parlor.games.lastlight.ui.theme.LastLightTheme
@@ -175,16 +173,17 @@ internal fun TestTable(
 internal fun TestSessionTable(
     view: GameView,
     sessionId: String = "layout-session",
-    visibility: LastLightProcessVisibility = LastLightProcessVisibility(true, 0L),
+    isForeground: Boolean = true,
+    privacyEpoch: Long = 0L,
+    canToggleAwake: () -> Boolean = { isForeground },
     onPlay: (List<CardId>) -> Unit = {},
     onNextRound: () -> Unit = {},
     onReturnToLobby: () -> Unit = {},
     onRequestLeave: () -> Unit = {},
 ) {
-    val output = remember { SilentTestFeedbackOutput() }
+    val output = remember { SilentTestFeedbackHost() }
     CompositionLocalProvider(
-        LocalLastLightProcessVisibility provides visibility,
-        LocalLastLightFeedbackOutput provides output,
+        LocalGameFeedbackHost provides output,
     ) {
         LastLightSessionTable(
             sessionId = sessionId,
@@ -200,13 +199,16 @@ internal fun TestSessionTable(
             onNextRound = onNextRound,
             onReturnToLobby = onReturnToLobby,
             onRequestLeave = onRequestLeave,
+            privacyEpoch = privacyEpoch,
+            isForeground = isForeground,
+            canToggleAwake = canToggleAwake,
         )
     }
 }
 
-private class SilentTestFeedbackOutput : LastLightFeedbackOutput {
+private class SilentTestFeedbackHost : GameFeedbackHost {
     override fun prepare() = Unit
-    override fun play(cue: LastLightFeedbackCue, settings: LastLightFeedbackSettings) = Unit
+    override fun play(clipId: String, haptic: GameHapticPattern, settings: GameFeedbackSettings) = Unit
     override fun setForeground(value: Boolean) = Unit
     override fun stopSound() = Unit
     override fun close() = Unit

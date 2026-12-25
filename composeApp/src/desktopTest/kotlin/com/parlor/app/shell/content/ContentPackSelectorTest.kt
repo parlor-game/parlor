@@ -15,11 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.content.WordImpostorPacks
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordTopic
@@ -36,7 +35,7 @@ class ContentPackSelectorTest {
             val history = InMemoryContentHistoryStore()
             val pack = checkNotNull(WordImpostorPacks.resolve(WordTopic.Food))
             runTest { pack.available(emptySet()).forEach { history.record(pack, it) } }
-            val binding = WordImpostorGameShellBinding(WordImpostorDefinition(), history)
+            val binding = wordImpostorTestSpec(history = history)
             var caseId by mutableStateOf(binding.defaultCaseId)
             val arabic = language == AppLanguage.Arabic
             val title = if (arabic) "حزم محتوى بلا إنترنت" else "Offline content packs"

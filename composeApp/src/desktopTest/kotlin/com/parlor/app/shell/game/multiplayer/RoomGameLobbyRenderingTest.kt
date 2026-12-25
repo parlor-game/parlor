@@ -16,9 +16,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestSpec
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
@@ -31,12 +31,9 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoSettings
-import com.parlor.games.ghamza.GhamzaDefinition
 import com.parlor.games.ghamza.domain.GhamzaSettings
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.networking.room.LocalRoom
@@ -56,18 +53,18 @@ class RoomGameLobbyRenderingTest {
     @Test
     fun public_lobbies_isolate_mixed_direction_names_and_validate_seat_limits_in_both_languages() {
         for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
-            verifyLobby(DominoGameShellBinding(DominoDefinition()), language)
-            verifyLobby(GhamzaGameShellBinding(GhamzaDefinition()), language)
-            verifyLobby(WordImpostorGameShellBinding(WordImpostorDefinition()), language)
+            verifyLobby(dominoTestSpec(), language)
+            verifyLobby(ghamzaTestSpec(), language)
+            verifyLobby(wordImpostorTestSpec(), language)
         }
     }
 
     @Test
     fun saved_rules_from_another_version_are_rejected_even_with_a_legal_roster() {
-        verifyStalePreset(DominoGameShellBinding(DominoDefinition()), DominoSettings(target = 51).caseId)
-        verifyStalePreset(GhamzaGameShellBinding(GhamzaDefinition()), GhamzaSettings(attempts = 2).caseId)
+        verifyStalePreset(dominoTestSpec(), DominoSettings(target = 51).caseId)
+        verifyStalePreset(ghamzaTestSpec(), GhamzaSettings(attempts = 2).caseId)
         verifyStalePreset(
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            wordImpostorTestSpec(),
             WordImpostorSettings(topic = WordTopic.Movies).caseId,
         )
     }
@@ -107,7 +104,7 @@ class RoomGameLobbyRenderingTest {
 
     @Test
     fun first_phone_viewport_keeps_start_feedback_and_leave_visible_with_many_requests() = runComposeUiTest {
-        val spec = DominoGameShellBinding(DominoDefinition())
+        val spec = dominoTestSpec()
         val requests = MutableStateFlow((1..8).map {
             PendingAdmission(PlayerId("guest-$it"), "Guest $it", isRejoin = false)
         })
@@ -162,7 +159,7 @@ class RoomGameLobbyRenderingTest {
     fun restoring_default_rules_reenables_start_after_a_dominoes_roster_change() {
         for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
             runComposeUiTest {
-                val spec = DominoGameShellBinding(DominoDefinition())
+                val spec = dominoTestSpec()
                 val members = MutableStateFlow(
                     (1..3).map { RoomMember(PlayerId("guest-$it"), "Player $it", true) },
                 )
@@ -205,7 +202,7 @@ class RoomGameLobbyRenderingTest {
     @Test
     fun saved_team_rules_load_only_for_a_compatible_roster_and_delete_without_altering_the_current_rules() =
         runComposeUiTest {
-            val spec = DominoGameShellBinding(DominoDefinition())
+            val spec = dominoTestSpec()
             val teams = DominoSettings(competition = DominoCompetition.Teams).caseId
             val fourSeats = (1..3).map { RoomMember(PlayerId("guest-$it"), "Player $it", true) }
             val members = MutableStateFlow(fourSeats)

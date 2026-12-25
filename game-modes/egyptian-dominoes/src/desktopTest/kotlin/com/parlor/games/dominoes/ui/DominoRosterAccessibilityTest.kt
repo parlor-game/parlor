@@ -16,6 +16,9 @@ import com.parlor.games.dominoes.domain.DominoReducer
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.resources.Res
 import com.parlor.games.dominoes.resources.dom_seat
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.uiPlayers
 import org.jetbrains.compose.resources.stringResource
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -71,6 +74,6 @@ class DominoRosterAccessibilityTest {
         assertTrue(actionBounds.bottom <= firstCard.getUnclippedBoundsInRoot().top,
             "The current action must precede an expanded opponent roster")
         firstCard.performScrollTo()
-        capturePublicGameFrame("roster-${language.tag}-${themeMode.tag}-2.0")
+        capturePublicGameFrame("egyptian-dominoes", "roster-${language.tag}-${themeMode.tag}-2.0")
     }
 }

@@ -1,0 +1,109 @@
+package com.parlor.games.mafia.protocol
+
+import com.parlor.core.ids.PlayerId
+import com.parlor.core.serialization.requireBoundedJsonNesting
+import com.parlor.games.mafia.domain.action.MafiaAction
+import com.parlor.games.mafia.domain.projection.MafiaProjectionPolicy
+import com.parlor.games.mafia.domain.state.MafiaPeerSnapshotValidator
+import com.parlor.games.mafia.domain.state.MafiaPrivate
+import com.parlor.games.mafia.domain.state.MafiaState
+import com.parlor.sdk.codec.GameWireCodec
+import com.parlor.sdk.codec.SdkWireBounds
+import kotlinx.serialization.json.Json
+
+/**
+ * Game-owned wire codec for Mafia multiplayer commands and viewer-scoped projections.
+ *
+ * Preserves the exact Mafia v2 wire JSON format:
+ *  - Actions serialize via [MafiaActionCodec].
+ *  - Public snapshots serialize `MafiaProjectionPolicy.toPublic(state).state`.
+ *  - Private snapshots serialize `state.privatePerPlayer[playerId]` (or empty
+ *    bytes before role assignment).
+ */
+object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
+
+    private val json: Json = Json {
+        ignoreUnknownKeys = false
+        isLenient = false
+        encodeDefaults = true
+    }
+
+    override fun encodeAction(action: MafiaAction): ByteArray = MafiaActionCodec.encode(action)
+
+    override fun decodeAction(bytes: ByteArray): MafiaAction = MafiaActionCodec.decode(bytes)
+
+    override fun encodePublic(state: MafiaState): ByteArray {
+        val publicState = MafiaProjectionPolicy.toPublic(state).state
+        return json
+            .encodeToString(MafiaState.serializer(), publicState)
+            .encodeToByteArray()
+            .also(::requireBoundedSnapshot)
+    }
+
+    override fun encodePrivate(state: MafiaState, playerId: PlayerId): ByteArray {
+        val slice = state.privatePerPlayer[playerId] ?: return ByteArray(0)
+        return json
+            .encodeToString(MafiaPrivate.serializer(), slice)
+            .encodeToByteArray()
+            .also(::requireBoundedSnapshot)
+    }
+
+    override fun decodePublic(bytes: ByteArray): MafiaState {
+        require(bytes.isNotEmpty()) { "Mafia public snapshot payload is empty" }
+        requireBoundedSnapshot(bytes)
+        requireBoundedJsonNesting(bytes)
+        val publicState = json.decodeFromString(
+            MafiaState.serializer(),
+            bytes.decodeToString(throwOnInvalidSequence = true),
+        )
+        val canonical = json
+            .encodeToString(MafiaState.serializer(), publicState)
+            .encodeToByteArray()
+        require(bytes.contentEquals(canonical)) { "Mafia public snapshot payload is not canonical" }
+        require(MafiaProjectionPolicy.toPublic(publicState).state == publicState) {
+            "Mafia public snapshot contains non-public or host-only state"
+        }
+        return publicState
+    }
+
+    override fun decodePlayer(
+        publicState: MafiaState,
+        privateBytes: ByteArray,
+        playerId: PlayerId,
+    ): MafiaState {
+        // The public half of an atomic snapshot is a trust boundary. Reject a
+        // canonical/host projection instead of installing host-only secrets.
+        require(MafiaProjectionPolicy.toPublic(publicState).state == publicState) {
+            "Mafia public snapshot contains non-public or host-only state"
+        }
+        val ownPrivate = if (privateBytes.isEmpty()) {
+            null
+        } else {
+            requireBoundedSnapshot(privateBytes)
+            requireBoundedJsonNesting(privateBytes)
+            val decoded = json.decodeFromString(
+                MafiaPrivate.serializer(),
+                privateBytes.decodeToString(throwOnInvalidSequence = true),
+            )
+            val canonical = json
+                .encodeToString(MafiaPrivate.serializer(), decoded)
+                .encodeToByteArray()
+            require(privateBytes.contentEquals(canonical)) {
+                "Mafia private snapshot payload is not canonical"
+            }
+            decoded
+        }
+        require(MafiaPeerSnapshotValidator.isValid(publicState, ownPrivate, playerId)) {
+            "Mafia peer snapshot failed invariant validation"
+        }
+        return publicState.copy(
+            privatePerPlayer = ownPrivate?.let { mapOf(playerId to it) } ?: emptyMap(),
+        )
+    }
+
+    private fun requireBoundedSnapshot(bytes: ByteArray) {
+        require(bytes.size <= SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES) {
+            "Mafia snapshot exceeds ${SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES} bytes"
+        }
+    }
+}

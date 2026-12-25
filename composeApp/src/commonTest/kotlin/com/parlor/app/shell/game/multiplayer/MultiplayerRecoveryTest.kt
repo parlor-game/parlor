@@ -1,23 +1,21 @@
 package com.parlor.app.shell.game.multiplayer
 
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestSpec
+import com.parlor.app.shell.game.sdk.ghamzaTestSpec
+import com.parlor.app.shell.game.sdk.wordImpostorTestSpec
 import com.parlor.core.ids.CaseId
 import com.parlor.core.result.Result
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.session.SubmitError
 import com.parlor.engine.state.GameState
-import com.parlor.games.dominoes.DominoDefinition
 import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoSettings
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.networking.protocol.HostMessage
 import com.parlor.networking.protocol.PeerMessage
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.room.SendTarget
+import com.parlor.sdk.multiplayer.DisconnectedSeatPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -36,19 +34,19 @@ import kotlin.test.assertTrue
 class MultiplayerRecoveryTest {
     @Test
     fun dominoes_preserves_hands_and_board_through_secure_start_rejoin_recreation_and_terminal_expiry() = runTest {
-        verifyRecovery(DominoGameShellBinding(DominoDefinition()))
-        verifyRecovery(DominoGameShellBinding(DominoDefinition()), 4,
+        verifyRecovery(dominoTestSpec())
+        verifyRecovery(dominoTestSpec(), 4,
             DominoSettings(competition = DominoCompetition.Teams).caseId)
     }
 
     @Test
     fun ghamza_preserves_private_roles_and_attempts_through_secure_start_rejoin_recreation_and_terminal_expiry() = runTest {
-        verifyRecovery(GhamzaGameShellBinding(GhamzaDefinition()))
+        verifyRecovery(ghamzaTestSpec())
     }
 
     @Test
     fun word_impostor_preserves_word_team_and_phase_through_secure_start_rejoin_recreation_and_terminal_expiry() = runTest {
-        verifyRecovery(WordImpostorGameShellBinding(WordImpostorDefinition()))
+        verifyRecovery(wordImpostorTestSpec())
     }
 
     private suspend fun <S : GameState, A : GameAction, E : GameEvent> TestScope.verifyRecovery(
@@ -139,13 +137,14 @@ class MultiplayerRecoveryTest {
         try {
             leaving.attachPeers()
             val before = leaving.session.currentState()
+            val abortAction = assertIs<DisconnectedSeatPolicy.AbortOnGraceExpiry<A>>(spec.disconnectedSeatPolicy).abortAction
             leaving.host.terminate(SessionEndReason.HostLeft)
             runCurrent()
             leaving.peers.values.forEach {
                 assertEquals(SessionEndReason.HostLeft, it.terminalReason.value)
-                assertEquals(Result.Failure(SubmitError.SessionClosed), it.controller.submit(spec.abortAction))
+                assertEquals(Result.Failure(SubmitError.SessionClosed), it.controller.submit(abortAction))
             }
-            assertIs<Result.Failure<SubmitError>>(leaving.host.submitHostAction(spec.abortAction))
+            assertIs<Result.Failure<SubmitError>>(leaving.host.submitHostAction(abortAction))
             assertEquals(before, leaving.session.currentState())
         } finally {
             leaving.close()

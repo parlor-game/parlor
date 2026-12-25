@@ -1,9 +1,10 @@
 package com.parlor.games.whodunit.content
 
 import com.parlor.content.schema.CaseEnvelope
+import com.parlor.core.security.ParlorHashes
 import com.parlor.core.versioning.SemVer
-import com.parlor.networking.protocol.HostMessage
-import com.parlor.networking.security.SecureHashes
+import com.parlor.sdk.multiplayer.GameContentIdentity
+import com.parlor.sdk.multiplayer.GameStartOffer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -22,6 +23,13 @@ data class WhodunitContentIdentity(
             "Invalid Whodunit content digest"
         }
     }
+
+    /** Encodes this content identity for the SDK multiplayer start offer. */
+    fun toGameContentIdentity(): GameContentIdentity =
+        GameContentIdentity(
+            caseVersion = SemVer.parse(version),
+            caseDigest = digest,
+        )
 }
 
 private fun String.isValidSemVer(): Boolean = try {
@@ -50,7 +58,7 @@ fun CaseEnvelope.contentIdentity(): WhodunitContentIdentity {
         encoded.canonicalized(),
     ).encodeToByteArray()
     val digest = try {
-        SecureHashes.sha256(canonical).toLowerHex()
+        ParlorHashes.sha256Hex(canonical)
     } finally {
         canonical.fill(0)
     }
@@ -61,10 +69,8 @@ fun CaseEnvelope.contentIdentity(): WhodunitContentIdentity {
 }
 
 /** Requires the peer's independently loaded case to match the host exactly. */
-fun HostMessage.SessionStarting.matches(case: CaseEnvelope): Boolean {
-    val expected = case.contentIdentity()
-    return caseVersion == expected.version && caseDigest == expected.digest
-}
+fun GameStartOffer.matches(case: CaseEnvelope): Boolean =
+    contentIdentity == case.contentIdentity().toGameContentIdentity()
 
 private fun JsonElement.canonicalized(): JsonElement = when (this) {
     is JsonArray -> JsonArray(map(JsonElement::canonicalized))
@@ -75,21 +81,9 @@ private fun JsonElement.canonicalized(): JsonElement = when (this) {
     else -> this
 }
 
-private fun ByteArray.toLowerHex(): String = buildString(size * HEX_CHARACTERS_PER_BYTE) {
-    for (byte in this@toLowerHex) {
-        val value = byte.toInt() and UNSIGNED_BYTE_MASK
-        append(HEX[value ushr HALF_BYTE_BITS])
-        append(HEX[value and HALF_BYTE_MASK])
-    }
-}
-
 private val IDENTITY_JSON = Json {
     encodeDefaults = true
     explicitNulls = true
 }
 private const val HEX = "0123456789abcdef"
 private const val SHA_256_HEX_LENGTH = 64
-private const val HEX_CHARACTERS_PER_BYTE = 2
-private const val UNSIGNED_BYTE_MASK = 0xff
-private const val HALF_BYTE_BITS = 4
-private const val HALF_BYTE_MASK = 0x0f

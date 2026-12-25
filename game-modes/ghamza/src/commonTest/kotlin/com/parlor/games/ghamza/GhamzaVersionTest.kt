@@ -10,6 +10,7 @@ import com.parlor.games.ghamza.protocol.GhamzaSnapshotCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertTrue
 
 class GhamzaVersionTest {
     @Test fun legacy_and_future_actions_projections_and_authority_snapshots_fail_closed() {
@@ -24,8 +25,12 @@ class GhamzaVersionTest {
         val snapshots = GhamzaSnapshotCodec()
         val snapshotBytes = snapshots.encode(state)
         for (version in listOf(1, 3)) {
-            fun changed(bytes: ByteArray) = bytes.decodeToString()
-                .replace("\"version\":2", "\"version\":$version").encodeToByteArray()
+            fun changed(bytes: ByteArray): ByteArray {
+                val original = bytes.decodeToString()
+                val mutated = original.replace("\"schemaVersion\":2", "\"schemaVersion\":$version")
+                assertTrue(mutated != original, "Expected schemaVersion field to be mutated")
+                return mutated.encodeToByteArray()
+            }
             assertFails { GhamzaCodec.decodeAction(changed(actionBytes)) }
             assertFails { GhamzaCodec.decodePublic(changed(publicBytes)) }
             assertFails { GhamzaCodec.decodePlayer(public, changed(privateBytes), id) }

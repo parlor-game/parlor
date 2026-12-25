@@ -20,27 +20,20 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.core.ids.SessionId
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import kotlinx.serialization.json.Json
 
 /** Recreate the root saveable composition, not just a disposed navigation entry. */
 @OptIn(ExperimentalTestApi::class)
@@ -88,12 +81,12 @@ class HomeCatalogColdRestorationTest {
         val registry = mutableStateOf(SaveableStateRegistry(null) { true })
         var currentState: HomeCatalogScrollState? = null
         val games = listOf(
-            WhodunitGameShellBinding(WhodunitDefinition(Json.Default)),
-            MafiaGameShellBinding(MafiaDefinition(Json.Default)),
-            LastLightGameShellBinding(LastLightDefinition()),
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            whodunitTestBinding(),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         fun recoveryRows(count: Int) = List(count) {
             LocalRecoveryEntry(SessionId("synthetic-root-save-$it"), games.first().definition.id)

@@ -68,4 +68,5 @@
     <string name="gh_step_three">The last guest guesses the Winker. New rounds restore every player’s lives.</string>
     <string name="gh_full_rules">Full rules</string>
     <string name="gh_hide_details">Hide details</string>
+    <string name="ghamza_genre">Social deduction</string>
 </resources>

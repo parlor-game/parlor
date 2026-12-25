@@ -46,10 +46,10 @@ class WorkflowContractTest(unittest.TestCase):
             ("    needs: ios-app-build\n", "    needs: ios-kmp\n"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}"),
-            ("ref: 2a9c03f04665f5681d108af9d96fed87b7bb4eb6 # v1.1.9", "ref: main"),
+            ("ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11", "ref: main"),
             ("repository: ios-linux/darwinkit", "repository: someone-else/darwinkit"),
             ("repository: ios-linux/darwinkit", "repository: ios-linux/darwinkit-fork"),
-            ("ref: 936657fbdf19b53eaa9e8a80c973671ad1b2e4ac # v5.7.1", "ref: v5.7.1"),
+            ("ref: 9e494aa5b9c696e839c8f62d8c190d3be9f16efd # v5.7.4", "ref: v5.7.4"),
             ("uses: ./ui-client", "uses: ./other-client"),
             ("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0", "actions/setup-python@v5"),
             ("persist-credentials: false", "persist-credentials: true"),
@@ -73,7 +73,7 @@ class WorkflowContractTest(unittest.TestCase):
         action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text()
         workflow_contract.verify_apple_linux_setup_action(action)
         for original, replacement, message in (
-            ("ref: 2a9c03f04665f5681d108af9d96fed87b7bb4eb6 # v1.1.9", "ref: main", "full commit SHA"),
+            ("ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11", "ref: main", "full commit SHA"),
             ("repository: ios-linux/darwinkit", "repository: elsewhere/darwinkit", "outside ios-linux/darwinkit"),
             ("repository: ios-linux/darwinkit", "repository: ios-linux/x86sim", "outside ios-linux/darwinkit"),
             ("persist-credentials: false", "persist-credentials: true", "persist"),

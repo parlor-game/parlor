@@ -11,7 +11,7 @@ import com.parlor.games.lastlight.domain.projection.LastLightProjectionPolicy
 import com.parlor.games.lastlight.domain.rules.LastLightRules
 import com.parlor.games.lastlight.domain.rules.LastLightSessionRules
 import com.parlor.games.lastlight.domain.state.LastLightObservableStateValidator
-import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.core.text.DisplayNamePolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,7 +36,7 @@ class LastLightReducerIntegrationTest {
         val config = fixture.config().let { initial ->
             initial.copy(players = initial.players.mapIndexed { index, player -> player.copy(displayName = labels[index]) })
         }
-        assertTrue(RoomInputPolicy.areValidDistinctDisplayNames(labels))
+        assertTrue(DisplayNamePolicy.areValidDistinctDisplayNames(labels))
         assertTrue(LastLightSessionRules.isValidConfig(config))
         assertEquals(labels, fixture.definition.createInitialState(config).public.roster.map { it.displayName })
         val invalid = listOf("A".repeat(33), " Ada", "Ada ", "\u202EAda", "Ada\n", "\uD800", "Ada\uDC00")

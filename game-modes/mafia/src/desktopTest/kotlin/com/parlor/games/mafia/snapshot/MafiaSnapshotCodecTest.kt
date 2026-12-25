@@ -21,7 +21,7 @@ import com.parlor.games.mafia.domain.state.NightResolutionRecord
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
 import com.parlor.games.mafia.domain.state.VoteRoundRecord
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -190,7 +190,7 @@ class MafiaSnapshotCodecTest {
             codec.decode(" ${encoded.decodeToString()}".encodeToByteArray())
         }
         assertFailsWith<IllegalArgumentException> {
-            codec.decode(ByteArray(MAX_SNAPSHOT_PAYLOAD_BYTES + 1) { 'x'.code.toByte() })
+            codec.decode(ByteArray(SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES + 1) { 'x'.code.toByte() })
         }
     }
 

@@ -15,18 +15,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameEntryMode
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellCapabilities
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.session.PlayMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,9 +33,9 @@ class PlayModePickerRenderingTest {
     @Test
     fun multiplayer_only_bindings_hide_local_topology_and_offer_reachable_host_join_in_both_languages() {
         val bindings = listOf(
-            DominoGameShellBinding(DominoDefinition()),
-            GhamzaGameShellBinding(GhamzaDefinition()),
-            WordImpostorGameShellBinding(WordImpostorDefinition()),
+            dominoTestBinding(),
+            ghamzaTestBinding(),
+            wordImpostorTestBinding(),
         )
         for (binding in bindings) {
             for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
@@ -113,7 +110,7 @@ class PlayModePickerRenderingTest {
                         onHost = {},
                         onJoin = {},
                         onBack = {},
-                        presentation = GhamzaGameShellBinding(GhamzaDefinition()).catalogPresentation(),
+                        presentation = ghamzaTestBinding().catalogPresentation(),
                         capabilities = GameShellCapabilities(modes),
                         supportedPlayerCounts = 3..6,
                     )

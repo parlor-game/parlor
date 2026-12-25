@@ -6,7 +6,7 @@ import com.parlor.games.lastlight.domain.state.LastLightState
 import com.parlor.games.lastlight.domain.state.detached
 import com.parlor.games.lastlight.protocol.LastLightWireFormat
 import com.parlor.games.lastlight.random.LastLightRandom
-import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -17,11 +17,19 @@ class LastLightSnapshotCodec(json: Json = Json) : SnapshotCodec<LastLightState> 
 
     override fun encode(state: LastLightState): ByteArray {
         validator.requireValid(state)
-        return wire.encode(CanonicalEnvelope.serializer(), CanonicalEnvelope(state = state), MAX_SNAPSHOT_PAYLOAD_BYTES)
+        return wire.encode(
+            CanonicalEnvelope.serializer(),
+            CanonicalEnvelope(state = state),
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
+        )
     }
 
     override fun decode(payload: ByteArray): LastLightState {
-        val envelope = wire.decode(CanonicalEnvelope.serializer(), payload, MAX_SNAPSHOT_PAYLOAD_BYTES)
+        val envelope = wire.decode(
+            CanonicalEnvelope.serializer(),
+            payload,
+            SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
+        )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light snapshot version" }
         validator.requireValid(envelope.state)
         return envelope.state.detached()

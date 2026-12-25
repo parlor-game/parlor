@@ -7,7 +7,6 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.random.RandomSource
 import com.parlor.core.result.DataError
-import com.parlor.core.result.EmptyResult
 import com.parlor.core.result.Result
 import com.parlor.core.time.FakeClock
 import com.parlor.core.versioning.SemVer
@@ -33,10 +32,9 @@ import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.ui.flow.ResumedSession
-import com.parlor.games.whodunit.ui.flow.loadResumedSession
 import com.parlor.games.whodunit.ui.flow.validateResumedSessionForCase
-import com.parlor.session.PlayMode
-import com.parlor.storage.snapshot.SnapshotStore
+import com.parlor.games.whodunit.ui.flow.validateResumedSnapshotEnvelope
+import com.parlor.sdk.local.LocalSessionStartRequest
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
@@ -101,7 +99,7 @@ class WhodunitFinalTwoRecoveryTest {
         reopenedStates(legalFinalTwo(case)).forEach { malformed ->
             assertEquals(
                 Result.Failure(DataError.CorruptedData),
-                loadResumedSession(store(malformed, case), definition, sessionId),
+                validateResumedSnapshotEnvelope(snapshotFor(malformed, case), definition, sessionId),
             )
         }
     }
@@ -269,12 +267,12 @@ class WhodunitFinalTwoRecoveryTest {
         sessionId = sessionId,
         state = state,
         contentIdentity = case.envelope.contentIdentity(),
-        playMode = PlayMode.PassAndPlay,
+        playModeTag = LocalSessionStartRequest.PASS_AND_PLAY_TAG,
     )
 
-    private fun store(state: WhodunitState, case: ValidatedCase<WhodunitCase>): SnapshotStore {
+    private fun snapshotFor(state: WhodunitState, case: ValidatedCase<WhodunitCase>): GameSnapshot {
         val identity = case.envelope.contentIdentity()
-        val snapshot = GameSnapshot(
+        return GameSnapshot(
             sessionId = sessionId,
             gameId = WhodunitIds.GameId,
             engineVersion = WHODUNIT_SNAPSHOT_ENGINE_VERSION,
@@ -287,23 +285,13 @@ class WhodunitFinalTwoRecoveryTest {
                 "caseDigest" to identity.digest,
             ),
         )
-        return object : SnapshotStore {
-            override suspend fun save(snapshot: GameSnapshot): EmptyResult<DataError> = error("Unexpected write")
-            override suspend fun load(sessionId: SessionId): Result<GameSnapshot, DataError> = Result.Success(snapshot)
-            override suspend fun delete(sessionId: SessionId): EmptyResult<DataError> = error("Unexpected delete")
-            override suspend fun listUnfinished(): Result<List<SessionId>, DataError> = error("Unexpected list")
-        }
     }
 
-    private suspend fun assertValidRecovery(state: WhodunitState, case: ValidatedCase<WhodunitCase>) {
+    private fun assertValidRecovery(state: WhodunitState, case: ValidatedCase<WhodunitCase>) {
         WhodunitStateValidator.requireValidForCase(state, case)
         assertEquals(state, codec.decode(codec.encode(state)))
-        // Keep the internal production loader's suspending contract explicit
-        // for compiler-backed test analysis as well as the runtime compiler.
-        val load: suspend (SnapshotStore, WhodunitDefinition, SessionId) -> Result<ResumedSession, DataError> =
-            ::loadResumedSession
         val recovered = assertIs<Result.Success<ResumedSession>>(
-            load(store(state, case), definition, sessionId),
+            validateResumedSnapshotEnvelope(snapshotFor(state, case), definition, sessionId),
         ).data
         assertEquals(state, recovered.state)
         assertEquals(Result.Success(Unit), validateResumedSessionForCase(recovered, case))

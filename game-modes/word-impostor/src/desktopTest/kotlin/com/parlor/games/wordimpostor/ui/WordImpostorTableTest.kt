@@ -26,6 +26,11 @@ import com.parlor.games.wordimpostor.domain.WordRole
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_phase_progress
 import com.parlor.games.wordimpostor.resources.wi_voting
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.assertFullText
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.reachable
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -175,7 +180,7 @@ class WordImpostorTableTest {
         val pairing = if (language == AppLanguage.Arabic) "${state.name(pair.asker)} بيسأل ${state.name(pair.answerer)}"
             else "${state.name(pair.asker)} asks ${state.name(pair.answerer)}"
         onNodeWithText(pairing).assertIsDisplayed()
-        capturePublicGameFrame("next-question-public-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("word-impostor", "next-question-public-${language.tag}-${themeMode.name.lowercase()}-2.0")
     }
 
     @Test
@@ -208,7 +213,7 @@ class WordImpostorTableTest {
                     { state = reducer.apply(state, it) }, {})
             }
         }
-        capturePublicGameFrame("voting-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("word-impostor", "voting-${language.tag}-${themeMode.name.lowercase()}-2.0")
         // A usable choice, not only a heading or hint, must fit at 320dp/200%.
         // No scroll, font cap or clipped text can satisfy this first-frame gate.
         val firstCandidate = onNodeWithText(target.displayName)
@@ -238,7 +243,7 @@ class WordImpostorTableTest {
         }
         assertEquals(WordImpostorPhase.Guessing, state.phase)
         onNodeWithText(localized("The final bluff", "آخر تخمين")).assertIsDisplayed()
-        capturePublicGameFrame("guessing-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("word-impostor", "guessing-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
         choices.forEach { onNodeWithText(it).assertDoesNotExist() }
         onNodeWithText(localized("Reveal my secret", "اكشف سري")).reachable().performClick()
         choices.forEach { onNodeWithText(it).reachable().assertIsEnabled() }
@@ -255,7 +260,7 @@ class WordImpostorTableTest {
         }
         assertEquals(WordImpostorPhase.MatchResult, state.phase)
         onNodeWithText(localized("Party champions:", "أبطال الحفلة:"), substring = true).assertIsDisplayed()
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("word-impostor", "results-${language.tag}-${themeMode.name.lowercase()}-2.0")
         onNodeWithText(word).assertExists()
         val rematch = localized("Play again · reset scores", "العبوا تاني · صفّر النقط")
         onNodeWithText(rematch).assertDoesNotExist() // Only the real host owns rematches.
@@ -268,7 +273,7 @@ class WordImpostorTableTest {
         assertEquals(WordImpostorPhase.Reveal, state.phase)
         assertTrue(state.public.scores.values.all { it == 0 })
         onNodeWithText(word).assertDoesNotExist()
-        capturePublicGameFrame("rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("word-impostor", "rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
     }
 
     private fun toVoting(reducer: WordImpostorReducer, initial: WordImpostorState): WordImpostorState {

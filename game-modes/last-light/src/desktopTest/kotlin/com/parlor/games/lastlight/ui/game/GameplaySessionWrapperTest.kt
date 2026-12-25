@@ -1,6 +1,7 @@
 package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,23 +16,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.parlor.designsystem.localization.AppLanguage
-import com.parlor.games.lastlight.ui.LastLightProcessVisibility
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class GameplaySessionWrapperTest {
     @Test
     fun real_wrapper_conceals_on_process_epoch_session_change_and_options_dialog() = runComposeUiTest {
-        var visibility by mutableStateOf(LastLightProcessVisibility(true, 0L))
+        var privacyEpoch by mutableLongStateOf(0L)
         var session by mutableStateOf("one")
         setContent {
             LastLightTestFrame {
-                TestSessionTable(playingView(), sessionId = session, visibility = visibility)
+                TestSessionTable(playingView(), sessionId = session, isForeground = true, privacyEpoch = privacyEpoch)
             }
         }
         onNodeWithTag("game-reveal-hand").bringIntoView().performClick()
         onNodeWithTag("game-card-0").performClick().assertIsOn()
-        runOnIdle { visibility = LastLightProcessVisibility(true, 1L) }
+        runOnIdle { privacyEpoch = 1L }
         onNodeWithTag("game-reveal-hand").bringIntoView().assertIsEnabled()
         onAllNodes(hasContentDescription("Card ", substring = true), useUnmergedTree = true).assertCountEquals(0)
         onNodeWithTag("game-reveal-hand").performClick()

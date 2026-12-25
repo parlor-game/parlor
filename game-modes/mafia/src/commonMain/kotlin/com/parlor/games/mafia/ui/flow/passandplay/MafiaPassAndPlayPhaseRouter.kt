@@ -12,10 +12,10 @@ import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
 import com.parlor.engine.state.Player
 import com.parlor.games.mafia.domain.action.MafiaAction
-import com.parlor.games.mafia.domain.event.MafiaEvent
 import com.parlor.games.mafia.domain.phase.MafiaPhase
 import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.Role
+import com.parlor.games.mafia.domain.state.VoteOutcome
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.night_detective_reveal_eyebrow
 import com.parlor.games.mafia.resources.night_eyebrow_civilian
@@ -49,87 +49,95 @@ import com.parlor.games.mafia.ui.screens.reveal.roleDisplayName
 import com.parlor.games.mafia.ui.screens.setup.MafiaSetupScreen
 import com.parlor.games.mafia.ui.screens.vote.VoteAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.vote.VoteCastScreen
-import com.parlor.session.SessionController
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Routes the pass-and-play Mafia phase tree.
  *
- * Privacy is enforced by the state model: this router runs on the host
+ * Privacy is enforced by the state model: this router runs on the local host
  * device and inspects [MafiaState.privatePerPlayer] directly only to drive
- * the per-player cycle (who plays next, what their role is). Every
- * private screen is gated by a Handoff → Gate → Screen → Hide ceremony,
- * mandatory between any two consecutive private renderings — including
- * between Mafia members during the coordination pass.
+ * the per-player cycle (who plays next, what their role is). Every private
+ * screen is gated by a Handoff → Gate → Screen → Hide ceremony, mandatory
+ * between any two consecutive private renderings — including between Mafia
+ * members during the coordination pass.
  *
- * Multi-device flows live in `ui/flow/multidevice/` and do not use this
- * host-private pass-and-play router.
+ * Multi-device flows use `ui/flow/multidevice/MafiaMultiDevicePhaseRouter.kt`.
  */
 @Composable
 internal fun MafiaPassAndPlayPhaseRouter(
     state: MafiaState,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
-    onBackToHome: () -> Unit,
+    onAction: (MafiaAction) -> Unit,
+    onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    privacyEpoch: Long = 0L,
 ) {
+    val dispatchAction: (MafiaAction) -> Unit = { action ->
+        if (enabled) onAction(action)
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         when (val phase = state.phase) {
             MafiaPhase.Setup -> SetupSegment(
                 state = state,
-                session = session,
-                scope = scope,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             MafiaPhase.RoleAssignment -> RoleAssignmentSegment(
                 state = state,
-                session = session,
-                scope = scope,
+                enabled = enabled,
+                privacyEpoch = privacyEpoch,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             is MafiaPhase.Night -> NightSegment(
                 state = state,
                 phase = phase,
-                session = session,
-                scope = scope,
+                enabled = enabled,
+                privacyEpoch = privacyEpoch,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             is MafiaPhase.NightAnnouncement -> NightAnnouncementSegment(
                 state = state,
                 phase = phase,
-                session = session,
-                scope = scope,
+                privacyEpoch = privacyEpoch,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             is MafiaPhase.Discussion -> DiscussionSegment(
                 state = state,
                 phase = phase,
-                session = session,
-                scope = scope,
+                onAction = dispatchAction,
                 isHost = true,
                 modifier = Modifier.fillMaxSize(),
             )
+
             is MafiaPhase.Voting -> VotingSegment(
                 state = state,
                 phase = phase,
-                session = session,
-                scope = scope,
+                enabled = enabled,
+                privacyEpoch = privacyEpoch,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             is MafiaPhase.VoteAnnouncement -> VoteAnnouncementSegment(
                 state = state,
                 phase = phase,
-                session = session,
-                scope = scope,
+                onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
+
             MafiaPhase.PostGame -> PostGameScreen(
                 winner = state.public.winner,
                 finalRoles = finalRoles(state),
                 summary = state.completedMatchOutcome(),
-                onExit = onBackToHome,
+                onExit = onLeave,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -141,18 +149,13 @@ internal fun MafiaPassAndPlayPhaseRouter(
 @Composable
 private fun SetupSegment(
     state: MafiaState,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     MafiaSetupScreen(
         playerCount = state.players.size,
         initialSettings = state.public.settings,
-        onStart = { chosen ->
-            scope.launch {
-                session.submit(MafiaAction.ConfigureAndStart(chosen))
-            }
-        },
+        onStart = { chosen -> onAction(MafiaAction.ConfigureAndStart(chosen)) },
         modifier = modifier,
     )
 }
@@ -164,8 +167,9 @@ private enum class RevealStage { Handoff, Gate, Reveal, Hide }
 @Composable
 private fun RoleAssignmentSegment(
     state: MafiaState,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    enabled: Boolean,
+    privacyEpoch: Long,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pending = state.players
@@ -174,7 +178,9 @@ private fun RoleAssignmentSegment(
 
     val current = pending.firstOrNull()
     if (current == null) {
-        LaunchedEffect(Unit) { session.submit(MafiaAction.AdvanceFromRoleAssignment) }
+        LaunchedEffect(enabled) {
+            if (enabled) onAction(MafiaAction.AdvanceFromRoleAssignment)
+        }
         MafiaLoadingScreen(modifier)
         return
     }
@@ -186,7 +192,7 @@ private fun RoleAssignmentSegment(
         return
     }
 
-    var stage by remember(current.id) { mutableStateOf(RevealStage.Handoff) }
+    var stage by remember(current.id, privacyEpoch) { mutableStateOf(RevealStage.Handoff) }
 
     when (stage) {
         RevealStage.Handoff -> MafiaRoleRevealHandoffScreen(
@@ -194,12 +200,14 @@ private fun RoleAssignmentSegment(
             onContinue = { stage = RevealStage.Gate },
             modifier = modifier,
         )
+
         RevealStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = current.displayName,
             eyebrow = stringResource(Res.string.reveal_eyebrow_your_role),
             onRevealed = { stage = RevealStage.Reveal },
             modifier = modifier,
         )
+
         RevealStage.Reveal -> PrivateRoleCardScreen(
             playerName = current.displayName,
             role = priv.role,
@@ -208,23 +216,16 @@ private fun RoleAssignmentSegment(
             onAcknowledged = { stage = RevealStage.Hide },
             modifier = modifier,
         )
+
         RevealStage.Hide -> MafiaHideAndPassScreen(
             nextPlayerName = next?.displayName,
-            onTap = {
-                scope.launch { session.submit(MafiaAction.AcknowledgeRoleViewed(current.id)) }
-            },
+            onTap = { onAction(MafiaAction.AcknowledgeRoleViewed(current.id)) },
             modifier = modifier,
         )
     }
 }
 
 // =============================================================================== Night ==
-//
-// Round 1: cycle every alive active player in seat order — Mafia/Doctor/
-// Detective each pick a target, Civilian picks an optional suspicion.
-// Round 2 (Mafia revote): cycle only Mafia members who haven't re-submitted
-// for this round. After the last player in the round confirms, host submits
-// ResolveNight; the reducer either resolves or moves to round=2 / next phase.
 
 private enum class NightStage { Handoff, Gate, Choose, Hide }
 
@@ -232,16 +233,13 @@ private enum class NightStage { Handoff, Gate, Choose, Hide }
 private fun NightSegment(
     state: MafiaState,
     phase: MafiaPhase.Night,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    enabled: Boolean,
+    privacyEpoch: Long,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val aliveActive = aliveActivePlayers(state)
 
-    // Inspection results are available as soon as the Detective submits, and
-    // must be privately viewed before the host may resolve the night. This
-    // prevents a same-night kill or a conflated remote snapshot from losing the
-    // result before its owner can see it.
     val pendingDetective = aliveActive.firstOrNull { player ->
         val private = state.privatePerPlayer[player.id]
         private?.role == Role.Detective &&
@@ -252,23 +250,20 @@ private fun NightSegment(
         DetectivePrivateResultSegment(
             detective = pendingDetective,
             state = state,
-            session = session,
-            scope = scope,
+            privacyEpoch = privacyEpoch,
+            onAction = onAction,
             modifier = modifier,
         )
         return
     }
 
-    // Completion must come from the reducer-owned flag. Advancing a local UI
-    // tracker before submit() was authoritatively accepted could skip a player
-    // after a rejected/cancelled submission and leave ResolveNight permanently
-    // blocked. The reducer clears Mafia flags when it opens round two, so the
-    // same canonical predicate covers both the initial pass and the revote.
     val pending = pendingNightPlayers(state, phase)
 
     val current = pending.firstOrNull()
     if (current == null) {
-        LaunchedEffect(phase) { session.submit(MafiaAction.ResolveNight) }
+        LaunchedEffect(phase, enabled) {
+            if (enabled) onAction(MafiaAction.ResolveNight)
+        }
         MafiaLoadingScreen(modifier)
         return
     }
@@ -280,13 +275,10 @@ private fun NightSegment(
         return
     }
 
-    var stage by remember(current.id, phase.mafiaCoordinationRound) {
+    var stage by remember(current.id, phase.mafiaCoordinationRound, privacyEpoch) {
         mutableStateOf(NightStage.Handoff)
     }
-    // The Choose screen sets `pendingChoice`; the Hide tap submits it. This
-    // ensures the hide screen actually renders between players — submitting
-    // on Choose would advance state immediately and skip the cover screen.
-    var pendingChoice by remember(current.id, phase.mafiaCoordinationRound) {
+    var pendingChoice by remember(current.id, phase.mafiaCoordinationRound, privacyEpoch) {
         mutableStateOf<NightChoice?>(null)
     }
 
@@ -296,12 +288,14 @@ private fun NightSegment(
             onContinue = { stage = NightStage.Gate },
             modifier = modifier,
         )
+
         NightStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = current.displayName,
             eyebrow = nightEyebrow(priv.role, phase.mafiaCoordinationRound),
             onRevealed = { stage = NightStage.Choose },
             modifier = modifier,
         )
+
         NightStage.Choose -> NightChooseScreen(
             current = current,
             currentRole = priv.role,
@@ -313,14 +307,12 @@ private fun NightSegment(
             },
             modifier = modifier,
         )
+
         NightStage.Hide -> MafiaHideAndPassScreen(
             nextPlayerName = next?.displayName,
             onTap = {
                 val choice = pendingChoice ?: return@MafiaHideAndPassScreen
-                val voterId = current.id
-                scope.launch {
-                    session.submit(actionFor(choice.role, voterId, choice.target))
-                }
+                onAction(actionFor(choice.role, current.id, choice.target))
             },
             modifier = modifier,
         )
@@ -336,6 +328,7 @@ private fun nightEyebrow(role: Role, round: Int): String = when (role) {
     } else {
         stringResource(Res.string.night_eyebrow_mafia)
     }
+
     Role.Detective -> stringResource(Res.string.night_eyebrow_detective)
     Role.Doctor -> stringResource(Res.string.night_eyebrow_doctor)
     Role.Civilian -> stringResource(Res.string.night_eyebrow_civilian)
@@ -375,6 +368,7 @@ private fun NightChooseScreen(
                 modifier = modifier,
             )
         }
+
         Role.Detective -> {
             val targets = aliveIds
                 .filter { settings.detectiveCanInspectSelf || it != current.id }
@@ -388,6 +382,7 @@ private fun NightChooseScreen(
                 modifier = modifier,
             )
         }
+
         Role.Doctor -> {
             val previousTarget = state.privatePerPlayer[current.id]?.previousDoctorProtect
             val targets = aliveIds
@@ -402,6 +397,7 @@ private fun NightChooseScreen(
                 modifier = modifier,
             )
         }
+
         Role.Civilian -> {
             val targets = aliveIds
                 .filter { it != current.id }
@@ -431,19 +427,13 @@ private fun targetsForMafia(
 }
 
 // ==================================================================== Night announcement ==
-//
-// The Detective's private inspection result is delivered BEFORE the public
-// announcement, on its own private handoff segment. Once the detective acks,
-// the public NightAnnouncementScreen is shown; tapping Continue submits
-// OpenDiscussion, and PartyAwareSession auto-fills AcknowledgeNightAnnouncement
-// for every alive player via MafiaReadinessGate.
 
 @Composable
 private fun NightAnnouncementSegment(
     state: MafiaState,
     phase: MafiaPhase.NightAnnouncement,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    privacyEpoch: Long,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pendingDetective = state.players.firstOrNull { p ->
@@ -456,8 +446,8 @@ private fun NightAnnouncementSegment(
         DetectivePrivateResultSegment(
             detective = pendingDetective,
             state = state,
-            session = session,
-            scope = scope,
+            privacyEpoch = privacyEpoch,
+            onAction = onAction,
             modifier = modifier,
         )
         return
@@ -477,9 +467,7 @@ private fun NightAnnouncementSegment(
         killedPlayerName = killedName,
         revealedRole = revealedRole,
         wasSaved = announcement.wasSaved,
-        onAcknowledged = {
-            scope.launch { session.submit(MafiaAction.OpenDiscussion) }
-        },
+        onAcknowledged = { onAction(MafiaAction.OpenDiscussion) },
         modifier = modifier,
     )
 }
@@ -488,8 +476,8 @@ private fun NightAnnouncementSegment(
 private fun DetectivePrivateResultSegment(
     detective: Player,
     state: MafiaState,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    privacyEpoch: Long,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val priv = state.privatePerPlayer[detective.id]
@@ -499,7 +487,7 @@ private fun DetectivePrivateResultSegment(
         return
     }
 
-    var stage by remember(detective.id, result.day) { mutableStateOf(RevealStage.Handoff) }
+    var stage by remember(detective.id, result.day, privacyEpoch) { mutableStateOf(RevealStage.Handoff) }
     val inspectedName = displayNameOf(state, result.target) ?: result.target.raw
 
     when (stage) {
@@ -508,12 +496,14 @@ private fun DetectivePrivateResultSegment(
             onContinue = { stage = RevealStage.Gate },
             modifier = modifier,
         )
+
         RevealStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = detective.displayName,
             eyebrow = stringResource(Res.string.night_detective_reveal_eyebrow),
             onRevealed = { stage = RevealStage.Reveal },
             modifier = modifier,
         )
+
         RevealStage.Reveal -> DetectiveResultScreen(
             detectiveName = detective.displayName,
             inspectedName = inspectedName,
@@ -521,11 +511,10 @@ private fun DetectivePrivateResultSegment(
             onAcknowledged = { stage = RevealStage.Hide },
             modifier = modifier,
         )
+
         RevealStage.Hide -> MafiaHideAndPassScreen(
             nextPlayerName = null,
-            onTap = {
-                scope.launch { session.submit(MafiaAction.AcknowledgeDetectiveResult(detective.id)) }
-            },
+            onTap = { onAction(MafiaAction.AcknowledgeDetectiveResult(detective.id)) },
             modifier = modifier,
         )
     }
@@ -537,8 +526,7 @@ private fun DetectivePrivateResultSegment(
 private fun DiscussionSegment(
     state: MafiaState,
     phase: MafiaPhase.Discussion,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    onAction: (MafiaAction) -> Unit,
     isHost: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -552,17 +540,12 @@ private fun DiscussionSegment(
         deadNames = dead.map { it.displayName },
         timerLabel = null,
         isHost = isHost,
-        onOpenVote = { scope.launch { session.submit(MafiaAction.OpenVote) } },
+        onOpenVote = { onAction(MafiaAction.OpenVote) },
         modifier = modifier,
     )
 }
 
 // ============================================================================== Voting ==
-//
-// Open vote per player: each ballot member is handed the device in turn,
-// taps through Handoff → Gate → cast/abstain → Hide. After every ballot
-// member has cast or abstained, the host submits CloseVote and the reducer
-// transitions to VoteAnnouncement (or to a tied-revote round).
 
 private enum class VoteStage { Handoff, Gate, Cast, Hide }
 
@@ -570,8 +553,9 @@ private enum class VoteStage { Handoff, Gate, Cast, Hide }
 private fun VotingSegment(
     state: MafiaState,
     phase: MafiaPhase.Voting,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    enabled: Boolean,
+    privacyEpoch: Long,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val vote = state.public.activeVote
@@ -583,16 +567,16 @@ private fun VotingSegment(
         id !in vote.castSoFar.keys && id !in vote.abstained
     }
     if (nextVoter == null) {
-        LaunchedEffect(phase) { session.submit(MafiaAction.CloseVote) }
+        LaunchedEffect(phase, enabled) {
+            if (enabled) onAction(MafiaAction.CloseVote)
+        }
         MafiaLoadingScreen(modifier)
         return
     }
     val voterName = displayNameOf(state, nextVoter) ?: nextVoter.raw
 
-    var stage by remember(nextVoter) { mutableStateOf(VoteStage.Handoff) }
-    // We capture the cast intent and defer submission until Hide so the
-    // hide screen actually renders before the next voter is prompted.
-    var pendingBallot by remember(nextVoter) { mutableStateOf<PendingBallot?>(null) }
+    var stage by remember(nextVoter, privacyEpoch) { mutableStateOf(VoteStage.Handoff) }
+    var pendingBallot by remember(nextVoter, privacyEpoch) { mutableStateOf<PendingBallot?>(null) }
 
     val nextAfter = vote.ballot.firstOrNull { id ->
         id != nextVoter && id !in vote.castSoFar.keys && id !in vote.abstained
@@ -604,6 +588,7 @@ private fun VotingSegment(
             onContinue = { stage = VoteStage.Gate },
             modifier = modifier,
         )
+
         VoteStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = voterName,
             eyebrow = if (phase.revoteRound > 0) {
@@ -614,11 +599,14 @@ private fun VotingSegment(
             onRevealed = { stage = VoteStage.Cast },
             modifier = modifier,
         )
+
         VoteStage.Cast -> VoteCastScreen(
             voterName = voterName,
             candidates = candidatesFor(state, vote.candidates, nextVoter),
             revoteRound = phase.revoteRound,
-            eliminated = state.public.roster.filter { !it.alive && it.playerId !in state.public.droppedPlayers }.map { it.displayName },
+            eliminated = state.public.roster
+                .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
+                .map { it.displayName },
             onCast = { target ->
                 pendingBallot = PendingBallot(target = target, abstain = false)
                 stage = VoteStage.Hide
@@ -629,16 +617,15 @@ private fun VotingSegment(
             },
             modifier = modifier,
         )
+
         VoteStage.Hide -> MafiaHideAndPassScreen(
             nextPlayerName = nextAfter?.let { displayNameOf(state, it) },
             onTap = {
                 val ballot = pendingBallot ?: return@MafiaHideAndPassScreen
-                scope.launch {
-                    if (ballot.abstain || ballot.target == null) {
-                        session.submit(MafiaAction.AbstainVote(nextVoter))
-                    } else {
-                        session.submit(MafiaAction.CastVote(nextVoter, ballot.target))
-                    }
+                if (ballot.abstain || ballot.target == null) {
+                    onAction(MafiaAction.AbstainVote(nextVoter))
+                } else {
+                    onAction(MafiaAction.CastVote(nextVoter, ballot.target))
                 }
             },
             modifier = modifier,
@@ -665,8 +652,7 @@ private fun candidatesFor(
 private fun VoteAnnouncementSegment(
     state: MafiaState,
     phase: MafiaPhase.VoteAnnouncement,
-    session: SessionController<MafiaState, MafiaAction, MafiaEvent>,
-    scope: CoroutineScope,
+    onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val announcement = state.public.lastVote
@@ -688,25 +674,17 @@ private fun VoteAnnouncementSegment(
         eliminatedName = eliminatedName,
         eliminatedRole = eliminatedRole,
         outcomeLine = outcomeLine,
-        onAcknowledged = {
-            scope.launch { session.submit(MafiaAction.AdvanceFromVoteAnnouncement) }
-        },
+        onAcknowledged = { onAction(MafiaAction.AdvanceFromVoteAnnouncement) },
         modifier = modifier,
     )
 }
 
 @Composable
-private fun outcomeLine(
-    outcome: com.parlor.games.mafia.domain.state.VoteOutcome,
-): String = when (outcome) {
-    com.parlor.games.mafia.domain.state.VoteOutcome.Eliminated ->
-        stringResource(Res.string.vote_outcome_eliminated)
-    com.parlor.games.mafia.domain.state.VoteOutcome.SkippedDueToTie ->
-        stringResource(Res.string.vote_outcome_tied)
-    com.parlor.games.mafia.domain.state.VoteOutcome.MaxRevotesReached ->
-        stringResource(Res.string.vote_outcome_max_revotes)
-    com.parlor.games.mafia.domain.state.VoteOutcome.AllAbstained ->
-        stringResource(Res.string.vote_outcome_all_abstained)
+private fun outcomeLine(outcome: VoteOutcome): String = when (outcome) {
+    VoteOutcome.Eliminated -> stringResource(Res.string.vote_outcome_eliminated)
+    VoteOutcome.SkippedDueToTie -> stringResource(Res.string.vote_outcome_tied)
+    VoteOutcome.MaxRevotesReached -> stringResource(Res.string.vote_outcome_max_revotes)
+    VoteOutcome.AllAbstained -> stringResource(Res.string.vote_outcome_all_abstained)
 }
 
 // ============================================================================== Helpers ==

@@ -23,6 +23,11 @@ import com.parlor.games.ghamza.domain.GhamzaPhase
 import com.parlor.games.ghamza.domain.GhamzaProjection
 import com.parlor.games.ghamza.domain.GhamzaReducer
 import com.parlor.games.ghamza.domain.GhamzaSettings
+import com.parlor.sdk.testing.GameUiFrame
+import com.parlor.sdk.testing.assertFullText
+import com.parlor.sdk.testing.capturePublicGameFrame
+import com.parlor.sdk.testing.reachable
+import com.parlor.sdk.testing.uiPlayers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -146,7 +151,7 @@ class GhamzaTableTest {
                     { state = reducer.apply(state, it) }, {})
             }
         }
-        capturePublicGameFrame("social-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("ghamza", "social-${language.tag}-${themeMode.name.lowercase()}-2.0")
         onNodeWithText(localized("I was winked at", "اتغمزلي")).reachable().performClick()
         runOnIdle { assertTrue(back.handleBack()) }
         onNodeWithText(localized("Yes · record the wink", "أيوه · سجّل الغمزة")).assertDoesNotExist()
@@ -174,7 +179,7 @@ class GhamzaTableTest {
         val winner = state.players.first { it.id == self }.displayName.asBidiArgument()
         onNodeWithText(localized("$winner wins this round", "$winner كسب الجولة دي")).assertIsDisplayed()
         onNodeWithText(localized("All rounds complete", "كل الجولات خلصت")).assertIsDisplayed()
-        capturePublicGameFrame("results-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("ghamza", "results-${language.tag}-${themeMode.name.lowercase()}-2.0")
         assertEquals(self, state.public.result?.winner)
         onNodeWithText("SCORES").assertDoesNotExist()
         onNodeWithText(localized("Everyone returns with full lives", "الكل يرجع بحياة كاملة"), substring = true)
@@ -183,7 +188,7 @@ class GhamzaTableTest {
         onNodeWithText(localized("Play again · new roles", "العبوا تاني · أدوار جديدة")).reachable().performClick()
         assertEquals(GhamzaPhase.Reveal, state.phase)
         assertTrue(state.public.reports.values.all { it == 0 })
-        capturePublicGameFrame("rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+        capturePublicGameFrame("ghamza", "rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
         assertPrimaryControlInViewport(localized("Reveal my role", "اكشف دوري"))
         onNodeWithText(localized("Reveal my role", "اكشف دوري")).reachable().assertIsEnabled()
     }

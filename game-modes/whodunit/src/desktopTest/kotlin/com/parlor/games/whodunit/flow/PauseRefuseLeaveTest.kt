@@ -24,6 +24,7 @@ import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.TestWhodunitDriver
 import com.parlor.games.whodunit.WhodunitDefinition
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.ackBriefingForAll
@@ -41,12 +42,7 @@ import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.reducer.WhodunitReducerContext
 import com.parlor.games.whodunit.testing.validatedWhodunitCaseForTest
 import com.parlor.games.whodunit.domain.state.VoteState
-import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
-import com.parlor.games.whodunit.snapshot.InMemorySnapshotFileSystem
-import com.parlor.session.passandplay.PassAndPlaySessionController
-import com.parlor.storage.snapshot.FileBackedSnapshotStore
-import com.parlor.storage.snapshot.SnapshotStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -131,9 +127,9 @@ class PauseRefuseLeaveTest {
         players: List<Player>,
         seed: Long,
         sessionId: SessionId = SessionId("pause-refuse-$seed"),
-    ): Pair<PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>, CoroutineScope> {
+    ): Pair<TestWhodunitDriver, CoroutineScope> {
         val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val session = PassAndPlaySessionController(
+        val session = TestWhodunitDriver(
             definition = WhodunitDefinition(json),
             config = SessionConfig(
                 sessionId = sessionId,
@@ -142,28 +138,24 @@ class PauseRefuseLeaveTest {
                 players = players,
                 randomSeed = seed,
             ),
-            reducerContext = WhodunitReducerContext(
+            context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
                 random = RandomSource.seeded(seed),
                 case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
             ),
-            scope = sessionScope,
         )
         return session to sessionScope
     }
 
-    private fun stateOf(s: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        s.publicState.value.state
+    private fun stateOf(s: TestWhodunitDriver) = s.publicState.value.state
 
-    private fun timerOf(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
-    ) = requireNotNull(stateOf(session).public.timer) { "Expected an active discussion timer" }
+    private fun timerOf(session: TestWhodunitDriver) =
+        requireNotNull(stateOf(session).public.timer) { "Expected an active discussion timer" }
 
-    private fun hostState(s: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>) =
-        s.hostState.value.state
+    private fun hostState(s: TestWhodunitDriver) = s.hostState.value.state
 
-    private suspend fun driveToFirstRoundTimer(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+    private fun driveToFirstRoundTimer(
+        session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,
     ) {
@@ -177,8 +169,8 @@ class PauseRefuseLeaveTest {
         session.submit(WhodunitAction.StartDiscussionTimer(180))
     }
 
-    private suspend fun driveToFinalVote(
-        session: PassAndPlaySessionController<WhodunitState, WhodunitAction, WhodunitEvent>,
+    private fun driveToFinalVote(
+        session: TestWhodunitDriver,
         players: List<Player>,
         seed: Long,
     ) {
@@ -271,25 +263,19 @@ class PauseRefuseLeaveTest {
         val paused = hostState(session)
         assertThat(paused.public.paused).isTrue()
 
-        // Persist and rebuild a new controller from the snapshot.
-        val store: SnapshotStore = FileBackedSnapshotStore(InMemorySnapshotFileSystem(), json)
+        // Encode and rebuild a new driver from the snapshot.
         val codec = WhodunitDefinition(json).snapshotCodec()
-        store.save(
-            GameSnapshot(
-                sessionId = sessionId,
-                gameId = WhodunitIds.GameId,
-                engineVersion = engineVersion,
-                createdAt = Instant.fromEpochSeconds(1_700_000_001),
-                phaseId = paused.phase.id,
-                payload = codec.encode(paused),
-            ),
+        val snapshot = GameSnapshot(
+            sessionId = sessionId,
+            gameId = WhodunitIds.GameId,
+            engineVersion = engineVersion,
+            createdAt = Instant.fromEpochSeconds(1_700_000_001),
+            phaseId = paused.phase.id,
+            payload = codec.encode(paused),
         )
+        val decoded = codec.decode(snapshot.payload)
 
-        val loaded = (store.load(sessionId) as Result.Success).data
-        val decoded = codec.decode(loaded.payload)
-
-        val resumedScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-        val resumed = PassAndPlaySessionController(
+        val resumed = TestWhodunitDriver(
             definition = WhodunitDefinition(json),
             config = SessionConfig(
                 sessionId = sessionId,
@@ -298,89 +284,21 @@ class PauseRefuseLeaveTest {
                 players = decoded.players,
                 randomSeed = decoded.hostOnly.randomSeed,
             ),
-            reducerContext = WhodunitReducerContext(
+            context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_100)),
                 random = RandomSource.seeded(decoded.hostOnly.randomSeed),
                 case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
             ),
-            scope = resumedScope,
             restoredState = decoded,
         )
 
-        // The resumed controller boots paused — UI will render the overlay.
+        // The resumed driver boots paused — UI will render the overlay.
         val bootState = resumed.hostState.value.state
         assertThat(bootState.public.paused).isTrue()
         assertThat(requireNotNull(bootState.public.timer).paused).isTrue()
         // Sanity: the in-game phase is preserved too.
         assertThat(bootState.phase).isInstanceOf(WhodunitPhase.Round::class)
         resumed.close()
-        session.close()
-    }
-
-    // ============================================================ Leave-game flow ==
-
-    @Test
-    fun resume_later_keeps_snapshot_in_listUnfinished() = runTest {
-        val payload = loadCase()
-        val players = fourPlayers()
-        val seed = 7L
-        val sessionId = SessionId("resume-later-keeps")
-        val (session, _) = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
-        val store: SnapshotStore = FileBackedSnapshotStore(InMemorySnapshotFileSystem(), json)
-        val codec = WhodunitDefinition(json).snapshotCodec()
-
-        driveToFirstRoundTimer(session, players, seed)
-        // The Pause action is what fires the eager snapshot save in the UI; we
-        // replicate that contract here.
-        session.submit(WhodunitAction.Pause)
-        val current = hostState(session)
-        store.save(
-            GameSnapshot(
-                sessionId = sessionId,
-                gameId = WhodunitIds.GameId,
-                engineVersion = engineVersion,
-                createdAt = Instant.fromEpochSeconds(1_700_000_002),
-                phaseId = current.phase.id,
-                payload = codec.encode(current),
-            ),
-        )
-
-        // "Resume later" is a UI-level no-op against the store: the snapshot
-        // stays, so Home shows the resume tile.
-        val unfinished = (store.listUnfinished() as Result.Success).data
-        assertThat(unfinished.map { it.raw }).containsExactly(sessionId.raw)
-        session.close()
-    }
-
-    @Test
-    fun end_now_deletes_snapshot_and_clears_listUnfinished() = runTest {
-        val payload = loadCase()
-        val players = fourPlayers()
-        val seed = 8L
-        val sessionId = SessionId("end-now-deletes")
-        val (session, _) = buildSession(payload, WhodunitIds.ClassicVoteModeId, players, seed, sessionId)
-        val store: SnapshotStore = FileBackedSnapshotStore(InMemorySnapshotFileSystem(), json)
-        val codec = WhodunitDefinition(json).snapshotCodec()
-
-        driveToFirstRoundTimer(session, players, seed)
-        session.submit(WhodunitAction.Pause)
-        val current = hostState(session)
-        store.save(
-            GameSnapshot(
-                sessionId = sessionId,
-                gameId = WhodunitIds.GameId,
-                engineVersion = engineVersion,
-                createdAt = Instant.fromEpochSeconds(1_700_000_003),
-                phaseId = current.phase.id,
-                payload = codec.encode(current),
-            ),
-        )
-        // "End now" is the UI's snapshot.delete + navigate. The session
-        // controller is thrown away; we model that by just deleting and
-        // confirming Home would render an empty list.
-        store.delete(sessionId)
-
-        assertThat((store.listUnfinished() as Result.Success).data).isEmpty()
         session.close()
     }
 

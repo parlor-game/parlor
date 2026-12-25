@@ -25,16 +25,16 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.parlor.app.shell.game.DominoGameShellBinding
 import com.parlor.app.shell.game.GameEntryMode
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellLaunch
-import com.parlor.app.shell.game.GhamzaGameShellBinding
-import com.parlor.app.shell.game.LastLightGameShellBinding
-import com.parlor.app.shell.game.MafiaGameShellBinding
-import com.parlor.app.shell.game.WhodunitGameShellBinding
-import com.parlor.app.shell.game.WordImpostorGameShellBinding
+import com.parlor.app.shell.game.sdk.dominoTestBinding
+import com.parlor.app.shell.game.sdk.ghamzaTestBinding
+import com.parlor.app.shell.game.sdk.lastLightTestBinding
+import com.parlor.app.shell.game.sdk.mafiaTestBinding
+import com.parlor.app.shell.game.sdk.whodunitTestBinding
+import com.parlor.app.shell.game.sdk.wordImpostorTestBinding
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.content.repository.CaseRepository
 import com.parlor.content.repository.CaseUpdate
@@ -48,12 +48,6 @@ import com.parlor.core.result.Result
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.games.dominoes.DominoDefinition
-import com.parlor.games.ghamza.GhamzaDefinition
-import com.parlor.games.lastlight.LastLightDefinition
-import com.parlor.games.mafia.MafiaDefinition
-import com.parlor.games.whodunit.WhodunitDefinition
-import com.parlor.games.wordimpostor.WordImpostorDefinition
 import com.parlor.networking.room.DiscoveredRoom
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
@@ -62,7 +56,6 @@ import com.parlor.networking.transport.JoinConfig
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.networking.transport.TransportCapability
 import kotlinx.coroutines.flow.Flow
-import kotlinx.serialization.json.Json
 import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -152,9 +145,9 @@ class MultiplayerSetupPointerTest {
     /** Retained public semantics callbacks, not a reproduced UIKit event sequence. */
     private fun verifyRetainedChoice(choice: SetupChoice, afterNameInput: Boolean) {
         val allBindings = bindings() + listOf(
-            MafiaGameShellBinding(MafiaDefinition(Json)),
-            LastLightGameShellBinding(LastLightDefinition()),
-            WhodunitGameShellBinding(WhodunitDefinition(Json)),
+            mafiaTestBinding(),
+            lastLightTestBinding(),
+            whodunitTestBinding(),
         )
         for (binding in allBindings) {
             for (language in AppLanguage.entries) runComposeUiTest {
@@ -401,9 +394,9 @@ private enum class SetupChoice { Host, Join }
 private enum class SetupGesture { Press, Cancel, Scroll, RepeatedPress }
 
 private fun bindings(): List<GameShellBinding> = listOf(
-    DominoGameShellBinding(DominoDefinition()),
-    GhamzaGameShellBinding(GhamzaDefinition()),
-    WordImpostorGameShellBinding(WordImpostorDefinition()),
+    dominoTestBinding(),
+    ghamzaTestBinding(),
+    wordImpostorTestBinding(),
 )
 
 private data class SetupCopy(

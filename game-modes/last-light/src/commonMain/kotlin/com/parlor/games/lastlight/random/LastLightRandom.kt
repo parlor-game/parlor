@@ -1,7 +1,7 @@
 package com.parlor.games.lastlight.random
 
 import com.parlor.games.lastlight.domain.rules.LastLightRules
-import com.parlor.networking.security.SecureHashes
+import com.parlor.core.security.ParlorHashes
 import kotlin.random.Random
 
 /**
@@ -38,9 +38,9 @@ internal object LastLightRandom {
 
         private fun nextBlock(): ByteArray {
             val message = "parlor:last-light:entropy:v1:$round:${counter++}".encodeToByteArray()
-            val inner = SecureHashes.sha256(pads.first + message)
+            val inner = ParlorHashes.sha256(pads.first + message)
             return try {
-                SecureHashes.sha256(pads.second + inner)
+                ParlorHashes.sha256(pads.second + inner)
             } finally {
                 inner.fill(0)
                 message.fill(0)

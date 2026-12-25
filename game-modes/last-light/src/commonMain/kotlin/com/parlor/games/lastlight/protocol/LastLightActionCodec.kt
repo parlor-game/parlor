@@ -4,7 +4,7 @@ import com.parlor.games.lastlight.domain.action.LastLightAction
 import com.parlor.games.lastlight.domain.rules.LastLightCardIds
 import com.parlor.games.lastlight.domain.rules.LastLightRules
 import com.parlor.games.lastlight.domain.rules.LastLightSessionRules
-import com.parlor.networking.protocol.MAX_COMMAND_PAYLOAD_BYTES
+import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
 
 /** Game-local versioning and bounds; authenticated sender/revision/deduplication remain in SessionController. */
@@ -13,11 +13,19 @@ object LastLightActionCodec {
 
     fun encode(action: LastLightAction): ByteArray {
         requireValid(action)
-        return wire.encode(ActionEnvelope.serializer(), ActionEnvelope(action = action), MAX_COMMAND_PAYLOAD_BYTES)
+        return wire.encode(
+            ActionEnvelope.serializer(),
+            ActionEnvelope(action = action),
+            SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES,
+        )
     }
 
     fun decode(payload: ByteArray): LastLightAction {
-        val envelope = wire.decode(ActionEnvelope.serializer(), payload, MAX_COMMAND_PAYLOAD_BYTES)
+        val envelope = wire.decode(
+            ActionEnvelope.serializer(),
+            payload,
+            SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES,
+        )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light action version" }
         requireValid(envelope.action)
         return envelope.action
