@@ -2795,3 +2795,32 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         move_calls = [c for c in device.press.call_args_list if "Move On" in c.args[0]]
         self.assertEqual(5, len(move_calls))
         self.assertTrue(all(c.kwargs.get("scroll") == 0 for c in move_calls))
+
+    def test_ios_fixed_bar_waits_for_scroll_signature_to_settle_before_returning(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 440, "height": 956}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        # StickyActionBar button stays at y=821 while background ScrollView scrolls and decelerates.
+        sticky_1 = {"label": "Continue with The Last Dinner.", "pinned_ref": "r1",
+                    "bounds": {"x": 24, "y": 821, "width": 392, "height": 61}}
+        sticky_2 = {**sticky_1, "pinned_ref": "r2"}
+        sticky_fresh = {**sticky_1, "pinned_ref": "r3"}
+        # sig1 (before scroll), sig2 (after scroll -> triggers fixed_bar),
+        # sig3 (still decelerating), sig4 == sig3 (settled!).
+        sigs = iter([(("top", 100),), (("mid", 40),), (("bounced", 60),), (("bounced", 60),)])
+        finds = iter([sticky_1, sticky_1, sticky_2])
+
+        def fake_sig():
+            value = next(sigs)
+            if value == (("bounced", 60),):
+                device._last_tree_nodes = [sticky_fresh]
+            return value
+
+        with patch.object(device, "find", side_effect=lambda *a, **k: next(finds)), \
+                patch.object(device, "scroll") as scroll, \
+                patch.object(device, "_scroll_signature", side_effect=fake_sig), \
+                patch("ui_driver.time.sleep") as sleep:
+            result = device.wait("Continue with The Last Dinner.", enabled=True, scroll=8, timeout=1)
+        self.assertEqual("r3", result["pinned_ref"])
+        self.assertEqual(1, scroll.call_count)
+        self.assertEqual([call(0.45), call(0.45)], sleep.call_args_list)

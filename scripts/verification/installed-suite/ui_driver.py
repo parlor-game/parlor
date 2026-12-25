@@ -294,6 +294,17 @@ class Device:
             previous = bounds
         return latest
 
+    def _wait_scroll_settle(self, previous_sig, *, reads=5, interval=0.45):
+        """Wait until two consecutive viewport signatures match (at most `reads` reads)
+        so a fixed-bar button tap is never swallowed by an actively decelerating ScrollView."""
+        prev = previous_sig
+        for _ in range(reads):
+            time.sleep(interval)
+            current = self._scroll_signature()
+            if current == prev:
+                return
+            prev = current
+
     def _scroll_signature(self):
         nodes = self.tree().get("nodes") or []
         if nodes and any(n.get("id") and not n.get("bounds") for n in nodes):
@@ -385,6 +396,14 @@ class Device:
                                                and abs(node_y - prev_y) <= 2) or aligned_streak >= 3)
                         if (fixed_bar or at_end or (stale >= 2 and aligned)) and not self._offscreen(node):
                             if fixed_bar:
+                                if scrolled and self.platform == "ios":
+                                    # A fixed bar's own y never changes during ScrollView momentum/bounce,
+                                    # so wait until the viewport scroll signature settles before tapping
+                                    # (otherwise iOS swallows the first tap to halt inertial scrolling).
+                                    self._wait_scroll_settle(sig)
+                                    settled_nodes = getattr(self, "_last_tree_nodes", None)
+                                    fresh = find_in(settled_nodes, pattern, enabled=enabled, exact=exact) if settled_nodes else None
+                                    return fresh or node
                                 return node
                             return settled_find(node)
                         prev_sig = sig
