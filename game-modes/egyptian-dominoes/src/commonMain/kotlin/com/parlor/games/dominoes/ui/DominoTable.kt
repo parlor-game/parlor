@@ -307,7 +307,7 @@ private fun DominoFullScreenFeltTable(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        val boardHeight = (safeHeight * if (visible) 0.34f else 0.40f).coerceAtLeast(200.dp)
+                        val boardHeight = (safeHeight * if (visible) 0.28f else 0.32f).coerceAtLeast(176.dp)
                         DominoBoard(
                             state = state,
                             motion = motion,
