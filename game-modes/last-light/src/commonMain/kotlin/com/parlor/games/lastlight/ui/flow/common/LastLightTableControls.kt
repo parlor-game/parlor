@@ -50,7 +50,8 @@ internal fun LastLightTableToolbar(onRequestLeave: () -> Unit, onOptions: () -> 
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val leaveDescription = stringResource(Res.string.table_leave_description)
     Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 20.dp)
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)
             .testTag("game-table-toolbar"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
