@@ -1,6 +1,7 @@
 package com.parlor.app.shell.party
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,17 +17,20 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approval_pending
 import com.parlor.app.resources.party_cancel
 import com.parlor.app.resources.party_code
+import com.parlor.app.resources.party_code_placeholder
 import com.parlor.app.resources.party_create
 import com.parlor.app.resources.party_entry_detail
 import com.parlor.app.resources.party_invitation
 import com.parlor.app.resources.party_join
 import com.parlor.app.resources.party_joining
 import com.parlor.app.resources.party_name
+import com.parlor.app.resources.party_name_placeholder
 import com.parlor.app.resources.party_network_settings
 import com.parlor.app.resources.party_open
 import com.parlor.app.resources.party_restore_host
 import com.parlor.app.resources.party_resume
 import com.parlor.app.resources.party_room_name
+import com.parlor.app.resources.party_room_name_placeholder
 import com.parlor.app.resources.party_settings_game
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
@@ -35,6 +39,7 @@ import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorTextField
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
@@ -58,6 +63,7 @@ internal fun PartyEntry(
     titles: Map<PartyGame, String>,
     invitation: PartyJoinInvitation?,
     backRequest: Long,
+    privateContentCovered: Boolean = false,
     onExit: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -95,11 +101,21 @@ internal fun PartyEntry(
             }
         }
     }
+    var handledBack by remember { mutableStateOf(backRequest) }
     LaunchedEffect(transport) {
         saved = (transport.resumablePartySession() as? Result.Success)?.data
         hosted = (transport.resumableHostedPartyId() as? Result.Success)?.data
     }
-    LaunchedEffect(backRequest) { if (backRequest > 0) leave() }
+    LaunchedEffect(backRequest) {
+        if (backRequest > handledBack) {
+            handledBack = backRequest
+            if (!privateContentCovered) leave()
+        }
+    }
+    if (privateContentCovered) {
+        PartyPrivacyCover()
+        return
+    }
 
     val feedback: @Composable () -> Unit = {
         if (waiting) PartyJoinProgress(approval)
@@ -117,19 +133,33 @@ internal fun PartyEntry(
         saved?.takeIf { invitation == null }?.let { pending ->
             PartyButton(Res.string.party_resume, enabled = !waiting) { open(false) { owner.resume(pending, catalog) } }
         }
-        ParlorTextField(name, { if (!waiting) name = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-            stringResource(Res.string.party_name))
-        ParlorTextField(code, { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
-            stringResource(Res.string.party_code), capitalization = KeyboardCapitalization.Characters,
+        ParlorTextField(
+            value = name,
+            onValueChange = { if (!waiting) name = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+            label = stringResource(Res.string.party_name),
+            placeholder = stringResource(Res.string.party_name_placeholder),
+        )
+        ParlorTextField(
+            value = code,
+            onValueChange = { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
+            label = stringResource(Res.string.party_code),
+            capitalization = KeyboardCapitalization.Characters,
             textStyle = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
-            autoCorrectEnabled = false)
+            autoCorrectEnabled = false,
+            placeholder = stringResource(Res.string.party_code_placeholder),
+        )
         PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
             open(true) { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
         }
         if (showJoinFeedback) feedback()
         if (invitation == null) {
-            ParlorTextField(roomName, { if (!waiting) roomName = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-                stringResource(Res.string.party_room_name))
+            SectionDivider(modifier = Modifier.padding(vertical = ParlorTheme.spacing.s))
+            ParlorTextField(
+                value = roomName,
+                onValueChange = { if (!waiting) roomName = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+                label = stringResource(Res.string.party_room_name),
+                placeholder = stringResource(Res.string.party_room_name_placeholder),
+            )
             PartyHeading(stringResource(Res.string.party_settings_game))
             PartyGameOptions(titles, selected, !waiting) { selected = it }
             PartyButton(Res.string.party_create, enabled = !waiting && validName && selected != null) {

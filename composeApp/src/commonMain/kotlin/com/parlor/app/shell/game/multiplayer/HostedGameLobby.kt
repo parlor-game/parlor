@@ -226,6 +226,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobbyBody(
             onNewRoom = callbacks.onRetry,
             busy = model.busy,
             modifier = modifier,
+            onFinalLeave = callbacks.onLeave,
             modeId = model.setup.state.value.modeId,
         )
     }

@@ -72,7 +72,7 @@ class MafiaPluginContractTest {
         assertEquals(MafiaSettings.MIN_PLAYERS..MafiaSettings.MAX_PLAYERS, mp.supportedPlayerCounts)
         assertEquals(MafiaIds.ClassicModeId, mp.defaultModeId)
         assertEquals(MafiaIds.DefaultCaseId, mp.defaultSettingsToken)
-        assertEquals(HostViewMode.HostProjection, mp.hostViewMode)
+        assertEquals(HostViewMode.PrivateSeatOnly, mp.hostViewMode)
         assertEquals(DisconnectPresentationMode.OverlayWithContinueWithout, mp.disconnectPresentationMode)
         assertFalse(mp.supportsRulePresets)
         assertEquals(MafiaReadinessPolicy, mp.readinessPolicy)

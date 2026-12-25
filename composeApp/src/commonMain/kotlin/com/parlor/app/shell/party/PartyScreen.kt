@@ -1,5 +1,6 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.parlor.app.permissions.P2pPermissionGate
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_action_error
@@ -36,12 +38,15 @@ import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.game.LocalTableArt
 import com.parlor.app.shell.game.P2pPermissionRoute
 import com.parlor.app.shell.game.PartyGameShell
+import com.parlor.app.shell.game.multiplayer.dispatchGameBack
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.core.ids.SessionId
 import com.parlor.core.result.Result
+import com.parlor.designsystem.components.InPlaceBackOwner
 import com.parlor.designsystem.components.InvitationContent
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ProvideInPlaceBackOwner
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
 import com.parlor.networking.protocol.CommandStatus
@@ -57,6 +62,7 @@ import com.parlor.session.lobby.PartyGame
 import com.parlor.session.lobby.PartyRejection
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
+import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -87,19 +93,51 @@ internal fun PartyScreen(
     }
     if (session != null) {
         ActiveParty(owner, session, registry, settings, titles, privateContentCovered, backRequest, onExit)
+    } else if (permissionAcknowledged) {
+        PartyEntry(
+            owner = owner,
+            transport = transport,
+            titles = titles,
+            invitation = invitation,
+            backRequest = backRequest,
+            onExit = onExit,
+            privateContentCovered = privateContentCovered,
+        )
     } else if (privateContentCovered) {
         PartyPrivacyCover()
-    } else if (permissionAcknowledged) {
-        PartyEntry(owner, transport, titles, invitation, backRequest, onExit)
     } else {
-        LaunchedEffect(backRequest) { if (backRequest > 0) onExit() }
-        P2pPermissionRoute(gate, onContinue = { permissionAcknowledged = true }, onBack = onExit)
+        PartyPermissionStep(
+            gate = gate,
+            backRequest = backRequest,
+            onContinue = { permissionAcknowledged = true },
+            onBack = onExit,
+        )
     }
 }
 
 @Composable
-private fun PartyPrivacyCover() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun PartyPermissionStep(
+    gate: P2pPermissionGate,
+    backRequest: Long,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var handledBack by remember { mutableStateOf(backRequest) }
+    LaunchedEffect(backRequest) {
+        if (backRequest > handledBack) {
+            handledBack = backRequest
+            onBack()
+        }
+    }
+    P2pPermissionRoute(gate, onContinue = onContinue, onBack = onBack)
+}
+
+@Composable
+internal fun PartyPrivacyCover() {
+    Box(
+        Modifier.fillMaxSize().background(ParlorTheme.colors.surfaceCanvas),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(stringResource(Res.string.party_private_cover), color = ParlorTheme.colors.textSecondary)
     }
 }
@@ -162,79 +200,126 @@ private fun ActiveParty(
     val matchUi = protocol?.let { registry.byId(it.gameId) as? PartyGameShell }
     val scope = rememberCoroutineScope()
     val actions = remember(session) { PartyActions() }
+    val inPlaceBack = remember(session) { InPlaceBackOwner() }
+    var handledBack by remember(session) { mutableStateOf(backRequest) }
     var hiddenForMatch by remember(session) { mutableStateOf<SessionId?>(null) }
     var confirm by remember(session) { mutableStateOf<PartyConfirmation?>(null) }
     var lobbyPage by remember(session, lobby?.selectedGame, lobby?.phase) { mutableStateOf<PartyLobbyPage?>(null) }
     val showingMatch = matchVisible(protocol, hiddenForMatch, lifecycle)
     val host = session as? ProcessPartySession.Host
-    val requestExit = {
-        if (confirm != null) {
-            confirm = null
-        } else if (lobbyPage != null) {
-            lobbyPage = null
-        } else if (showingMatch && protocol != null) {
-            if (host == null) {
-                hiddenForMatch = protocol.sessionId
-            } else {
-                confirm = PartyConfirmation.EndMatch(protocol.sessionId, SessionEndReason.Cancelled)
+    val requestExit: () -> Unit = {
+        if (!actions.waiting) {
+            when {
+                confirm != null -> confirm = null
+                lobbyPage != null -> lobbyPage = null
+                showingMatch && protocol != null -> if (host == null) {
+                    hiddenForMatch = protocol.sessionId
+                } else {
+                    confirm = PartyConfirmation.EndMatch(protocol.sessionId, SessionEndReason.Cancelled)
+                }
+                else -> confirm = PartyConfirmation.Leave
             }
-        } else {
-            confirm = PartyConfirmation.Leave
         }
     }
-    LaunchedEffect(backRequest) { if (backRequest > 0 && !privateContentCovered) requestExit() }
-    val error = partyError(actions)
-
-    val confirmation = confirm
-    val visiblePage = lobbyPage.takeIf { lobby?.phase == PartyLobbyPhase.Lobby }
-    if (privateContentCovered) {
-        PartyPrivacyCover()
-    } else if (confirmation != null) {
-        PartyConfirmationContent(confirmation, actions.waiting, error, { confirm = null }) {
-            scope.launch {
-                actions.run {
-                    if (applyConfirmation(confirmation, owner, session)) {
-                        confirm = null
-                        if (confirmation == PartyConfirmation.Leave) onExit()
-                    }
-                }
+    LaunchedEffect(backRequest) {
+        if (backRequest > handledBack) {
+            handledBack = backRequest
+            if (!privateContentCovered) {
+                dispatchGameBack(
+                    request = backRequest,
+                    busy = actions.waiting,
+                    confirmingLeave = confirm != null,
+                    dismissLeave = { confirm = null },
+                    closeTransient = {
+                        inPlaceBack.handleBack() || (lobbyPage != null).also { if (it) lobbyPage = null }
+                    },
+                    requestLeave = requestExit,
+                )
             }
         }
-    } else if (visiblePage != null && lobby != null) {
-        PartyLobbySubpage(visiblePage, lobby, host, registry, settings, titles, actions, onBack = { lobbyPage = null })
-    } else if (showingMatch && activeMatch != null && protocol != null && matchUi != null) {
-        CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[protocol.gameId]) {
-            matchUi.PartyMatch(
-                session = activeMatch,
-                onEndHostMatch = { reason ->
-                    if (host != null && reason == SessionEndReason.Completed) {
-                        scope.launch {
-                            actions.run {
-                                if (!showParty(host.returnToLobby(protocol.sessionId, reason))) {
-                                    confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
-                                }
+    }
+    val error = partyError(actions)
+    val confirmation = confirm
+    val visiblePage = lobbyPage.takeIf { lobby?.phase == PartyLobbyPhase.Lobby }
+    ProvideInPlaceBackOwner(inPlaceBack) {
+        when {
+            privateContentCovered -> PartyPrivacyCover()
+            confirmation != null -> PartyConfirmationContent(
+                request = confirmation,
+                waiting = actions.waiting,
+                error = error,
+                onDismiss = { if (!actions.waiting) confirm = null },
+                onConfirm = {
+                    scope.launch {
+                        actions.run {
+                            if (applyConfirmation(confirmation, owner, session)) {
+                                confirm = null
+                                if (confirmation == PartyConfirmation.Leave) onExit()
                             }
                         }
-                    } else {
-                        confirm = PartyConfirmation.EndMatch(protocol.sessionId, reason)
                     }
                 },
-                onReturnToParty = { hiddenForMatch = protocol.sessionId },
-                onHostStarted = { if (host != null) actions.showParty(host.confirmStarted(protocol.sessionId)) },
-                modifier = Modifier.fillMaxSize(),
+            )
+            visiblePage != null && lobby != null -> PartyLobbySubpage(
+                visiblePage, lobby, host, registry, settings, titles, actions, onBack = { lobbyPage = null },
+            )
+            showingMatch && activeMatch != null && protocol != null && matchUi != null -> PartyMatchSurface(
+                matchUi = matchUi,
+                activeMatch = activeMatch,
+                protocol = protocol,
+                host = host,
+                scope = scope,
+                actions = actions,
+                onConfirmEnd = { confirm = it },
+                onHideMatch = { hiddenForMatch = protocol.sessionId },
+            )
+            else -> PartyLobbyContent(
+                session = session,
+                lobby = lobby,
+                titles = titles,
+                waiting = actions.waiting,
+                error = error,
+                onLeave = { if (!actions.waiting) confirm = PartyConfirmation.Leave },
+                onViewMatch = { hiddenForMatch = null },
+                commands = partyLobbyCommands(
+                    session, scope, actions, viewRules = { lobbyPage = PartyLobbyPage.Rules },
+                    invite = { lobbyPage = PartyLobbyPage.Invite }, editPlaylist = { lobbyPage = PartyLobbyPage.Playlist },
+                ),
             )
         }
-    } else {
-        PartyLobbyContent(
-            session = session,
-            lobby = lobby,
-            titles = titles,
-            waiting = actions.waiting,
-            error = error,
-            onLeave = { confirm = PartyConfirmation.Leave },
-            onViewMatch = { hiddenForMatch = null },
-            commands = partyLobbyCommands(session, scope, actions, viewRules = { lobbyPage = PartyLobbyPage.Rules },
-                invite = { lobbyPage = PartyLobbyPage.Invite }, editPlaylist = { lobbyPage = PartyLobbyPage.Playlist }),
+    }
+}
+
+@Composable
+private fun PartyMatchSurface(
+    matchUi: PartyGameShell,
+    activeMatch: ProcessMultiplayerSession,
+    protocol: SessionProtocol,
+    host: ProcessPartySession.Host?,
+    scope: CoroutineScope,
+    actions: PartyActions,
+    onConfirmEnd: (PartyConfirmation.EndMatch) -> Unit,
+    onHideMatch: () -> Unit,
+) {
+    CompositionLocalProvider(LocalTableArt provides LocalCatalogArt.current[protocol.gameId]) {
+        matchUi.PartyMatch(
+            session = activeMatch,
+            onEndHostMatch = { reason ->
+                if (host != null && reason == SessionEndReason.Completed) {
+                    scope.launch {
+                        actions.run {
+                            if (!showParty(host.returnToLobby(protocol.sessionId, reason))) {
+                                onConfirmEnd(PartyConfirmation.EndMatch(protocol.sessionId, reason))
+                            }
+                        }
+                    }
+                } else {
+                    onConfirmEnd(PartyConfirmation.EndMatch(protocol.sessionId, reason))
+                }
+            },
+            onReturnToParty = onHideMatch,
+            onHostStarted = { if (host != null) actions.showParty(host.confirmStarted(protocol.sessionId)) },
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

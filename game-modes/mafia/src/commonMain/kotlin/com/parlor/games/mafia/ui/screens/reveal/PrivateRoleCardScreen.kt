@@ -13,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.Team
@@ -74,7 +77,7 @@ fun PrivateRoleCardScreen(
     ) {
         ContextRibbon(
             label = stringResource(Res.string.private_screen_label),
-            detail = stringResource(Res.string.handoff_player_only_format, playerName),
+            detail = stringResource(Res.string.handoff_player_only_format, playerName.asBidiArgument()),
             tone = ParlorContextTone.Private,
         )
         ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
@@ -89,6 +92,7 @@ fun PrivateRoleCardScreen(
                     style = ParlorTheme.typography.displayLarge,
                     color = ParlorTheme.colors.textPrimary,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Box(
                     modifier = Modifier

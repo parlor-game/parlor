@@ -103,7 +103,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
                 val failed = (start as? GameStartState.Failed)?.error
                 val result = if (session != null && failed != null) owner.preparePeerRetry(session, failed) else Result.Success(Unit)
                 when (result) {
-                    is Result.Success -> attempt++
+                    is Result.Success -> { hasStarted = false; attempt++ }
                     is Result.Failure -> error = result.error
                 }
                 busy = false

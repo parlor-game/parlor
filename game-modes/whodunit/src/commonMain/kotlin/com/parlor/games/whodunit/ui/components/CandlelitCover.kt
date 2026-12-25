@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_screen_label
@@ -54,6 +55,7 @@ fun HideScreen(
     onTap: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    ForceDarkStatusBar()
     Box(
         modifier = modifier
             .fillMaxSize()

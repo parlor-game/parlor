@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +53,7 @@ import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.SessionExitOverlay
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.Player
@@ -241,7 +244,11 @@ internal fun WhodunitGameTable(
                     onPause = { dispatchAction(WhodunitAction.Pause) },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                            ),
+                        )
                         .padding(ParlorTheme.spacing.m),
                 )
             }
@@ -716,6 +723,7 @@ internal fun ErrorScreen(error: DataError, onBack: () -> Unit, modifier: Modifie
  */
 @Composable
 internal fun PeerHostPausedBanner(modifier: Modifier = Modifier) {
+    ForceDarkStatusBar()
     val title = stringResource(Res.string.peer_paused_eyebrow)
     Box(
         modifier = modifier

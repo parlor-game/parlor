@@ -119,7 +119,11 @@ fun SettingsScreen(
     val currentLanguage = languageTag?.let(AppLanguage::fromTag)
     val currentThemeMode = ThemeMode.fromTag(themeModeTag)
 
-    LibrarySurface(modifier = modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(
+        modifier = modifier.fillMaxSize(),
+        litHeader = false,
+        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+    ) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp)
                 .fillMaxSize()
@@ -370,7 +374,7 @@ private fun SettingsSwitchTrack(checked: Boolean) {
     ParlorSwitch(
         checked = checked,
         onCheckedChange = null,
-        uncheckedTrackColor = ParlorTheme.colors.surfaceCanvas,
+        uncheckedTrackColor = ParlorTheme.colors.borderSubtle,
     )
 }
 

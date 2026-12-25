@@ -28,6 +28,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.privacy_body
@@ -92,6 +93,7 @@ internal fun PrivacyConcernDialog(
     check((policy == PrivacyConcernUiPolicy.HostMayReroll) == (onReroll != null)) {
         "Privacy reroll callback must match host authority"
     }
+    ForceDarkStatusBar()
     val title = stringResource(Res.string.privacy_title)
     Box(
         modifier = modifier

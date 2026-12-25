@@ -38,6 +38,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.create
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationState.UIApplicationStateActive
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIImpactFeedbackGenerator
@@ -81,6 +82,10 @@ private class IosGameFeedbackHost(
         if (prepared || closed) return
         prepared = true
         observe(UIApplicationWillResignActiveNotification) { stopSound() }
+        observe(UIApplicationDidBecomeActiveNotification) {
+            // Returning to active clears any stale interruption latch without auto-resuming stopped sound.
+            interrupted = false
+        }
         observe(AVAudioSessionInterruptionNotification) { notice ->
             val type = (notice?.userInfo?.get(AVAudioSessionInterruptionTypeKey) as? NSNumber)?.unsignedLongLongValue
             interrupted = type == null || type == AVAudioSessionInterruptionTypeBegan
@@ -104,7 +109,11 @@ private class IosGameFeedbackHost(
     override fun setForeground(value: Boolean) {
         if (closed) return
         foreground = value
-        if (!value) stopSound()
+        if (!value) {
+            stopSound()
+        } else if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+            interrupted = false
+        }
     }
 
     override fun stopSound() {

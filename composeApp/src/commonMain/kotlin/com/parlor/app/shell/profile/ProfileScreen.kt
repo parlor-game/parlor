@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -143,7 +144,11 @@ internal fun ProfileScreen(
         SettingsMutationDispatcher(scope) { toast.show(failed, ParlorToastSeverity.Danger) }
     }
 
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(
+        modifier = modifier.fillMaxSize(),
+        litHeader = false,
+        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+    ) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().parlorImePadding()
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
@@ -310,7 +315,17 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(ParlorIcons.Edit, null, Modifier.size(16.dp), tint = colors.accentEmber)
-                        Box(Modifier.weight(1f)) { input() }
+                        Box(Modifier.weight(1f)) {
+                            if (draft.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.profile_display_name),
+                                    style = ParlorTheme.typography.bodyLarge,
+                                    color = colors.textTertiary,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
+                            }
+                            input()
+                        }
                     }
                 }
             },

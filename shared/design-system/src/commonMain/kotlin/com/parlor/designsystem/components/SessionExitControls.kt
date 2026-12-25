@@ -3,6 +3,8 @@ package com.parlor.designsystem.components
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.text
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,14 +15,18 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,8 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.theme.ForceDarkStatusBar
+import com.parlor.designsystem.theme.LocalDarkStatusBarController
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -83,13 +94,14 @@ fun sessionExitBackAction(
 fun SessionExitAffordance(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    variant: ParlorButtonVariant = ParlorButtonVariant.Secondary,
 ) {
     ParlorButton(
         label = stringResource(Res.string.session_exit_affordance),
         contentDescription = stringResource(Res.string.session_exit_affordance_description),
         onClick = onClick,
         modifier = modifier,
-        variant = ParlorButtonVariant.Secondary,
+        variant = variant,
     )
 }
 
@@ -123,11 +135,23 @@ fun SessionExitOverlay(
             content()
         }
         if (visible) {
+            val darkSurface = LocalDarkStatusBarController.current?.isForcedDark == true
+            val colors = ParlorTheme.colors
+            val barBg = if (darkSurface) {
+                colors.coverScreen
+            } else {
+                colors.surfaceCanvas.copy(alpha = SESSION_EXIT_BAR_ALPHA)
+            }
+            val barDivider = if (darkSurface) {
+                colors.coverScreenTextTertiary.copy(alpha = DARK_BAR_DIVIDER_ALPHA)
+            } else {
+                colors.borderSubtle
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(ParlorTheme.colors.surfaceCanvas.copy(alpha = SESSION_EXIT_BAR_ALPHA))
+                    .background(barBg)
                     .windowInsetsPadding(
                         WindowInsets.systemBars
                             .union(WindowInsets.displayCutout)
@@ -142,7 +166,11 @@ fun SessionExitOverlay(
                 ) {
                     val measure = Modifier.onSizeChanged { measuredHeightPx = it.height }
                     if (title == null) {
-                        SessionExitAffordance(onClick = onClick, modifier = measure)
+                        if (darkSurface) {
+                            DarkSessionLeaveButton(onClick = onClick, modifier = measure)
+                        } else {
+                            SessionExitAffordance(onClick = onClick, modifier = measure)
+                        }
                     } else {
                         Row(
                             measure.fillMaxWidth(),
@@ -150,24 +178,100 @@ fun SessionExitOverlay(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
-                            ParlorIconButton(
-                                ParlorIcons.Back,
-                                stringResource(Res.string.session_exit_affordance_description),
-                                onClick,
-                                Modifier.semantics { text = leave },
-                            )
+                            val desc = stringResource(Res.string.session_exit_affordance_description)
+                            if (darkSurface) {
+                                DarkSessionBackButton(
+                                    onClick = onClick,
+                                    contentDescription = desc,
+                                    leaveText = leave,
+                                )
+                            } else {
+                                ParlorIconButton(
+                                    icon = ParlorIcons.Back,
+                                    contentDescription = desc,
+                                    onClick = onClick,
+                                    modifier = Modifier.semantics { text = leave },
+                                )
+                            }
                             Text(
                                 title,
                                 Modifier.weight(1f),
-                                color = ParlorTheme.colors.textPrimary,
+                                color = if (darkSurface) colors.coverScreenTextPrimary else colors.textPrimary,
                                 style = ParlorTheme.typography.headingMedium,
                             )
                         }
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(ParlorTheme.colors.borderSubtle))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(barDivider))
             }
         }
+    }
+}
+
+@Composable
+private fun DarkSessionBackButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    leaveText: AnnotatedString,
+) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    Box(
+        modifier = Modifier
+            .size(ParlorTheme.spacing.xxl)
+            .clip(shape)
+            .background(colors.coverScreenTextPrimary.copy(alpha = DARK_BUTTON_FILL_ALPHA))
+            .border(
+                ParlorTheme.borders.hairline,
+                colors.coverScreenTextTertiary.copy(alpha = DARK_BUTTON_BORDER_ALPHA),
+                shape,
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                this.contentDescription = contentDescription
+                this.text = leaveText
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = ParlorIcons.Back,
+            contentDescription = null,
+            tint = colors.coverScreenTextPrimary,
+            modifier = Modifier.size(ParlorTheme.iconSize.l),
+        )
+    }
+}
+
+@Composable
+private fun DarkSessionLeaveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = ParlorTheme.colors
+    val shape = RoundedCornerShape(DarkLeaveButtonCornerRadius)
+    val label = stringResource(Res.string.session_exit_affordance)
+    val description = stringResource(Res.string.session_exit_affordance_description)
+    Box(
+        modifier = modifier
+            .heightIn(min = ParlorButtonMinimumHeight)
+            .clip(shape)
+            .background(colors.coverScreenTextPrimary.copy(alpha = DARK_BUTTON_FILL_ALPHA))
+            .border(
+                ParlorTheme.borders.hairline,
+                colors.coverScreenTextTertiary.copy(alpha = DARK_BUTTON_BORDER_ALPHA),
+                shape,
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = description }
+            .padding(horizontal = ParlorTheme.spacing.xl, vertical = ParlorTheme.spacing.m),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = ParlorTheme.typography.labelLarge,
+            color = colors.coverScreenTextPrimary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -177,6 +281,10 @@ internal fun sessionExitContentTop(
 ): Dp = edgeSpacing + affordanceHeight + edgeSpacing
 
 private const val SESSION_EXIT_BAR_ALPHA = 0.96f
+private const val DARK_BAR_DIVIDER_ALPHA = 0.25f
+private const val DARK_BUTTON_FILL_ALPHA = 0.14f
+private const val DARK_BUTTON_BORDER_ALPHA = 0.35f
+private val DarkLeaveButtonCornerRadius = 14.dp
 
 /**
  * Opaque session-exit confirmation. Callers render this *instead of* the game
@@ -192,6 +300,7 @@ fun SessionExitConfirmation(
     destructive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    ForceDarkStatusBar()
     val copy = kind.resources()
     val title = stringResource(copy.title)
     Column(

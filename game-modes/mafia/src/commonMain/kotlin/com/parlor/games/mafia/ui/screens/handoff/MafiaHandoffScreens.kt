@@ -22,6 +22,7 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.handoff_hide_screen
@@ -49,7 +50,7 @@ fun MafiaHideAndPassScreen(
     modifier: Modifier = Modifier,
 ) {
     val line = if (nextPlayerName != null) {
-        stringResource(Res.string.handoff_pass_to_format, nextPlayerName)
+        stringResource(Res.string.handoff_pass_to_format, nextPlayerName.asBidiArgument())
     } else {
         stringResource(Res.string.handoff_hide_screen)
     }
@@ -85,6 +86,7 @@ fun MafiaRoleRevealGateScreen(
     onRevealed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isolatedName = playerName.asBidiArgument()
     ParlorPrivacyCover(
         label = stringResource(Res.string.handoff_private_turn),
         artwork = ParlorArtwork.Moon,
@@ -93,8 +95,8 @@ fun MafiaRoleRevealGateScreen(
         title = playerName,
         subtitle = stringResource(Res.string.handoff_keep_hidden),
         revealLabel = stringResource(Res.string.handoff_reveal),
-        revealDescription = stringResource(Res.string.handoff_reveal_description_format, playerName),
-        detail = stringResource(Res.string.handoff_player_only_format, playerName),
+        revealDescription = stringResource(Res.string.handoff_reveal_description_format, isolatedName),
+        detail = stringResource(Res.string.handoff_player_only_format, isolatedName),
         onReveal = onRevealed,
         modifier = modifier,
     )
@@ -131,7 +133,10 @@ fun MafiaPrivateWaitingScreen(
                     }
                     EyebrowLabel(text = stringResource(Res.string.waiting_night_eyebrow), textAlign = TextAlign.Center)
                     Text(
-                        text = stringResource(Res.string.waiting_active_player_taking_turn_format, activePlayerName),
+                        text = stringResource(
+                            Res.string.waiting_active_player_taking_turn_format,
+                            activePlayerName.asBidiArgument(),
+                        ),
                         style = ParlorTheme.typography.displayMedium,
                         color = ParlorTheme.colors.textPrimary,
                         textAlign = TextAlign.Center,

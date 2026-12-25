@@ -4,11 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -56,8 +61,16 @@ fun <T> AdaptiveCardGrid(items: List<T>, columns: Int = 2, content: @Composable 
         val gap = ParlorTheme.spacing.s
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             items.chunked(count).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    row.forEach { item -> Column(Modifier.weight(1f)) { content(item) } }
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    row.forEach { item ->
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            propagateMinConstraints = true,
+                        ) { content(item) }
+                    }
                     repeat(count - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -70,13 +83,34 @@ private const val GRID_REFLOW = 1.5f
 @Composable
 fun PlayerSeat(name: String, status: String, modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
-    ParlorCard(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, contentPadding = ParlorTheme.spacing.s) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayerAvatar(name, Modifier.size(38.dp))
-            Column {
-                Text(name, color = colors.textPrimary, style = ParlorTheme.typography.labelLarge)
-                Text(status, color = colors.textSecondary, style = ParlorTheme.typography.bodySmall,
-                    modifier = Modifier.background(colors.surfaceHigher, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp))
+    ParlorCard(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        contentPadding = ParlorTheme.spacing.s,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PlayerAvatar(name, Modifier.size(34.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    color = colors.textPrimary,
+                    style = ParlorTheme.typography.labelLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = status,
+                    color = colors.textSecondary,
+                    style = ParlorTheme.typography.bodySmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .background(colors.surfaceHigher, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
             }
         }
     }

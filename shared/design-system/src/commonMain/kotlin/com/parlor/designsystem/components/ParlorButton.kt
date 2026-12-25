@@ -77,12 +77,12 @@ fun ParlorButton(
         containerColor = when (variant) {
             ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost,
             ParlorButtonVariant.Secondary -> colors.transparent
-            else -> colors.semanticMuted
+            else -> colors.surfaceHigher
         }
-        contentColor = if (variant == ParlorButtonVariant.CoverGhost) {
-            colors.coverScreenTextTertiary
-        } else {
-            colors.textTertiary
+        contentColor = when (variant) {
+            ParlorButtonVariant.CoverGhost -> colors.coverScreenTextTertiary
+            ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> colors.textSecondary
+            ParlorButtonVariant.Secondary, ParlorButtonVariant.Ghost -> colors.textTertiary
         }
         borderColor = if (variant == ParlorButtonVariant.CoverGhost) colors.transparent else colors.borderSubtle
     } else {

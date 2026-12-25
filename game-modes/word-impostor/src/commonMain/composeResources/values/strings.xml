@@ -490,7 +490,7 @@
     <string name="wi_solo_impostor">You are the only impostor this round.</string>
     <string name="wi_ready">I remember · hide it</string>
     <string name="wi_ready_count">%1$d of %2$d ready</string>
-    <string name="wi_questions">ASK &amp; LISTEN</string>
+    <string name="wi_questions">Ask &amp; listen</string>
     <string name="wi_question_progress">Interaction %1$d of %2$d</string>
     <string name="wi_pair">%1$s asks %2$s</string>
     <string name="wi_question_prompt">Read this question aloud.</string>

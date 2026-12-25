@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -55,12 +56,16 @@ internal fun TableBackdrop(modifier: Modifier = Modifier, felt: Boolean = false,
         return
     }
     val colors = ParlorTheme.colors
-    val backdrop = if (LocalTableBackdropPresent.current) {
+    val isRoot = !LocalTableBackdropPresent.current
+    val backdrop = if (!isRoot) {
         modifier
     } else {
-        (if (felt) modifier.tableAtmosphere() else modifier.background(colors.surfaceCanvas)).testTag("game-table-backdrop")
+        (if (felt) modifier.tableFelt() else modifier.background(colors.surfaceCanvas)).testTag("game-table-backdrop")
     }
     Box(backdrop) {
+        if (isRoot && felt) {
+            Box(Modifier.matchParentSize().statusBarsPadding().tableRail())
+        }
         CompositionLocalProvider(
             LocalTableBackdropPresent provides true,
             LocalContentColor provides colors.textPrimary,
@@ -98,18 +103,26 @@ internal fun TablePanel(
 }
 
 /** Static lighting, not an infinite animation or a clock-driven composition. */
-private fun Modifier.tableAtmosphere(): Modifier = drawWithCache {
+private fun Modifier.tableFelt(): Modifier = drawWithCache {
     val felt = Brush.radialGradient(
         listOf(Color(0xFF2E1814), Color(0xFF1A0D0B), Color(0xFF0C0605)),
         radius = size.maxDimension.coerceAtLeast(1f) * .62f,
     )
+    onDrawBehind { drawRect(felt) }
+}
+
+private fun Modifier.tableRail(): Modifier = drawWithCache {
     val rail = 6.dp.toPx()
     val corner = CornerRadius(22.dp.toPx())
     val stroke = Stroke(1.dp.toPx())
     onDrawBehind {
-        drawRect(felt)
-        drawRoundRect(Color(0x47D9A066), Offset(rail, rail),
-            Size(size.width - rail * 2, size.height - rail * 2), corner, style = stroke)
+        drawRoundRect(
+            Color(0x47D9A066),
+            Offset(rail, rail),
+            Size((size.width - rail * 2).coerceAtLeast(0f), (size.height - rail * 2).coerceAtLeast(0f)),
+            corner,
+            style = stroke,
+        )
     }
 }
 

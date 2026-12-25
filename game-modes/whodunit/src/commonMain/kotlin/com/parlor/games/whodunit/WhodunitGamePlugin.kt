@@ -304,6 +304,7 @@ class WhodunitGamePlugin(
                 onAction = session.onAction,
                 onSetActiveViewer = {},
                 onLeave = session.onLeave,
+                returnToParty = session.isPartyMatch,
                 enabled = session.enabled,
                 privacyEpoch = session.privacyEpoch,
                 modifier = modifier,
@@ -318,6 +319,7 @@ class WhodunitGamePlugin(
         override fun RulesPreview(playerCount: Int, host: SdkHostServices) {
             Text(
                 text = stringResource(Res.string.whodunit_party_rules),
+                style = ParlorTheme.typography.bodyMedium,
                 color = ParlorTheme.colors.textPrimary,
             )
         }

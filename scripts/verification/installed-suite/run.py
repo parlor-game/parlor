@@ -16,6 +16,8 @@ from types import SimpleNamespace
 
 from audit_extras import (
     audit_whodunit_multiplayer_pause,
+    capture_lobby_settings,
+    capture_phase,
     mobile_interop_audit_suite,
     pass_and_play_audit_suite,
     save_audit_screenshot,
@@ -204,7 +206,25 @@ def host_suite(suite, host, guests, reset, proof, report):
 
         reset_roster()
         baseline = lan_counts(proof)
-        standalone(seats, game, journey, preset=suite == PRESETS, reset_guests=reset_guests)
+        on_phase = (
+            (lambda label, target_seats: capture_phase(label, target_seats, proof / "public", report))
+            if suite != PRESETS
+            else None
+        )
+        on_lobby_settings = (
+            (lambda label, target_seats: capture_lobby_settings(label, target_seats, proof / "public", report))
+            if suite != PRESETS
+            else None
+        )
+        standalone(
+            seats,
+            game,
+            journey,
+            preset=suite == PRESETS,
+            reset_guests=reset_guests,
+            on_lobby_settings=on_lobby_settings,
+            on_phase=on_phase,
+        )
         verify_lan(proof, baseline, len(seats))
         if suite == PRESETS:
             assert_preset(seats, game, ROOT)
@@ -220,10 +240,14 @@ def host_suite(suite, host, guests, reset, proof, report):
                     on_whodunit_round=lambda: audit_whodunit_multiplayer_pause(
                         host, cross_peer, proof / "public", report
                     ),
+                    on_phase=on_phase,
                 )
                 journey["checks"].append("host-and-peer-pause-resume")
+                host.press(r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=5)
+                host.wait("Whodunit match highlights", scroll=5)
+                on_phase("whodunit-lan-postgame", seats)
             else:
-                play(seats, game, ROOT)
+                play(seats, game, ROOT, on_phase=on_phase)
             save_audit_screenshot(
                 host, proof / "public",
                 f"audit/multiplayer/{host.platform}-host/{game.id}-outcome-{host.platform}.png", report,
@@ -257,14 +281,19 @@ def guest_suite(work, device, reset, proof=None):
             rel_path = str(params.get("rel_path") or "")
             if not rel_path or rel_path.startswith("/") or ".." in Path(rel_path).parts:
                 raise ValueError("Invalid audit screenshot path")
+            guest_report = {}
             saved = save_audit_screenshot(
                 device,
                 public_dir,
                 rel_path,
+                guest_report,
                 allow_system_sheet=bool(params.get("allow_system_sheet", False)),
                 require_public=bool(params.get("require_public", True)),
             )
-            return {"saved": saved is not None}
+            return {
+                "saved": saved is not None,
+                "skipped_private": bool(guest_report.get("audit_skipped_private")),
+            }
         else:
             if name.startswith("app.") and params.get("id") != device.app_id:
                 raise ValueError("Wrong target application")

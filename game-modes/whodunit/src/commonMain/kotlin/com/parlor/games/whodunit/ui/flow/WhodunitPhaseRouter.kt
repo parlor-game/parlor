@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -15,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.content.validation.ValidatedCase
 import com.parlor.core.ids.PlayerId
+import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.state.Player
 import com.parlor.games.whodunit.content.WhodunitCase
@@ -516,6 +519,20 @@ private fun revealNarrativeFor(
 
 private enum class RevealStage { Handoff, Gate, Dossier, Hide }
 
+private fun resolveSelfRevealStage(
+    current: RevealStage,
+    dossierUnlocked: Boolean,
+    requiresManualReopen: Boolean,
+): RevealStage = when {
+    dossierUnlocked && !requiresManualReopen && (current == RevealStage.Handoff || current == RevealStage.Gate) -> {
+        RevealStage.Dossier
+    }
+    !dossierUnlocked && (current == RevealStage.Dossier || current == RevealStage.Hide) -> {
+        RevealStage.Gate
+    }
+    else -> current
+}
+
 @Composable
 private fun LocalCharacterRevealSegment(
     state: WhodunitState,
@@ -559,6 +576,7 @@ private fun LocalCharacterRevealSegment(
     var privacyOpen by remember(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(false)
     }
+    InPlaceBackHandler(privacyOpen) { privacyOpen = false }
     val dossierUnlocked = privateData?.dossierUnlocked == true
 
     LaunchedEffect(currentPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
@@ -688,23 +706,36 @@ private fun SelfCharacterRevealSegment(
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
 
     val dossierUnlocked = privateData?.dossierUnlocked == true
+    var seenPrivacyEpoch by remember(selfPlayer.id, roleAssignmentGeneration) {
+        mutableLongStateOf(privacyEpoch)
+    }
+    var coveredAtEpoch by remember(selfPlayer.id, roleAssignmentGeneration) {
+        mutableLongStateOf(if (dossierUnlocked && privacyEpoch > 0L) privacyEpoch else NO_COVER_EPOCH)
+    }
+    val privacyChanged = seenPrivacyEpoch != privacyEpoch
+    val requiresManualReopen = privacyChanged || coveredAtEpoch == privacyEpoch
     var stage by remember(selfPlayer.id, roleAssignmentGeneration, privacyEpoch) {
-        mutableStateOf(if (dossierUnlocked) RevealStage.Dossier else RevealStage.Handoff)
+        mutableStateOf(
+            if (dossierUnlocked && !requiresManualReopen) RevealStage.Dossier else RevealStage.Handoff,
+        )
     }
     var privacyOpen by remember(selfPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(false)
     }
+    InPlaceBackHandler(privacyOpen) { privacyOpen = false }
     val privacyPolicy = privacyConcernUiPolicy(isHost)
 
-    LaunchedEffect(selfPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
-        when {
-            dossierUnlocked && (stage == RevealStage.Handoff || stage == RevealStage.Gate) -> {
-                stage = RevealStage.Dossier
-            }
-            !dossierUnlocked && (stage == RevealStage.Dossier || stage == RevealStage.Hide) -> {
-                stage = RevealStage.Gate
-            }
+    LaunchedEffect(selfPlayer.id, roleAssignmentGeneration, privacyEpoch) {
+        if (seenPrivacyEpoch != privacyEpoch) {
+            coveredAtEpoch = privacyEpoch
+            seenPrivacyEpoch = privacyEpoch
+            stage = RevealStage.Handoff
         }
+    }
+
+    LaunchedEffect(selfPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage, requiresManualReopen) {
+        val next = resolveSelfRevealStage(stage, dossierUnlocked, requiresManualReopen)
+        if (next != stage) stage = next
     }
 
     if (privacyOpen) {
@@ -736,12 +767,17 @@ private fun SelfCharacterRevealSegment(
                     playerName = selfPlayer.displayName,
                     onRevealed = {
                         runIfEnabled(enabled) {
-                            onAction(
-                                WhodunitAction.StartCharacterReveal(
-                                    selfPlayer.id,
-                                    roleAssignmentGeneration,
-                                ),
-                            )
+                            coveredAtEpoch = NO_COVER_EPOCH
+                            if (dossierUnlocked) {
+                                stage = RevealStage.Dossier
+                            } else {
+                                onAction(
+                                    WhodunitAction.StartCharacterReveal(
+                                        selfPlayer.id,
+                                        roleAssignmentGeneration,
+                                    ),
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
@@ -935,6 +971,7 @@ private fun defaultRoundTitleAndTagline(roundIndex: Int, playerCount: Int): Pair
 
 private const val LAST_BRIEFING_CARD_INDEX = 3
 private const val BRIEFING_COMPLETION_INDEX = 4
+private const val NO_COVER_EPOCH = -1L
 
 // ============================================================================== Voting ==
 
@@ -987,7 +1024,7 @@ private fun VoteSegment(
                 eyebrow = stringResource(Res.string.peer_waiting_eyebrow),
                 title = stringResource(
                     Res.string.peer_vote_waiting_title_format,
-                    nextVoterName ?: nextVoterFallback,
+                    (nextVoterName ?: nextVoterFallback).asBidiArgument(),
                 ),
                 body = stringResource(Res.string.peer_vote_waiting_body),
                 waitingHint = stringResource(Res.string.peer_waiting_for_host),

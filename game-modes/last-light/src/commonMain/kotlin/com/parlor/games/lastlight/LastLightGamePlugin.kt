@@ -76,6 +76,7 @@ class LastLightGamePlugin(
             override fun RulesPreview(playerCount: Int, host: SdkHostServices) {
                 Text(
                     text = stringResource(Res.string.lastlight_party_rules),
+                    style = ParlorTheme.typography.bodyMedium,
                     color = ParlorTheme.colors.textPrimary,
                 )
             }

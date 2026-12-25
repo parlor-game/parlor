@@ -10,15 +10,23 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,8 +80,53 @@ internal fun GhamzaFrame(
             verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
             content = content,
         )
+        GhamzaEdgeScrims()
     }
 }
+
+@Composable
+private fun BoxScope.GhamzaEdgeScrims() {
+    val canvas = ParlorTheme.colors.surfaceCanvas
+    val transparent = canvas.copy(alpha = 0f)
+    Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(canvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GHAMZA_TOP_SOLID_BUFFER)
+                .background(canvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GHAMZA_TOP_FADE_HEIGHT)
+                .background(Brush.verticalGradient(listOf(canvas, transparent))),
+        )
+    }
+    Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GHAMZA_BOTTOM_FADE_HEIGHT)
+                .background(Brush.verticalGradient(listOf(transparent, canvas))),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                .background(canvas),
+        )
+    }
+}
+
+private val GHAMZA_TOP_SOLID_BUFFER = 4.dp
+private val GHAMZA_TOP_FADE_HEIGHT = 14.dp
+private val GHAMZA_BOTTOM_FADE_HEIGHT = 12.dp
 
 @Composable
 internal fun GhamzaPanel(
@@ -236,11 +290,13 @@ internal fun GhamzaHeaderAction(
     contentDescription: String,
     onClick: () -> Unit,
     accent: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)

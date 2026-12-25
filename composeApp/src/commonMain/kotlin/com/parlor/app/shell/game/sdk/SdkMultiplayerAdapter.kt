@@ -168,6 +168,7 @@ internal class PluginMultiplayerSpec<S : GameState, A : GameAction, E : GameEven
         isForeground: Boolean,
         isConnected: Boolean,
         sessionId: String,
+        isPartyMatch: Boolean,
     ) {
         feature.Table(
             session = MultiplayerTableSession(
@@ -182,6 +183,7 @@ internal class PluginMultiplayerSpec<S : GameState, A : GameAction, E : GameEven
                 onAction = onAction,
                 onLeave = onLeave,
                 host = host,
+                isPartyMatch = isPartyMatch,
             ),
             modifier = modifier,
         )

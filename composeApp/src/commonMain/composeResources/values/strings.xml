@@ -234,7 +234,7 @@
     <string name="home_guest">Guest</string>
     <string name="name_character_count">%1$d of %2$d characters</string>
     <string name="name_seat_preview">Seat label in room: %1$s</string>
-    <string name="setup_lan_join_steps">Same Wi-Fi · Enter your name and the room code · Wait for host approval</string>
+    <string name="setup_lan_join_steps">Same Wi-Fi · Enter your name and the room code · Wait for host&#160;approval</string>
     <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">1 phone · Wi-Fi</string>
     <string name="catalog_mode_wifi_only">Wi-Fi only</string>
@@ -262,10 +262,13 @@
     <string name="party_settings_game">Choose the first game</string>
     <string name="party_game_selected">Selected · %1$s</string>
     <string name="party_name">Your player name</string>
+    <string name="party_name_placeholder">Enter your name</string>
     <string name="party_rules_view">View game rules</string>
     <string name="party_rules_back">Back to party</string>
     <string name="party_room_name">Room name (optional)</string>
+    <string name="party_room_name_placeholder">e.g. Friday night</string>
     <string name="party_code">Room code</string>
+    <string name="party_code_placeholder">······</string>
     <string name="party_create">Create party</string>
     <string name="party_join">Request to join</string>
     <string name="party_resume">Resume saved party</string>
@@ -290,6 +293,7 @@
     <string name="party_playlist_editor">Make a playlist</string>
     <string name="party_playlist_edit">Edit playlist</string>
     <string name="party_playlist_empty">Add games in the order you want to play them.</string>
+    <string name="party_playlist_waiting_players">More players need to join before adding games to a playlist.</string>
     <string name="party_playlist_add">Add %1$s</string>
     <string name="party_playlist_remove">Remove %1$d · %2$s</string>
     <string name="party_playlist_save">Save playlist</string>

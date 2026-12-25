@@ -97,6 +97,7 @@ data class MultiplayerTableSession<S : GameState, A : GameAction>(
     val onAction: (A) -> Unit,
     val onLeave: () -> Unit,
     val host: SdkHostServices,
+    val isPartyMatch: Boolean = false,
 ) {
     override fun toString(): String =
         "MultiplayerTableSession(selfPlayerId=$selfPlayerId, isHost=$isHost, enabled=$enabled, privacyEpoch=$privacyEpoch)"

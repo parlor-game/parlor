@@ -99,6 +99,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
@@ -417,39 +418,43 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
     val inPlaceBack = remember(config.sessionId) { InPlaceBackOwner() }
     var exitInFlight by remember(config.sessionId) { mutableStateOf(false) }
     var confirmExit by remember(config.sessionId) { mutableStateOf(false) }
-    LaunchedEffect(backRequestId) {
-        dispatchGameBack(
-            backRequestId, exitInFlight, confirmExit,
-            { confirmExit = false }, inPlaceBack::handleBack, { confirmExit = true },
-        )
-    }
     val exitAfterFlush: () -> Unit = {
         if (!exitInFlight) {
             exitInFlight = true
             scope.launch {
-                val persisted = try {
-                    snapshotWriter.persist(raw.canonicalState.value) is Result.Success
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                    false
-                }
+                val persisted = persistCurrentSnapshot(snapshotWriter, raw.canonicalState.value)
                 if (persisted) {
                     session.close()
                     onExit()
                 } else {
                     confirmExit = false
                     exitInFlight = false
+                    toastState.show(saveFailedText, ParlorToastSeverity.Danger)
                 }
             }
         }
+    }
+    val requestExit: () -> Unit = {
+        if (!exitInFlight) {
+            if (localFeature.isTerminal(raw.canonicalState.value)) {
+                exitAfterFlush()
+            } else {
+                confirmExit = true
+            }
+        }
+    }
+    LaunchedEffect(backRequestId) {
+        dispatchGameBack(
+            backRequestId, exitInFlight, confirmExit,
+            { confirmExit = false }, inPlaceBack::handleBack, requestExit,
+        )
     }
     val controls = LocalExitControls(
         exitInFlight = exitInFlight,
         confirmExit = confirmExit,
         inPlaceBack = inPlaceBack,
         onDismissExit = { if (!exitInFlight) confirmExit = false },
-        onRequestExit = { if (!exitInFlight) confirmExit = true },
+        onRequestExit = requestExit,
         onConfirmExit = exitAfterFlush,
     )
     SdkLocalTableSurface(
@@ -458,13 +463,31 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         session = session,
         sessionId = config.sessionId.raw,
         snapshotWriteFailed = persistenceStatus is SnapshotWriteStatus.Failed,
-        onRetrySnapshotWrite = { scope.launch { snapshotWriter.persist(raw.canonicalState.value) } },
+        onRetrySnapshotWrite = {
+            scope.launch {
+                if (!persistCurrentSnapshot(snapshotWriter, raw.canonicalState.value)) {
+                    toastState.show(saveFailedText, ParlorToastSeverity.Danger)
+                }
+            }
+        },
         controls = controls,
         modifier = modifier,
     )
 }
 
+private suspend fun <S : GameState> persistCurrentSnapshot(
+    snapshotWriter: SerializedSnapshotWriter<S>,
+    state: S,
+): Boolean = try {
+    snapshotWriter.persist(state) is Result.Success
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    false
+}
+
 private data class LocalSessionHandle<S : GameState, A : GameAction, E : GameEvent>(
+    val sessionScope: CoroutineScope,
     val raw: PassAndPlaySessionController<S, A, E>,
     val session: SessionController<S, A, E>,
 )
@@ -480,11 +503,11 @@ private fun <S : GameState, A : GameAction, E : GameEvent> rememberLocalTableSes
     scope: CoroutineScope,
 ): LocalSessionHandle<S, A, E> {
     val completionObserver = getKoin().getOrNull<MatchCompletionObserver>()
-    val sessionScope = remember(config, initialState) {
-        CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-    }
-    val raw = remember(config, initialState) {
-        PassAndPlaySessionController(
+    val handle = remember(config, initialState, playMode) {
+        val sessionScope = CoroutineScope(
+            scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]),
+        )
+        val raw = PassAndPlaySessionController(
             definition = plugin.definition,
             config = config,
             restoredState = initialState,
@@ -495,28 +518,31 @@ private fun <S : GameState, A : GameAction, E : GameEvent> rememberLocalTableSes
             scope = sessionScope,
             publishCompletion = completionObserver?.publisher(plugin.definition, config.sessionId),
         )
-    }
-    val session: SessionController<S, A, E> = remember(raw, playMode, localFeature.readinessPolicy) {
-        localFeature.readinessPolicy?.let { policy ->
+        val session: SessionController<S, A, E> = localFeature.readinessPolicy?.let { policy ->
             PartyAwareSession(
                 delegate = raw,
                 playMode = playMode,
                 gate = policy.asPartyReadinessGate(),
             )
         } ?: raw
+        LocalSessionHandle(
+            sessionScope = sessionScope,
+            raw = raw,
+            session = session,
+        )
     }
-    DisposableEffect(session) {
+    DisposableEffect(handle.raw, handle.sessionScope) {
         onDispose {
             CoroutineScope(Dispatchers.Unconfined).launch {
                 try {
-                    session.close()
+                    handle.session.close()
                 } finally {
-                    sessionScope.cancel()
+                    handle.sessionScope.cancel()
                 }
             }
         }
     }
-    return LocalSessionHandle(raw = raw, session = session)
+    return handle
 }
 
 private data class LocalExitControls(
@@ -541,6 +567,17 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
 ) {
     val scope = rememberCoroutineScope()
     val visibility by hostServices.visibility.collectAsState()
+    val composedPrivacyEpoch = visibility.privacyEpoch
+    val active = remember(session) { MutableStateFlow(true) }
+    DisposableEffect(active) { onDispose { active.value = false } }
+    val interactionAllowed = {
+        isLocalTableInteractionAllowed(
+            hostServices = hostServices,
+            active = active,
+            exitInFlight = controls.exitInFlight,
+            composedPrivacyEpoch = composedPrivacyEpoch,
+        )
+    }
     LaunchedEffect(session, visibility.privateContentCovered, visibility.privacyEpoch) {
         if (visibility.privateContentCovered) {
             session.setActiveViewer(ViewerContext.Public)
@@ -567,9 +604,13 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
         sessionId = sessionId,
         snapshotWriteFailed = snapshotWriteFailed,
         onRetrySnapshotWrite = { if (!controls.exitInFlight) onRetrySnapshotWrite() },
-        onAction = { action -> if (!controls.exitInFlight) scope.launch { session.submit(action) } },
+        onAction = { action ->
+            if (interactionAllowed()) {
+                scope.launch { session.submit(action) }
+            }
+        },
         onSetActiveViewer = { viewerId ->
-            if (!controls.exitInFlight) {
+            if (interactionAllowed()) {
                 scope.launch {
                     session.setActiveViewer(
                         if (viewerId == null) ViewerContext.Public else ViewerContext.Player(viewerId),
@@ -599,6 +640,19 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
             else -> localFeature.Table(session = tableSession, modifier = modifier)
         }
     }
+}
+
+private fun isLocalTableInteractionAllowed(
+    hostServices: SdkHostServices,
+    active: MutableStateFlow<Boolean>,
+    exitInFlight: Boolean,
+    composedPrivacyEpoch: Long,
+): Boolean {
+    if (exitInFlight || !active.value) return false
+    val current = hostServices.currentVisibility()
+    return current.isForeground &&
+        !current.privateContentCovered &&
+        current.privacyEpoch == composedPrivacyEpoch
 }
 
 private fun <S : GameState, A : GameAction, E : GameEvent> createLocalSnapshotWriter(

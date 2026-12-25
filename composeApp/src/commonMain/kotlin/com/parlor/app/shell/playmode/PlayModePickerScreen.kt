@@ -153,7 +153,12 @@ internal fun PlayModePickerScreen(
                 LocalPlayOptions(model, onModeSelected)
             }
             if (availability.host || availability.join) {
-                NearbyPlayOptions(availability, onHost, onJoin)
+                NearbyPlayOptions(
+                    availability = availability,
+                    showTopSpacing = availability.solo || availability.passAndPlay,
+                    onHost = onHost,
+                    onJoin = onJoin,
+                )
             }
         }
     }
@@ -248,8 +253,16 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
 }
 
 @Composable
-private fun NearbyPlayOptions(availability: PlayModePickerAvailability, onHost: () -> Unit, onJoin: () -> Unit) {
-    TopologyHeading(stringResource(Res.string.setup_each_device_label))
+private fun NearbyPlayOptions(
+    availability: PlayModePickerAvailability,
+    showTopSpacing: Boolean,
+    onHost: () -> Unit,
+    onJoin: () -> Unit,
+) {
+    TopologyHeading(
+        text = stringResource(Res.string.setup_each_device_label),
+        modifier = if (showTopSpacing) Modifier.padding(top = ParlorTheme.spacing.s) else Modifier,
+    )
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -297,6 +310,7 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
     TopologyHeading(stringResource(Res.string.setup_one_device_label)) {
         if (inlineHint) SoloUnavailable(model.supportedPlayerCounts)
     }
+    if (!availability.solo && !inlineHint) SoloUnavailable(model.supportedPlayerCounts)
     if (availability.solo) {
         SetupOptionCard(
             icon = SetupIcon.Solo,
@@ -315,7 +329,6 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
             onClick = { onModeSelected(PlayMode.PassAndPlay) },
         )
     }
-    if (!availability.solo && !inlineHint) SoloUnavailable(model.supportedPlayerCounts)
 }
 
 @Composable
@@ -327,15 +340,19 @@ private fun SoloUnavailable(players: IntRange) {
             disabled()
             contentDescription = explanation
         },
-        style = ParlorTheme.typography.labelSmall,
-        color = ParlorTheme.colors.textSecondary,
+        style = ParlorTheme.typography.bodySmall,
+        color = ParlorTheme.colors.textTertiary,
     )
 }
 
 @Composable
-private fun TopologyHeading(text: String, trailing: @Composable () -> Unit = {}) {
+private fun TopologyHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {

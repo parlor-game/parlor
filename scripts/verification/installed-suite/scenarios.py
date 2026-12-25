@@ -23,7 +23,7 @@ UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")
 STARTED = {
     "whodunit": (r"Continue|Advance from the public intro to the rules briefing\.|Listen carefully|"
                  r"The host is reviewing the table rules.*|Hold tight|Press and hold the wax seal to reveal your dossier\."),
-    "mafia": r"Your role|Got it [—–-] hide screen|Reveal(?: private screen for .+)?|Everyone needs to see their role before the night begins\.",
+    "mafia": r"Your role|Got it [—–-] hide screen|Reveal(?: Role| private screen for .+)?|Everyone needs to see their role before the night begins\.",
     "last-light": r"Show hand|For your eyes only\.",
     "word-impostor": r"Reveal my secret",
     "ghamza": r"Reveal my role",
@@ -76,12 +76,12 @@ def wait_started_seat(host, device, game, *, timeout=60):
     deadline = time.monotonic() + timeout
     scrolled = 0
     while time.monotonic() < deadline:
+        if device.find(STARTED[game.id]):
+            return
         if device.find(r"LOCAL NETWORK|Let Parlor find the room"):
             device.maybe(NETWORK_CONTINUE)
             time.sleep(0.5)
             continue
-        if device.find(STARTED[game.id]):
-            return
         if game.id == "whodunit":
             paused = device is host and bool(host.find(matches.WHODUNIT_HOST_PAUSED))
             if paused or (device is not host and device.find(matches.WHODUNIT_PEER_PAUSED)):
@@ -107,7 +107,14 @@ def wait_started(devices, game, *, timeout=60):
         wait_started_seat(host, device, game, timeout=timeout)
 
 
-def standalone(devices, game, report, *, preset=False, reset_guests=None):
+LOBBY_SETTINGS_LABELS = {
+    "word-impostor": "wi-lobby-settings",
+    "ghamza": "ghamza-lobby-settings",
+    "egyptian-dominoes": "domino-lobby-settings",
+}
+
+
+def standalone(devices, game, report, *, preset=False, reset_guests=None, on_lobby_settings=None, on_phase=None):
     host = devices[0]
     teams = preset and game.id == "egyptian-dominoes"
     if teams:
@@ -152,7 +159,12 @@ def standalone(devices, game, report, *, preset=False, reset_guests=None):
             host.wait("Restore default rules", scroll=8)
         delete_preset(host)
         report["checks"].extend(["load-legal-roster", "delete-keeps-active-selection"])
+    if on_lobby_settings is not None and game.id in LOBBY_SETTINGS_LABELS:
+        on_lobby_settings(LOBBY_SETTINGS_LABELS[game.id], devices)
     host.press(start, scroll=6)
+    if on_phase is not None and game.id == "mafia":
+        host.wait(r"Start game|Start the Mafia game with these settings", scroll=6)
+        on_phase("mafia-lan-setup", devices)
     confirm_game_setup(host, game)
     wait_started(devices, game, timeout=60)
     report["checks"].append("all-installed-seats-started")
@@ -219,16 +231,20 @@ def assert_preset(devices, game, root):
             device.assert_absent(matches.DOMINO_TILE)
 
 
-def play(devices, game, root, *, on_whodunit_round=None):
+def play(devices, game, root, *, on_whodunit_round=None, on_phase=None):
+    phase_kwargs = {"on_phase": on_phase} if on_phase is not None else {}
     if game.id == "word-impostor":
-        matches.word(devices, matches.word_bank(root))
-    elif game.id == "whodunit" and on_whodunit_round is not None:
-        matches.whodunit(devices, on_round_ready=on_whodunit_round)
+        matches.word(devices, matches.word_bank(root), **phase_kwargs)
+    elif game.id == "whodunit":
+        kwargs = {**phase_kwargs}
+        if on_whodunit_round is not None:
+            kwargs["on_round_ready"] = on_whodunit_round
+        matches.whodunit(devices, **kwargs)
     else:
         {
-            "whodunit": matches.whodunit, "mafia": matches.mafia, "last-light": matches.last_light,
+            "mafia": matches.mafia, "last-light": matches.last_light,
             "ghamza": matches.ghamza, "egyptian-dominoes": matches.dominoes,
-        }[game.id](devices)
+        }[game.id](devices, **phase_kwargs)
 
 
 def select_party_game(host, game):
@@ -289,7 +305,9 @@ def party_match(devices, game, root, report):
     if not peer.find("1 of 1 matches completed"):
         if not peer.find("Resume saved party", enabled=True):
             peer.press(PARTY_ROOM, scroll=6)
-        peer.press("Resume saved party", scroll=6)
+        wait_network(peer, "1 of 1 matches completed|Resume saved party", rationale=NETWORK_CONTINUE)
+        if peer.find("Resume saved party", enabled=True):
+            peer.press("Resume saved party", scroll=6)
     peer.wait("1 of 1 matches completed", scroll=9, timeout=45)
     if count == "1":
 
@@ -302,7 +320,8 @@ def party_match(devices, game, root, report):
 
 
 def set_language(device, language):
-    device.press(SETTINGS, scroll=4)
+    device.press(SETTINGS, scroll=0)
+    device.wait(r"Appearance|المظهر|Reduce motion|تقليل الحركة", scroll=6)
     device.press("English" if language == "en" else "العربية", scroll=5)
 
 
@@ -405,7 +424,7 @@ def set_visual(device, language, theme, *, return_to_games=True):
     else:
         raise AssertionError("Appearance selector did not report the requested theme")
     if return_to_games:
-        device.press(GAMES_TAB, scroll=4)
+        device.press(GAMES_TAB, scroll=0)
 
 
 PUBLIC_HEADING = {"en": "GAME SETUP", "ar": "إعداد اللعبة"}

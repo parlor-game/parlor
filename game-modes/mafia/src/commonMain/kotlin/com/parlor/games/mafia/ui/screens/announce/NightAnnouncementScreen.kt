@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -105,7 +106,7 @@ fun NightAnnouncementScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (!compactTypography) {
-                    Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(96.dp).clearAndSetSemantics {}) {
                         val dawn = Color(0xFFE49B49)
                         val sun = Offset(size.width / 2, size.height * .78f)
                         val radius = size.height * .40f

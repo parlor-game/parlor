@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+import sys
 import time
 
 from lobbies import (
@@ -40,14 +41,30 @@ from social import (
     PASS_AND_PLAY,
     PROFILE,
     center,
+    finish_story,
     observed_nodes,
     start_story,
     visible_button,
 )
 from ui_driver import folded_label, labels, matching
 
+INVITATION_ROOM_CODE = re.compile(rf"\b{ROOM_CODE}\b")
+INVITATION_CHROME = re.compile(
+    r"parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة|رمز الغرفة"
+)
 INVITATION_SENSITIVE = re.compile(
     rf"\b{ROOM_CODE}\b|parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة|رمز الغرفة"
+)
+# Known 6-letter all-caps English UI words on public/covered Whodunit & pause
+# screens that happen to fall inside the room-code alphabet (no I/O/0/1).
+_PUBLIC_UPPERCASE_WORDS = frozenset({"SCREEN", "REVEAL", "PAUSED"})
+AUDIT_PRIVATE_EXTRA = re.compile(
+    r"YOUR SECRET\.|YOUR MOTIVE\.|YOUR ALIBI\.|"
+    r"Choose your target|Protect a player|Inspect a player|Who do you suspect\?|"
+    r"Keep this to yourself\.|"
+    r"Hide tiles|Hide hand|"
+    r"I remember · hide it|Impostors are guessing privately\.|I know my role · cover it",
+    re.I,
 )
 WRONG_GAME_MESSAGE = (
     r"This room uses a different game or game version\. Select the matching game and check the code\.|"
@@ -64,10 +81,23 @@ LAST_LIGHT_PAP_PLAYERS = ("Alex", "Blair", "Casey")
 MAFIA_PAP_PLAYERS = ("Alex", "Blair", "Casey", "Drew", "Eden")
 
 
+def _has_invitation_text(text):
+    if INVITATION_CHROME.search(text):
+        return True
+    return any(
+        match.group(0) not in _PUBLIC_UPPERCASE_WORDS
+        for match in INVITATION_ROOM_CODE.finditer(text)
+    )
+
+
 def _nodes_have_sensitive_ui(nodes):
     for node in nodes:
         for text in labels(node):
-            if INVITATION_SENSITIVE.search(text) or re.search(PRIVATE, text, re.I):
+            if (
+                _has_invitation_text(text)
+                or re.search(PRIVATE, text, re.I)
+                or AUDIT_PRIVATE_EXTRA.search(text)
+            ):
                 return True
     return False
 
@@ -86,20 +116,37 @@ def save_audit_screenshot(
     if rel.is_absolute() or ".." in rel.parts:
         raise ValueError("Audit screenshot path must stay relative")
     if hasattr(device.ui, "call") and not hasattr(device.ui, "screenshot"):
-        result = device.ui.call(
-            "audit_screenshot",
-            {"rel_path": rel.as_posix(), "allow_system_sheet": bool(allow_system_sheet), "require_public": bool(require_public)},
-            wait=60,
-        )
+        try:
+            result = device.ui.call(
+                "audit_screenshot",
+                {"rel_path": rel.as_posix(), "allow_system_sheet": bool(allow_system_sheet), "require_public": bool(require_public)},
+                wait=60,
+            )
+        except Exception as error:
+            print(f"audit_screenshot remote error ({rel.as_posix()}): {type(error).__name__}", file=sys.stderr)
+            return None
         saved = bool(isinstance(result, dict) and result.get("saved"))
+        if isinstance(result, dict) and result.get("skipped_private"):
+            print(f"audit_screenshot skipped_private: {rel.as_posix()}", file=sys.stderr)
+            if report is not None:
+                report.setdefault("audit_skipped_private", []).append(rel.as_posix())
         if saved and report is not None:
             report.setdefault("audit_captures", []).append(rel.as_posix())
         return rel.as_posix() if saved else None
     if output_dir is None:
         return None
     if require_public and not allow_system_sheet:
-        nodes = observed_nodes(device, visible_only=True, include_hidden=False)
+        try:
+            nodes = observed_nodes(device, visible_only=True, include_hidden=False)
+        except Exception as error:
+            print(f"audit_screenshot skipped_private (tree_unreadable:{type(error).__name__}): {rel.as_posix()}", file=sys.stderr)
+            if report is not None:
+                report.setdefault("audit_skipped_private", []).append(rel.as_posix())
+            return None
         if _nodes_have_sensitive_ui(nodes):
+            print(f"audit_screenshot skipped_private: {rel.as_posix()}", file=sys.stderr)
+            if report is not None:
+                report.setdefault("audit_skipped_private", []).append(rel.as_posix())
             return None
     if getattr(device, "platform", None) == "ios":
         time.sleep(0.5)
@@ -124,6 +171,64 @@ def save_audit_screenshot(
     if report is not None:
         report.setdefault("audit_captures", []).append(rel.as_posix())
     return destination
+
+
+def capture_phase(label, seats, output_dir, report=None, *, allow_system_sheet=False):
+    """Capture a privacy-safe screenshot of `label` on host and cross-platform peer without failing a match."""
+    if not seats or output_dir is None:
+        return []
+    host = seats[0]
+    cross_peer = (
+        next((d for d in seats[1:] if d.platform != host.platform), seats[1])
+        if len(seats) > 1
+        else None
+    )
+    targets = [(host, f"host-{host.platform}")]
+    if cross_peer is not None:
+        targets.append((cross_peer, f"peer-{cross_peer.platform}"))
+    saved = []
+    for device, suffix in targets:
+        rel_path = f"audit/multiplayer/{host.platform}-host/{label}-{suffix}.png"
+        try:
+            result = save_audit_screenshot(
+                device, output_dir, rel_path, report, allow_system_sheet=allow_system_sheet
+            )
+        except Exception as error:
+            print(f"audit_screenshot error ({rel_path}): {type(error).__name__}", file=sys.stderr)
+            result = None
+        if result is not None:
+            saved.append(rel_path)
+    return saved
+
+
+def capture_lobby_settings(label, seats, output_dir, report=None):
+    """Scroll host lobby below the room-code invitation before capturing public settings on host and peer."""
+    if not seats or output_dir is None:
+        return []
+    host = seats[0]
+    try:
+        for _ in range(10):
+            nodes = observed_nodes(host, visible_only=True, include_hidden=False)
+            if not _nodes_have_sensitive_ui(nodes):
+                break
+            host.scroll("down")
+    except Exception:
+        pass
+    return capture_phase(label, seats, output_dir, report)
+
+
+def _wait_all_windows(device, pattern, *, timeout=15):
+    """Wait for a control across all native windows (needed for Android Compose Dialog windows)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        nodes = observed_nodes(device, scope="all")
+        matches = matching(nodes, pattern)
+        if matches:
+            return matches[0]
+        time.sleep(0.25)
+    seen = device._public_visible_sample() if hasattr(device, "_public_visible_sample") else []
+    sample = f" (visible={seen})" if seen else ""
+    raise AssertionError(f"{device.name}: expected dialog control {pattern} across all windows{sample}")
 
 
 def _press_dialog_button(device, dialog_title_pattern, button_pattern, timeout=20):
@@ -158,19 +263,19 @@ def audit_shell_navigation(device, output_dir, report):
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
     device.wait(folded_label("Party room"), scroll=4)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/01-home-catalog.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-home.png", report)
 
     device.press(PROFILE, scroll=4)
     device.wait(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.", scroll=4)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/02-profile.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-profile.png", report)
 
     device.press(SETTINGS, scroll=0)
     device.wait(r"Changes apply immediately and stay on this device\.|APPEARANCE|LANGUAGE", scroll=0, timeout=15)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/03-settings.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-settings.png", report)
 
     device.press(GAMES_TAB, scroll=4)
     catalog(device, BY_ID["whodunit"], "en")
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/04-whodunit-setup.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-whodunit-setup.png", report)
     device.press(BACK, scroll=5)
     device.wait(folded_label("Party room"), scroll=4)
     report["journeys"].append({"audit": "shell-navigation", "checks": ["dock-tabs", "setup-back-edge"]})
@@ -195,6 +300,34 @@ def _relaunch_after_font(device):
         device.restart()
 
 
+def _return_from_case_picker(device, *, arabic=False):
+    """Leave Whodunit case picker and wait for the transition to settle before deciding on a second Back tap."""
+    if arabic:
+        back_prev = r"العودة إلى الشاشة السابقة\.|رجوع|Back"
+        case_picker = r"مكتبة القصص"
+        home_marker = rf"مكتبة الألعاب|{folded_label('غرفة جماعية')}"
+        settle_marker = rf"{home_marker}|إعداد اللعبة|تمرير ولعب|العودة إلى الشاشة الرئيسية\."
+        back_home = r"رجوع|العودة إلى الشاشة الرئيسية\.|Back"
+    else:
+        back_prev = r"Return to the previous screen\.|Back"
+        case_picker = r"STORY LIBRARY"
+        home_marker = rf"Game library|{folded_label('Party room')}"
+        settle_marker = rf"{home_marker}|GAME SETUP|Pass and Play|Return to the home screen\."
+        back_home = BACK
+    device.press(back_prev, scroll=6)
+    time.sleep(0.8)
+    try:
+        device.wait(settle_marker, timeout=10)
+    except AssertionError:
+        if matching(observed_nodes(device, visible_only=True, include_hidden=False), case_picker):
+            device.press(back_prev, scroll=6)
+            time.sleep(0.8)
+            device.wait(settle_marker, timeout=10)
+    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), home_marker):
+        device.press(back_home, scroll=5)
+        device.wait(home_marker, scroll=4, timeout=15)
+
+
 def audit_whodunit_story_library(device, output_dir, report):
     """Browse all 7 bundled Whodunit cases in EN, EN large text, and AR."""
     whodunit = BY_ID["whodunit"]
@@ -202,13 +335,14 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait("STORY LIBRARY")
     device.wait("Whodunit case collection · 7 items", scroll=5)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-top.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en.png", report)
     for step in range(4):
         device.scroll("down")
         if step == 2:
-            save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-scrolled.png", report)
-    device.press(r"Return to the previous screen\.|Back", scroll=6)
-    device.press(BACK, scroll=5)
+            save_audit_screenshot(
+                device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-scrolled.png", report
+            )
+    _return_from_case_picker(device, arabic=False)
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
@@ -217,7 +351,9 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait("STORY LIBRARY")
     device.wait("Offline content packs", scroll=5)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-en-large.png", report)
+    save_audit_screenshot(
+        device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-large.png", report
+    )
     device.font("default")
     _relaunch_after_font(device)
 
@@ -228,9 +364,8 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.press(r"تمرير ولعب|ابدأ جلسة تمرير ولعب على هذا الجهاز\.", scroll=5)
     device.wait("مكتبة القصص")
     device.wait("حزم محتوى بلا إنترنت", scroll=5)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/cases/story-library-ar.png", report)
-    device.press(r"العودة إلى الشاشة السابقة\.|رجوع|Back", scroll=6)
-    device.press(r"رجوع|العودة إلى الشاشة الرئيسية\.|Back", scroll=5)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-ar.png", report)
+    _return_from_case_picker(device, arabic=True)
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
     report["journeys"].append({"audit": "whodunit-case-catalog", "checks": ["en-7-cases", "en-large", "ar-rtl"]})
@@ -238,8 +373,10 @@ def audit_whodunit_story_library(device, output_dir, report):
 
 def audit_saved_local_session_lifecycle(device, output_dir, report):
     """Save and exit a local Whodunit match, restart, resume, cancel discard, confirm discard, and verify gone."""
-    start_story(device, "en")
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/01-whodunit-briefing.png", report)
+    def capture_whodunit(screen):
+        save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/{screen}.png", report)
+
+    start_story(device, "en", on_screen=capture_whodunit)
 
     # Advance past the 4-card rules briefing into active investigation (DossierHandoff) where Save & Return Home persists state.
     for _ in range(3):
@@ -249,11 +386,11 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
 
     device.press(r"Open options to leave this game\.", scroll=4)
     device.wait(r"Return home\?", scroll=4)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/02-save-and-exit-overlay.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/whodunit-pause-overlay.png", report)
 
     device.press(r"Save and return home|Save this game and return to the home screen\.", scroll=4)
     device.wait(r"Resume Whodunit", scroll=6)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/03-home-resume-tile.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-resume-tile.png", report)
 
     before_pid, after_pid = device.restart()
     device.wait(r"Resume Whodunit", scroll=6)
@@ -263,6 +400,8 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
     device.wait(r"Open options to leave this game\.|Pass to .+", scroll=5, timeout=40)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/saved-session/04-resumed-match.png", report)
     device.press(r"Open options to leave this game\.", scroll=4)
+    device.wait(r"Return home\?", scroll=4)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-exit-confirm.png", report)
     device.press(r"Save and return home|Save this game and return to the home screen\.", scroll=4)
     device.wait(r"Resume Whodunit", scroll=6)
 
@@ -271,7 +410,7 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
     device.press(remove_pattern, scroll=6)
     device.wait(r"Remove saved session\?", timeout=15)
     save_audit_screenshot(
-        device, output_dir, f"audit/{device.platform}/saved-session/05-discard-dialog.png", report, allow_system_sheet=True
+        device, output_dir, f"audit/{device.platform}/shell/shell-discard-dialog.png", report, allow_system_sheet=True
     )
     _press_dialog_button(device, r"Remove saved session\?", r"Keep session")
     device.wait(r"Resume Whodunit", scroll=6)
@@ -297,12 +436,26 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
     })
 
 
+def play_whodunit_pass_and_play(device, output_dir, report):
+    """Play a complete 6-player Whodunit Pass-and-Play match live end-to-end."""
+    def capture_whodunit(screen):
+        save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/{screen}.png", report)
+
+    start_story(device, "en")
+    finish_story(device, "en", on_screen=capture_whodunit)
+    device.press(r"Back to the Library|Return to the games library\.", scroll=6)
+    report["journeys"].append({
+        "audit": "whodunit-pass-and-play",
+        "checks": ["dossiers", "clues", "discussion", "voting", "verdict", "postgame"],
+    })
+
+
 def play_last_light_pass_and_play(device, output_dir, report):
     """Play a complete 3-player Last Light Pass-and-Play match live end-to-end."""
     catalog(device, BY_ID["last-light"], "en")
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait(r"LAST LIGHT · PASS & PLAY|Gather around one device", scroll=4)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/pass-and-play/last-light-01-setup.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/lastlight/lastlight-setup.png", report)
 
     # Select 3 players via the 2..6 segmented control so Player 1..3 fields appear.
     device.press("3", scroll=4, exact=True)
@@ -316,31 +469,66 @@ def play_last_light_pass_and_play(device, output_dir, report):
     def move():
         if device.find("LAST LIGHT STANDING"):
             return False
-        if device.maybe("Deal next round|Next round"):
-            return True
-        if device.find(r"The cards are on the table\.|The claim was true\.|Bluff caught\.|REVEALED CARDS"):
+        if device.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|Bluff caught\.|REVEALED CARDS"):
             if "reveal" not in captured:
                 save_audit_screenshot(
-                    device, output_dir, f"audit/{device.platform}/pass-and-play/last-light-03-reveal.png", report
+                    device, output_dir, f"audit/{device.platform}/lastlight/lastlight-round-reveal.png", report
                 )
                 captured.add("reveal")
             device.press("Deal next round|Next round", scroll=6)
             return True
+        if device.maybe("Deal next round|Next round"):
+            return True
         if device.find(r"Pass the device to .+"):
             if "handoff" not in captured:
                 save_audit_screenshot(
-                    device, output_dir, f"audit/{device.platform}/pass-and-play/last-light-02-handoff.png", report
+                    device, output_dir, f"audit/{device.platform}/lastlight/lastlight-turn-handoff.png", report
                 )
                 captured.add("handoff")
             device.press(r"I am .+", scroll=5)
+            return True
+        if device.find("Show hand"):
+            if "table" not in captured:
+                save_audit_screenshot(
+                    device, output_dir, f"audit/{device.platform}/lastlight/lastlight-table-covered.png", report
+                )
+                captured.add("table")
+                if device.maybe("Table options"):
+                    try:
+                        _wait_all_windows(device, r"Sound|Haptics|Done", timeout=15)
+                    except AssertionError:
+                        if not device.find("Table options", enabled=True):
+                            raise
+                        device.press("Table options", scroll=0)
+                        _wait_all_windows(device, r"Sound|Haptics|Done", timeout=15)
+                    save_audit_screenshot(
+                        device,
+                        output_dir,
+                        f"audit/{device.platform}/lastlight/lastlight-options-dialog.png",
+                        report,
+                        allow_system_sheet=True,
+                    )
+                    try:
+                        _press_dialog_button(device, r"Sound|Haptics|Keep screen awake", r"^Done$", timeout=10)
+                    except AssertionError:
+                        try:
+                            device.press(r"^Done$", scroll=6)
+                        except AssertionError:
+                            if device.platform == "android":
+                                device.action("keyboard.press", keys=["back"])
+                            else:
+                                raise
+                    device.wait(r"Show hand|Pass the device to .+", scroll=4, timeout=15)
+                    if not device.find("Show hand"):
+                        return True
+            if device.maybe(r"Challenge .+"):
+                return True
+            device.press("Show hand", scroll=5)
             return True
         if device.maybe(r"Challenge .+"):
             return True
         if device.find(r"One hand left\."):
             device.press(r"Challenge .+", scroll=5)
-            return True
-        if device.find("Show hand"):
-            device.press("Show hand", scroll=5)
             return True
         if device.find("Hide hand"):
             if device.maybe(matches.LAST_LIGHT_CARD):
@@ -352,9 +540,9 @@ def play_last_light_pass_and_play(device, output_dir, report):
         return False
 
     matches.drive([device], "LAST LIGHT STANDING", move, budget=240, idle_seconds=75)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/pass-and-play/last-light-04-winner.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/lastlight/lastlight-results.png", report)
     device.press(r"Back to room|Back to games|Back to the Library|Leave.*", scroll=6)
-    report["journeys"].append({"audit": "last-light-pass-and-play", "checks": ["setup", "handoffs", "challenge-reveal", "terminal-winner"]})
+    report["journeys"].append({"audit": "last-light-pass-and-play", "checks": ["setup", "handoffs", "options-dialog", "challenge-reveal", "terminal-winner"]})
 
 
 def play_mafia_pass_and_play(device, output_dir, report):
@@ -362,12 +550,14 @@ def play_mafia_pass_and_play(device, output_dir, report):
     catalog(device, BY_ID["mafia"], "en")
     device.press(PASS_AND_PLAY, scroll=5)
     device.wait(r"How many players\?", scroll=4)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/mafia/mafia-player-count.png", report)
     device.press(r"5 players|Set up a 5-player game", scroll=5)
     for idx, name in enumerate(MAFIA_PAP_PLAYERS, 1):
         device.field(f"Player {idx}", name, clear=True, scroll=5)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/mafia/mafia-player-entry.png", report)
     device.press(r"Continue|Continue to settings", scroll=6)
     device.wait(r"Start game|Start the Mafia game with these settings", scroll=6)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/pass-and-play/mafia-01-settings.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/mafia/mafia-setup-rules.png", report)
     device.press(r"Start game|Start the Mafia game with these settings", scroll=6)
 
     captured = set()
@@ -378,18 +568,23 @@ def play_mafia_pass_and_play(device, output_dir, report):
         if matches._find_cached(device, nodes, matches.MAFIA_VERDICT):
             return False
         if matches._find_cached(device, nodes, r"Pass the device to .+"):
-            if "handoff" not in captured:
+            if "role-handoff" not in captured:
                 save_audit_screenshot(
-                    device, output_dir, f"audit/{device.platform}/pass-and-play/mafia-02-handoff.png", report
+                    device, output_dir, f"audit/{device.platform}/mafia/mafia-role-handoff.png", report
                 )
-                captured.add("handoff")
+                captured.add("role-handoff")
+            elif "discussion" in captured and "vote-handoff" not in captured:
+                save_audit_screenshot(
+                    device, output_dir, f"audit/{device.platform}/mafia/mafia-vote-handoff.png", report
+                )
+                captured.add("vote-handoff")
             if matches._maybe_cached(device, nodes, r"I[’']m .+ · continue|Confirm that you are .+"):
                 return True
             if matches._maybe_cached(device, nodes, r"Pass the device to .+"):
                 return True
             device.press(r"I[’']m .+ · continue|Confirm that you are .+|Pass the device to .+", scroll=5)
             return True
-        if matches._maybe_cached(device, nodes, r"Reveal(?: private screen for .+)?"):
+        if matches._maybe_cached(device, nodes, r"Reveal(?: Role| private screen for .+)?"):
             return True
         if matches._maybe_cached(
             device,
@@ -414,15 +609,23 @@ def play_mafia_pass_and_play(device, output_dir, report):
         if matches._find_cached(device, nodes, r"Day \d+ · Dawn"):
             if "dawn" not in captured:
                 save_audit_screenshot(
-                    device, output_dir, f"audit/{device.platform}/pass-and-play/mafia-03-dawn.png", report
+                    device, output_dir, f"audit/{device.platform}/mafia/mafia-dawn-announcement.png", report
                 )
                 captured.add("dawn")
+            device.press(r"Continue|Acknowledge (?:verdict|night announcement)", scroll=6)
+            return True
+        if matches._find_cached(device, nodes, r"Day \d+ · Verdict"):
+            if "vote-result" not in captured:
+                save_audit_screenshot(
+                    device, output_dir, f"audit/{device.platform}/mafia/mafia-vote-result.png", report
+                )
+                captured.add("vote-result")
             device.press(r"Continue|Acknowledge (?:verdict|night announcement)", scroll=6)
             return True
         if matches._find_cached(device, nodes, r"Open vote|End discussion and open the daily vote"):
             if "discussion" not in captured:
                 save_audit_screenshot(
-                    device, output_dir, f"audit/{device.platform}/pass-and-play/mafia-04-discussion.png", report
+                    device, output_dir, f"audit/{device.platform}/mafia/mafia-day-discussion.png", report
                 )
                 captured.add("discussion")
             device.press(r"Open vote|End discussion and open the daily vote", scroll=6)
@@ -436,7 +639,7 @@ def play_mafia_pass_and_play(device, output_dir, report):
         return False
 
     matches.drive([device], matches.MAFIA_VERDICT, move, budget=320, idle_seconds=75)
-    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/pass-and-play/mafia-05-verdict.png", report)
+    save_audit_screenshot(device, output_dir, f"audit/{device.platform}/mafia/mafia-postgame.png", report)
     device.press(r"Back to home|Exit Mafia game|Back to games|Leave.*", scroll=6)
     report["journeys"].append({"audit": "mafia-pass-and-play", "checks": ["setup", "role-handoffs", "night-day-vote", "terminal-verdict"]})
 
@@ -448,6 +651,8 @@ def pass_and_play_audit_suite(device, root, output_dir, reset, report):
     audit_whodunit_story_library(device, output_dir, report)
     reset()
     audit_saved_local_session_lifecycle(device, output_dir, report)
+    reset()
+    play_whodunit_pass_and_play(device, output_dir, report)
     reset()
     play_last_light_pass_and_play(device, output_dir, report)
     reset()

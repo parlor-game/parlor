@@ -3,6 +3,7 @@ package com.parlor.games.wordimpostor.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -166,41 +167,49 @@ private fun WordImpostorHeader(
     onLeave: () -> Unit,
     onToggleHelp: () -> Unit,
 ) {
+    if (!compact) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            WordHeaderAction(
+                label = leaveDescription,
+                contentDescription = leaveDescription,
+                onClick = onLeave,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            CatalogArtworkBadge(
+                artwork = ParlorArtwork.Conversation,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
+                    .border(
+                        ParlorTheme.borders.hairline,
+                        ParlorTheme.colors.borderSubtle,
+                        RoundedCornerShape(ParlorTheme.radii.subtle),
+                    ),
+            )
+            WordHeaderAction(
+                label = helpDescription,
+                contentDescription = helpDescription,
+                onClick = onToggleHelp,
+                accent = help,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+        return
+    }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            WordHeaderAction(
-                label = if (compact) stringResource(Res.string.wi_leave_compact) else leaveDescription,
-                contentDescription = leaveDescription,
-                onClick = onLeave,
-            )
-            if (!compact) {
-                CatalogArtworkBadge(
-                    artwork = ParlorArtwork.Conversation,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
-                        .border(
-                            ParlorTheme.borders.hairline,
-                            ParlorTheme.colors.borderSubtle,
-                            RoundedCornerShape(ParlorTheme.radii.subtle),
-                        ),
-                )
-            }
-        }
         WordHeaderAction(
-            label = if (compact) {
-                stringResource(if (help) Res.string.wi_close_help_compact else Res.string.wi_help_compact)
-            } else {
-                helpDescription
-            },
+            label = stringResource(Res.string.wi_leave_compact),
+            contentDescription = leaveDescription,
+            onClick = onLeave,
+        )
+        WordHeaderAction(
+            label = stringResource(if (help) Res.string.wi_close_help_compact else Res.string.wi_help_compact),
             contentDescription = helpDescription,
             onClick = onToggleHelp,
             accent = help,
@@ -272,7 +281,11 @@ private fun WordSecretCard(
             if (!revealed) {
                 WordTitle(stringResource(Res.string.wi_reveal_title), textAlign = TextAlign.Center)
                 WordBody(stringResource(Res.string.wi_reveal_hint), textAlign = TextAlign.Center)
-                WordButton(stringResource(Res.string.wi_reveal), enabled) { revealed = true }
+                WordButton(
+                    text = stringResource(Res.string.wi_reveal),
+                    enabled = enabled,
+                    secondary = !readiness,
+                ) { revealed = true }
             } else {
                 if (own.role == WordRole.Impostor) {
                     EyebrowLabel(text = stringResource(Res.string.wi_phase_reveal), accent = true)
@@ -292,14 +305,14 @@ private fun WordSecretCard(
                         word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
                     )
                 }
-                if (readiness && enabled && self !in state.public.ready) {
+                if (readiness && self !in state.public.ready) {
                     WordButton(stringResource(Res.string.wi_ready), enabled) {
                         revealed = false
                         onAction(WordImpostorAction.Ready(self, state.public.token))
                     }
-                } else {
-                    WordButton(stringResource(Res.string.wi_hide)) { revealed = false }
                 }
+                // Concealing local private content never waits for a host acknowledgement.
+                WordButton(stringResource(Res.string.wi_hide), secondary = true) { revealed = false }
             }
             if (readiness) {
                 WordStatusPill(
@@ -320,7 +333,6 @@ private fun WordQuestions(
 ) {
     val pair = state.public.interactions[state.public.questionIndex]
     val isAsker = self == pair.asker
-    EyebrowLabel(text = stringResource(Res.string.wi_questions), accent = true)
     WordTitle(stringResource(Res.string.wi_pair, state.name(pair.asker), state.name(pair.answerer)))
     WordBody(
         text = stringResource(Res.string.wi_question_progress, state.public.questionIndex + 1, state.players.size),
@@ -364,7 +376,22 @@ private fun WordDiscussion(
                 onAction(WordImpostorAction.OpenVoting(state.public.token))
             }
         } else {
-            WordStatusPill(text = stringResource(Res.string.wi_host_controls), accent = false)
+            val colors = ParlorTheme.colors
+            val noticeShape = RoundedCornerShape(ParlorTheme.radii.subtle)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(noticeShape)
+                    .background(colors.surfaceHigher)
+                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, noticeShape)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.wi_host_controls),
+                    style = ParlorTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
         }
     }
 }

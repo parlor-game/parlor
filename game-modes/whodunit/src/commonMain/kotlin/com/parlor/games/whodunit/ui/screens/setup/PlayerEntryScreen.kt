@@ -16,8 +16,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
@@ -68,6 +71,7 @@ fun PlayerEntryScreen(
                 text = stringResource(Res.string.setup_player_entry_headline),
                 style = ParlorTheme.typography.displayMedium,
                 color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
 
             names.forEachIndexed { index, current ->
@@ -121,6 +125,7 @@ private fun NameField(
             imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(
+            onNext = { focusManager.moveFocus(FocusDirection.Next) },
             onDone = {
                 focusManager.clearFocus()
                 keyboardController?.hide()

@@ -1,25 +1,43 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approve
@@ -60,7 +78,9 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.protocol.PartyLobbyPhase
@@ -259,10 +279,87 @@ internal fun PartyGameOptions(
     enabled: Boolean,
     onSelect: (PartyGame) -> Unit,
 ) {
-    AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
-        val label = if (selected == game) stringResource(Res.string.party_game_selected, title) else title
-        ParlorButton(label, { onSelect(game) }, label, modifier = Modifier.fillMaxWidth(),
-            enabled = enabled && game != selected, variant = ParlorButtonVariant.Secondary)
+    Box(Modifier.fillMaxWidth().selectableGroup()) {
+        AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
+            val isSelected = selected == game
+            PartyGameOptionTile(
+                title = title,
+                isSelected = isSelected,
+                enabled = enabled,
+                onClick = { if (!isSelected) onSelect(game) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PartyGameOptionTile(
+    title: String,
+    isSelected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val description = if (isSelected) stringResource(Res.string.party_game_selected, title) else title
+    val shape = RoundedCornerShape(GameOptionCornerRadius)
+    val fill = if (isSelected) {
+        colors.accentEmber.copy(alpha = SELECTED_GAME_TINT_ALPHA).compositeOver(colors.surfaceElevated)
+    } else {
+        colors.surfaceElevated
+    }
+    val borderColor = when {
+        !enabled -> colors.borderSubtle
+        isSelected -> colors.accentEmber
+        else -> colors.borderElevated
+    }
+    val borderWidth = if (isSelected) ParlorTheme.borders.strong else ParlorTheme.borders.hairline
+    val contentColor = when {
+        !enabled -> colors.textTertiary
+        isSelected -> colors.accentEmber
+        else -> colors.textPrimary
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .heightIn(min = GameOptionMinHeight)
+            .clip(shape)
+            .background(fill)
+            .border(borderWidth, borderColor, shape)
+            .libraryFocusOutline(shape)
+            .selectable(
+                selected = isSelected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = description
+                selected = isSelected
+            }
+            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = ParlorIcons.Check,
+                contentDescription = null,
+                modifier = Modifier.size(ParlorTheme.iconSize.s),
+                tint = contentColor,
+            )
+        }
+        Text(
+            text = title,
+            modifier = Modifier.clearAndSetSemantics {},
+            style = if (isSelected) {
+                ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            } else {
+                ParlorTheme.typography.labelLarge
+            },
+            color = contentColor,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -331,3 +428,7 @@ private fun PartyLobbyHeader(
         PartyDetail(stringResource(status))
     }
 }
+
+private const val SELECTED_GAME_TINT_ALPHA = 0.10f
+private val GameOptionMinHeight = 52.dp
+private val GameOptionCornerRadius = 14.dp

@@ -44,6 +44,7 @@ import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.lastlight.domain.rules.LastLightRules
 import com.parlor.games.lastlight.resources.Res
@@ -180,14 +181,15 @@ internal fun LastLightHandoffScreen(
     rejected: Boolean,
     onTakeDevice: () -> Unit,
 ) {
-    val title = stringResource(Res.string.local_handoff_title, playerName)
+    val isolatedName = playerName.asBidiArgument()
+    val title = stringResource(Res.string.local_handoff_title, isolatedName)
     ParlorPrivacyCover(
         label = stringResource(Res.string.game_hand_hidden),
         artwork = ParlorArtwork.Cards,
         scrollModifier = Modifier.verticalScroll(rememberScrollState()),
         title = title,
         subtitle = stringResource(Res.string.local_handoff_body),
-        revealLabel = stringResource(Res.string.local_handoff_continue, playerName),
+        revealLabel = stringResource(Res.string.local_handoff_continue, isolatedName),
         onReveal = onTakeDevice,
         enabled = enabled,
         error = if (rejected) stringResource(Res.string.local_action_rejected) else null,

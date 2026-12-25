@@ -20,9 +20,11 @@ import com.parlor.games.whodunit.resources.setup_mode_choose_description_format
 import com.parlor.games.whodunit.resources.setup_mode_choose_format
 import com.parlor.games.whodunit.resources.setup_mode_classic_body
 import com.parlor.games.whodunit.resources.setup_mode_classic_meta
+import com.parlor.games.whodunit.resources.setup_mode_classic_meta_fixed
 import com.parlor.games.whodunit.resources.setup_mode_classic_title
 import com.parlor.games.whodunit.resources.setup_mode_elimination_body
 import com.parlor.games.whodunit.resources.setup_mode_elimination_meta
+import com.parlor.games.whodunit.resources.setup_mode_elimination_meta_fixed
 import com.parlor.games.whodunit.resources.setup_mode_elimination_title
 import com.parlor.games.whodunit.ui.components.WhodunitTable
 import org.jetbrains.compose.resources.stringResource
@@ -63,15 +65,26 @@ fun ModeSelectionScreen(
                         Res.string.setup_mode_elimination_body
                     },
                 ),
-                meta = stringResource(
-                    if (classic) {
-                        Res.string.setup_mode_classic_meta
-                    } else {
-                        Res.string.setup_mode_elimination_meta
-                    },
-                    choice.supportedPlayerCounts.first,
-                    choice.supportedPlayerCounts.last,
-                ),
+                meta = if (choice.supportedPlayerCounts.first == choice.supportedPlayerCounts.last) {
+                    stringResource(
+                        if (classic) {
+                            Res.string.setup_mode_classic_meta_fixed
+                        } else {
+                            Res.string.setup_mode_elimination_meta_fixed
+                        },
+                        choice.supportedPlayerCounts.first,
+                    )
+                } else {
+                    stringResource(
+                        if (classic) {
+                            Res.string.setup_mode_classic_meta
+                        } else {
+                            Res.string.setup_mode_elimination_meta
+                        },
+                        choice.supportedPlayerCounts.first,
+                        choice.supportedPlayerCounts.last,
+                    )
+                },
                 onClick = { onModeSelected(choice.modeId) },
                 modifier = Modifier.fillMaxWidth(),
             )

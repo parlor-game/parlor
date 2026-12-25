@@ -13,8 +13,13 @@ from ui_driver import folded_label, labels, matching
 from viewports import write_json
 
 VARIANTS = tuple(product(("en", "ar"), ("light", "dark"), ("default", "large")))
-SCREEN_NAMES = ("settings", "home-catalog", "profile", *(f"{game.id}-setup" for game in GAMES),
-                "join-lobby", "host-lobby", "party-night", "results-share-card")
+SCREEN_NAMES = (
+    "settings", "home-catalog", "profile", "profile-editing",
+    *(f"{game.id}-setup" for game in GAMES),
+    "name-input", "join-lobby", "host-lobby",
+    "party-entry", "party-night", "party-playlist-editor",
+    "results-share-card",
+)
 BACK = r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\."
 PARTY = ("Party room", "غرفة جماعية")
 INVITATION = re.compile(rf"\b{ROOM_CODE}\b|parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة")
@@ -36,14 +41,29 @@ def has_invitation(nodes, code=None):
                for node in nodes for value in labels(node))
 
 
-def validate_screen(nodes, marker, *, code=None, results=False):
+def has_result_private(nodes):
+    return any(RESULT_PRIVATE.search(value) or any(name in value for name in PLAYERS)
+               for node in nodes for value in labels(node))
+
+
+def validate_screen(nodes, marker, *, code=None, results=False, forbidden=None):
     if not matching(nodes, marker):
         raise AssertionError("Expected the requested localized screen to be visible")
+    if forbidden and matching(nodes, forbidden):
+        raise AssertionError("Unexpected screen remained visible in the screenshot")
     if has_invitation(nodes, code):
         raise AssertionError("Invitation may be visible in the screenshot")
-    if results and any(RESULT_PRIVATE.search(value) or any(name in value for name in PLAYERS)
-                       for node in nodes for value in labels(node)):
+    if results and has_result_private(nodes):
         raise AssertionError("Private story material may be visible in the result screenshot")
+
+
+def results_view(device, heading):
+    for _ in range(14):
+        nodes = visible_nodes(device)
+        if matching(nodes, heading) and not has_result_private(nodes):
+            return
+        device.scroll("down")
+    device.wait(heading, scroll=8)
 
 
 def lobby_view(device, marker):
@@ -115,14 +135,33 @@ def capture_variant(device, language, theme, capture):
 
     party = folded_label(localized(*PARTY))
     set_visual(device, language, theme, return_to_games=False)
+    settings_marker = localized(r"Appearance|Reduce motion", r"المظهر|تقليل الحركة")
     settings = localized(r"Changes apply immediately and stay on this device\.",
                          r"تُطبّق التغييرات فورًا وتبقى على هذا الجهاز\.")
+    # Explicitly verify a Settings-only marker before capturing settings.png so
+    # a delayed tab switch can never snap the Home catalog.
+    device.wait(settings_marker, scroll=6)
     # The appearance picker may be below the fold at large text sizes.
+    scrolled_settings = False
     for _ in range(12):
-        if matching(visible_nodes(device), settings):
+        nodes = visible_nodes(device)
+        if matching(nodes, settings) and matching(nodes, settings_marker):
+            break
+        if matching(nodes, settings):
             break
         device.scroll("up")
-    capture("settings", settings)
+        scrolled_settings = True
+    if not matching(visible_nodes(device), settings_marker):
+        device.wait(settings_marker, scroll=6)
+    if getattr(device, "platform", None) == "ios" and not scrolled_settings:
+        # On tall iOS viewports (e.g. iPhone 17 Pro Max at default font scale),
+        # all Settings controls fit without scrolling and selecting English/Light
+        # on a fresh simulator causes no scroll or palette change, so x86sim's
+        # IOSurface can still present the prior Home frame. Trigger a top-edge
+        # bounce scroll so CAMetalLayer + UITabBar commit a fresh Settings frame.
+        device.scroll("up")
+        time.sleep(0.8)
+    capture("settings", settings_marker, forbidden=party)
     device.press(GAMES_TAB)
     device.wait(party, scroll=4)
     capture("home-catalog", party)
@@ -131,6 +170,11 @@ def capture_variant(device, language, theme, capture):
     device.press(localized(r"^Profile$|Open profile\.", r"^الملف الشخصي$|افتح الملف الشخصي\."))
     device.wait(profile, scroll=4)
     capture("profile", profile)
+    display_name = localized("Display name", "اسم العرض")
+    save_name = localized("Save name", "احفظ الاسم")
+    device.field(display_name, device.name, clear=True, scroll=6)
+    device.wait(save_name, enabled=True, scroll=4)
+    capture("profile-editing", save_name)
     device.press(GAMES_TAB)
 
     for game in GAMES:
@@ -148,6 +192,8 @@ def capture_variant(device, language, theme, capture):
                         r"المتابعة إلى الرمز|احفظ اسمك وتابع لإدخال رمز الغرفة\.")
     wait_network(device, advance, rationale=rationale)
     device.field(name, device.name, clear=True)
+    device.wait(advance, scroll=5)
+    capture("name-input", advance)
     device.press(advance, scroll=5)
     join_title = localized("Join with a code", "الانضمام برمز")
     device.wait(join_title)
@@ -176,12 +222,26 @@ def capture_variant(device, language, theme, capture):
     device.press(localized("Leave", "خروج"), scroll=10)
 
     device.press(party, scroll=6)
+    create_party = localized("Create party", "أنشئ غرفة")
     device.field(localized("Your player name", "اسمك في اللعب"), device.name, clear=True)
-    device.press(localized("Create party", "أنشئ غرفة"), scroll=18)
-    wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
+    device.wait(create_party, scroll=18)
+    capture("party-entry", create_party)
+    device.press(create_party, scroll=18)
+    party_lobby_ready = localized(
+        r"ROOM CODE|Invite players|Make a playlist|Edit playlist",
+        r"كود الأوضة|رمز الغرفة|دعوة اللاعبين|أنشئ قائمة لعب|عدّل قائمة اللعب",
+    )
+    wait_network(device, party_lobby_ready, rationale=rationale, timeout=50)
     party_marker = localized(
         r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",
         r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
+    )
+    editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
+    rules_button = localized("View game rules", "عرض قواعد اللعبة")
+    back_to_party = localized("Back to party", "العودة إلى المجموعة")
+    playlist_open = localized(
+        rf"{back_to_party}|Add games in the order.*|Save playlist",
+        rf"{back_to_party}|أضف الألعاب بالترتيب.*|احفظ قائمة اللعب",
     )
     try:
         party_code = lobby_view(device, party_marker)
@@ -190,22 +250,54 @@ def capture_variant(device, language, theme, capture):
         # On very tall viewports (e.g. iPhone 17 Pro Max 956pt at default font scale),
         # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
         # so the room-code card stays in view at max scroll. Open the public Party
-        # playlist editor sub-route (zero room code) for the party-night capture.
-        editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
-        device.press(editor_marker, scroll=8)
-        device.wait(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
-        capture("party-night", editor_marker)
-        device.press(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
+        # game rules subpage (zero room code, distinct from the playlist editor) for
+        # the party-night capture, then return to the Party lobby before opening the
+        # playlist editor.
+        time.sleep(0.8)
+        for attempt in range(2):
+            if matching(visible_nodes(device), back_to_party):
+                break
+            rules_scroll = 0 if attempt and device.find(rules_button, enabled=True) else 8
+            device.press(rules_button, scroll=rules_scroll)
+            time.sleep(0.6)
+            if matching(visible_nodes(device), back_to_party):
+                break
+        device.wait(back_to_party, scroll=8)
+        capture("party-night", back_to_party)
+        device.press(back_to_party, scroll=12)
+        wait_network(device, party_lobby_ready, rationale=rationale, timeout=20)
+    for attempt in range(2):
+        if matching(visible_nodes(device), playlist_open):
+            break
+        editor_scroll = 0 if attempt and device.find(editor_marker, enabled=True) else 8
+        device.press(editor_marker, scroll=editor_scroll)
+        time.sleep(0.6)
+        if matching(visible_nodes(device), playlist_open):
+            break
+    device.wait(playlist_open, scroll=8)
+    capture("party-playlist-editor", playlist_open)
+    device.press(back_to_party, scroll=12)
     leave_party = localized("Leave party", "مغادرة الغرفة")
+    leave_confirm = localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟")
+    device.wait(rf"{party_lobby_ready}|{leave_party}", scroll=8)
     device.press(leave_party, scroll=12)
-    device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))
+    try:
+        device.wait(leave_confirm, timeout=10)
+    except AssertionError:
+        # On tall iOS viewports the entire 1-player Party lobby fits without
+        # scrolling, so an initial downward-swipe bounce before tapping Leave party
+        # can swallow the tap; retry once in place without scrolling.
+        if not device.find(leave_party, enabled=True):
+            raise
+        device.press(leave_party, scroll=0)
+        device.wait(leave_confirm)
     device.press(leave_party, scroll=4)
     device.wait(party, scroll=8)
 
     start_story(device, language)
     finish_story(device, language)
     heading = localized("Whodunit match highlights", "ملخص مباراة من القاتل")
-    device.wait(heading, scroll=8)
+    results_view(device, heading)
     capture("results-share-card", heading, results=True)
     device.wait(localized("Share summary|Share the public results summary",
                           "مشاركة الملخص|مشاركة ملخص النتائج العامة"), enabled=True, scroll=8)

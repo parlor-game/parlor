@@ -1,13 +1,20 @@
 package com.parlor.app
 
-import androidx.compose.ui.window.ComposeUIViewController
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.uikit.OnFocusBehavior
+import androidx.compose.ui.window.ComposeUIViewController
+import com.parlor.app.di.allModules
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.shell.multiplayer.IncomingJoinLinks
-import com.parlor.app.di.allModules
+import com.parlor.designsystem.theme.ThemeMode
+import com.parlor.storage.settings.SettingsStore
 import kotlin.concurrent.Volatile
+import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
+import platform.UIKit.UIUserInterfaceStyle
 
 /**
  * iOS Compose Multiplatform entry. The Xcode wrapper (iosApp project) calls
@@ -25,7 +32,26 @@ fun MainViewController() = ComposeUIViewController(
         startKoinOnce()
     },
 ) {
-    IosDynamicType { App() }
+    IosDynamicType {
+        val controller = LocalUIViewController.current
+        val settings: SettingsStore = koinInject()
+        val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
+        val themeMode = ThemeMode.fromTag(themeModeTag)
+        App(settings) { isLight ->
+            val style = when (themeMode) {
+                ThemeMode.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                ThemeMode.Light -> if (!isLight) {
+                    UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                } else {
+                    UIUserInterfaceStyle.UIUserInterfaceStyleLight
+                }
+                ThemeMode.System -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+            }
+            controller.overrideUserInterfaceStyle = style
+            controller.parentViewController?.overrideUserInterfaceStyle = style
+            controller.viewIfLoaded?.window?.overrideUserInterfaceStyle = style
+        }
+    }
 }
 
 @Volatile

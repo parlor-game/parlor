@@ -64,6 +64,8 @@ import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.motion.rememberSystemReducedMotion
 import com.parlor.designsystem.motion.shouldReduceMotion
 import com.parlor.designsystem.results.LocalPublicMatchSummary
+import com.parlor.designsystem.theme.DarkStatusBarController
+import com.parlor.designsystem.theme.LocalDarkStatusBarController
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.tokens.isLight
@@ -125,12 +127,14 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
             themeMode = themeMode,
             reducedMotion = effectiveReducedMotion,
         ) {
+            val darkStatusBar = remember { DarkStatusBarController() }
             if (onPaletteApplied != null) {
-                val isLight = ParlorTheme.colors.isLight
-                SideEffect { onPaletteApplied(isLight) }
+                val useLightStatusBars = ParlorTheme.colors.isLight && !darkStatusBar.isForcedDark
+                SideEffect { onPaletteApplied(useLightStatusBars) }
             }
             val shareAction = rememberResultShareAction(toast = toastState)
             CompositionLocalProvider(
+                LocalDarkStatusBarController provides darkStatusBar,
                 LocalParlorToastState provides toastState,
                 LocalResultShareAction provides shareAction,
                 LocalCatalogArt provides gameShellRegistry.all.associate { it.definition.id to it.catalogPresentation().artwork },
@@ -248,8 +252,9 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                 LaunchedEffect(ownedMultiplayerRoute) {
                     val route = ownedMultiplayerRoute
                     if (route == null) {
-                        if (hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game) {
-                            hadOwnedMultiplayerRoute = false
+                        val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
+                        hadOwnedMultiplayerRoute = false
+                        if (shouldReturnHome) {
                             backToHome(navigator.currentRoute)
                         }
                     } else {

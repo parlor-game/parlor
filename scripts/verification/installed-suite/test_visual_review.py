@@ -128,6 +128,53 @@ printf '%s\n' "$*" >> "$RUNNER_TEMP/commands"
             ], (work / "commands").read_text().splitlines())
 
 
+    def test_device_cleanup_copies_emulator_tail_log_to_public_proof(self):
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "parlor-devices").write_text("emulator-5554\n")
+            (work / "parlor-proof" / "public").mkdir(parents=True)
+            lines = [f"emu line {i}" for i in range(400)]
+            (work / "parlor-emulator.log").write_text("\n".join(lines) + "\n")
+            adb = work / "adb"
+            adb.write_text("#!/bin/bash\nexit 0\n")
+            adb.chmod(0o700)
+            timeout = work / "timeout"
+            timeout.write_text('#!/bin/bash\nshift\nexec "$@"\n')
+            timeout.chmod(0o700)
+            env = {**os.environ, "TARGET": "android", "DISTRIBUTED": "false", "LAB_VIEWPORT": "",
+                   "RUNNER_TEMP": directory, "PATH": f"{directory}:{os.environ['PATH']}"}
+            cleanup = subprocess.run(["bash", str(Path(__file__).with_name("device.sh")), "cleanup"],
+                                     env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(0, cleanup.returncode)
+            tail_log = work / "parlor-proof" / "public" / "android-emulator-tail.log"
+            self.assertTrue(tail_log.is_file())
+            self.assertEqual(lines[-300:], tail_log.read_text().splitlines())
+
+    def test_device_script_uses_lavapipe_and_full_cold_boot_stabilization(self):
+        script = Path(__file__).with_name("device.sh").read_text()
+        for expected in (
+            '"$sdk/sdkmanager" emulator platform-tools "$image"',
+            "--device pixel_4",
+            '"hw.ramSize": "3072"',
+            '"vm.heapSize": "512"',
+            '"disk.dataPartition.size": "4096M"',
+            '"hw.gpu.enabled": "yes"',
+            '"hw.gpu.mode": "lavapipe"',
+            '"hw.keyboard": "yes"',
+            '"hw.audioInput": "no"',
+            '"hw.audioOutput": "no"',
+            '"hw.camera.back": "none"',
+            '"hw.camera.front": "none"',
+            "-gpu lavapipe -memory 3072 -cores 2 -no-snapshot -no-snapshot-save -wipe-data",
+            "-no-window -no-audio -no-boot-anim -no-metrics -feature -WiFiPacketStream -delay-adb",
+            "init.svc.bootanim",
+            "pm path android",
+            'patched.replace("-gpu swiftshader_indirect", "-gpu lavapipe")',
+            "android-emulator-tail.log",
+        ):
+            self.assertIn(expected, script)
+
+
 class SimulatorViewportTest(unittest.TestCase):
     def test_ranked_profiles_keep_the_smallest_and_largest_phones_first(self):
         self.assertEqual((SE3, 375, 667, 2), IOS["small"][0])
@@ -243,7 +290,8 @@ class VisualEvidenceTest(unittest.TestCase):
                 device, capture = MagicMock(), MagicMock()
                 settings = ("تُطبّق التغييرات فورًا وتبقى على هذا الجهاز." if language == "ar"
                             else "Changes apply immediately and stay on this device.")
-                device.tree.return_value = {"nodes": [{"label": settings}]}
+                appearance = "المظهر" if language == "ar" else "Appearance"
+                device.tree.return_value = {"nodes": [{"label": settings}, {"label": appearance}]}
                 capture_variant(device, language, "dark", capture)
                 self.assertEqual(SCREEN_NAMES, tuple(event.args[0] for event in capture.call_args_list))
                 set_visual.assert_called_once_with(device, language, "dark", return_to_games=False)
@@ -251,12 +299,18 @@ class VisualEvidenceTest(unittest.TestCase):
                 finish_story.assert_called_once_with(device, language)
                 self.assertEqual("ملخص مباراة من القاتل" if language == "ar" else "Whodunit match highlights",
                                  capture.call_args.args[1])
+                self.assertEqual(r"المظهر|تقليل الحركة" if language == "ar" else r"Appearance|Reduce motion",
+                                 capture.call_args_list[0].args[1])
                 self.assertIn("العب كضيف" if language == "ar" else "Play as a guest",
                               capture.call_args_list[2].args[1])
-                for index in (10, 11):
+                self.assertEqual("profile-editing", capture.call_args_list[3].args[0])
+                self.assertEqual("name-input", capture.call_args_list[10].args[0])
+                self.assertEqual("party-entry", capture.call_args_list[13].args[0])
+                self.assertEqual("party-playlist-editor", capture.call_args_list[15].args[0])
+                for index in (12, 14):
                     self.assertEqual({"code": "ABCDEF"}, capture.call_args_list[index].kwargs)
 
-    def test_visual_matrix_writes_104_verified_pngs_and_manifest_per_job(self):
+    def test_visual_matrix_writes_136_verified_pngs_and_manifest_per_job(self):
         device = MagicMock(platform="android")
         device.font.side_effect = lambda scale: "1.0" if scale == "default" else "2.0"
         reset = MagicMock()
@@ -275,7 +329,7 @@ class VisualEvidenceTest(unittest.TestCase):
             manifest = json.loads((Path(directory) / "manifest.json").read_text())
             self.assertEqual("passed", manifest["status"])
             self.assertEqual({"installed": "verified"}, manifest["installed"])
-            self.assertEqual(104, len(manifest["captures"]))
+            self.assertEqual(136, len(manifest["captures"]))
             self.assertEqual(8, reset.call_count)
             self.assertEqual([call(scale) for _, _, scale in VARIANTS], device.font.call_args_list)
             self.assertEqual(set(report["captures"]), {
@@ -327,3 +381,134 @@ class VisualEvidenceTest(unittest.TestCase):
         for label in ("Avery Finch", "Your dossier", "الدوافع", "parlor://join"):
             with self.subTest(label=label), self.assertRaises(AssertionError):
                 validate_screen([{"label": heading}, {"label": label}], heading, results=True)
+
+    def test_settings_capture_rejects_home_catalog_and_requires_settings_marker(self):
+        with self.assertRaises(AssertionError):
+            validate_screen([{"label": "Game library"}, {"label": "Party room"}], r"Appearance|Reduce motion")
+        with self.assertRaises(AssertionError):
+            validate_screen(
+                [{"label": "Appearance"}, {"label": "Party room"}],
+                r"Appearance|Reduce motion",
+                forbidden="Party room",
+            )
+        validate_screen([{"label": "APPEARANCE"}, {"label": "Reduce motion"}], r"Appearance|Reduce motion",
+                        forbidden="Party room")
+        validate_screen([{"label": "المظهر"}], r"المظهر|تقليل الحركة", forbidden="غرفة جماعية")
+
+    def test_ios_settings_capture_nudges_top_scroll_when_controls_fit_without_scrolling(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep") as sleep:
+            device, capture = MagicMock(platform="ios"), MagicMock()
+            device.tree.return_value = {"nodes": [
+                {"label": "Changes apply immediately and stay on this device."},
+                {"label": "Appearance"},
+            ]}
+            capture_variant(device, "en", "light", capture)
+        device.scroll.assert_any_call("up")
+        sleep.assert_any_call(0.8)
+        self.assertEqual("settings", capture.call_args_list[0].args[0])
+        self.assertIn("forbidden", capture.call_args_list[0].kwargs)
+
+    def test_tall_viewport_party_night_uses_game_rules_subpage_distinct_from_playlist_editor(self):
+        # Host lobby succeeds, Party lobby fails to isolate room code on tall 956pt viewport.
+        lobby_results = ["ABCDEF", AssertionError("invitation stayed visible")]
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", side_effect=lobby_results), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            screen = {"name": "settings"}
+
+            def press(pattern, **kwargs):
+                if pattern == "View game rules":
+                    screen["name"] = "rules"
+                elif pattern == "Back to party":
+                    screen["name"] = "party-lobby"
+                elif pattern == "Make a playlist|Edit playlist":
+                    screen["name"] = "playlist"
+
+            def tree(*args, **kwargs):
+                if screen["name"] == "rules":
+                    return {"nodes": [{"label": "Whodunit"}, {"label": "Back to party"}]}
+                if screen["name"] == "playlist":
+                    return {"nodes": [{"label": "Make a playlist"},
+                                      {"label": "Add games in the order you want to play them."}]}
+                return {"nodes": [{"label": "Changes apply immediately and stay on this device."},
+                                  {"label": "Appearance"}]}
+
+            device.press.side_effect = press
+            device.tree.side_effect = tree
+            capture_variant(device, "en", "light", capture)
+
+        pressed = [c.args[0] for c in device.press.call_args_list if c.args]
+        self.assertIn("View game rules", pressed)
+        self.assertIn("Make a playlist|Edit playlist", pressed)
+        self.assertLess(pressed.index("View game rules"), pressed.index("Make a playlist|Edit playlist"))
+        party_night_call = next(c for c in capture.call_args_list if c.args[0] == "party-night")
+        playlist_call = next(c for c in capture.call_args_list if c.args[0] == "party-playlist-editor")
+        self.assertEqual("Back to party", party_night_call.args[1])
+        self.assertIn("Add games in the order", playlist_call.args[1])
+
+    def test_leave_party_retries_in_place_without_scroll_when_first_tap_is_swallowed(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            device.tree.return_value = {"nodes": [
+                {"label": "Changes apply immediately and stay on this device."},
+                {"label": "Appearance"},
+            ]}
+            confirm_attempts = {"count": 0}
+
+            def wait(pattern, **kwargs):
+                if pattern == r"Leave this party\?":
+                    confirm_attempts["count"] += 1
+                    if confirm_attempts["count"] == 1:
+                        raise AssertionError("Leave confirmation not shown after first tap")
+                return {"label": pattern}
+
+            device.wait.side_effect = wait
+            device.find.return_value = {"label": "Leave party", "pinned_ref": "leave-btn"}
+            capture_variant(device, "en", "light", capture)
+
+        self.assertEqual(2, confirm_attempts["count"])
+        leave_presses = [c for c in device.press.call_args_list if c.args and c.args[0] == "Leave party"]
+        self.assertEqual([call("Leave party", scroll=12), call("Leave party", scroll=0), call("Leave party", scroll=4)],
+                         leave_presses)
+
+    def test_party_night_waits_for_lobby_ready_and_playlist_editor_detects_top_prompt_without_double_tap(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network") as wait_net, \
+                patch("visual_review.start_story"), patch("visual_review.finish_story"), \
+                patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            editor_opened = {"value": False}
+
+            def press(pattern, **kwargs):
+                if pattern == "Make a playlist|Edit playlist":
+                    editor_opened["value"] = True
+
+            def tree(*args, **kwargs):
+                if editor_opened["value"]:
+                    # At 200% font scale on iOS small, "Back to party" sits below the fold while
+                    # the top prompt is visible immediately after tapping "Make a playlist".
+                    return {"nodes": [{"label": "Make a playlist"},
+                                      {"label": "Add games in the order you want to play them."}]}
+                return {"nodes": [{"label": "Changes apply immediately and stay on this device."},
+                                  {"label": "Appearance"}]}
+
+            device.press.side_effect = press
+            device.tree.side_effect = tree
+            capture_variant(device, "en", "light", capture)
+
+        editor_taps = [c for c in device.press.call_args_list if c.args and c.args[0] == "Make a playlist|Edit playlist"]
+        self.assertEqual(1, len(editor_taps))
+        self.assertIn(call("Back to party", scroll=12), device.press.call_args_list)
+        party_waits = [c.args[1] for c in wait_net.call_args_list if "Invite players" in c.args[1]]
+        self.assertEqual(1, len(party_waits))
+        self.assertIn("ROOM CODE", party_waits[0])
+        self.assertIn("Make a playlist", party_waits[0])

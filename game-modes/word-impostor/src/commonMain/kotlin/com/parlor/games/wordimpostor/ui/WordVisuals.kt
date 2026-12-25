@@ -14,14 +14,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,8 +101,66 @@ internal fun WordFrame(
             )
         }
         if (ballotAction != null) StickyActionLayout(content = { body() }, actions = { ballotAction() }) else body()
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(),
+        ) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(colors.surfaceCanvas),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(WORD_TOP_SOLID_BUFFER)
+                    .background(colors.surfaceCanvas),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(WORD_TOP_FADE_HEIGHT)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to colors.surfaceCanvas,
+                            1f to colors.surfaceCanvas.copy(alpha = 0f),
+                        ),
+                    ),
+            )
+        }
+        if (ballotAction == null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(WORD_BOTTOM_FADE_HEIGHT)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to colors.surfaceCanvas.copy(alpha = 0f),
+                                1f to colors.surfaceCanvas,
+                            ),
+                        ),
+                )
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                        .background(colors.surfaceCanvas),
+                )
+            }
+        }
     }
 }
+
+private val WORD_TOP_SOLID_BUFFER = 4.dp
+private val WORD_TOP_FADE_HEIGHT = 14.dp
+private val WORD_BOTTOM_FADE_HEIGHT = 12.dp
 
 /** Only composed after the player's local reveal gate opens. No outgoing face is retained for animation. */
 @Composable
@@ -120,10 +185,11 @@ internal fun WordCollectorFace(topic: String, word: String, player: String, prog
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     TablePill(topic, Color(0xFF204BB7), Color.White)
                     Row(
@@ -344,11 +410,13 @@ internal fun WordHeaderAction(
     contentDescription: String,
     onClick: () -> Unit,
     accent: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
@@ -377,7 +445,7 @@ internal fun WordPhaseTrack(step: Int, label: String) {
     val duration = if (ParlorTheme.reducedMotion) 0 else 240
     val compact = LocalDensity.current.fontScale >= 1.5f
     val progress = ProgressBarRangeInfo((step + 1).toFloat(), 1f..6f)
-    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!compact) {
             Text(
                 text = label,

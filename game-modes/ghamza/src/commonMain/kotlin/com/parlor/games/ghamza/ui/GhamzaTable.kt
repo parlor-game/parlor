@@ -1,15 +1,19 @@
 package com.parlor.games.ghamza.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
@@ -35,7 +42,6 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorResultsHero
 import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.PlayerAvatar
-import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.TablePill
@@ -123,48 +129,16 @@ fun GhamzaTable(
     InPlaceBackHandler(help) { help = false }
 
     GhamzaFrame(modifier, "${state.phase.id}:${state.public.token}:$help") {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GhamzaHeaderAction(
-                    label = if (compact) stringResource(Res.string.gh_leave_compact) else leaveDescription,
-                    contentDescription = leaveDescription,
-                    onClick = onLeave,
-                )
-                if (!compact) {
-                    CatalogArtworkBadge(
-                        artwork = ParlorArtwork.Wink,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
-                            .border(
-                                ParlorTheme.borders.hairline,
-                                ParlorTheme.colors.borderSubtle,
-                                RoundedCornerShape(ParlorTheme.radii.subtle),
-                            ),
-                    )
-                }
-            }
-            GhamzaHeaderAction(
-                label = if (compact) {
-                    stringResource(if (help) Res.string.gh_close_help_compact else Res.string.gh_help_compact)
-                } else {
-                    helpDescription
-                },
-                contentDescription = helpDescription,
-                onClick = { help = !help },
-                accent = help,
-            )
-        }
+        GhamzaHeader(
+            compact = compact,
+            help = help,
+            leaveDescription = leaveDescription,
+            helpDescription = helpDescription,
+            onLeave = onLeave,
+            onToggleHelp = { help = !help },
+        )
 
-        Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(9.dp).clearAndSetSemantics {}) {
             val width = size.width / 18
             repeat(18) { index ->
                 drawRoundRect(if (index % 2 == 0) Color(0xFF942D39) else Color(0xFFF6D6A0),
@@ -220,6 +194,65 @@ fun GhamzaTable(
 }
 
 @Composable
+private fun GhamzaHeader(
+    compact: Boolean,
+    help: Boolean,
+    leaveDescription: String,
+    helpDescription: String,
+    onLeave: () -> Unit,
+    onToggleHelp: () -> Unit,
+) {
+    if (!compact) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            GhamzaHeaderAction(
+                label = leaveDescription,
+                contentDescription = leaveDescription,
+                onClick = onLeave,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            CatalogArtworkBadge(
+                artwork = ParlorArtwork.Wink,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
+                    .border(
+                        ParlorTheme.borders.hairline,
+                        ParlorTheme.colors.borderSubtle,
+                        RoundedCornerShape(ParlorTheme.radii.subtle),
+                    ),
+            )
+            GhamzaHeaderAction(
+                label = helpDescription,
+                contentDescription = helpDescription,
+                onClick = onToggleHelp,
+                accent = help,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+        return
+    }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        GhamzaHeaderAction(
+            label = stringResource(Res.string.gh_leave_compact),
+            contentDescription = leaveDescription,
+            onClick = onLeave,
+        )
+        GhamzaHeaderAction(
+            label = stringResource(if (help) Res.string.gh_close_help_compact else Res.string.gh_help_compact),
+            contentDescription = helpDescription,
+            onClick = onToggleHelp,
+            accent = help,
+        )
+    }
+}
+
+@Composable
 private fun GhamzaRoleCard(
     state: GhamzaState,
     self: PlayerId,
@@ -240,7 +273,7 @@ private fun GhamzaRoleCard(
             if (!revealed) {
                 GhamzaTitle(stringResource(Res.string.gh_reveal_title), textAlign = TextAlign.Center)
                 GhamzaBody(stringResource(Res.string.gh_reveal_hint), textAlign = TextAlign.Center)
-                GhamzaButton(stringResource(Res.string.gh_reveal), enabled) { revealed = true }
+                GhamzaButton(stringResource(Res.string.gh_reveal), enabled, secondary = !readiness) { revealed = true }
             } else {
                 val winker = state.privatePerPlayer[self]?.role == GhamzaRole.Winker
                 GhamzaTitle(
@@ -319,13 +352,69 @@ private fun GhamzaSocial(
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
     AdaptiveCardGrid(state.players) { player ->
         val remaining = GhamzaRules.livesRemaining(state, player.id)
-        PlayerSeat(
-            name = stringResource(Res.string.gh_status, player.displayName.asBidiArgument(), remaining),
-            status = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated),
+        GhamzaCircleSeat(
+            displayName = player.displayName,
+            remaining = remaining,
         )
     }
 
     GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
+}
+
+@Composable
+private fun GhamzaCircleSeat(
+    displayName: String,
+    remaining: Int,
+) {
+    val colors = ParlorTheme.colors
+    val seatSummary = stringResource(Res.string.gh_status, displayName.asBidiArgument(), remaining)
+    val livesLabel = stringResource(Res.string.gh_attempts_left, remaining)
+    val statusLabel = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated)
+    ParlorCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "$seatSummary, $statusLabel"
+            },
+        contentPadding = ParlorTheme.spacing.s,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PlayerAvatar(displayName, Modifier.size(34.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = displayName,
+                    color = colors.textPrimary,
+                    style = ParlorTheme.typography.labelLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = livesLabel,
+                    color = colors.textSecondary,
+                    style = ParlorTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = statusLabel,
+                    color = colors.textSecondary,
+                    style = ParlorTheme.typography.bodySmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .background(colors.surfaceHigher, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -403,9 +492,13 @@ private fun GhamzaResults(
         val colors = ParlorTheme.colors
         (order + state.players.map { it.id }).distinct().forEachIndexed { index, id ->
             if (index > 0) SectionDivider()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 PlayerAvatar(state.name(id), Modifier.size(36.dp))
-                GhamzaBody(state.name(id), emphasized = index == 0)
+                GhamzaBody(state.name(id), modifier = Modifier.weight(1f), emphasized = index == 0)
                 val label = when (id) {
                     result.winner -> "★  1"
                     result.loser -> "2"

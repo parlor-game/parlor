@@ -67,7 +67,7 @@ def story_library(device, used):
     device.wait(f"{used} of 7 used in this cycle", scroll=5)
 
 
-def start_story(device, language="en"):
+def start_story(device, language="en", *, on_screen=None):
     arabic = language == "ar"
     if arabic:
         catalog(device, WHODUNIT, language)
@@ -83,17 +83,31 @@ def start_story(device, language="en"):
         device.wait(r"Continue with The Last Dinner\.", scroll=8)
     device.press(r"المتابعة بهذه القصة|المتابعة بقصة The Last Dinner\." if arabic
                  else r"Continue with The Last Dinner\.|" + CONTINUE, scroll=8)
-    device.press(r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
-                 if arabic else CLASSIC_VOTE, scroll=5)
+    mode_choice = (r"التصويت الكلاسيكي|اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين\."
+                   if arabic else CLASSIC_VOTE)
+    if on_screen is not None:
+        device.wait(mode_choice, scroll=5)
+        on_screen("whodunit-mode-select")
+    device.press(mode_choice, scroll=5)
     device.wait(r"كم لاعبًا|HOW MANY PLAYERS", scroll=4)
+    if on_screen is not None:
+        on_screen("whodunit-player-count")
     device.press(r"^(?:متابعة|Continue|[6٦])$", scroll=6)
     for index, name in enumerate(PLAYERS, 1):
         device.field(rf"اللاعب [{index}{chr(0x660 + index)}]" if arabic else f"Player {index}", name, clear=True)
+    if on_screen is not None:
+        on_screen("whodunit-player-entry")
     device.press(r"ابدأ|أكّدوا الأسماء وانتقلوا إلى مقدمة القضية\." if arabic
                  else r"Begin|Confirm player names and continue to the case intro\.", scroll=5)
     device.wait(STORY, scroll=5)
+    if on_screen is not None:
+        on_screen("whodunit-public-intro")
     device.press(r"متابعة|الانتقال من المقدمة إلى شرح القواعد\." if arabic
-                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=12)
+                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=24)
+    if on_screen is not None:
+        device.wait(r"متابعة|الانتقال إلى البطاقة التالية\." if arabic
+                    else r"Continue|Advance to the next briefing card\.", scroll=5)
+        on_screen("whodunit-rules-briefing")
 
 
 def center(node):
@@ -101,15 +115,17 @@ def center(node):
     return {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + bounds["height"] / 2)}
 
 
-def finish_story(device, language="en"):
+def finish_story(device, language="en", *, on_screen=None):
     arabic = language == "ar"
 
     def press(english, arabic_label, **kwargs):
         device.press(arabic_label if arabic else english, **kwargs)
 
-    def pass_to(name):
+    def pass_to(name, *, before_tap=None):
         title = folded_label(f"سلّموا الهاتف إلى {name}.") if arabic else folded_label(f"Pass to {name}.")
         device.wait(title, scroll=4)
+        if before_tap is not None:
+            before_tap()
         if not device.maybe(title):
             press(r"Continue", r"متابعة", scroll=4)
 
@@ -119,7 +135,8 @@ def finish_story(device, language="en"):
     seal = (r"اضغط مطوّلًا على الختم الشمعي لكشف ملفك الشخصي\." if arabic
             else r"Press and hold the wax seal to reveal your dossier\.")
     for index, name in enumerate(PLAYERS):
-        pass_to(name)
+        pass_to(name, before_tap=(lambda: on_screen("whodunit-character-handoff"))
+                if index == 0 and on_screen is not None else None)
         device.wait(seal, scroll=4)
         node = next((node for node in matching(device.tree("full")["nodes"], seal) if node.get("bounds")), None)
         if node is None:
@@ -136,22 +153,36 @@ def finish_story(device, language="en"):
                   rf"أخفِ الهاتف\. مرّره إلى {next_name} دون أن يراك أحد\.", scroll=4)
         else:
             press(r"Hide the phone\. Pass back to the table\.", r"أخفِ الهاتف\. ضعه على الطاولة\.", scroll=4)
-    for _ in range(4):
+    for round_index in range(4):
         press(r"Reveal the Clue|Reveal this round's clue\.", r"اكشف الدليل|اكشف دليل هذه الجولة\.", scroll=5)
-        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=5)
+        if round_index == 0 and on_screen is not None:
+            device.wait(r"ابدأ النقاش|شغّل عداد النقاش\." if arabic
+                        else r"Begin Discussion|Start the discussion timer\.", scroll=10)
+            on_screen("whodunit-clue-reveal")
+        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=14)
+        if round_index == 0 and on_screen is not None:
+            device.wait(r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\." if arabic
+                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=24)
+            on_screen("whodunit-discussion")
         press(r"Move On|Advance from discussion to the next round or the vote\.",
-              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=5)
+              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=24)
     for index, name in enumerate(PLAYERS):
-        pass_to(name)
+        pass_to(name, before_tap=(lambda: on_screen("whodunit-vote-handoff"))
+                if index == 0 and on_screen is not None else None)
         device.wait(rf"{name}، أدلِ بصوتك\." if arabic else rf"{name}, cast your vote\.")
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
-        device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
-        press("Confirm accusation", "أكّد الاتهام", scroll=5)
+        device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=10)
+        press("Confirm accusation", "أكّد الاتهام", scroll=14)
     ar_win = r"اختارت الغرفة بشكل صحيح\."
-    verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=5)
+    verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=8)
+    if on_screen is not None:
+        on_screen("whodunit-verdict-reveal")
     press(r"Continue|Acknowledge the reveal and continue to post-game\.",
-          r"متابعة|تأكيد الكشف والمتابعة إلى ما بعد اللعبة\.", scroll=5)
+          r"متابعة|تأكيد الكشف والمتابعة إلى ما بعد اللعبة\.", scroll=14)
+    if on_screen is not None:
+        device.wait("ملخص مباراة من القاتل" if arabic else HIGHLIGHTS, scroll=8)
+        on_screen("whodunit-postgame")
     return "The investigators win" if matching([verdict], ar_win if arabic else INVESTIGATORS_WIN) else "The culprit wins"
 
 

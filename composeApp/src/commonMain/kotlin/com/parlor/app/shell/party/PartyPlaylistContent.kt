@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_playlist_add
@@ -37,6 +38,7 @@ import com.parlor.app.resources.party_playlist_remove
 import com.parlor.app.resources.party_playlist_save
 import com.parlor.app.resources.party_playlist_scoreboard
 import com.parlor.app.resources.party_playlist_unknown_game
+import com.parlor.app.resources.party_playlist_waiting_players
 import com.parlor.app.resources.party_preset_delete
 import com.parlor.app.resources.party_preset_full
 import com.parlor.app.resources.party_preset_heading
@@ -60,6 +62,8 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ScreenHeader
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -110,7 +114,12 @@ internal fun PartyPlaylistEditor(
     }
     PartyScaffold {
         val editorLabel = if (initialGames.isEmpty()) Res.string.party_playlist_editor else Res.string.party_playlist_edit
-        PartyHeading(stringResource(editorLabel))
+        ScreenHeader(
+            title = stringResource(editorLabel),
+            onBack = onBack,
+            backContentDescription = stringResource(Res.string.party_rules_back),
+            compact = true,
+        )
         if (games.isEmpty()) PartyDetail(stringResource(Res.string.party_playlist_empty))
         games.forEachIndexed { index, game ->
             val label = stringResource(Res.string.party_playlist_remove, index + 1, titles.getValue(game))
@@ -137,12 +146,20 @@ internal fun PartyPlaylistEditor(
                 }
             }
         }
+        if (titles.keys.none { seatCount in it.playerCounts }) {
+            PartyDetail(stringResource(Res.string.party_playlist_waiting_players))
+        }
         titles.forEach { (game, title) ->
             val label = stringResource(Res.string.party_playlist_add, title)
-            PlaylistOption(label, editable && seatCount in game.playerCounts && games.size < MAX_PARTY_PLAYLIST_MATCHES) {
+            PlaylistOption(
+                label = label,
+                enabled = editable && seatCount in game.playerCounts && games.size < MAX_PARTY_PLAYLIST_MATCHES,
+                icon = ParlorIcons.Add,
+            ) {
                 games = games + game
             }
         }
+        SectionDivider(modifier = Modifier.padding(vertical = ParlorTheme.spacing.xs))
         val draft = games.takeIf { it.isNotEmpty() }?.let { PartyPlaylistPreset(it.map { game -> game.protocol.gameId }) }
         PartyButton(Res.string.party_preset_save, enabled = editable && draft != null && draft !in presets &&
             presets.size < PartyPlaylistPreset.MAX_SAVED, variant = ParlorButtonVariant.Secondary) {
@@ -267,8 +284,21 @@ private fun playlistGameTitle(game: GameProtocolRef, titles: Map<PartyGame, Stri
     titles.entries.firstOrNull { it.key.protocol == game }?.value ?: stringResource(Res.string.party_playlist_unknown_game)
 
 @Composable
-private fun PlaylistOption(label: String, enabled: Boolean, onClick: () -> Unit) {
-    ParlorButton(label, onClick, label, Modifier.fillMaxWidth(), enabled, ParlorButtonVariant.Secondary)
+private fun PlaylistOption(
+    label: String,
+    enabled: Boolean,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    ParlorButton(
+        label = label,
+        onClick = onClick,
+        contentDescription = label,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        variant = ParlorButtonVariant.Secondary,
+        icon = icon,
+    )
 }
 
 private const val UP_ROTATION = 180f

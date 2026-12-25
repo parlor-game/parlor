@@ -97,7 +97,7 @@ internal fun DominoHand(
     val spacing = ParlorTheme.spacing
     val isMyTurn = state.public.turn == self
     val rackShape = if (dockedOnFelt) {
-        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        RoundedCornerShape(18.dp)
     } else {
         RoundedCornerShape(ParlorTheme.radii.card)
     }
@@ -214,14 +214,16 @@ private fun DominoHandHeader(
     dockedOnFelt: Boolean,
     onVisibility: (Boolean) -> Unit,
 ) {
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (dockedOnFelt) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    if (dockedOnFelt) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = stringResource(Res.string.dom_hand).uppercase(),
                     style = ParlorTheme.typography.labelSmall,
@@ -235,15 +237,30 @@ private fun DominoHandHeader(
                     )
                 }
             }
-        } else {
-            EyebrowLabel(text = stringResource(Res.string.dom_hand))
+            DominoTopAction(
+                text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
+                icon = ParlorIcons.Eye,
+                accented = !visible,
+                enabled = enabled || visible,
+                onFelt = true,
+                onClick = { onVisibility(!visible) },
+            )
         }
+        return
+    }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        EyebrowLabel(text = stringResource(Res.string.dom_hand))
         DominoTopAction(
             text = stringResource(if (visible) Res.string.dom_hide else Res.string.dom_reveal),
             icon = ParlorIcons.Eye,
             accented = !visible,
             enabled = enabled || visible,
-            onFelt = dockedOnFelt,
+            onFelt = false,
             onClick = { onVisibility(!visible) },
         )
     }

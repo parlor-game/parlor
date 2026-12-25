@@ -58,6 +58,7 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.isLight
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.RoundOutcome
@@ -206,11 +207,13 @@ internal fun ChallengeResult(
             }
             RevealedCards(outcome, largeText)
             val summaryShape = RoundedCornerShape(14.dp)
+            val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF21130E)
+            val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38D9A066)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF21130E), summaryShape)
-                    .border(1.dp, Color(0x38D9A066), summaryShape)
+                    .background(summaryBg, summaryShape)
+                    .border(1.dp, summaryBorder, summaryShape)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -318,11 +321,13 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
     val cardShape = RoundedCornerShape(16.dp)
     val badgeShape = RoundedCornerShape(999.dp)
+    val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF1F120E)
+    val fuseBorder = accent.copy(alpha = if (ParlorTheme.colors.isLight) 0.45f else 0.36f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF1F120E), cardShape)
-            .border(1.dp, accent.copy(alpha = 0.36f), cardShape)
+            .background(fuseBg, cardShape)
+            .border(1.dp, fuseBorder, cardShape)
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("game-fuse-result"),
         verticalArrangement = Arrangement.spacedBy(8.dp),

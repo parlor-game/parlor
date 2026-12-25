@@ -78,7 +78,7 @@ class MafiaGamePlugin(
                         state.phase != MafiaPhase.PostGame && playerId in state.public.disconnectedPlayers
                     },
                 )
-            override val hostViewMode: HostViewMode = HostViewMode.HostProjection
+            override val hostViewMode: HostViewMode = HostViewMode.PrivateSeatOnly
             override val disconnectPresentationMode: DisconnectPresentationMode =
                 DisconnectPresentationMode.OverlayWithContinueWithout
             override val supportsRulePresets: Boolean = false
@@ -176,6 +176,7 @@ class MafiaGamePlugin(
                         onLeave = session.onLeave,
                         enabled = session.enabled,
                         privacyEpoch = session.privacyEpoch,
+                        returnToParty = session.isPartyMatch,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -263,6 +264,7 @@ class MafiaGamePlugin(
             override fun RulesPreview(playerCount: Int, host: SdkHostServices) {
                 Text(
                     text = stringResource(Res.string.mafia_party_rules),
+                    style = ParlorTheme.typography.bodyMedium,
                     color = ParlorTheme.colors.textPrimary,
                 )
             }

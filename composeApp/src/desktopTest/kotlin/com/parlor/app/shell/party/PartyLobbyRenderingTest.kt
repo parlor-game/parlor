@@ -49,6 +49,7 @@ import com.parlor.session.lobby.PartyGame
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.storage.settings.InMemorySettingsStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
@@ -199,6 +200,79 @@ class PartyLobbyRenderingTest {
         }
     }
 
+    @Test
+    fun privacy_cover_over_party_entry_preserves_in_flight_join_and_draft_state() = runTest {
+        val game = PartyGame(GameProtocolRef(GameId("mafia"), 1), 5..16)
+        val joinGate = CompletableDeferred<Unit>()
+        val transport = LobbyTransport(PlayerId("host"), PlayerId("player"), joinGate = joinGate)
+        val owner = ProcessPartySessionOwner(transport, backgroundScope)
+        val covered = mutableStateOf(false)
+        runComposeUiTest {
+            setContent {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        Box(Modifier.size(320.dp, 570.dp)) {
+                            PartyEntry(
+                                owner = owner,
+                                transport = transport,
+                                titles = mapOf(game to "Mafia"),
+                                invitation = null,
+                                backRequest = 0L,
+                                onExit = {},
+                                privateContentCovered = covered.value,
+                            )
+                        }
+                    }
+                }
+            }
+            onNode(hasSetTextAction() and hasText("Your player name")).performTextInput("Guest")
+            onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
+            onNodeWithText("Request to join").assertIsDisplayed().assertIsEnabled().performClick()
+            onNodeWithText("Connecting to the room. The host must approve your request.").assertIsDisplayed()
+
+            runOnIdle { covered.value = true }
+            onNodeWithText("Party hidden while Parlor is inactive").assertIsDisplayed()
+            onNodeWithText("Connecting to the room. The host must approve your request.").assertDoesNotExist()
+            onNodeWithText("ABCDEF").assertDoesNotExist()
+
+            runOnIdle { covered.value = false }
+            onNodeWithText("Connecting to the room. The host must approve your request.").assertIsDisplayed()
+            onNodeWithText("ABCDEF").assertIsDisplayed()
+
+            joinGate.complete(Unit)
+            waitUntil { owner.session.value is ProcessPartySession.Peer }
+            runOnIdle { assertEquals("Guest", transport.joinName) }
+        }
+    }
+
+    @Test
+    fun party_entry_remount_does_not_replay_stale_back_request() = runTest {
+        val game = PartyGame(GameProtocolRef(GameId("mafia"), 1), 5..16)
+        val transport = LobbyTransport(PlayerId("host"), PlayerId("player"))
+        val owner = ProcessPartySessionOwner(transport, backgroundScope)
+        val backRequest = mutableStateOf(3L)
+        var exits = 0
+        runComposeUiTest {
+            setContent {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        PartyEntry(
+                            owner = owner,
+                            transport = transport,
+                            titles = mapOf(game to "Mafia"),
+                            invitation = null,
+                            backRequest = backRequest.value,
+                            onExit = { exits++ },
+                        )
+                    }
+                }
+            }
+            runOnIdle { assertEquals(0, exits) }
+            runOnIdle { backRequest.value = 4L }
+            runOnIdle { assertEquals(1, exits) }
+        }
+    }
+
     private fun lobby(game: PartyGame, host: PlayerId, peer: PlayerId, ready: Boolean) = PublicPartyLobby(
         PartyLobbyPhase.Lobby, game.protocol,
         listOf(
@@ -212,6 +286,7 @@ class PartyLobbyRenderingTest {
         host: PlayerId,
         peer: PlayerId,
         private val joinError: NetError? = null,
+        private val joinGate: CompletableDeferred<Unit>? = null,
     ) : RoomTransport {
         override val capability = TransportCapability(false, 0, 16_384)
         val foregroundReady = MutableStateFlow(true)
@@ -236,6 +311,7 @@ class PartyLobbyRenderingTest {
             Result.Failure(NetError.Unauthorized)
         override suspend fun join(config: JoinConfig): Result<LocalRoom, NetError> {
             joinName = config.displayName
+            joinGate?.await()
             return joinError?.let { Result.Failure(it) } ?: Result.Success(room)
         }
     }

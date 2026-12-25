@@ -2141,3 +2141,445 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             device.press("Ready", scroll=8, exact=True)
         self.assertTrue(scrolled["done"])
         device.click_node.assert_called_once_with(ready_button)
+
+    def test_mafia_night_privacy_gate_handles_night_action_without_hide_screen_button(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        reveal = {"label": "Reveal private screen for TestSeat1", "role": "button", "enabled": True, "pinned_ref": "r1"}
+        night_doctor = [{"label": "Protect a player"}, {"label": "Skip (protect no one)", "role": "button", "enabled": True}]
+        night_mafia = [
+            {"label": "Choose your target"},
+            {"label": "TestSeat2", "role": "button", "enabled": True, "pinned_ref": "t2"},
+        ]
+
+        # Doctor night gate -> opens Protect a player -> presses Skip without looking for Got it — hide screen
+        find_calls = iter([None, {"label": "Town wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.side_effect = [{"nodes": [reveal]}, {"nodes": night_doctor}]
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        host.click_node.assert_called_once_with(reveal)
+        host.press.assert_called_once_with(r"Skip(?: \(.*\))?", scroll=6)
+
+        # Mafia kill night gate -> opens Choose your target -> picks target & submits vote
+        host.reset_mock()
+        peer.reset_mock()
+        find_calls = iter([None, {"label": "Mafia wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.side_effect = [{"nodes": [reveal]}, {"nodes": night_mafia}]
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        self.assertEqual([call(reveal), call(night_mafia[1])], host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Submit vote|Cast vote", scroll=5)
+
+    def test_audit_screenshot_logs_skipped_private_and_capture_phase_never_crashes_match(self):
+        from audit_extras import capture_phase, save_audit_screenshot
+
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            report = {}
+            host = MagicMock(spec=Device)
+            host.platform = "android"
+            host.ui = MagicMock()
+            host.ui.screenshot.return_value = {"png": b"\x89PNG\r\n\x1a\n" + b"0" * 40}
+            peer = MagicMock(spec=Device)
+            peer.platform = "ios"
+            peer.ui = MagicMock(spec=["call"])
+            peer.ui.call.return_value = {"saved": True, "skipped_private": False}
+
+            # Private Mafia night target screen is refused cleanly and recorded in report
+            host.tree.return_value = {"nodes": [{"label": "Choose your target"}]}
+            self.assertIsNone(save_audit_screenshot(host, out, "audit/private.png", report))
+            self.assertEqual(["audit/private.png"], report["audit_skipped_private"])
+
+            # Public screen saves on host AND dispatches remote audit_screenshot on cross-platform peer
+            host.tree.return_value = {"nodes": [{"label": "Day 1 · Discussion"}]}
+            saved = capture_phase("mafia-lan-discussion", [host, peer], out, report)
+            self.assertEqual(
+                [
+                    "audit/multiplayer/android-host/mafia-lan-discussion-host-android.png",
+                    "audit/multiplayer/android-host/mafia-lan-discussion-peer-ios.png",
+                ],
+                saved,
+            )
+            peer.ui.call.assert_called_once_with(
+                "audit_screenshot",
+                {
+                    "rel_path": "audit/multiplayer/android-host/mafia-lan-discussion-peer-ios.png",
+                    "allow_system_sheet": False,
+                    "require_public": True,
+                },
+                wait=60,
+            )
+
+            # Remote failure never raises out of capture_phase
+            peer.ui.call.side_effect = RuntimeError("transient transport drop")
+            saved_after_error = capture_phase("mafia-lan-results", [host, peer], out, report)
+            self.assertEqual(
+                ["audit/multiplayer/android-host/mafia-lan-results-host-android.png"],
+                saved_after_error,
+            )
+
+    def test_word_and_ghamza_emit_expected_multiplayer_phase_labels(self):
+        import matches
+
+        # Word Impostor phases
+        host, peer, guest = [MagicMock(spec=Device) for _ in range(3)]
+        devices = [host, peer, guest]
+        for device, name in zip(devices, ("Host", "Peer", "Guest"), strict=True):
+            device.name = name
+            device.find.side_effect = lambda pattern, is_host=device is host: (
+                is_host and pattern == "You are the Impostor"
+            )
+        pairs = iter(("Host asks Peer", "Peer asks Guest", "Guest asks Host"))
+
+        def observe(pattern, **_):
+            if pattern == r".+ asks .+":
+                return {"label": next(pairs)}
+            if pattern == matches.WORD_RESULT:
+                return {"label": "Party champions: Host"}
+            return {}
+
+        host.wait.side_effect = observe
+        wi_phases = []
+        with patch("matches.public_result"):
+            matches.word(devices, {"Pizza"}, on_phase=lambda label, seats: wi_phases.append(label))
+        self.assertEqual(
+            [
+                "wi-reveal-covered",
+                "wi-questions",
+                "wi-discussion",
+                "wi-voting",
+                "wi-guessing-covered",
+                "wi-results",
+            ],
+            wi_phases,
+        )
+
+        # Ghamza phases
+        host, first_guest, finalist = [MagicMock(spec=Device) for _ in range(3)]
+        host.name, first_guest.name, finalist.name = "Host", "Peer", "Guest"
+        host.find.return_value = {"label": "You are the Winker"}
+        host.wait.return_value = {"label": "All rounds complete"}
+        for g in (first_guest, finalist):
+            g.find.return_value = None
+        ghamza_phases = []
+        with patch("matches.public_result"):
+            matches.ghamza([host, first_guest, finalist], on_phase=lambda label, seats: ghamza_phases.append(label))
+        self.assertEqual(
+            ["ghamza-reveal-covered", "ghamza-social", "ghamza-final-guess", "ghamza-results"],
+            ghamza_phases,
+        )
+
+    def test_word_voting_waits_on_voting_prompt_before_selecting_suspect_and_locking_vote(self):
+        import matches
+
+        host, peer, guest = [MagicMock(spec=Device) for _ in range(3)]
+        devices = [host, peer, guest]
+        events = []
+        for device, name in zip(devices, ("Host", "Peer", "Guest"), strict=True):
+            device.name = name
+            device.find.side_effect = lambda pattern, is_host=device is host: (
+                is_host and pattern == "You are the Impostor"
+            )
+            device.press.side_effect = lambda pattern, n=name, **kw: events.append((n, "press", pattern))
+        pairs = iter(("Host asks Peer", "Peer asks Guest", "Guest asks Host"))
+
+        def host_wait(pattern, **kw):
+            events.append(("Host", "wait", pattern))
+            if pattern == r".+ asks .+":
+                return {"label": next(pairs)}
+            if pattern == matches.WORD_RESULT:
+                return {"label": "Party champions: Host"}
+            return {}
+
+        host.wait.side_effect = host_wait
+        for device in (peer, guest):
+            device.wait.side_effect = lambda pattern, n=device.name, **kw: events.append((n, "wait", pattern)) or {}
+
+        with patch("matches.public_result"):
+            matches.word(devices, {"Pizza"}, on_phase=lambda label, seats: events.append(("phase", label, None)))
+
+        voting_wait_idx = events.index(("Host", "wait", matches.WORD_VOTING))
+        peer_voting_wait_idx = events.index(("Peer", "wait", matches.WORD_VOTING))
+        voting_phase_idx = events.index(("phase", "wi-voting", None))
+        lock_vote_press_idx = events.index(("Host", "press", "Lock my vote"))
+        self.assertLess(voting_wait_idx, voting_phase_idx)
+        self.assertLess(peer_voting_wait_idx, voting_phase_idx)
+        self.assertLess(voting_phase_idx, lock_vote_press_idx)
+        self.assertNotIn(("Host", "wait", "Lock my vote"), events)
+
+    def test_finish_story_uses_scroll_14_for_narrative_and_vote_confirm_controls(self):
+        from social import finish_story
+
+        device = MagicMock(spec=Device)
+        device.maybe.return_value = True
+        device.find.return_value = None
+        device.tree.return_value = {
+            "nodes": [{"label": "Press and hold the wax seal to reveal your dossier.",
+                       "bounds": {"x": 20, "y": 200, "width": 200, "height": 200}}]
+        }
+        device.wait.return_value = {"label": "The room has chosen correctly."}
+        with patch("social.time.sleep"):
+            outcome = finish_story(device, "en")
+        self.assertEqual("The investigators win", outcome)
+        device.press.assert_any_call(
+            r"Move On|Advance from discussion to the next round or the vote\.", scroll=24
+        )
+        device.press.assert_any_call("Confirm accusation", scroll=14)
+        device.press.assert_any_call(
+            r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=14
+        )
+
+    def test_return_from_case_picker_settles_before_deciding_on_second_back_tap(self):
+        from audit_extras import _return_from_case_picker
+        from social import BACK
+
+        # Case 1: first Back transitions directly to Home -> no second Back tap.
+        device = MagicMock(spec=Device)
+        device.tree.return_value = {"nodes": [{"label": "Game library"}, {"label": "Party room"}]}
+        with patch("audit_extras.time.sleep") as sleep:
+            _return_from_case_picker(device, arabic=False)
+        sleep.assert_called_once_with(0.8)
+        self.assertEqual([call(r"Return to the previous screen\.|Back", scroll=6)], device.press.call_args_list)
+
+        # Case 2: first Back lands on Game Setup -> taps BACK once more and waits for Home.
+        device = MagicMock(spec=Device)
+        device.tree.return_value = {"nodes": [{"label": "GAME SETUP"}, {"label": "Pass and Play"}]}
+        with patch("audit_extras.time.sleep") as sleep:
+            _return_from_case_picker(device, arabic=False)
+        sleep.assert_called_once_with(0.8)
+        self.assertEqual(
+            [call(r"Return to the previous screen\.|Back", scroll=6), call(BACK, scroll=5)],
+            device.press.call_args_list,
+        )
+
+    def test_android_ready_warms_up_a11y_daemon_with_two_tree_reads(self):
+        import sys
+        from types import SimpleNamespace
+
+        class ClientError(Exception):
+            def __init__(self, code, retryable=True):
+                super().__init__(code)
+                self.code = code
+                self.retryable = retryable
+
+        for platform, expected_trees in (("android", 2), ("ios", 0)):
+            with self.subTest(platform=platform):
+                ui = MagicMock()
+                ui.wait_ready.return_value = {"ok": True, "result": {"ready": True}}
+                device = Device(ui=ui, platform=platform, app_id="me.parlor.debug", name="TestSeat1", font=None)
+                with patch.dict(sys.modules, {"agent": SimpleNamespace(ClientError=ClientError)}), \
+                        patch.object(device, "tree", return_value={"nodes": []}) as tree, \
+                        patch("ui_driver.time.sleep") as sleep:
+                    device.ready()
+                self.assertEqual(expected_trees, tree.call_count)
+                if platform == "android":
+                    sleep.assert_called_once_with(0.75)
+                else:
+                    sleep.assert_not_called()
+
+    def test_android_click_503_action_outcome_unknown_retries_once_only_when_control_unchanged(self):
+        class ClientError(Exception):
+            def __init__(self, message, *, status=503, code="action_outcome_unknown"):
+                super().__init__(message)
+                self.status = status
+                self.code = code
+
+        err_503 = ClientError("HTTP 503 (action_outcome_unknown): daemon reset", status=503, code="action_outcome_unknown")
+        btn_before = {"pinned_ref": "r1", "label": "Settings", "role": "button", "states": [],
+                      "bounds": {"x": 10, "y": 800, "width": 120, "height": 48}}
+        btn_fresh = {"pinned_ref": "r2", "label": "Settings", "role": "button", "states": [],
+                     "bounds": {"x": 10, "y": 800, "width": 120, "height": 48}}
+        home_other = {"pinned_ref": "h1", "label": "Game library", "role": "heading", "states": []}
+
+        # Case 1: target control is still present and unchanged -> sleeps 1.0s, checks tree(), retries ONCE with fresh ref.
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [home_other, btn_before]
+        with patch.object(device, "action", side_effect=[err_503, {}]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [home_other, btn_fresh]}) as tree, \
+                patch("ui_driver.time.sleep") as sleep:
+            device.click_node(btn_before)
+        sleep.assert_called_once_with(1.0)
+        tree.assert_called_once()
+        self.assertEqual(
+            [call("element.click", ref="r1", settle="fast"), call("element.click", ref="r2", settle="fast")],
+            action.call_args_list,
+        )
+
+        # Case 2: already navigated (target control gone) -> treats as succeeded WITHOUT double-tap.
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [home_other, btn_before]
+        with patch.object(device, "action", side_effect=[err_503]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [{"pinned_ref": "s1", "label": "Appearance", "role": "heading"}]}) as tree, \
+                patch("ui_driver.time.sleep") as sleep:
+            device.click_node(btn_before)
+        sleep.assert_called_once_with(1.0)
+        tree.assert_called_once()
+        self.assertEqual([call("element.click", ref="r1", settle="fast")], action.call_args_list)
+
+        # Case 3: already navigated to another screen that happens to share the same button label ("Continue") -> NO double-tap.
+        cont_before = {"pinned_ref": "c1", "label": "Continue", "role": "button", "states": []}
+        cont_after = {"pinned_ref": "c2", "label": "Continue", "role": "button", "states": []}
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [{"label": "Briefing card 1", "role": "text"}, cont_before]
+        with patch.object(device, "action", side_effect=[err_503]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [{"label": "Briefing card 2", "role": "text"}, cont_after]}), \
+                patch("ui_driver.time.sleep"):
+            device.click_node(cont_before)
+        self.assertEqual([call("element.click", ref="c1", settle="fast")], action.call_args_list)
+
+        # Case 4: iOS or non-503 error -> re-raises immediately without retry.
+        for platform, error in (
+            ("ios", err_503),
+            ("android", ClientError("HTTP 500 (action_outcome_unknown)", status=500, code="action_outcome_unknown")),
+            ("android", ClientError("HTTP 503 (driver_not_ready)", status=503, code="driver_not_ready")),
+        ):
+            with self.subTest(platform=platform, error=str(error)):
+                device = Device(ui=MagicMock(), platform=platform, app_id="a", name="TestSeat1", font=None)
+                with patch.object(device, "action", side_effect=[error]) as action, \
+                        patch.object(device, "tree") as tree, \
+                        patch("ui_driver.time.sleep") as sleep, \
+                        self.assertRaises(ClientError):
+                    device.click_node(btn_before)
+                tree.assert_not_called()
+                sleep.assert_not_called()
+                self.assertEqual(1, action.call_count)
+
+    def test_start_story_uses_scroll_24_for_public_intro_continue_at_200_percent_font(self):
+        from social import start_story
+
+        device = MagicMock(spec=Device)
+        with patch("social.story_library"), patch("social.disabled"):
+            start_story(device, "en")
+        device.press.assert_any_call(
+            r"Continue|Advance from the public intro to the rules briefing\.", scroll=24
+        )
+
+    def test_set_language_and_set_visual_press_bottom_dock_tabs_without_scrolling_home(self):
+        from scenarios import GAMES_TAB, SETTINGS, set_language, set_visual
+
+        device = MagicMock(spec=Device)
+        device.platform = "android"
+        device.tree.return_value = {"nodes": [{"label": "Light", "states": ["selected"]}]}
+        set_language(device, "en")
+        self.assertEqual(call(SETTINGS, scroll=0), device.press.call_args_list[0])
+        device.reset_mock()
+        device.tree.return_value = {"nodes": [{"label": "Light", "states": ["selected"]}]}
+        set_visual(device, "en", "light", return_to_games=True)
+        self.assertEqual(call(SETTINGS, scroll=0), device.press.call_args_list[0])
+        self.assertEqual(call(GAMES_TAB, scroll=0), device.press.call_args_list[-1])
+
+    def test_audit_sensitive_ui_allows_whodunit_public_and_covered_labels_but_blocks_codes_and_secrets(self):
+        from audit_extras import _nodes_have_sensitive_ui
+
+        # Public & covered Whodunit screens that contain 6-letter uppercase English words
+        # ("SCREEN", "REVEAL", "PAUSED") must NOT trigger false-positive room-code skips.
+        for nodes in (
+            [{"label": "PRIVATE SCREEN"}, {"label": "Pass to Profile Lantern."}, {"label": "Continue"}],
+            [{"label": "PUBLIC SCREEN"}, {"label": "ROUND 1 · CLUE"}, {"label": "Begin Discussion"}],
+            [{"label": "PUBLIC SCREEN"}, {"label": "Discussion"}, {"label": "PAUSED"}, {"label": "Move On"}],
+            [{"label": "THE REVEAL"}, {"label": "YES."}, {"label": "The room has chosen correctly."}],
+        ):
+            with self.subTest(allowed=nodes):
+                self.assertFalse(_nodes_have_sensitive_ui(nodes))
+
+        # Real room codes, invitation chrome, and private role/dossier UI MUST remain blocked.
+        for nodes in (
+            [{"label": "ABCDEF"}],
+            [{"label": "K7M3P9"}],
+            [{"label": "PRIVATE SCREEN · K7M3P9"}],
+            [{"label": "ROOM CODE"}],
+            [{"label": "Room QR code"}],
+            [{"label": "parlor://join?c=ABCDEF"}],
+            [{"label": "Press and hold the wax seal to reveal your dossier."}],
+            [{"label": "YOUR SECRET."}],
+            [{"label": "YOUR MOTIVE."}],
+            [{"label": "YOUR ALIBI."}],
+            [{"label": "Your job"}],
+            [{"label": "Hide hand"}],
+        ):
+            with self.subTest(blocked=nodes):
+                self.assertTrue(_nodes_have_sensitive_ui(nodes))
+
+    def test_last_light_table_options_reads_all_windows_and_handles_android_privacy_rehandoff(self):
+        from audit_extras import play_last_light_pass_and_play
+
+        device = MagicMock(spec=Device)
+        device.platform = "android"
+        device.name = "TestSeat1"
+        state = {"phase": "show_hand", "dialog_open": False, "turns": 0}
+
+        def find(pattern, enabled=False, exact=False):
+            if pattern == "LAST LIGHT STANDING":
+                return {"label": "LAST LIGHT STANDING"} if state["phase"] == "finished" else None
+            if pattern == "Show hand":
+                return {"label": "Show hand"} if state["phase"] == "show_hand" else None
+            if pattern == r"Pass the device to .+":
+                return {"label": "Pass the device to Casey"} if state["phase"] == "rehandoff" else None
+            return None
+
+        def maybe(pattern):
+            if pattern == "Table options":
+                # Opening the Android Compose Dialog bumps privacyEpoch -> background re-covers.
+                state["dialog_open"] = True
+                state["phase"] = "rehandoff"
+                return True
+            return False
+
+        def tree(format="compact", *, limit=450, **options):
+            if options.get("scope") == "all" and state["dialog_open"]:
+                return {
+                    "nodes": [
+                        {"label": "Table options", "window_id": 1, "role": "button",
+                         "bounds": {"x": 672, "y": 63, "width": 355, "height": 126}},
+                        {"label": "Pass the device to Casey", "window_id": 1},
+                        {"label": "Table options", "window_id": 2},
+                        {"label": "Sound", "window_id": 2},
+                        {"label": "Haptics", "window_id": 2},
+                        {"label": "Done", "window_id": 2, "role": "button",
+                         "bounds": {"x": 100, "y": 1800, "width": 880, "height": 120}},
+                    ],
+                    "truncated": False,
+                }
+            return {
+                "nodes": [
+                    {"label": "Table options", "window_id": 1},
+                    {"label": "Pass the device to Casey", "window_id": 1},
+                ],
+                "truncated": False,
+            }
+
+        def action(name, **params):
+            if name == "pointer.click" and params.get("y") == 1860:
+                state["dialog_open"] = False
+            return {}
+
+        def press(pattern, **kwargs):
+            if pattern == r"I am .+":
+                state["phase"] = "finished"
+
+        device.find.side_effect = find
+        device.maybe.side_effect = maybe
+        device.tree.side_effect = tree
+        device.action.side_effect = action
+        device.press.side_effect = press
+
+        report = {"journeys": []}
+        with patch("audit_extras.catalog"), patch("audit_extras.save_audit_screenshot") as snap, \
+                patch("audit_extras.time.sleep"):
+            play_last_light_pass_and_play(device, Path("/tmp/audit"), report)
+
+        # Must click the Dialog's Done button (window_id=2, y=1860), NOT background Table options.
+        device.action.assert_any_call("pointer.click", x=540, y=1860, settle="fast")
+        # Must wait for Show hand OR Pass the device to .+ after closing the dialog.
+        device.wait.assert_any_call(r"Show hand|Pass the device to .+", scroll=4, timeout=15)
+        captured_paths = [c.args[2] for c in snap.call_args_list]
+        self.assertIn("audit/android/lastlight/lastlight-options-dialog.png", captured_paths)
+        self.assertIn("audit/android/lastlight/lastlight-results.png", captured_paths)

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.night_mafia_eyebrow_format
@@ -42,7 +43,7 @@ fun MafiaKillVoteScreen(
         stringResource(Res.string.night_mafia_instructions)
     }
     TargetPickerScreen(
-        eyebrow = stringResource(Res.string.night_mafia_eyebrow_format, voterName),
+        eyebrow = stringResource(Res.string.night_mafia_eyebrow_format, voterName.asBidiArgument()),
         headline = stringResource(Res.string.night_mafia_headline),
         instructions = instructions,
         targets = targets,

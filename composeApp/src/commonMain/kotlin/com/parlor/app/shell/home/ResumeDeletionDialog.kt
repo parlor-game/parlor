@@ -2,13 +2,20 @@ package com.parlor.app.shell.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.DialogProperties
@@ -22,8 +29,6 @@ import com.parlor.app.resources.resume_delete_failed
 import com.parlor.app.resources.resume_delete_local_body
 import com.parlor.app.resources.resume_delete_multiplayer_body
 import com.parlor.app.resources.resume_delete_title
-import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.theme.ParlorTheme
 import io.github.nativra.ui.dialog.AdaptiveAlertDialog
 import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
@@ -89,24 +94,72 @@ internal fun ResumeDeletionDialog(
             }
         },
         materialConfirmButton = {
-            ParlorButton(
+            ResumeDeletionConfirmButton(
                 label = confirmLabel,
-                contentDescription = confirmLabel,
-                variant = ParlorButtonVariant.Destructive,
-                onClick = onConfirm,
                 enabled = !state.busy,
-                modifier = Modifier.testTag("resume-delete-confirm"),
+                onClick = onConfirm,
             )
         },
         materialDismissButton = {
-            ParlorButton(
+            ResumeDeletionCancelButton(
                 label = cancelLabel,
-                contentDescription = cancelLabel,
-                onClick = onCancel,
                 enabled = !state.busy,
-                variant = ParlorButtonVariant.Ghost,
-                modifier = Modifier.testTag("resume-delete-cancel"),
+                onClick = onCancel,
             )
         },
     )
+}
+
+@Composable
+private fun ResumeDeletionConfirmButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val spacing = ParlorTheme.spacing
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(ParlorTheme.radii.subtle),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.semanticDanger,
+            contentColor = colors.textOnAccent,
+            disabledContainerColor = colors.surfaceHigher,
+            disabledContentColor = colors.textSecondary,
+        ),
+        contentPadding = PaddingValues(horizontal = spacing.m, vertical = spacing.s),
+        modifier = Modifier
+            .heightIn(min = spacing.xxl)
+            .testTag("resume-delete-confirm")
+            .semantics { contentDescription = label },
+    ) {
+        Text(text = label, style = ParlorTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun ResumeDeletionCancelButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val spacing = ParlorTheme.spacing
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(ParlorTheme.radii.subtle),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = colors.textSecondary,
+            disabledContentColor = colors.textTertiary,
+        ),
+        contentPadding = PaddingValues(horizontal = spacing.rowGap, vertical = spacing.s),
+        modifier = Modifier
+            .heightIn(min = spacing.xxl)
+            .testTag("resume-delete-cancel")
+            .semantics { contentDescription = label },
+    ) {
+        Text(text = label, style = ParlorTheme.typography.labelLarge)
+    }
 }

@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
@@ -26,6 +28,7 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.vote_abstain
@@ -61,10 +64,11 @@ fun VoteCastScreen(
     modifier: Modifier = Modifier,
     eliminated: List<String> = emptyList(),
 ) {
+    val isolatedVoterName = voterName.asBidiArgument()
     val eyebrow = if (revoteRound > 0) {
-        stringResource(Res.string.vote_revote_eyebrow_voter_format, revoteRound, voterName)
+        stringResource(Res.string.vote_revote_eyebrow_voter_format, revoteRound, isolatedVoterName)
     } else {
-        stringResource(Res.string.vote_eyebrow_voter_format, voterName)
+        stringResource(Res.string.vote_eyebrow_voter_format, isolatedVoterName)
     }
     TargetPickerScreen(
         eyebrow = eyebrow,
@@ -138,6 +142,7 @@ fun VoteAnnouncementScreen(
                 } else {
                     ParlorTheme.colors.textPrimary
                 },
+                modifier = Modifier.semantics { heading() },
             )
             if (eliminatedRole != null) {
                 Text(

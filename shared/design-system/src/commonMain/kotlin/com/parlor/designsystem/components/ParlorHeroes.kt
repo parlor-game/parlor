@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 
 /** Use only public handoff instructions here. The caller owns the reveal transition. */
@@ -57,8 +58,10 @@ fun ParlorPrivacyCover(
     error: String? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
+    ForceDarkStatusBar()
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(26.dp)
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(
         modifier.fillMaxSize().background(colors.coverScreen).parlorSafeContentPadding(20.dp),
         contentAlignment = Alignment.Center,
@@ -68,10 +71,16 @@ fun ParlorPrivacyCover(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 CatalogArtworkBadge(artwork, Modifier.size(44.dp))
                 ContextRibbon(label, "", ParlorContextTone.Private, Modifier.weight(1f, fill = false), inverted = true)
+                if (fontScale < 1.5f) {
+                    Spacer(Modifier.size(44.dp))
+                }
             }
             Spacer(Modifier.weight(1f))
             Column(
@@ -90,7 +99,7 @@ fun ParlorPrivacyCover(
                         style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
                 Text(title, Modifier.fillMaxWidth().semantics { heading() },
-                    style = if (LocalDensity.current.fontScale >= 1.3f) ParlorTheme.typography.headingLarge
+                    style = if (fontScale >= 1.3f) ParlorTheme.typography.headingLarge
                         else ParlorTheme.typography.displayMedium,
                     color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
                 Text(subtitle, color = colors.coverScreenTextSecondary,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -249,21 +250,26 @@ private fun CaseLibrary(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-            ) {
-                if (packControls != null) item { packControls() }
-                items(visibleCases, key = { it.caseId }) { summary ->
-                    CaseRow(
-                        summary = summary,
-                        selected = summary.caseId == selected?.caseId,
-                        onClick = { onCaseSelected(summary) },
-                    )
+            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                SectionDivider()
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .selectableGroup(),
+                    contentPadding = PaddingValues(vertical = ParlorTheme.spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                ) {
+                    if (packControls != null) item { packControls() }
+                    items(visibleCases, key = { it.caseId }) { summary ->
+                        CaseRow(
+                            summary = summary,
+                            selected = summary.caseId == selected?.caseId,
+                            onClick = { onCaseSelected(summary) },
+                        )
+                    }
                 }
+                if (selected != null) SectionDivider()
             }
             selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
@@ -286,14 +292,25 @@ private fun ContinueCaseButton(current: CaseSummary, onContinue: (CaseSummary) -
 @Composable
 private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
-    FlowRow(
-        modifier = Modifier.fillMaxWidth()
+    val containerModifier = if (compactTypography) {
+        Modifier.fillMaxWidth().selectableGroup()
+    } else {
+        Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(ParlorTheme.radii.pill))
             .background(ParlorTheme.colors.surfaceInset)
             .padding(ParlorTheme.spacing.xxs)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs),
+            .selectableGroup()
+    }
+    FlowRow(
+        modifier = containerModifier,
+        horizontalArrangement = if (compactTypography) {
+            Arrangement.spacedBy(ParlorTheme.spacing.s)
+        } else {
+            Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally)
+        },
+        verticalArrangement = Arrangement.spacedBy(
+            if (compactTypography) ParlorTheme.spacing.s else ParlorTheme.spacing.xxs,
+        ),
     ) {
         CaseFilter.entries.forEach { option ->
             val label = when (option) {
@@ -331,7 +348,7 @@ private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
                         onClick = { onSelected(option) },
                     )
                     .padding(
-                        horizontal = ParlorTheme.spacing.xs,
+                        horizontal = if (compactTypography) ParlorTheme.spacing.m else ParlorTheme.spacing.xs,
                         vertical = ParlorTheme.spacing.s,
                     ),
             ) {
@@ -452,32 +469,51 @@ private fun CaseRow(
                 }
             }
             SectionDivider()
-            FlowRow(
+            val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = playersLabel,
-                    style = ParlorTheme.typography.labelMedium,
-                    color = if (selected) colors.accentEmber else colors.textPrimary,
-                )
-                Text(
-                    text = "·",
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textTertiary,
-                )
-                Text(
-                    text = modeNames,
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = "·",
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textTertiary,
-                )
+                if (compactTypography) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = playersLabel,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = if (selected) colors.accentEmber else colors.textPrimary,
+                        )
+                        Text(
+                            text = modeNames,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = playersLabel,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = if (selected) colors.accentEmber else colors.textPrimary,
+                        )
+                        Text(
+                            text = "·",
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textTertiary,
+                        )
+                        Text(
+                            text = modeNames,
+                            style = ParlorTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),

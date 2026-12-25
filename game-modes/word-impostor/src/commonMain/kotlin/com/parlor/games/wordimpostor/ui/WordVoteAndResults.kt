@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,15 +14,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.BallotSeat
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorResultsHero
 import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.SectionDivider
@@ -95,11 +98,25 @@ internal fun WordVoting(
 
 @Composable
 internal fun WordBallotAction(name: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    val cancelLabel = stringResource(Res.string.wi_cancel)
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.wi_vote_confirm, name), Modifier.weight(1f),
-                color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.labelLarge)
-            TextButton(onClick = onCancel) { Text(stringResource(Res.string.wi_cancel)) }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(Res.string.wi_vote_confirm, name),
+                Modifier.weight(1f),
+                color = ParlorTheme.colors.textPrimary,
+                style = ParlorTheme.typography.labelLarge,
+            )
+            ParlorButton(
+                label = cancelLabel,
+                contentDescription = cancelLabel,
+                onClick = onCancel,
+                variant = ParlorButtonVariant.Ghost,
+            )
         }
         WordButton(stringResource(Res.string.wi_lock_vote), enabled, onClick = onConfirm)
     }
@@ -122,24 +139,27 @@ internal fun WordGuessing(
     }
     ParlorSpotlight {
         Icon(ParlorIcons.Eye, null, Modifier.size(44.dp), tint = ParlorTheme.colors.accentEmber)
-        WordTitle(stringResource(Res.string.wi_guessing))
+        WordTitle(stringResource(Res.string.wi_guessing), textAlign = TextAlign.Center)
         WordStatusPill(stringResource(Res.string.wi_guess_count, state.public.guessCount, state.public.settings.impostors))
         when {
             !revealed -> {
-                WordBody(stringResource(Res.string.wi_reveal_hint))
+                WordBody(stringResource(Res.string.wi_reveal_hint), textAlign = TextAlign.Center)
                 WordButton(stringResource(Res.string.wi_reveal), enabled) { revealed = true }
             }
-            own.role != WordRole.Impostor -> WordBody(stringResource(Res.string.wi_guess_wait))
-            own.guess != null -> WordBody(stringResource(Res.string.wi_guess_recorded), emphasized = true)
+            own.role != WordRole.Impostor -> WordBody(stringResource(Res.string.wi_guess_wait), textAlign = TextAlign.Center)
+            own.guess != null -> WordBody(stringResource(Res.string.wi_guess_recorded), emphasized = true, textAlign = TextAlign.Center)
             else -> {
                 val choice = selected
-                WordBody(stringResource(Res.string.wi_guess_hint))
+                WordBody(stringResource(Res.string.wi_guess_hint), textAlign = TextAlign.Center)
                 if (choice == null) {
                     own.choices.forEach { id ->
                         WordButton(stringResource(WordContentResources.word(id)), enabled, true) { selected = id }
                     }
                 } else {
-                    WordTitle(stringResource(Res.string.wi_guess_confirm, stringResource(WordContentResources.word(choice))))
+                    WordTitle(
+                        stringResource(Res.string.wi_guess_confirm, stringResource(WordContentResources.word(choice))),
+                        textAlign = TextAlign.Center,
+                    )
                     WordButton(stringResource(Res.string.wi_lock_guess), enabled) {
                         onAction(WordImpostorAction.Guess(self, state.public.token, choice))
                         revealed = false
@@ -187,17 +207,21 @@ internal fun WordResults(
             else stringResource(Res.string.wi_result),
         subtitle = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
     )
+    val compactWord = LocalDensity.current.fontScale >= 1.3f
     ParlorSpotlight {
         EyebrowLabel(text = stringResource(Res.string.wi_word_was), accent = true)
         Text(
             text = stringResource(WordContentResources.word(result.wordId)),
-            style = ParlorTheme.typography.displayLarge,
+            style = if (compactWord) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayLarge,
             color = ParlorTheme.colors.textPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         SectionDivider()
         WordBody(
             text = stringResource(Res.string.wi_impostors_were, state.names(result.impostors)),
             emphasized = true,
+            textAlign = TextAlign.Center,
         )
     }
 

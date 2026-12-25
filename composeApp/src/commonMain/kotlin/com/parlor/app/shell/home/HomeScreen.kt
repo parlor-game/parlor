@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -140,12 +142,12 @@ internal fun HomeScreen(
     LaunchedEffect(catalogScrollState, recoveryLoading, itemKeys) {
         if (!recoveryLoading) catalogScrollState.restoreAfterRecovery(itemKeys)
     }
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
-        val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) {
-            ParlorTheme.spacing.m
-        } else {
-            HomeFloatingDockClearance
-        }
+    LibrarySurface(
+        modifier = modifier.fillMaxSize(),
+        litHeader = false,
+        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+    ) {
+        val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) ParlorTheme.spacing.m else HomeFloatingDockClearance
         val padding = parlorSafeContentPaddingValues(
             horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = bottomClearance,
         )
@@ -162,9 +164,7 @@ internal fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile) }
 
             if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") {
-                    RecoveryHeading()
-                }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") { RecoveryHeading() }
                 itemsIndexed(
                     items = unfinishedSessions,
                     span = { _, _ -> GridItemSpan(maxLineSpan) },
@@ -181,36 +181,22 @@ internal fun HomeScreen(
                     )
                 }
                 if (hasResumableMultiplayer) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "multiplayer-resume") {
-                        ResumeTile(
-                            title = stringResource(Res.string.home_resume_multiplayer_title),
-                            subtitle = stringResource(Res.string.home_resume_multiplayer_subtitle),
-                            contentDescription = stringResource(
-                                Res.string.home_resume_multiplayer_description,
-                            ),
-                            artwork = games.firstOrNull { it.definition.id == resumableMultiplayerGameId }
-                                ?.catalogPresentation()?.artwork,
-                            onTap = onResumeMultiplayer,
-                            onDiscard = onDiscardMultiplayer,
-                            enabled = recoveryActionsEnabled,
-                        )
-                    }
+                    multiplayerResumeItem(
+                        games = games,
+                        gameId = resumableMultiplayerGameId,
+                        enabled = recoveryActionsEnabled,
+                        onResume = onResumeMultiplayer,
+                        onDiscard = onDiscardMultiplayer,
+                    )
                 }
             }
-
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
                 if (showFeatured && games.size > 1) FeaturedGames(games, onGameSelected)
             }
 
             partyEntry(onParty)
-
-            when {
-                recoveryLoading -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-loading") { RecoveryLoadingCard() }
-                recoveryUnavailable -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-unavailable") {
-                    RecoveryUnavailableCard(onRetryRecovery)
-                }
-            }
+            recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
@@ -268,6 +254,39 @@ private fun libraryColumns(width: Dp, padding: PaddingValues): Int {
 
 @Composable
 private fun catalogGameCount(count: Int): String = pluralStringResource(Res.plurals.home_games_count, count, count)
+
+private fun LazyGridScope.multiplayerResumeItem(
+    games: List<GameShellBinding>,
+    gameId: GameId?,
+    enabled: Boolean,
+    onResume: () -> Unit,
+    onDiscard: (String) -> Unit,
+) {
+    item(span = { GridItemSpan(maxLineSpan) }, key = "multiplayer-resume") {
+        ResumeTile(
+            title = stringResource(Res.string.home_resume_multiplayer_title),
+            subtitle = stringResource(Res.string.home_resume_multiplayer_subtitle),
+            contentDescription = stringResource(Res.string.home_resume_multiplayer_description),
+            artwork = games.firstOrNull { it.definition.id == gameId }?.catalogPresentation()?.artwork,
+            onTap = onResume,
+            onDiscard = onDiscard,
+            enabled = enabled,
+        )
+    }
+}
+
+private fun LazyGridScope.recoveryStatus(
+    loading: Boolean,
+    unavailable: Boolean,
+    onRetry: () -> Unit,
+) {
+    when {
+        loading -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-loading") { RecoveryLoadingCard() }
+        unavailable -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-unavailable") {
+            RecoveryUnavailableCard(onRetry)
+        }
+    }
+}
 
 private fun LazyGridScope.partyEntry(onParty: (() -> Unit)?) {
     if (onParty == null) return
@@ -558,9 +577,26 @@ private fun GameHeroCard(
                 } else {
                     CatalogGameTitle(presentation.title)
                 }
-                if (compact) CatalogMetadata(players, modes)
-                else LibraryText("$players · ${catalogModeLabel(supportsLocal, supportsLan)}",
-                    ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary, preferredLines = 2, minLines = 2)
+                if (compact) {
+                    CatalogMetadata(players, modes)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
+                        Text(
+                            text = players,
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = catalogModeLabel(supportsLocal, supportsLan),
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 if (compact) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),

@@ -8,12 +8,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.state.Player
@@ -55,6 +62,7 @@ import com.parlor.games.mafia.resources.waiting_vote_pending_headline
 import com.parlor.games.mafia.ui.completedMatchOutcome
 import com.parlor.games.mafia.ui.screens.announce.NightAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.discussion.DiscussionScreen
+import com.parlor.games.mafia.ui.screens.handoff.MafiaRoleRevealGateScreen
 import com.parlor.games.mafia.ui.screens.night.CivilianSuspectScreen
 import com.parlor.games.mafia.ui.screens.night.DetectiveInspectScreen
 import com.parlor.games.mafia.ui.screens.night.DetectiveResultScreen
@@ -304,6 +312,18 @@ private fun NightSegment(
         return
     }
 
+    var revealed by remember(phase, self.id, privacyEpoch) { mutableStateOf(false) }
+    InPlaceBackHandler(revealed) { revealed = false }
+    if (!revealed) {
+        MafiaRoleRevealGateScreen(
+            playerName = self.displayName,
+            eyebrow = stringResource(Res.string.waiting_night_eyebrow),
+            onRevealed = { revealed = true },
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+
     val targets = buildTargets(
         state = state,
         selfPlayerId = self.id,
@@ -513,6 +533,7 @@ private fun WaitingScreen(
                 style = ParlorTheme.typography.displayMedium,
                 color = ParlorTheme.colors.textPrimary,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
             if (body != null) {
                 Text(
@@ -584,18 +605,8 @@ internal fun canAcknowledgeAnnouncement(state: MafiaState, id: PlayerId): Boolea
         id !in state.public.droppedPlayers &&
         state.public.roster.firstOrNull { it.playerId == id }?.alive == true
 
-private fun finalRoles(state: MafiaState): List<Pair<String, Role>> {
-    val map = state.hostOnly.fullRoleMap
-    // hostOnly is stripped on peer; fall back to revealed roster roles where present.
-    val source: Map<PlayerId, Role> = if (map.isNotEmpty()) {
-        map
-    } else {
-        state.public.roster.mapNotNull { slot ->
-            slot.revealedRole?.let { slot.playerId to it }
-        }.toMap()
-    }
-    return state.public.roster.mapNotNull { slot ->
-        val role = source[slot.playerId] ?: return@mapNotNull null
+private fun finalRoles(state: MafiaState): List<Pair<String, Role>> =
+    state.public.roster.mapNotNull { slot ->
+        val role = slot.revealedRole ?: return@mapNotNull null
         slot.displayName to role
     }
-}

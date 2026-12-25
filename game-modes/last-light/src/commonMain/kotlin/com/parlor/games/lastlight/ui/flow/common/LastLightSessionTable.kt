@@ -1,11 +1,21 @@
 package com.parlor.games.lastlight.ui.flow.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -15,9 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.platform.ScreenAwakeEffect
+import com.parlor.designsystem.theme.ForceDarkStatusBar
+import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.theme.ThemeMode
+import com.parlor.designsystem.tokens.isLight
 import com.parlor.games.lastlight.domain.model.CardId
 import com.parlor.games.lastlight.domain.model.GamePhase
 import com.parlor.games.lastlight.domain.model.GameView
@@ -55,6 +71,7 @@ internal fun LastLightSessionTable(
     var hapticsEnabled by rememberSaveable(sessionId) { mutableStateOf(true) }
     var keepScreenAwake by rememberSaveable(sessionId) { mutableStateOf(false) }
     var optionsOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
+    InPlaceBackHandler(optionsOpen) { optionsOpen = false }
     ScreenAwakeEffect(
         sessionId = sessionId,
         enabled = keepScreenAwake && isForeground && connected && view.phase == GamePhase.PLAYING,
@@ -79,10 +96,20 @@ internal fun LastLightSessionTable(
         interruptionEpoch = effectiveEpoch,
         celebrateAnyWinner = celebrateAnyWinner,
     )
+    val felt = cover == null && view.phase != GamePhase.FINISHED
+    ForceDarkStatusBar(enabled = felt || cover != null)
     LastLightTheme {
-        TableBackdrop(modifier.fillMaxSize(), felt = cover == null && view.phase != GamePhase.FINISHED) {
+        val tableContent: @Composable () -> Unit = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)) {
+                val columnModifier = if (cover != null) {
+                    Modifier.fillMaxSize().windowInsetsPadding(
+                        WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                } else {
+                    Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)
+                }
+                Column(modifier = columnModifier) {
                     LastLightTableToolbar(
                         onRequestLeave = onRequestLeave,
                         onOptions = { optionsOpen = true },
@@ -130,6 +157,35 @@ internal fun LastLightSessionTable(
                     )
                 }
             }
+        }
+        if (cover != null) {
+            LastLightCoverBackdrop(modifier.fillMaxSize(), content = tableContent)
+        } else {
+            TableBackdrop(modifier.fillMaxSize(), felt = felt) { tableContent() }
+        }
+    }
+}
+
+@Composable
+private fun LastLightCoverBackdrop(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (ParlorTheme.colors.isLight) {
+        ParlorTheme(themeMode = ThemeMode.Dark, reducedMotion = ParlorTheme.reducedMotion) {
+            LastLightTheme { LastLightCoverBackdrop(modifier, content) }
+        }
+        return
+    }
+    Box(
+        modifier = modifier
+            .background(ParlorTheme.colors.coverScreen)
+            .testTag("game-table-backdrop"),
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides ParlorTheme.colors.coverScreenTextPrimary,
+        ) {
+            content()
         }
     }
 }

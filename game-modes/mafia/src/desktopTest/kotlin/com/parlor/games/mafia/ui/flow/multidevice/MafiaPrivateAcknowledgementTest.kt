@@ -26,6 +26,7 @@ import com.parlor.designsystem.components.InPlaceBackOwner
 import com.parlor.designsystem.components.ProvideInPlaceBackOwner
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.engine.reducer.DefaultReducerContext
 import com.parlor.engine.session.SessionConfig
@@ -73,7 +74,7 @@ class MafiaPrivateAcknowledgementTest {
         val hide = if (arabic) "فهمت — اخفِ الشاشة" else "Got it — hide screen"
         val privateText = if (detective) {
             val target = checkNotNull(state.privatePerPlayer.getValue(self).pendingDetectiveResult).target
-            val targetName = state.players.first { it.id == target }.displayName
+            val targetName = state.players.first { it.id == target }.displayName.asBidiArgument()
             if (arabic) "$targetName من الحرامية." else "$targetName is Mafia."
         } else if (arabic) {
             "حرامي"
