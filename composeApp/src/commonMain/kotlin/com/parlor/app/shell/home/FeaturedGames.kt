@@ -218,12 +218,14 @@ private fun FeaturedPoster(
                         .background(colors.accentEmber),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = ParlorIcons.Play,
-                        contentDescription = null,
-                        tint = colors.textOnAccent,
-                        modifier = Modifier.size(ParlorTheme.iconSize.s),
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Icon(
+                            imageVector = ParlorIcons.Play,
+                            contentDescription = null,
+                            tint = colors.textOnAccent,
+                            modifier = Modifier.size(ParlorTheme.iconSize.s),
+                        )
+                    }
                 }
             }
             FlowRow(

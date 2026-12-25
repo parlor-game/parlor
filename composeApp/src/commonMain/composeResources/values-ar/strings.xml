@@ -48,7 +48,7 @@
 
     <!-- نافذة الانضمام. -->
     <string name="join_title">الانضمام برمز</string>
-    <string name="join_code_help">خذ الرمز من المضيف (٦ خانات).</string>
+    <string name="join_code_help">خذ الرمز من المضيف (6 خانات).</string>
     <string name="join_paste">لصق الرمز</string>
     <string name="join_pasted">تم لصق الرمز</string>
     <string name="join_paste_empty">لا يوجد رمز صالح في الحافظة</string>
