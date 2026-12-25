@@ -305,7 +305,9 @@ def party_match(devices, game, root, report):
     if not peer.find("1 of 1 matches completed"):
         if not peer.find("Resume saved party", enabled=True):
             peer.press(PARTY_ROOM, scroll=6)
-        peer.press("Resume saved party", scroll=6)
+        wait_network(peer, "1 of 1 matches completed|Resume saved party", rationale=NETWORK_CONTINUE)
+        if peer.find("Resume saved party", enabled=True):
+            peer.press("Resume saved party", scroll=6)
     peer.wait("1 of 1 matches completed", scroll=9, timeout=45)
     if count == "1":
 

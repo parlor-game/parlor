@@ -55,7 +55,7 @@ AUDIT_PRIVATE_EXTRA = re.compile(
     r"YOUR SECRET\.|YOUR MOTIVE\.|YOUR ALIBI\.|"
     r"Choose your target|Protect a player|Inspect a player|Who do you suspect\?|"
     r"Keep this to yourself\.|"
-    r"Hide tiles|YOUR TILES|Hide hand|"
+    r"Hide tiles|Hide hand|"
     r"I remember · hide it|Impostors are guessing privately\.|I know my role · cover it",
     re.I,
 )

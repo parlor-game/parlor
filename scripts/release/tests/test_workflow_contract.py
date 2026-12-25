@@ -49,7 +49,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13", "ref: main"),
             ("repository: ios-linux/darwinkit", "repository: someone-else/darwinkit"),
             ("repository: ios-linux/darwinkit", "repository: ios-linux/darwinkit-fork"),
-            ("ref: 9e494aa5b9c696e839c8f62d8c190d3be9f16efd # v5.7.4", "ref: v5.7.4"),
+            ("ref: 5733585bd4e5f351c48630764f812ca5fa9b46d4 # v5.8.1", "ref: v5.8.1"),
             ("uses: ./ui-client", "uses: ./other-client"),
             ("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.3.0", "actions/setup-python@v5"),
             ("persist-credentials: false", "persist-credentials: true"),
