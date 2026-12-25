@@ -50,7 +50,8 @@ actual fun rememberGameFeedbackHost(clips: List<GameSoundClip>): GameFeedbackHos
         observer.addOnWindowFocusChangeListener(focusListener)
         view.addOnAttachStateChangeListener(attachListener)
         onDispose {
-            if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
+            val targetObserver = observer.takeIf { it.isAlive } ?: view.viewTreeObserver.takeIf { it.isAlive }
+            targetObserver?.removeOnWindowFocusChangeListener(focusListener)
             view.removeOnAttachStateChangeListener(attachListener)
             host.detachView(view)
         }

@@ -92,6 +92,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyHostMatchContent
             onStarted = onStarted,
             onCompleted = { onEndHostMatch(SessionEndReason.Completed) },
             modeId = selection.modeId,
+            isPartyMatch = true,
         )
     }
 }
@@ -127,6 +128,15 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyPeerMatchContent
             modifier,
             body = roomGameError(state.error),
         )
-        is GameStartState.Started -> PeerGamePanel(spec, session, state.value, onExit, onExit, false, modifier)
+        is GameStartState.Started -> PeerGamePanel(
+            spec,
+            session,
+            state.value,
+            onExit,
+            onExit,
+            false,
+            modifier,
+            isPartyMatch = true,
+        )
     }
 }

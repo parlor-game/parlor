@@ -85,9 +85,11 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     onNewRoom: () -> Unit,
     busy: Boolean,
     modifier: Modifier,
+    onFinalLeave: () -> Unit = onLeave,
     onStarted: suspend () -> Unit = {},
     onCompleted: (() -> Unit)? = null,
     modeId: ModeId = spec.modeId,
+    isPartyMatch: Boolean = false,
 ) {
     val clock: Clock = koinInject()
     val lookup by key(session) {
@@ -118,7 +120,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     if (runtime == null) {
         RoomGameStatus(
             stringResource(if (lookup == null) Res.string.room_game_starting else Res.string.room_game_error),
-            onLeave,
+            if (lookup == null) onLeave else onFinalLeave,
             modifier,
             onNewRoom = onNewRoom.takeIf { lookup != null },
             enabled = !busy,
@@ -143,7 +145,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     when {
         terminal != null || spec.isAborted(state) -> RoomGameStatus(
             stringResource(Res.string.room_game_ended),
-            onLeave,
+            onFinalLeave,
             modifier,
             body = stringResource(Res.string.room_game_ended_body),
             onNewRoom = onNewRoom,
@@ -151,7 +153,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
         )
         gate is HostStartGateState.Failed -> RoomGameStatus(
             stringResource(Res.string.room_game_error),
-            onLeave,
+            onFinalLeave,
             modifier,
             body = roomGameError((gate as HostStartGateState.Failed).error),
             onNewRoom = onNewRoom,
@@ -178,6 +180,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
                 sessionId = runtime.bridge.protocol.sessionId.raw,
                 isConnected = true,
                 onPartyRematch = onCompleted,
+                isPartyMatch = isPartyMatch || onCompleted != null,
                 onContinueWithout = continueWithout,
                 continueInFlight = continueInFlight,
             )
@@ -194,6 +197,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
     onFinalLeave: () -> Unit,
     busy: Boolean,
     modifier: Modifier,
+    isPartyMatch: Boolean = false,
 ) {
     val lookup by key(session) {
         produceState<RetainedValueResult<*>?>(null) {
@@ -273,6 +277,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
             modifier = modifier,
             sessionId = bridge.protocol.sessionId.raw,
             isConnected = !connection.hostLost && !connection.selfOffline,
+            isPartyMatch = isPartyMatch,
         )
     }
 }
@@ -291,6 +296,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     sessionId: String = "",
     isConnected: Boolean = true,
     onPartyRematch: (() -> Unit)? = null,
+    isPartyMatch: Boolean = onPartyRematch != null,
     onContinueWithout: ((PlayerId) -> Unit)? = null,
     continueInFlight: Set<PlayerId> = emptySet(),
 ) {
@@ -374,6 +380,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
             isForeground = visibility.appVisibility != AppVisibility.Background,
             isConnected = isConnected && surfaceState.ready,
             sessionId = sessionId,
+            isPartyMatch = isPartyMatch || onPartyRematch != null,
         )
     }
 }

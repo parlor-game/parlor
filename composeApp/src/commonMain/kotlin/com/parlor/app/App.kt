@@ -248,8 +248,9 @@ internal fun App(settings: SettingsStore, onPaletteApplied: ((isLight: Boolean) 
                 LaunchedEffect(ownedMultiplayerRoute) {
                     val route = ownedMultiplayerRoute
                     if (route == null) {
-                        if (hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game) {
-                            hadOwnedMultiplayerRoute = false
+                        val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
+                        hadOwnedMultiplayerRoute = false
+                        if (shouldReturnHome) {
                             backToHome(navigator.currentRoute)
                         }
                     } else {

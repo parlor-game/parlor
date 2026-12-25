@@ -565,11 +565,12 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                         readyDeadlineMs = startDeadlineMs,
                         commitAckDeadlineMs = startDeadlineMs,
                     )
-                    if (result is Result.Success) {
-                        completeRejoin(playerId, rejoinJob, generation)
+                    if (result is Result.Success && completeRejoin(playerId, rejoinJob, generation)) {
                         return@launch
                     }
-                    delay(startMaxRetryMs)
+                    if (ownsRejoinAttempt(playerId, rejoinJob, generation)) {
+                        delay(startMaxRetryMs)
+                    }
                 }
             } finally {
                 withContext(NonCancellable) {
@@ -600,7 +601,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
                 rejoinGeneration[playerId] == generation
         }
 
-    private suspend fun completeRejoin(playerId: PlayerId, rejoinJob: Job, generation: Long) {
+    private suspend fun completeRejoin(playerId: PlayerId, rejoinJob: Job, generation: Long): Boolean {
         val completed = recoveryTransitionMutex.withLock {
             val ownsAttempt = ownsRejoinAttempt(playerId, rejoinJob, generation)
             if (!ownsAttempt) return@withLock false
@@ -644,6 +645,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
             true
         }
         if (completed) resumeLifecyclePauseIfPossible()
+        return completed
     }
 
     private suspend fun rearmOfflineRecoveryIfNeeded(playerId: PlayerId) {

@@ -59,6 +59,7 @@ internal fun PartyEntry(
     invitation: PartyJoinInvitation?,
     backRequest: Long,
     onExit: () -> Unit,
+    privateContentCovered: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val gate = rememberP2pPermissionGate(transport.localNetworkAccess)
@@ -95,11 +96,21 @@ internal fun PartyEntry(
             }
         }
     }
+    var handledBack by remember { mutableStateOf(backRequest) }
     LaunchedEffect(transport) {
         saved = (transport.resumablePartySession() as? Result.Success)?.data
         hosted = (transport.resumableHostedPartyId() as? Result.Success)?.data
     }
-    LaunchedEffect(backRequest) { if (backRequest > 0) leave() }
+    LaunchedEffect(backRequest) {
+        if (backRequest > handledBack) {
+            handledBack = backRequest
+            if (!privateContentCovered) leave()
+        }
+    }
+    if (privateContentCovered) {
+        PartyPrivacyCover()
+        return
+    }
 
     val feedback: @Composable () -> Unit = {
         if (waiting) PartyJoinProgress(approval)

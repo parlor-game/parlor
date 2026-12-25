@@ -96,6 +96,7 @@ internal interface MultiplayerGameSpec<S : GameState, A : GameAction, E : GameEv
         isForeground: Boolean = true,
         isConnected: Boolean = true,
         sessionId: String = "",
+        isPartyMatch: Boolean = false,
     )
 }
 

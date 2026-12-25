@@ -29,6 +29,7 @@ private object ViewAwakeLeases {
 private class AndroidScreenAwakeHost(private val view: View) : ScreenAwakeHost {
     private val leases = ViewAwakeLeases.forView(view)
     private val owner = Any()
+    private var prepared = false
     private var requested = false
     private var closed = false
     private var observer: ViewTreeObserver? = null
@@ -48,20 +49,25 @@ private class AndroidScreenAwakeHost(private val view: View) : ScreenAwakeHost {
     }
 
     override fun prepare() {
-        if (closed || observer != null) return
-        observeFocus()
+        if (closed || prepared) return
+        prepared = true
         view.addOnAttachStateChangeListener(attachmentListener)
+        if (view.isAttachedToWindow) observeFocus()
     }
 
     private fun observeFocus() {
-        if (closed || observer === view.viewTreeObserver) return
+        if (closed || !view.isAttachedToWindow) return
+        val current = view.viewTreeObserver
+        if (!current.isAlive || observer === current) return
         removeFocusObserver()
-        observer = view.viewTreeObserver.also { it.addOnWindowFocusChangeListener(focusListener) }
+        observer = current.also { it.addOnWindowFocusChangeListener(focusListener) }
     }
 
     private fun removeFocusObserver() {
-        observer?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(focusListener)
+        val tracked = observer ?: return
         observer = null
+        val target = tracked.takeIf { it.isAlive } ?: view.viewTreeObserver.takeIf { it.isAlive }
+        target?.removeOnWindowFocusChangeListener(focusListener)
     }
 
     override fun setEnabled(enabled: Boolean) {

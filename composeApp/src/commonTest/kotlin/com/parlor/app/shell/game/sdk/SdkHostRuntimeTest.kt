@@ -354,6 +354,56 @@ class SdkHostRuntimeTest {
     }
 
     @Test
+    fun rejoin_retries_after_incomplete_rejoin_completion() = runTest {
+        val players = gamePlayers(3)
+        val spec = SyntheticSdkSpec(failReconnectAttempts = 1)
+        val bus = InMemoryRoomBus()
+        val room = RecordingGameHostRoom(bus, players) { _, _ -> }
+        val config = SessionConfig(SessionId("sdk-rejoin-retry-test"), spec.defaultCaseId, spec.modeId, players, 23L)
+        val controller = PassAndPlaySessionController(
+            definition = spec.definition,
+            config = config,
+            reducerContext = DefaultReducerContext(FakeClock(Instant.fromEpochSeconds(0)), RandomSource.seeded(23L)),
+            scope = backgroundScope,
+        )
+        val bridge = HostedGameBridge(
+            spec = spec,
+            controller = controller,
+            room = room,
+            players = players,
+            scope = backgroundScope,
+            rejoinGraceMs = 5_000L,
+            heartbeatIntervalMs = 0L,
+            startRetryMs = 10L,
+            startMaxRetryMs = 50L,
+            startDeadlineMs = 500L,
+            requireStartHandshake = false,
+            sessionIdGenerator = { config.sessionId.raw },
+        )
+        try {
+            runCurrent()
+            val bob = players[1].id
+            bus.emitPeerLeft(bob, "Player 1")
+            runCurrent()
+            assertFalse(bridge.readyForAutomaticHostActions.value)
+            assertEquals(setOf(bob), controller.currentState().disconnected)
+
+            bus.emitPeerReconnected(bob, "Player 1")
+            runCurrent()
+            assertFalse(bridge.readyForAutomaticHostActions.value)
+            assertEquals(setOf(bob), controller.currentState().disconnected)
+
+            advanceTimeBy(51L)
+            runCurrent()
+            assertTrue(bridge.readyForAutomaticHostActions.value)
+            assertTrue(controller.currentState().disconnected.isEmpty())
+        } finally {
+            bridge.close()
+            controller.close()
+        }
+    }
+
+    @Test
     fun sdk_binding_exposes_expected_capabilities_and_multiplayer_contract() {
         val domino = dominoTestBinding()
         assertEquals(setOf(GameEntryMode.Host, GameEntryMode.Join), domino.capabilities.entryModes)
@@ -464,6 +514,7 @@ private class SyntheticSdkSpec(
     private val contentIdentity: GameContentIdentity? = null,
     private val enableAutoProgression: Boolean = false,
     private val noopStartAction: Boolean = false,
+    private var failReconnectAttempts: Int = 0,
 ) : MultiplayerGameSpec<SdkTestState, SdkTestAction, SdkTestEvent> {
     override val definition = SyntheticSdkDefinition
     override val version = 1
@@ -483,7 +534,13 @@ private class SyntheticSdkSpec(
     override fun isAborted(state: SdkTestState) = false
     override fun isCompleted(state: SdkTestState) = state.phase == SdkTestPhase.Done
     override fun disconnectedAction(id: PlayerId) = SdkTestAction.Disconnected(id)
-    override fun reconnectedAction(id: PlayerId) = SdkTestAction.Reconnected(id)
+    override fun reconnectedAction(id: PlayerId): SdkTestAction {
+        if (failReconnectAttempts > 0) {
+            failReconnectAttempts--
+            return SdkTestAction.Ack(id)
+        }
+        return SdkTestAction.Reconnected(id)
+    }
     override fun startAction(seed: Long, state: SdkTestState) =
         if (noopStartAction) SdkTestAction.Ack(gameHostId) else SdkTestAction.Start(seed)
     override fun nextAutomaticHostAction(state: SdkTestState): SdkTestAction? =
@@ -517,5 +574,6 @@ private class SyntheticSdkSpec(
         isForeground: Boolean,
         isConnected: Boolean,
         sessionId: String,
+        isPartyMatch: Boolean,
     ) = Unit
 }
