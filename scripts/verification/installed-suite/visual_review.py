@@ -219,7 +219,7 @@ def capture_variant(device, language, theme, capture):
         r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات",
     )
     capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
-    device.press(localized("Leave", "خروج"), scroll=10)
+    device.press(localized("Leave", "خروج"), scroll=24)
 
     device.press(party, scroll=6)
     create_party = localized("Create party", "أنشئ غرفة")

@@ -93,8 +93,34 @@ def reset_ios(native_device, app_id, work):
         command("x86sim", "--phone", native_device, "terminate", app_id, timeout=60)
     except (OSError, subprocess.SubprocessError):
         pass  # Not running is the expected state; uninstall below is checked.
-    command("x86sim", "--phone", native_device, "uninstall", app_id, timeout=120)
-    command("x86sim", "--phone", native_device, "install", str(work / "parlor-extracted" / "Parlor.app"), timeout=300)
+    # Narrow retry workaround for ios-linux/darwinkit#91: wait briefly after content_size/terminate
+    # and retry uninstall/install while installd settles.
+    time.sleep(1.5)
+    last_error = None
+    for attempt in range(4):
+        try:
+            command("x86sim", "--phone", native_device, "uninstall", app_id, timeout=120)
+            last_error = None
+            break
+        except subprocess.CalledProcessError as error:
+            last_error = error
+            try:
+                command("x86sim", "--phone", native_device, "get_app_container", app_id, "app", timeout=30)
+            except subprocess.CalledProcessError:
+                last_error = None
+                break
+            if attempt < 3:
+                time.sleep(2.0 * (attempt + 1))
+    if last_error is not None:
+        raise last_error
+    for attempt in range(2):
+        try:
+            command("x86sim", "--phone", native_device, "install", str(work / "parlor-extracted" / "Parlor.app"), timeout=300)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 1:
+                raise
+            time.sleep(2.0)
 
 
 def prepare(device, native_device, receipt):
