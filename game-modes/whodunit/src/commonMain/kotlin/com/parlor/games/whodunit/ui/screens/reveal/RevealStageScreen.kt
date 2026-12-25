@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -183,6 +184,7 @@ fun RevealStageScreen(
                 text = verdictLine,
                 style = ParlorTheme.typography.displayHero,
                 color = accentColor,
+                modifier = Modifier.semantics { heading() },
             )
             // Accent line — amber bar that draws in from zero width.
             Box(

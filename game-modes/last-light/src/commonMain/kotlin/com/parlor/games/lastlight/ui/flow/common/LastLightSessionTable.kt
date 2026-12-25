@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.platform.ScreenAwakeEffect
 import com.parlor.games.lastlight.domain.model.CardId
@@ -55,6 +56,7 @@ internal fun LastLightSessionTable(
     var hapticsEnabled by rememberSaveable(sessionId) { mutableStateOf(true) }
     var keepScreenAwake by rememberSaveable(sessionId) { mutableStateOf(false) }
     var optionsOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
+    InPlaceBackHandler(optionsOpen) { optionsOpen = false }
     ScreenAwakeEffect(
         sessionId = sessionId,
         enabled = keepScreenAwake && isForeground && connected && view.phase == GamePhase.PLAYING,

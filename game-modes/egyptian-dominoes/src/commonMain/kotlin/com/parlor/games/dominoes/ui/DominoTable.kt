@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
@@ -225,11 +226,16 @@ private fun DominoFullScreenFeltTable(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         DominoTopAction(text = stringResource(Res.string.dom_leave), onFelt = true, onClick = onLeave)
-                        DominoFeltScoreStrip(state)
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DominoFeltScoreStrip(state)
+                        }
                         DominoTopAction(text = stringResource(Res.string.dom_help), onFelt = true, onClick = onOpenHelp)
                     }
 
@@ -268,22 +274,22 @@ private fun DominoFullScreenFeltTable(
                         1 -> DominoFeltSeat(state, opponents[0], motion)
                         2 -> Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DominoFeltSeat(state, opponents[0], motion)
-                            DominoFeltSeat(state, opponents[1], motion)
+                            DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
+                            DominoFeltSeat(state, opponents[1], motion, Modifier.weight(1f))
                         }
                         else -> {
                             DominoFeltSeat(state, opponents[1], motion)
                             Spacer(Modifier.height(2.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                DominoFeltSeat(state, opponents[0], motion)
-                                DominoFeltSeat(state, opponents[2], motion)
+                                DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
+                                DominoFeltSeat(state, opponents[2], motion, Modifier.weight(1f))
                             }
                         }
                     }
@@ -367,6 +373,9 @@ private fun DominoFeltScoreStrip(state: DominoState) {
                 text = "${stringResource(Res.string.dom_round, state.public.round)} · ${state.public.settings.target}",
                 color = Color(0xFFD6E5DF),
                 style = ParlorTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -381,11 +390,17 @@ private fun DominoFeltScoreStrip(state: DominoState) {
                 text = stringResource(Res.string.dom_round, state.public.round),
                 color = Color(0xFFF3D58D),
                 style = ParlorTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Text(
                 text = "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
                 color = Color(0xFFD6E5DF),
                 style = ParlorTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }

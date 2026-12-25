@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
@@ -28,6 +30,7 @@ import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_player_only_format
@@ -89,10 +92,12 @@ fun VoteBallotScreen(
             )
         },
     ) {
+        val isolatedVoterName = currentVoterName.asBidiArgument()
         Text(
-            text = stringResource(Res.string.vote_ballot_headline_format, currentVoterName),
+            text = stringResource(Res.string.vote_ballot_headline_format, isolatedVoterName),
             style = ParlorTheme.typography.headingLarge,
             color = ParlorTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = stringResource(Res.string.vote_ballot_instruction),
@@ -103,7 +108,7 @@ fun VoteBallotScreen(
             label = stringResource(Res.string.private_screen_label),
             detail = stringResource(
                 Res.string.private_player_only_format,
-                currentVoterName,
+                isolatedVoterName,
             ),
             tone = ParlorContextTone.Private,
         )
@@ -120,7 +125,7 @@ fun VoteHandoffScreen(
     modifier: Modifier = Modifier,
 ) {
     CandlelitCover(
-        title = stringResource(Res.string.reveal_handoff_title_format, nextVoterName),
+        title = stringResource(Res.string.reveal_handoff_title_format, nextVoterName.asBidiArgument()),
         subtitle = stringResource(Res.string.reveal_handoff_subtitle),
         onDismiss = onContinue,
         modifier = modifier,
@@ -152,10 +157,11 @@ fun TiedRevoteScreen(
                     Text(
                         text = tiedNames.joinToString(
                             separator = stringResource(Res.string.whodunit_list_separator),
-                        ),
+                        ) { it.asBidiArgument() },
                         style = ParlorTheme.typography.displayLarge,
                         color = ParlorTheme.colors.textPrimary,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = stringResource(Res.string.vote_tied_body),

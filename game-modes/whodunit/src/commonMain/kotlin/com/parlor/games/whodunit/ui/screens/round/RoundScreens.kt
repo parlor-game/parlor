@@ -3,10 +3,12 @@ package com.parlor.games.whodunit.ui.screens.round
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -110,6 +112,7 @@ fun RoundTitleCardScreen(
                     style = ParlorTheme.typography.headingLarge,
                     color = ParlorTheme.colors.textPrimary,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     text = tagline,
@@ -203,7 +206,12 @@ fun DiscussionScreen(
             }
             DiscussionFolder.Dossier -> ParlorSpotlight {
                 Icon(ParlorIcons.Lock, null, Modifier.size(32.dp), tint = ParlorTheme.colors.accentEmber)
-                Text(stringResource(Res.string.case_sealed), color = ParlorTheme.colors.textSecondary)
+                Text(
+                    stringResource(Res.string.case_sealed),
+                    style = ParlorTheme.typography.bodyMedium,
+                    color = ParlorTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
             }
             DiscussionFolder.Evidence -> newestFirst.firstOrNull()?.let { clue ->
                 ClueCard(
@@ -245,18 +253,23 @@ private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFol
                 DiscussionFolder.Dossier -> Res.string.case_dossier
                 DiscussionFolder.Evidence -> Res.string.case_public_evidence
             }
-            Text(
-                stringResource(title),
-                Modifier.weight(when (tab) {
-                    DiscussionFolder.Suspects -> .87f
-                    DiscussionFolder.Dossier -> 1f
-                    DiscussionFolder.Evidence -> 1.35f
-                }).clip(RoundedCornerShape(10.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (active) colors.accentEmber else colors.surfaceInset)
-                    .selectable(active, role = Role.Tab) { onSelect(tab) }.padding(horizontal = 6.dp, vertical = 10.dp),
-                color = if (active) colors.textOnAccent else colors.textPrimary,
-                style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center,
-            )
+                    .selectable(active, role = Role.Tab) { onSelect(tab) }
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(title),
+                    color = if (active) colors.textOnAccent else colors.textPrimary,
+                    style = ParlorTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

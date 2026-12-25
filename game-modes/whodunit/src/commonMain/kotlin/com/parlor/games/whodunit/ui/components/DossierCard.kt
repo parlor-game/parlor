@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CharacterId
 import com.parlor.designsystem.components.EyebrowLabel
@@ -132,6 +134,7 @@ fun DossierCard(
                 text = character.displayName,
                 style = ParlorTheme.typography.displayMedium,
                 color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = character.publicIdentity,

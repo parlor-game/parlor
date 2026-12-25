@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.localization.asBidiArgument
@@ -203,7 +204,9 @@ internal fun DominoFeltSeat(
                 text = player.displayName,
                 color = if (selected) Color(0xFFF3D58D) else Color(0xFFF6F2E7),
                 style = ParlorTheme.typography.labelMedium,
-                modifier = Modifier.clearAndSetSemantics {},
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
             )
             Box(
                 modifier = Modifier

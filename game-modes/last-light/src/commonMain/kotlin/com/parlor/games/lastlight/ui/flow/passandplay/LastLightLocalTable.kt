@@ -1,5 +1,6 @@
 package com.parlor.games.lastlight.ui.flow.passandplay
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -228,6 +229,7 @@ private fun SnapshotFailureBanner(onRetry: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(ParlorTheme.colors.surfaceElevated)
             .windowInsetsPadding(
                 WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),

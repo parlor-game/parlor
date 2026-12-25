@@ -30,12 +30,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.ContextRibbon
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorContextTone
@@ -82,6 +84,7 @@ fun TargetPickerScreen(
     val selectableTargetIds = targets.filter(PickableTarget::enabled).map(PickableTarget::id)
     var selected: PlayerId? by remember(selectableTargetIds) { mutableStateOf(null) }
     val validSelection = validTargetSelection(selected, targets)
+    InPlaceBackHandler(selected != null) { selected = null }
 
     MafiaTable(
         modifier = modifier,
@@ -158,7 +161,7 @@ private fun PhaseCard(eyebrow: String, headline: String, instructions: String, n
             Text(headline, color = ink, style = ParlorTheme.typography.headingLarge, modifier = Modifier.semantics { heading() })
             Text(instructions, color = ink, style = ParlorTheme.typography.bodyMedium)
         }
-        Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(28.dp).clearAndSetSemantics {}) {
             val h = size.height
             drawCircle(accent, h * .52f, Offset(size.width * .82f, h * .70f))
             if (night) drawCircle(paper, h * .44f, Offset(size.width * .82f + h * .22f, h * .52f))

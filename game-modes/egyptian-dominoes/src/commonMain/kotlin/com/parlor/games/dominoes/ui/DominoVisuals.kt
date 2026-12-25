@@ -188,6 +188,7 @@ internal fun DominoTopAction(
     val palette = dominoTopActionPalette(onFelt = onFelt, enabled = enabled, accented = accented)
     Box(
         modifier = Modifier
+            .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(palette.container)

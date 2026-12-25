@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
@@ -164,7 +165,7 @@ fun GhamzaTable(
             )
         }
 
-        Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(9.dp).clearAndSetSemantics {}) {
             val width = size.width / 18
             repeat(18) { index ->
                 drawRoundRect(if (index % 2 == 0) Color(0xFF942D39) else Color(0xFFF6D6A0),
@@ -403,9 +404,13 @@ private fun GhamzaResults(
         val colors = ParlorTheme.colors
         (order + state.players.map { it.id }).distinct().forEachIndexed { index, id ->
             if (index > 0) SectionDivider()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 PlayerAvatar(state.name(id), Modifier.size(36.dp))
-                GhamzaBody(state.name(id), emphasized = index == 0)
+                GhamzaBody(state.name(id), modifier = Modifier.weight(1f), emphasized = index == 0)
                 val label = when (id) {
                     result.winner -> "★  1"
                     result.loser -> "2"

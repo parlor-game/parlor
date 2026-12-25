@@ -10,6 +10,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
@@ -19,6 +21,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.domain.state.DetectiveSeesAs
 import com.parlor.games.mafia.resources.Res
@@ -45,7 +48,7 @@ fun DetectiveInspectScreen(
     modifier: Modifier = Modifier,
 ) {
     TargetPickerScreen(
-        eyebrow = stringResource(Res.string.night_detective_eyebrow_format, detectiveName),
+        eyebrow = stringResource(Res.string.night_detective_eyebrow_format, detectiveName.asBidiArgument()),
         headline = stringResource(Res.string.night_detective_headline),
         instructions = stringResource(Res.string.night_detective_instructions),
         targets = targets,
@@ -71,9 +74,10 @@ fun DetectiveResultScreen(
     onAcknowledged: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isolatedInspected = inspectedName.asBidiArgument()
     val verdict = when (seesAs) {
-        DetectiveSeesAs.Mafia -> stringResource(Res.string.night_detective_result_mafia_format, inspectedName)
-        DetectiveSeesAs.Town -> stringResource(Res.string.night_detective_result_town_format, inspectedName)
+        DetectiveSeesAs.Mafia -> stringResource(Res.string.night_detective_result_mafia_format, isolatedInspected)
+        DetectiveSeesAs.Town -> stringResource(Res.string.night_detective_result_town_format, isolatedInspected)
     }
     val verdictColor = when (seesAs) {
         DetectiveSeesAs.Mafia -> ParlorTheme.colors.semanticDanger
@@ -100,7 +104,10 @@ fun DetectiveResultScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     EyebrowLabel(
-                        text = stringResource(Res.string.night_detective_result_eyebrow_format, detectiveName),
+                        text = stringResource(
+                            Res.string.night_detective_result_eyebrow_format,
+                            detectiveName.asBidiArgument(),
+                        ),
                         textAlign = TextAlign.Center,
                     )
                     Text(
@@ -108,6 +115,7 @@ fun DetectiveResultScreen(
                         style = ParlorTheme.typography.displayMedium,
                         color = verdictColor,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = stringResource(Res.string.night_detective_result_keep_private),

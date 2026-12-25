@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.parlor.designsystem.components.ParlorSwitch
+import com.parlor.designsystem.components.parlorSafeContentPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +79,7 @@ internal fun LastLightTableOptions(
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
         TablePanel(
             modifier = Modifier.widthIn(max = minOf(440.dp, availableWidth)).heightIn(max = availableHeight)
-                .fillMaxWidth().padding(20.dp)
+                .fillMaxWidth().parlorSafeContentPadding(20.dp)
                 .testTag("game-options-dialog").semantics { paneTitle = title }
                 .onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape || event.key == Key.Back) {

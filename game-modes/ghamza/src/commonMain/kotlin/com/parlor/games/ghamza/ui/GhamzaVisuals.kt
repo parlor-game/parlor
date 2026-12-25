@@ -241,6 +241,7 @@ internal fun GhamzaHeaderAction(
     val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
         modifier = Modifier
+            .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)

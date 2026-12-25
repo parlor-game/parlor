@@ -292,14 +292,14 @@ private fun WordSecretCard(
                         word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
                     )
                 }
-                if (readiness && enabled && self !in state.public.ready) {
+                if (readiness && self !in state.public.ready) {
                     WordButton(stringResource(Res.string.wi_ready), enabled) {
                         revealed = false
                         onAction(WordImpostorAction.Ready(self, state.public.token))
                     }
-                } else {
-                    WordButton(stringResource(Res.string.wi_hide)) { revealed = false }
                 }
+                // Concealing local private content never waits for a host acknowledgement.
+                WordButton(stringResource(Res.string.wi_hide), secondary = true) { revealed = false }
             }
             if (readiness) {
                 WordStatusPill(

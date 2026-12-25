@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -69,6 +70,7 @@ fun PauseOverlay(
     modifier: Modifier = Modifier,
 ) {
     var endConfirmOpen by remember { mutableStateOf(false) }
+    InPlaceBackHandler(endConfirmOpen) { endConfirmOpen = false }
     if (endConfirmOpen) {
         EndGameConfirmDialog(
             onConfirmEndNow = {

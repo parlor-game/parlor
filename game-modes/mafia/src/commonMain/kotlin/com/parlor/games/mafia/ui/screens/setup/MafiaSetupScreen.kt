@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -447,6 +448,7 @@ private fun RoleCountReadOnlyRow(name: String, count: Int, compactTypography: Bo
     ) {
         Text(
             text = name,
+            modifier = Modifier.weight(1f),
             style = ParlorTheme.typography.labelLarge,
             color = ParlorTheme.colors.textPrimary,
         )
@@ -551,6 +553,7 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .toggleable(
                 value = checked,
                 role = Role.Switch,

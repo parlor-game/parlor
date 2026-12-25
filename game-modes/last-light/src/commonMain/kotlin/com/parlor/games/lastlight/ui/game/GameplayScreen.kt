@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.games.lastlight.domain.model.CardId
 import com.parlor.games.lastlight.domain.model.GamePhase
@@ -104,6 +105,11 @@ fun GameplayScreen(
     val selectionLimit = view.availableActions.maxPlayableCards.takeIf { it > 0 } ?: 3
     val actionEnabled = canSendAction && pendingAction == null
     val canSelect = canSelectCards(view, handShown, actionEnabled)
+    InPlaceBackHandler(handShown) {
+        handConcealed = true
+        selectedIds = emptySet()
+        limitReached = false
+    }
 
     LaunchedEffect(privacyEpoch, privateContentVisible) {
         if (privacyChanged || !privateContentVisible) {
