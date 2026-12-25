@@ -138,6 +138,8 @@ class Device:
         # sticky-bottom-footer layouts (host lobby) and tall-fixed-header layouts
         # (200%-scale case picker on small phones) scroll cleanly on every viewport
         # without ever starting a drag inside StickyActionBar.
+        nudge = getattr(self, "_nudge_next_scroll", False)
+        self._nudge_next_scroll = False
         view = self._viewport()
         x = int(view["width"] * 0.5)
         if direction in {"left", "right"}:
@@ -148,14 +150,18 @@ class Device:
             if self.platform == "ios":
                 time.sleep(0.35)
             return
-        phase = getattr(self, "_scroll_phase", 0)
-        self._scroll_phase = phase + 1
-        top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.30, 0.64)
+        if nudge:
+            top_frac, bottom_frac = (0.36, 0.54)
+        else:
+            phase = getattr(self, "_scroll_phase", 0)
+            self._scroll_phase = phase + 1
+            top_frac, bottom_frac = (0.22, 0.56) if phase % 2 == 0 else (0.30, 0.64)
         top, bottom = int(view["height"] * top_frac), int(view["height"] * bottom_frac)
         start, end = (bottom, top) if direction == "down" else (top, bottom)
         # Slow drag + brief settle avoids high-velocity fling deceleration on both
-        # Android and iOS so the next click fires onClick instead of cancelling a fling.
-        drag_ms = 520 if self.platform == "ios" else 650
+        # Android (including v5.8.1+ fast async-MOVE swipes) and iOS so the next
+        # click fires onClick instead of cancelling a fling or overshooting cards.
+        drag_ms = 520 if self.platform == "ios" else 900
         self.action("pointer.swipe", x=x, y=start, end_x=x, end_y=end, duration_ms=drag_ms, settle=self._settle())
         time.sleep(0.22 if self.platform == "ios" else 0.18)
 
@@ -388,6 +394,7 @@ class Device:
                         prev_y = None
                         stale = 0
                         aligned_streak = 0
+                    self._nudge_next_scroll = bool(node and clip in {"top", "bottom"})
                     self.scroll(direction)
                     scrolled = True
                 node = find()
@@ -595,13 +602,16 @@ class Device:
                     self.action("text.insert", text=text, replace=clear, settle=self._settle())
                 break
             except Exception as error:
-                # Refused before modifying text (stale_snapshot or unfocused field on translated x86sim);
-                # re-locating and focusing the field is safe.
+                code = getattr(error, "code", None)
+                # Refused before modifying text (stale_snapshot or unfocused field on translated x86sim),
+                # or transient x86sim type subprocess error (ui-test-actions#165) when clear=True allows
+                # idempotent native replacement via text.replace.
                 if (attempt < 2 and type(error).__name__ == "ClientError"
-                        and getattr(error, "code", None) in {"element_not_actionable", "stale_snapshot"}):
-                    if attempt == 0 and scroll > 0:
+                        and (code in {"element_not_actionable", "stale_snapshot"}
+                             or (self.platform == "ios" and clear and code == "backend_failed"))):
+                    if attempt == 0 and scroll > 0 and code != "backend_failed":
                         self.scroll("down")
-                    time.sleep(0.5)
+                    time.sleep(1.0 if code == "backend_failed" else 0.5)
                     continue
                 raise
         if self.platform == "ios":

@@ -1,5 +1,7 @@
 package com.parlor.games.lastlight.ui.flow.common
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,22 +29,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.parlor.games.lastlight.resources.Res
 import com.parlor.games.lastlight.resources.local_options_close
 import com.parlor.games.lastlight.resources.local_options_haptics
@@ -75,19 +78,36 @@ internal fun LastLightTableOptions(
 ) {
     val title = stringResource(Res.string.local_options_title)
     val focusRequester = remember { FocusRequester() }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Render in-window so opening Table options never steals Activity window focus
+    // on Android (which would trigger window-focus privacy re-covering mid-turn).
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.72f))
+            .pointerInput(Unit) { detectTapGestures { onClose() } }
+            .parlorSafeContentPadding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         TablePanel(
-            modifier = Modifier.widthIn(max = minOf(440.dp, availableWidth)).heightIn(max = availableHeight)
-                .fillMaxWidth().parlorSafeContentPadding(20.dp)
-                .testTag("game-options-dialog").semantics { paneTitle = title }
+            modifier = Modifier
+                .widthIn(max = minOf(440.dp, availableWidth))
+                .heightIn(max = availableHeight)
+                .fillMaxWidth()
+                .pointerInput(Unit) { detectTapGestures { } }
+                .testTag("game-options-dialog")
+                .semantics {
+                    paneTitle = title
+                    isTraversalGroup = true
+                }
                 .onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape || event.key == Key.Back) {
                         if (event.type == KeyEventType.KeyDown) onClose()
                         true
                     } else false
                 }
-                .focusRequester(focusRequester).focusable()
+                .focusRequester(focusRequester)
+                .focusable()
                 .verticalScroll(rememberScrollState()),
             accent = LastLightColors.Outline,
             padding = 20.dp,

@@ -210,7 +210,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          ref: 5733585bd4e5f351c48630764f812ca5fa9b46d4 # v5.8.1
+          ref: 90ee90a4519805aa5075b50d58a0639474278b28 # v5.8.2
           path: .uita
           fetch-depth: 1
           persist-credentials: false

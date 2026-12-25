@@ -64,49 +64,21 @@ exit 1
 FETCH_SH
   chmod 755 "$overlay_runner/scripts/fetch-maven.sh"
 
-  # Replace serial `tar xf "$archive"` in the runner-local copy of prepare.sh with parallel
-  # pigz extraction while keeping every SHA-256 check verbatim.
+  # Replace serial `tar -xzf "$host_archive"` in the runner-local copy of prepare.sh with pigz
+  # extraction while keeping every upstream SHA-256 check and selective Darwin overlay verbatim.
   python3 - "$overlay_runner/scripts/prepare.sh" <<'PY'
 from pathlib import Path
 import sys
 
 p = Path(sys.argv[1])
 text = p.read_text(encoding="utf-8")
-old = '''while read -r digest url; do
-  name=${url##*/}
-  if [[ -n ${KOTLIN_RELEASE_ARCHIVES:-} ]]; then
-    archive="$KOTLIN_RELEASE_ARCHIVES/$name"
-  else
-    archive="$name"
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$url" -o "$archive"
-  fi
-  printf '%s  %s\\n' "$digest" "$archive" | sha256sum -c -
-  tar xf "$archive"
-done < "$releases"'''
-new = '''unpack_pids=()
-while read -r digest url; do
-  name=${url##*/}
-  (
-    set -euo pipefail
-    if [[ -n ${KOTLIN_RELEASE_ARCHIVES:-} ]]; then
-      archive="$KOTLIN_RELEASE_ARCHIVES/$name"
-    else
-      archive="$name"
-      curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$url" -o "$archive"
-    fi
-    printf '%s  %s\\n' "$digest" "$archive" | sha256sum -c -
-    if command -v pigz >/dev/null 2>&1; then
-      tar -I pigz -xf "$archive"
-    else
-      tar -xf "$archive"
-    fi
-  ) &
-  unpack_pids+=("$!")
-done < "$releases"
-for unpack_pid in "${unpack_pids[@]}"; do
-  wait "$unpack_pid"
-done'''
-assert old in text, "prepare.sh archive unpack loop changed upstream"
+old = 'tar -xzf "$host_archive" -C "$extract_tmp"'
+new = '''if command -v pigz >/dev/null 2>&1; then
+  tar -I pigz -xf "$host_archive" -C "$extract_tmp"
+else
+  tar -xzf "$host_archive" -C "$extract_tmp"
+fi'''
+assert old in text, "prepare.sh host archive unpack line changed upstream"
 p.write_text(text.replace(old, new, 1), encoding="utf-8")
 PY
 

@@ -27,7 +27,7 @@ EXPECTED = {
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "69bd782207f2d7a0704fb46f592b12b1deb30270558200c838bd8b5d3d1aca96"
-INSTALLED_APP_SUITE_SHA256 = "913012f55b694bf9dd5588b6670e9207b9d6cfc00d84252349215148ff00e2ed"
+INSTALLED_APP_SUITE_SHA256 = "15230f588578b8a9502a569bd33284106607a2aaacc94ee08ec48f2cd670f69a"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 # Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). The operational input-staging
