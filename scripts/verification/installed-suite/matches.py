@@ -126,10 +126,18 @@ def pick(device, candidates):
     device.press(pattern, scroll=5)
 
 
-def ghamza(devices, lives=1):
+def _emit_phase(on_phase, captured, label, devices):
+    if on_phase is not None and label not in captured:
+        captured.add(label)
+        on_phase(label, devices)
+
+
+def ghamza(devices, lives=1, *, on_phase=None):
     host = devices[0]
+    captured = set()
     for _ in range(5):
         assert_covered(devices)
+        _emit_phase(on_phase, captured, "ghamza-reveal-covered", devices)
         winker = None
         guests = []
         for device in devices:
@@ -145,6 +153,7 @@ def ghamza(devices, lives=1):
             device.assert_absent(GHAMZA_ROLE)
         if winker is None or len(guests) != len(devices) - 1:
             raise AssertionError("Invalid observed Ghamza role partition")
+        _emit_phase(on_phase, captured, "ghamza-social", devices)
         for guest in guests[:-1]:
             for _ in range(lives):
                 guest.press("I was winked at", scroll=3, timeout=10)
@@ -153,9 +162,11 @@ def ghamza(devices, lives=1):
                     break
         finalist = guests[-1]
         finalist.wait(r"Who is the Winker\? Choose carefully\.", scroll=3)
+        _emit_phase(on_phase, captured, "ghamza-final-guess", devices)
         pick(finalist, [winker.name])
         finalist.press("Lock my guess", scroll=2)
         result = host.wait(GHAMZA_RESULT, scroll=4)
+        _emit_phase(on_phase, captured, "ghamza-results", devices)
         public_result(devices, GHAMZA_RESULT, r".+ wins this round")
         if matching([result], GHAMZA_COMPLETE):
             return
@@ -171,10 +182,12 @@ def word_bank(root, topic=None, *, language="en"):
             if item.attrib.get("name", "").startswith(prefix) and item.attrib["name"] != "wi_word_was" and item.text}
 
 
-def word(devices, words):
+def word(devices, words, *, on_phase=None):
     host = devices[0]
+    captured = set()
     for _ in range(5):
         assert_covered(devices)
+        _emit_phase(on_phase, captured, "wi-reveal-covered", devices)
         impostor = None
         pick_secret = "|".join(re.escape(value) for value in sorted(words))
         for device in devices:
@@ -193,6 +206,7 @@ def word(devices, words):
             raise AssertionError("Word Impostor never exposed a role to its owner")
         for _ in devices:
             pair = host.wait(r".+ asks .+", scroll=3)
+            _emit_phase(on_phase, captured, "wi-questions", devices)
             asker = next(device for device in devices if matching([pair], rf"{device.name} asks .+"))
             asker.press("Question answered · next", scroll=3)
             deadline = time.monotonic() + 15
@@ -200,12 +214,20 @@ def word(devices, words):
                 if time.monotonic() >= deadline:
                     raise AssertionError("Word Impostor question did not advance")
                 time.sleep(0.2)
+        if on_phase is not None and "wi-discussion" not in captured:
+            host.wait(r"Ready\? Start voting", scroll=3)
+            _emit_phase(on_phase, captured, "wi-discussion", devices)
         host.press(r"Ready\? Start voting", scroll=3)
+        if on_phase is not None and "wi-voting" not in captured:
+            host.wait("Lock my vote", scroll=3)
+            _emit_phase(on_phase, captured, "wi-voting", devices)
         for device in devices:
             pick(device, [item.name for item in devices if item is not device])
             device.press("Lock my vote", scroll=2)
         for device in devices:
             device.wait("The final bluff", scroll=4)
+        _emit_phase(on_phase, captured, "wi-guessing-covered", devices)
+        for device in devices:
             device.press("Reveal my secret", scroll=4)
             if device is not impostor:
                 device.wait(r"Impostors are guessing privately\. Keep the word secret\.", scroll=4)
@@ -213,6 +235,7 @@ def word(devices, words):
         pick(impostor, words)
         impostor.press("Lock my guess", scroll=2)
         result = host.wait(WORD_RESULT, scroll=4)
+        _emit_phase(on_phase, captured, "wi-results", devices)
         public_result(devices, WORD_RESULT, r".+ · Points: \d+ \(\+\d+\)")
         if matching([result], WORD_CHAMPIONS):
             return
@@ -316,15 +339,16 @@ def _domino_safe_summary(device, nodes):
     return f"tiles={tiles[:8]},controls={controls[:8]}"
 
 
-def dominoes(devices):
+def dominoes(devices, *, on_phase=None):
     host = devices[0]
     by_name = {device.name: device for device in devices}
+    captured = set()
     rack_swipes = {}
     clip_adjusts = {}
     flight_retried = set()
     tried_tiles = {}
     checked_privacy = set()
-    state = {"fallback_misses": 0, "idle_ticks": 0, "diag": ""}
+    state = {"fallback_misses": 0, "idle_ticks": 0, "diag": "", "placed": 0}
 
     def _clear_turn_tracking():
         rack_swipes.clear()
@@ -346,6 +370,17 @@ def dominoes(devices):
                   or device.find(r"Your tiles are covered\.|Table champions")):
                 break
             device.scroll("up")
+
+    def _record_placement(active_device):
+        state["placed"] += 1
+        if on_phase is not None and "domino-board-midgame" not in captured and state["placed"] >= 3:
+            cross_peer = next((d for d in devices[1:] if d.platform != host.platform), devices[1]) if len(devices) > 1 else None
+            _rehide(host)
+            if cross_peer is not None:
+                _rehide(cross_peer)
+            _emit_phase(on_phase, captured, "domino-board-midgame", devices)
+        elif len(checked_privacy) < len(devices):
+            _rehide(active_device)
 
     def move():
         host_nodes = _seat_nodes(host)
@@ -419,8 +454,7 @@ def dominoes(devices):
             device.press(DOMINO_PLACE, scroll=4)
             _clear_turn_tracking()
             checked_privacy.add(device.name)
-            if len(checked_privacy) < len(devices):
-                _rehide(device)
+            _record_placement(device)
             return True
         if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
             _clear_turn_tracking()
@@ -439,8 +473,7 @@ def dominoes(devices):
                     device.press(DOMINO_PLACE, scroll=4)
                     _clear_turn_tracking()
                     checked_privacy.add(device.name)
-                    if len(checked_privacy) < len(devices):
-                        _rehide(device)
+                    _record_placement(device)
                     return True
                 if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):
                     _clear_turn_tracking()
@@ -516,8 +549,7 @@ def dominoes(devices):
                 device.press(DOMINO_PLACE, scroll=4)
                 _clear_turn_tracking()
                 checked_privacy.add(device.name)
-                if len(checked_privacy) < len(devices):
-                    _rehide(device)
+                _record_placement(device)
                 return True
             state["diag"] = (f"turn={device.name},src={turn_source},stage=no_place_after_click,"
                              f"tried={len(skip_tiles)},post=({_domino_safe_summary(device, post_nodes)})")
@@ -555,14 +587,24 @@ def dominoes(devices):
             device.scroll(direction)
         return False
 
+    _emit_phase(on_phase, captured, "domino-board-opening", devices)
     drive(devices, DOMINO_TERMINAL, move, budget=2400, diagnostics=lambda: state["diag"])
+    _emit_phase(on_phase, captured, "domino-results", devices)
     public_result(devices, "Table champions", r".+ · Remaining pips: \d+|Points · \d+")
 
 
-def last_light(devices):
+def last_light(devices, *, on_phase=None):
     host = devices[0]
+    captured = set()
 
     def move():
+        if (
+            on_phase is not None
+            and "lastlight-lan-round-reveal" not in captured
+            and host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|Bluff caught\.|REVEALED CARDS")
+            and not host.find("LAST LIGHT STANDING")
+        ):
+            _emit_phase(on_phase, captured, "lastlight-lan-round-reveal", devices)
         if host.maybe("Deal next round|Next round"):
             return True
         if host.find(r"The cards are on the table\.|The claim was (?:true|a bluff)\.|Bluff caught\.|REVEALED CARDS") and not host.find("LAST LIGHT STANDING"):
@@ -599,27 +641,65 @@ def last_light(devices):
             return True
         return False
 
+    _emit_phase(on_phase, captured, "lastlight-lan-table-covered", devices)
     drive(devices, "LAST LIGHT STANDING", move)
+    _emit_phase(on_phase, captured, "lastlight-lan-results", devices)
     public_result(devices, "LAST LIGHT STANDING", r".+ wins\.")
 
 
-def mafia(devices):
+def mafia(devices, *, on_phase=None):
     host = devices[0]
     players = [device.name for device in devices]
+    captured = set()
 
     def move():
         host_nodes = _seat_nodes(host)
         if _find_cached(host, host_nodes, MAFIA_VERDICT):
             return False
+        if on_phase is not None:
+            if "mafia-lan-dawn" not in captured and _find_cached(host, host_nodes, r"Day \d+ · Dawn"):
+                _emit_phase(on_phase, captured, "mafia-lan-dawn", devices)
+            if (
+                "mafia-lan-discussion" not in captured
+                and _find_cached(host, host_nodes, r"Open vote|End discussion and open the daily vote")
+            ):
+                _emit_phase(on_phase, captured, "mafia-lan-discussion", devices)
         if _maybe_cached(host, host_nodes,
                          "Open vote|End discussion and open the daily vote|Continue|Acknowledge (?:verdict|night announcement)"):
             return True
         for device in devices:
             nodes = host_nodes if device is host else _seat_nodes(device)
-            if _maybe_cached(device, nodes, r"Reveal(?: private screen for .+)?"):
+            if _maybe_cached(device, nodes, r"Reveal(?: Role| private screen for .+)?"):
                 for other in devices:
                     if other is not device:
                         other.assert_absent(r"Your job|Your teammates")
+                post_nodes = _seat_nodes(device)
+                if (
+                    post_nodes is not None
+                    and _find_cached(device, post_nodes, r"Reveal(?: Role| private screen for .+)?")
+                    and not _find_cached(
+                        device,
+                        post_nodes,
+                        r"Got it [—–-] hide screen|Protect a player|Inspect a player|Who do you suspect\?|Choose your target|Submit vote|Skip(?: \(.*\))?",
+                    )
+                ):
+                    time.sleep(0.35)
+                    post_nodes = _seat_nodes(device)
+                if _find_cached(device, post_nodes, r"Protect a player|Inspect a player|Who do you suspect\?"):
+                    device.press(r"Skip(?: \(.*\))?", scroll=6)
+                    return True
+                if _find_cached(device, post_nodes, r"Choose your target|Submit vote"):
+                    choices = [player for player in players if player != device.name]
+                    candidate = _find_cached(device, post_nodes, "|".join(choices), enabled=True)
+                    if candidate:
+                        device.click_node(candidate)
+                    else:
+                        device.press("|".join(choices), scroll=5)
+                    device.press(r"Submit vote|Cast vote", scroll=5)
+                    return True
+                if _find_cached(device, post_nodes, r"Skip(?: \(.*\))?"):
+                    device.press(r"Skip(?: \(.*\))?", scroll=6)
+                    return True
                 device.press(
                     r"Got it [—–-] hide screen|Acknowledge (?:your role and hide the screen|inspection result)",
                     scroll=4,
@@ -639,6 +719,8 @@ def mafia(devices):
                 return True
             choices = [player for player in players if player != device.name]
             if _find_cached(device, nodes, "Choose your target|Cast your vote"):
+                if _find_cached(device, nodes, "Cast your vote"):
+                    _emit_phase(on_phase, captured, "mafia-lan-vote", devices)
                 candidate = _find_cached(device, nodes, "|".join(choices), enabled=True)
                 if candidate:
                     device.click_node(candidate)
@@ -648,14 +730,17 @@ def mafia(devices):
                 return True
         return False
 
+    _emit_phase(on_phase, captured, "mafia-lan-role-cover", devices)
     drive(devices, MAFIA_VERDICT, move)
+    _emit_phase(on_phase, captured, "mafia-lan-results", devices)
     public_result(devices, MAFIA_VERDICT, MAFIA_VERDICT)
 
 
-def whodunit(devices, *, on_round_ready=None):
+def whodunit(devices, *, on_round_ready=None, on_phase=None):
     host = devices[0]
     players = "|".join(device.name for device in devices)
     round_hook_done = False
+    captured = set()
     host_actions = (r"Continue|Advance from the public intro to the rules briefing\.|"
                     r"Advance to the next briefing card\.|Begin the Investigation\.?|"
                     r"Reveal the Clue|Reveal this round's clue\.|Begin Discussion|Start the discussion timer\.|"
@@ -678,6 +763,27 @@ def whodunit(devices, *, on_round_ready=None):
         if _find_cached(host, host_nodes, WHODUNIT_HOST_PAUSED):
             if _maybe_cached(host, host_nodes, WHODUNIT_HOST_RESUME):
                 return True
+        if on_phase is not None:
+            if (
+                "whodunit-lan-intro" not in captured
+                and _find_cached(host, host_nodes, r"Advance from the public intro to the rules briefing\.")
+            ):
+                _emit_phase(on_phase, captured, "whodunit-lan-intro", devices)
+            if (
+                "whodunit-lan-briefing" not in captured
+                and _find_cached(host, host_nodes, r"Advance to the next briefing card\.|Begin the Investigation\.?")
+            ):
+                _emit_phase(on_phase, captured, "whodunit-lan-briefing", devices)
+            if (
+                "whodunit-lan-clue" not in captured
+                and _find_cached(host, host_nodes, r"Begin Discussion|Start the discussion timer\.")
+            ):
+                _emit_phase(on_phase, captured, "whodunit-lan-clue", devices)
+            if (
+                "whodunit-lan-discussion" not in captured
+                and _find_cached(host, host_nodes, r"Move On|Advance from discussion to the next round or the vote\.")
+            ):
+                _emit_phase(on_phase, captured, "whodunit-lan-discussion", devices)
         if _maybe_cached(host, host_nodes, host_actions):
             return True
         if _find_cached(host, host_nodes, "TIED"):
@@ -717,4 +823,5 @@ def whodunit(devices, *, on_round_ready=None):
         return False
 
     drive(devices, WHODUNIT_VERDICT, move)
+    _emit_phase(on_phase, captured, "whodunit-lan-verdict", devices)
     public_result(devices, WHODUNIT_VERDICT, WHODUNIT_VERDICT)

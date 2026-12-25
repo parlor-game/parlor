@@ -1390,7 +1390,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11
+          ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -1560,7 +1560,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11
+          ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -1730,7 +1730,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11
+          ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -1940,7 +1940,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 17d4155f1be9043c0e4f6b07ebeb45ac95ad543d # v1.1.11
+          ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false

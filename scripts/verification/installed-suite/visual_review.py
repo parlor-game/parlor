@@ -13,8 +13,13 @@ from ui_driver import folded_label, labels, matching
 from viewports import write_json
 
 VARIANTS = tuple(product(("en", "ar"), ("light", "dark"), ("default", "large")))
-SCREEN_NAMES = ("settings", "home-catalog", "profile", *(f"{game.id}-setup" for game in GAMES),
-                "join-lobby", "host-lobby", "party-night", "results-share-card")
+SCREEN_NAMES = (
+    "settings", "home-catalog", "profile", "profile-editing",
+    *(f"{game.id}-setup" for game in GAMES),
+    "name-input", "join-lobby", "host-lobby",
+    "party-entry", "party-night", "party-playlist-editor",
+    "results-share-card",
+)
 BACK = r"Back|رجوع|Return to the home screen\.|العودة إلى الشاشة الرئيسية\."
 PARTY = ("Party room", "غرفة جماعية")
 INVITATION = re.compile(rf"\b{ROOM_CODE}\b|parlor://|Room QR code|رمز QR|ROOM CODE|كود الأوضة")
@@ -131,6 +136,11 @@ def capture_variant(device, language, theme, capture):
     device.press(localized(r"^Profile$|Open profile\.", r"^الملف الشخصي$|افتح الملف الشخصي\."))
     device.wait(profile, scroll=4)
     capture("profile", profile)
+    display_name = localized("Display name", "اسم العرض")
+    save_name = localized("Save name", "احفظ الاسم")
+    device.field(display_name, device.name, clear=True, scroll=6)
+    device.wait(save_name, enabled=True, scroll=4)
+    capture("profile-editing", save_name)
     device.press(GAMES_TAB)
 
     for game in GAMES:
@@ -148,6 +158,8 @@ def capture_variant(device, language, theme, capture):
                         r"المتابعة إلى الرمز|احفظ اسمك وتابع لإدخال رمز الغرفة\.")
     wait_network(device, advance, rationale=rationale)
     device.field(name, device.name, clear=True)
+    device.wait(advance, scroll=5)
+    capture("name-input", advance)
     device.press(advance, scroll=5)
     join_title = localized("Join with a code", "الانضمام برمز")
     device.wait(join_title)
@@ -176,13 +188,19 @@ def capture_variant(device, language, theme, capture):
     device.press(localized("Leave", "خروج"), scroll=10)
 
     device.press(party, scroll=6)
+    create_party = localized("Create party", "أنشئ غرفة")
     device.field(localized("Your player name", "اسمك في اللعب"), device.name, clear=True)
-    device.press(localized("Create party", "أنشئ غرفة"), scroll=18)
+    device.wait(create_party, scroll=18)
+    capture("party-entry", create_party)
+    device.press(create_party, scroll=18)
     wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
     party_marker = localized(
         r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",
         r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
     )
+    editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
+    back_to_party = localized("Back to party", "العودة إلى المجموعة")
+    opened_editor = False
     try:
         party_code = lobby_view(device, party_marker)
         capture("party-night", party_marker, code=party_code)
@@ -191,11 +209,15 @@ def capture_variant(device, language, theme, capture):
         # a 1-player Party lobby is shorter than invitation_bottom + viewport_height,
         # so the room-code card stays in view at max scroll. Open the public Party
         # playlist editor sub-route (zero room code) for the party-night capture.
-        editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
         device.press(editor_marker, scroll=8)
-        device.wait(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
-        capture("party-night", editor_marker)
-        device.press(localized("Back to party", "العودة إلى المجموعة"), scroll=8)
+        device.wait(back_to_party, scroll=8)
+        capture("party-night", rf"{editor_marker}|{back_to_party}")
+        opened_editor = True
+    if not opened_editor:
+        device.press(editor_marker, scroll=8)
+        device.wait(back_to_party, scroll=8)
+    capture("party-playlist-editor", back_to_party)
+    device.press(back_to_party, scroll=8)
     leave_party = localized("Leave party", "مغادرة الغرفة")
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))

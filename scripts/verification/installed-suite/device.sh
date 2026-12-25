@@ -83,20 +83,35 @@ boot_android_local() {
   mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
   test -c /dev/kvm
   sudo chmod a+rw /dev/kvm
-  "$sdk/sdkmanager" platform-tools "$image"
-  echo no | "$sdk/avdmanager" create avd --force --name parlor --package "$image" --path "$ANDROID_AVD_HOME/parlor.avd"
+  "$sdk/sdkmanager" emulator platform-tools "$image"
+  echo no | "$sdk/avdmanager" create avd --force --name parlor --device pixel_4 --package "$image" --path "$ANDROID_AVD_HOME/parlor.avd"
   python3 - "$ANDROID_AVD_HOME/parlor.avd/config.ini" <<'CFG'
 from pathlib import Path
 import sys
 path = Path(sys.argv[1])
-overrides = {"hw.lcd.width": "1080", "hw.lcd.height": "2400", "hw.lcd.density": "420"}
+overrides = {
+    "hw.lcd.width": "1080",
+    "hw.lcd.height": "2400",
+    "hw.lcd.density": "420",
+    "hw.ramSize": "3072",
+    "vm.heapSize": "512",
+    "disk.dataPartition.size": "4096M",
+    "hw.gpu.enabled": "yes",
+    "hw.gpu.mode": "lavapipe",
+    "hw.keyboard": "yes",
+    "hw.audioInput": "no",
+    "hw.audioOutput": "no",
+    "hw.camera.back": "none",
+    "hw.camera.front": "none",
+}
 lines = [l for l in path.read_text().splitlines() if l.split("=", 1)[0].strip() not in overrides]
 lines.extend(f"{k}={v}" for k, v in overrides.items())
 path.write_text("\n".join(lines) + "\n")
 CFG
   printf '%s\n' emulator-5554 > "$devices"
-  nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 -no-window -no-audio -no-snapshot \
-    -no-boot-anim -no-metrics -gpu swiftshader_indirect -feature -WiFiPacketStream </dev/null \
+  nohup "$ANDROID_HOME/emulator/emulator" -avd parlor -port 5554 \
+    -gpu lavapipe -memory 3072 -cores 2 -no-snapshot -no-snapshot-save -wipe-data \
+    -no-window -no-audio -no-boot-anim -no-metrics -feature -WiFiPacketStream -delay-adb </dev/null \
     > "$work/parlor-emulator.log" 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$work/parlor-emulator.pid"
@@ -105,6 +120,15 @@ CFG
     (( SECONDS < deadline )) && kill -0 "$pid" || return 1
     sleep 2
   done
+  local bootanim=""
+  deadline=$((SECONDS + 90))
+  until bootanim="$(timeout 5 adb -s emulator-5554 shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')" &&
+        [[ -z "$bootanim" || "$bootanim" == stopped ]] &&
+        timeout 10 adb -s emulator-5554 shell pm path android >/dev/null 2>&1; do
+    (( SECONDS < deadline )) && kill -0 "$pid" || return 1
+    sleep 2
+  done
+  sleep 3
   deadline=$((SECONDS + 45))
   until timeout 10 adb -s emulator-5554 shell svc wifi enable &&
         timeout 10 adb -s emulator-5554 shell svc data disable; do
@@ -120,6 +144,9 @@ boot_android() {
     exit 1
   fi
   if [[ "$DISTRIBUTED" == true ]]; then
+    if [[ -x "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+      "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator
+    fi
     python3 - "$LAN_UI_DIR/verification/mobile-lan/preflight-android.sh" "$work/parlor-android-preflight.sh" "$LAB_SEAT" <<'PY'
 from pathlib import Path
 import sys
@@ -129,7 +156,9 @@ lease = "192.168.137.10,192.168.137.10"
 old_check = r"192\.168\.137\.(1[0-9]|20)"
 assert script.count(lease) == 1 and script.count(old_check) == 2
 address = f"192.168.137.{9 + int(seat)}"
-Path(destination).write_text(script.replace(lease, f"{address},{address}").replace(old_check, address.replace(".", r"\.")))
+patched = script.replace(lease, f"{address},{address}").replace(old_check, address.replace(".", r"\."))
+patched = patched.replace("-gpu swiftshader_indirect", "-gpu lavapipe")
+Path(destination).write_text(patched)
 PY
     printf '%s\n' emulator-5554 > "$devices"
     LAN_KEEP=1 bash "$work/parlor-android-preflight.sh"
@@ -178,6 +207,9 @@ cleanup() {
         tail -n 60 "$work/parlor-emulator.log" >&2 || true
       fi
       kill "$emu_pid" 2>/dev/null || true
+    fi
+    if [[ -s "$work/parlor-emulator.log" && -d "$proof/public" ]]; then
+      tail -n 300 "$work/parlor-emulator.log" > "$proof/public/android-emulator-tail.log" || true
     fi
     local dhcp="$work/mobile-lan-preflight/dnsmasq.pid"
     if [[ -s "$dhcp" ]]; then sudo -n kill "$(cat "$dhcp")" 2>/dev/null || true; fi

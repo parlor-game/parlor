@@ -128,6 +128,53 @@ printf '%s\n' "$*" >> "$RUNNER_TEMP/commands"
             ], (work / "commands").read_text().splitlines())
 
 
+    def test_device_cleanup_copies_emulator_tail_log_to_public_proof(self):
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "parlor-devices").write_text("emulator-5554\n")
+            (work / "parlor-proof" / "public").mkdir(parents=True)
+            lines = [f"emu line {i}" for i in range(400)]
+            (work / "parlor-emulator.log").write_text("\n".join(lines) + "\n")
+            adb = work / "adb"
+            adb.write_text("#!/bin/bash\nexit 0\n")
+            adb.chmod(0o700)
+            timeout = work / "timeout"
+            timeout.write_text('#!/bin/bash\nshift\nexec "$@"\n')
+            timeout.chmod(0o700)
+            env = {**os.environ, "TARGET": "android", "DISTRIBUTED": "false", "LAB_VIEWPORT": "",
+                   "RUNNER_TEMP": directory, "PATH": f"{directory}:{os.environ['PATH']}"}
+            cleanup = subprocess.run(["bash", str(Path(__file__).with_name("device.sh")), "cleanup"],
+                                     env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(0, cleanup.returncode)
+            tail_log = work / "parlor-proof" / "public" / "android-emulator-tail.log"
+            self.assertTrue(tail_log.is_file())
+            self.assertEqual(lines[-300:], tail_log.read_text().splitlines())
+
+    def test_device_script_uses_lavapipe_and_full_cold_boot_stabilization(self):
+        script = Path(__file__).with_name("device.sh").read_text()
+        for expected in (
+            '"$sdk/sdkmanager" emulator platform-tools "$image"',
+            "--device pixel_4",
+            '"hw.ramSize": "3072"',
+            '"vm.heapSize": "512"',
+            '"disk.dataPartition.size": "4096M"',
+            '"hw.gpu.enabled": "yes"',
+            '"hw.gpu.mode": "lavapipe"',
+            '"hw.keyboard": "yes"',
+            '"hw.audioInput": "no"',
+            '"hw.audioOutput": "no"',
+            '"hw.camera.back": "none"',
+            '"hw.camera.front": "none"',
+            "-gpu lavapipe -memory 3072 -cores 2 -no-snapshot -no-snapshot-save -wipe-data",
+            "-no-window -no-audio -no-boot-anim -no-metrics -feature -WiFiPacketStream -delay-adb",
+            "init.svc.bootanim",
+            "pm path android",
+            'patched.replace("-gpu swiftshader_indirect", "-gpu lavapipe")',
+            "android-emulator-tail.log",
+        ):
+            self.assertIn(expected, script)
+
+
 class SimulatorViewportTest(unittest.TestCase):
     def test_ranked_profiles_keep_the_smallest_and_largest_phones_first(self):
         self.assertEqual((SE3, 375, 667, 2), IOS["small"][0])
@@ -253,10 +300,14 @@ class VisualEvidenceTest(unittest.TestCase):
                                  capture.call_args.args[1])
                 self.assertIn("العب كضيف" if language == "ar" else "Play as a guest",
                               capture.call_args_list[2].args[1])
-                for index in (10, 11):
+                self.assertEqual("profile-editing", capture.call_args_list[3].args[0])
+                self.assertEqual("name-input", capture.call_args_list[10].args[0])
+                self.assertEqual("party-entry", capture.call_args_list[13].args[0])
+                self.assertEqual("party-playlist-editor", capture.call_args_list[15].args[0])
+                for index in (12, 14):
                     self.assertEqual({"code": "ABCDEF"}, capture.call_args_list[index].kwargs)
 
-    def test_visual_matrix_writes_104_verified_pngs_and_manifest_per_job(self):
+    def test_visual_matrix_writes_136_verified_pngs_and_manifest_per_job(self):
         device = MagicMock(platform="android")
         device.font.side_effect = lambda scale: "1.0" if scale == "default" else "2.0"
         reset = MagicMock()
@@ -275,7 +326,7 @@ class VisualEvidenceTest(unittest.TestCase):
             manifest = json.loads((Path(directory) / "manifest.json").read_text())
             self.assertEqual("passed", manifest["status"])
             self.assertEqual({"installed": "verified"}, manifest["installed"])
-            self.assertEqual(104, len(manifest["captures"]))
+            self.assertEqual(136, len(manifest["captures"]))
             self.assertEqual(8, reset.call_count)
             self.assertEqual([call(scale) for _, _, scale in VARIANTS], device.font.call_args_list)
             self.assertEqual(set(report["captures"]), {

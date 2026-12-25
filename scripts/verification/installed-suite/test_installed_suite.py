@@ -2141,3 +2141,138 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             device.press("Ready", scroll=8, exact=True)
         self.assertTrue(scrolled["done"])
         device.click_node.assert_called_once_with(ready_button)
+
+    def test_mafia_night_privacy_gate_handles_night_action_without_hide_screen_button(self):
+        import matches
+
+        host = MagicMock(spec=Device)
+        host.name = "TestSeat1"
+        peer = MagicMock(spec=Device)
+        peer.name = "TestSeat2"
+        reveal = {"label": "Reveal private screen for TestSeat1", "role": "button", "enabled": True, "pinned_ref": "r1"}
+        night_doctor = [{"label": "Protect a player"}, {"label": "Skip (protect no one)", "role": "button", "enabled": True}]
+        night_mafia = [
+            {"label": "Choose your target"},
+            {"label": "TestSeat2", "role": "button", "enabled": True, "pinned_ref": "t2"},
+        ]
+
+        # Doctor night gate -> opens Protect a player -> presses Skip without looking for Got it — hide screen
+        find_calls = iter([None, {"label": "Town wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.side_effect = [{"nodes": [reveal]}, {"nodes": night_doctor}]
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        host.click_node.assert_called_once_with(reveal)
+        host.press.assert_called_once_with(r"Skip(?: \(.*\))?", scroll=6)
+
+        # Mafia kill night gate -> opens Choose your target -> picks target & submits vote
+        host.reset_mock()
+        peer.reset_mock()
+        find_calls = iter([None, {"label": "Mafia wins"}])
+        host.find.side_effect = lambda pattern, **_: next(find_calls)
+        host.tree.side_effect = [{"nodes": [reveal]}, {"nodes": night_mafia}]
+        peer.tree.return_value = {"nodes": []}
+        with patch("matches.public_result"), patch("matches.time.sleep"):
+            matches.mafia([host, peer])
+        self.assertEqual([call(reveal), call(night_mafia[1])], host.click_node.call_args_list)
+        host.press.assert_called_once_with(r"Submit vote|Cast vote", scroll=5)
+
+    def test_audit_screenshot_logs_skipped_private_and_capture_phase_never_crashes_match(self):
+        from audit_extras import capture_phase, save_audit_screenshot
+
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            report = {}
+            host = MagicMock(spec=Device)
+            host.platform = "android"
+            host.ui = MagicMock()
+            host.ui.screenshot.return_value = {"png": b"\x89PNG\r\n\x1a\n" + b"0" * 40}
+            peer = MagicMock(spec=Device)
+            peer.platform = "ios"
+            peer.ui = MagicMock(spec=["call"])
+            peer.ui.call.return_value = {"saved": True, "skipped_private": False}
+
+            # Private Mafia night target screen is refused cleanly and recorded in report
+            host.tree.return_value = {"nodes": [{"label": "Choose your target"}]}
+            self.assertIsNone(save_audit_screenshot(host, out, "audit/private.png", report))
+            self.assertEqual(["audit/private.png"], report["audit_skipped_private"])
+
+            # Public screen saves on host AND dispatches remote audit_screenshot on cross-platform peer
+            host.tree.return_value = {"nodes": [{"label": "Day 1 · Discussion"}]}
+            saved = capture_phase("mafia-lan-discussion", [host, peer], out, report)
+            self.assertEqual(
+                [
+                    "audit/multiplayer/android-host/mafia-lan-discussion-host-android.png",
+                    "audit/multiplayer/android-host/mafia-lan-discussion-peer-ios.png",
+                ],
+                saved,
+            )
+            peer.ui.call.assert_called_once_with(
+                "audit_screenshot",
+                {
+                    "rel_path": "audit/multiplayer/android-host/mafia-lan-discussion-peer-ios.png",
+                    "allow_system_sheet": False,
+                    "require_public": True,
+                },
+                wait=60,
+            )
+
+            # Remote failure never raises out of capture_phase
+            peer.ui.call.side_effect = RuntimeError("transient transport drop")
+            saved_after_error = capture_phase("mafia-lan-results", [host, peer], out, report)
+            self.assertEqual(
+                ["audit/multiplayer/android-host/mafia-lan-results-host-android.png"],
+                saved_after_error,
+            )
+
+    def test_word_and_ghamza_emit_expected_multiplayer_phase_labels(self):
+        import matches
+
+        # Word Impostor phases
+        host, peer, guest = [MagicMock(spec=Device) for _ in range(3)]
+        devices = [host, peer, guest]
+        for device, name in zip(devices, ("Host", "Peer", "Guest"), strict=True):
+            device.name = name
+            device.find.side_effect = lambda pattern, is_host=device is host: (
+                is_host and pattern == "You are the Impostor"
+            )
+        pairs = iter(("Host asks Peer", "Peer asks Guest", "Guest asks Host"))
+
+        def observe(pattern, **_):
+            if pattern == r".+ asks .+":
+                return {"label": next(pairs)}
+            if pattern == matches.WORD_RESULT:
+                return {"label": "Party champions: Host"}
+            return {}
+
+        host.wait.side_effect = observe
+        wi_phases = []
+        with patch("matches.public_result"):
+            matches.word(devices, {"Pizza"}, on_phase=lambda label, seats: wi_phases.append(label))
+        self.assertEqual(
+            [
+                "wi-reveal-covered",
+                "wi-questions",
+                "wi-discussion",
+                "wi-voting",
+                "wi-guessing-covered",
+                "wi-results",
+            ],
+            wi_phases,
+        )
+
+        # Ghamza phases
+        host, first_guest, finalist = [MagicMock(spec=Device) for _ in range(3)]
+        host.name, first_guest.name, finalist.name = "Host", "Peer", "Guest"
+        host.find.return_value = {"label": "You are the Winker"}
+        host.wait.return_value = {"label": "All rounds complete"}
+        for g in (first_guest, finalist):
+            g.find.return_value = None
+        ghamza_phases = []
+        with patch("matches.public_result"):
+            matches.ghamza([host, first_guest, finalist], on_phase=lambda label, seats: ghamza_phases.append(label))
+        self.assertEqual(
+            ["ghamza-reveal-covered", "ghamza-social", "ghamza-final-guess", "ghamza-results"],
+            ghamza_phases,
+        )
