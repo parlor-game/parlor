@@ -22,6 +22,7 @@ import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
@@ -53,61 +54,71 @@ fun EliminationInnocentOutcomeScreen(
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(ParlorTheme.spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (!compactTypography) {
-                        CatalogArtworkBadge(
-                            artwork = ParlorArtwork.CaseFile,
-                            modifier = Modifier.size(ParlorTheme.spacing.xxxl),
+        val body: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .parlorSafeContentPadding(ParlorTheme.spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (!compactTypography) {
+                            CatalogArtworkBadge(
+                                artwork = ParlorArtwork.CaseFile,
+                                modifier = Modifier.size(ParlorTheme.spacing.xxxl),
+                            )
+                        }
+                        EyebrowLabel(text = stringResource(Res.string.elim_innocent_eyebrow))
+                        Text(
+                            text = stringResource(
+                                Res.string.elim_innocent_title_format,
+                                eliminatedPlayerName.asBidiArgument(),
+                            ),
+                            style = ParlorTheme.typography.displayLarge,
+                            color = ParlorTheme.colors.textPrimary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            text = stringResource(Res.string.elim_innocent_body),
+                            style = ParlorTheme.typography.bodyLarge,
+                            color = ParlorTheme.colors.textSecondary,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                    EyebrowLabel(text = stringResource(Res.string.elim_innocent_eyebrow))
+                }
+                if (onContinue == null) {
+                    Spacer(Modifier.height(ParlorTheme.spacing.l))
                     Text(
-                        text = stringResource(
-                            Res.string.elim_innocent_title_format,
-                            eliminatedPlayerName.asBidiArgument(),
-                        ),
-                        style = ParlorTheme.typography.displayLarge,
-                        color = ParlorTheme.colors.textPrimary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        text = stringResource(Res.string.elim_innocent_body),
-                        style = ParlorTheme.typography.bodyLarge,
-                        color = ParlorTheme.colors.textSecondary,
+                        text = stringResource(Res.string.elim_innocent_peer_hint),
+                        style = ParlorTheme.typography.bodyMedium,
+                        color = ParlorTheme.colors.textTertiary,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
-            Spacer(Modifier.height(ParlorTheme.spacing.l))
-            if (onContinue != null) {
-                ParlorButton(
-                    label = stringResource(Res.string.elim_innocent_continue),
-                    contentDescription = stringResource(Res.string.elim_innocent_continue_description),
-                    onClick = onContinue,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                Text(
-                    text = stringResource(Res.string.elim_innocent_peer_hint),
-                    style = ParlorTheme.typography.bodyMedium,
-                    color = ParlorTheme.colors.textTertiary,
-                    textAlign = TextAlign.Center,
-                )
-            }
+        }
+        if (onContinue != null) {
+            StickyActionLayout(
+                content = { body() },
+                actions = {
+                    ParlorButton(
+                        label = stringResource(Res.string.elim_innocent_continue),
+                        contentDescription = stringResource(Res.string.elim_innocent_continue_description),
+                        onClick = onContinue,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+            )
+        } else {
+            body()
         }
     }
 }

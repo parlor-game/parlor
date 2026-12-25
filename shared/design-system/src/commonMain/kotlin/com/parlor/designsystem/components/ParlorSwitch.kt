@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.isLight
 import io.github.nativra.ui.toggle.AdaptiveSwitch
 
 /**
@@ -18,7 +19,7 @@ fun ParlorSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    uncheckedTrackColor: Color = ParlorTheme.colors.surfaceInset,
+    uncheckedTrackColor: Color = ParlorTheme.colors.borderSubtle,
     colors: SwitchColors = parlorSwitchColors(uncheckedTrackColor = uncheckedTrackColor),
 ) {
     AdaptiveSwitch(
@@ -32,15 +33,21 @@ fun ParlorSwitch(
 
 @Composable
 fun parlorSwitchColors(
-    uncheckedTrackColor: Color = ParlorTheme.colors.surfaceInset,
+    uncheckedTrackColor: Color = ParlorTheme.colors.borderSubtle,
 ): SwitchColors {
     val colors = ParlorTheme.colors
+    val resolvedUncheckedTrack = if (colors.isLight && uncheckedTrackColor == colors.surfaceCanvas) {
+        colors.borderSubtle
+    } else {
+        uncheckedTrackColor
+    }
+    val uncheckedThumb = if (colors.isLight) colors.surfaceElevated else colors.textSecondary
     return SwitchDefaults.colors(
         checkedThumbColor = colors.textOnAccent,
         checkedTrackColor = colors.accentEmber,
         checkedBorderColor = colors.accentEmber,
-        uncheckedThumbColor = colors.textSecondary,
-        uncheckedTrackColor = uncheckedTrackColor,
+        uncheckedThumbColor = uncheckedThumb,
+        uncheckedTrackColor = resolvedUncheckedTrack,
         uncheckedBorderColor = colors.borderElevated,
     )
 }

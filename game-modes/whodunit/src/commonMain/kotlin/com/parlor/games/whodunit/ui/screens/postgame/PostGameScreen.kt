@@ -2,7 +2,9 @@ package com.parlor.games.whodunit.ui.screens.postgame
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -85,6 +87,7 @@ fun PostGameScreen(
             }
         }
         PublicMatchSummary(summary)
+        Spacer(Modifier.height(ParlorTheme.spacing.s))
     }
 }
 

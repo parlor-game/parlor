@@ -2276,3 +2276,178 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
             ["ghamza-reveal-covered", "ghamza-social", "ghamza-final-guess", "ghamza-results"],
             ghamza_phases,
         )
+
+    def test_word_voting_waits_on_voting_prompt_before_selecting_suspect_and_locking_vote(self):
+        import matches
+
+        host, peer, guest = [MagicMock(spec=Device) for _ in range(3)]
+        devices = [host, peer, guest]
+        events = []
+        for device, name in zip(devices, ("Host", "Peer", "Guest"), strict=True):
+            device.name = name
+            device.find.side_effect = lambda pattern, is_host=device is host: (
+                is_host and pattern == "You are the Impostor"
+            )
+            device.press.side_effect = lambda pattern, n=name, **kw: events.append((n, "press", pattern))
+        pairs = iter(("Host asks Peer", "Peer asks Guest", "Guest asks Host"))
+
+        def host_wait(pattern, **kw):
+            events.append(("Host", "wait", pattern))
+            if pattern == r".+ asks .+":
+                return {"label": next(pairs)}
+            if pattern == matches.WORD_RESULT:
+                return {"label": "Party champions: Host"}
+            return {}
+
+        host.wait.side_effect = host_wait
+        for device in (peer, guest):
+            device.wait.side_effect = lambda pattern, n=device.name, **kw: events.append((n, "wait", pattern)) or {}
+
+        with patch("matches.public_result"):
+            matches.word(devices, {"Pizza"}, on_phase=lambda label, seats: events.append(("phase", label, None)))
+
+        voting_wait_idx = events.index(("Host", "wait", matches.WORD_VOTING))
+        peer_voting_wait_idx = events.index(("Peer", "wait", matches.WORD_VOTING))
+        voting_phase_idx = events.index(("phase", "wi-voting", None))
+        lock_vote_press_idx = events.index(("Host", "press", "Lock my vote"))
+        self.assertLess(voting_wait_idx, voting_phase_idx)
+        self.assertLess(peer_voting_wait_idx, voting_phase_idx)
+        self.assertLess(voting_phase_idx, lock_vote_press_idx)
+        self.assertNotIn(("Host", "wait", "Lock my vote"), events)
+
+    def test_finish_story_uses_scroll_14_for_narrative_and_vote_confirm_controls(self):
+        from social import finish_story
+
+        device = MagicMock(spec=Device)
+        device.maybe.return_value = True
+        device.find.return_value = None
+        device.tree.return_value = {
+            "nodes": [{"label": "Press and hold the wax seal to reveal your dossier.",
+                       "bounds": {"x": 20, "y": 200, "width": 200, "height": 200}}]
+        }
+        device.wait.return_value = {"label": "The room has chosen correctly."}
+        with patch("social.time.sleep"):
+            outcome = finish_story(device, "en")
+        self.assertEqual("The investigators win", outcome)
+        device.press.assert_any_call(
+            r"Move On|Advance from discussion to the next round or the vote\.", scroll=14
+        )
+        device.press.assert_any_call("Confirm accusation", scroll=14)
+        device.press.assert_any_call(
+            r"Continue|Acknowledge the reveal and continue to post-game\.", scroll=14
+        )
+
+    def test_return_from_case_picker_settles_before_deciding_on_second_back_tap(self):
+        from audit_extras import _return_from_case_picker
+        from social import BACK
+
+        # Case 1: first Back transitions directly to Home -> no second Back tap.
+        device = MagicMock(spec=Device)
+        device.tree.return_value = {"nodes": [{"label": "Game library"}, {"label": "Party room"}]}
+        with patch("audit_extras.time.sleep") as sleep:
+            _return_from_case_picker(device, arabic=False)
+        sleep.assert_called_once_with(0.8)
+        self.assertEqual([call(r"Return to the previous screen\.|Back", scroll=6)], device.press.call_args_list)
+
+        # Case 2: first Back lands on Game Setup -> taps BACK once more and waits for Home.
+        device = MagicMock(spec=Device)
+        device.tree.return_value = {"nodes": [{"label": "GAME SETUP"}, {"label": "Pass and Play"}]}
+        with patch("audit_extras.time.sleep") as sleep:
+            _return_from_case_picker(device, arabic=False)
+        sleep.assert_called_once_with(0.8)
+        self.assertEqual(
+            [call(r"Return to the previous screen\.|Back", scroll=6), call(BACK, scroll=5)],
+            device.press.call_args_list,
+        )
+
+    def test_android_ready_warms_up_a11y_daemon_with_two_tree_reads(self):
+        import sys
+        from types import SimpleNamespace
+
+        class ClientError(Exception):
+            def __init__(self, code, retryable=True):
+                super().__init__(code)
+                self.code = code
+                self.retryable = retryable
+
+        for platform, expected_trees in (("android", 2), ("ios", 0)):
+            with self.subTest(platform=platform):
+                ui = MagicMock()
+                ui.wait_ready.return_value = {"ok": True, "result": {"ready": True}}
+                device = Device(ui=ui, platform=platform, app_id="me.parlor.debug", name="TestSeat1", font=None)
+                with patch.dict(sys.modules, {"agent": SimpleNamespace(ClientError=ClientError)}), \
+                        patch.object(device, "tree", return_value={"nodes": []}) as tree, \
+                        patch("ui_driver.time.sleep") as sleep:
+                    device.ready()
+                self.assertEqual(expected_trees, tree.call_count)
+                if platform == "android":
+                    sleep.assert_called_once_with(0.75)
+                else:
+                    sleep.assert_not_called()
+
+    def test_android_click_503_action_outcome_unknown_retries_once_only_when_control_unchanged(self):
+        class ClientError(Exception):
+            def __init__(self, message, *, status=503, code="action_outcome_unknown"):
+                super().__init__(message)
+                self.status = status
+                self.code = code
+
+        err_503 = ClientError("HTTP 503 (action_outcome_unknown): daemon reset", status=503, code="action_outcome_unknown")
+        btn_before = {"pinned_ref": "r1", "label": "Settings", "role": "button", "states": [],
+                      "bounds": {"x": 10, "y": 800, "width": 120, "height": 48}}
+        btn_fresh = {"pinned_ref": "r2", "label": "Settings", "role": "button", "states": [],
+                     "bounds": {"x": 10, "y": 800, "width": 120, "height": 48}}
+        home_other = {"pinned_ref": "h1", "label": "Game library", "role": "heading", "states": []}
+
+        # Case 1: target control is still present and unchanged -> sleeps 1.0s, checks tree(), retries ONCE with fresh ref.
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [home_other, btn_before]
+        with patch.object(device, "action", side_effect=[err_503, {}]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [home_other, btn_fresh]}) as tree, \
+                patch("ui_driver.time.sleep") as sleep:
+            device.click_node(btn_before)
+        sleep.assert_called_once_with(1.0)
+        tree.assert_called_once()
+        self.assertEqual(
+            [call("element.click", ref="r1", settle="fast"), call("element.click", ref="r2", settle="fast")],
+            action.call_args_list,
+        )
+
+        # Case 2: already navigated (target control gone) -> treats as succeeded WITHOUT double-tap.
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [home_other, btn_before]
+        with patch.object(device, "action", side_effect=[err_503]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [{"pinned_ref": "s1", "label": "Appearance", "role": "heading"}]}) as tree, \
+                patch("ui_driver.time.sleep") as sleep:
+            device.click_node(btn_before)
+        sleep.assert_called_once_with(1.0)
+        tree.assert_called_once()
+        self.assertEqual([call("element.click", ref="r1", settle="fast")], action.call_args_list)
+
+        # Case 3: already navigated to another screen that happens to share the same button label ("Continue") -> NO double-tap.
+        cont_before = {"pinned_ref": "c1", "label": "Continue", "role": "button", "states": []}
+        cont_after = {"pinned_ref": "c2", "label": "Continue", "role": "button", "states": []}
+        device = Device(ui=MagicMock(), platform="android", app_id="a", name="TestSeat1", font=None)
+        device._last_tree_nodes = [{"label": "Briefing card 1", "role": "text"}, cont_before]
+        with patch.object(device, "action", side_effect=[err_503]) as action, \
+                patch.object(device, "tree", return_value={"nodes": [{"label": "Briefing card 2", "role": "text"}, cont_after]}), \
+                patch("ui_driver.time.sleep"):
+            device.click_node(cont_before)
+        self.assertEqual([call("element.click", ref="c1", settle="fast")], action.call_args_list)
+
+        # Case 4: iOS or non-503 error -> re-raises immediately without retry.
+        for platform, error in (
+            ("ios", err_503),
+            ("android", ClientError("HTTP 500 (action_outcome_unknown)", status=500, code="action_outcome_unknown")),
+            ("android", ClientError("HTTP 503 (driver_not_ready)", status=503, code="driver_not_ready")),
+        ):
+            with self.subTest(platform=platform, error=str(error)):
+                device = Device(ui=MagicMock(), platform=platform, app_id="a", name="TestSeat1", font=None)
+                with patch.object(device, "action", side_effect=[error]) as action, \
+                        patch.object(device, "tree") as tree, \
+                        patch("ui_driver.time.sleep") as sleep, \
+                        self.assertRaises(ClientError):
+                    device.click_node(btn_before)
+                tree.assert_not_called()
+                sleep.assert_not_called()
+                self.assertEqual(1, action.call_count)

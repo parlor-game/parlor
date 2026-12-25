@@ -290,7 +290,8 @@ class VisualEvidenceTest(unittest.TestCase):
                 device, capture = MagicMock(), MagicMock()
                 settings = ("تُطبّق التغييرات فورًا وتبقى على هذا الجهاز." if language == "ar"
                             else "Changes apply immediately and stay on this device.")
-                device.tree.return_value = {"nodes": [{"label": settings}]}
+                appearance = "المظهر" if language == "ar" else "Appearance"
+                device.tree.return_value = {"nodes": [{"label": settings}, {"label": appearance}]}
                 capture_variant(device, language, "dark", capture)
                 self.assertEqual(SCREEN_NAMES, tuple(event.args[0] for event in capture.call_args_list))
                 set_visual.assert_called_once_with(device, language, "dark", return_to_games=False)
@@ -298,6 +299,8 @@ class VisualEvidenceTest(unittest.TestCase):
                 finish_story.assert_called_once_with(device, language)
                 self.assertEqual("ملخص مباراة من القاتل" if language == "ar" else "Whodunit match highlights",
                                  capture.call_args.args[1])
+                self.assertEqual(r"المظهر|تقليل الحركة" if language == "ar" else r"Appearance|Reduce motion",
+                                 capture.call_args_list[0].args[1])
                 self.assertIn("العب كضيف" if language == "ar" else "Play as a guest",
                               capture.call_args_list[2].args[1])
                 self.assertEqual("profile-editing", capture.call_args_list[3].args[0])
@@ -378,3 +381,43 @@ class VisualEvidenceTest(unittest.TestCase):
         for label in ("Avery Finch", "Your dossier", "الدوافع", "parlor://join"):
             with self.subTest(label=label), self.assertRaises(AssertionError):
                 validate_screen([{"label": heading}, {"label": label}], heading, results=True)
+
+    def test_settings_capture_rejects_home_catalog_and_requires_settings_marker(self):
+        with self.assertRaises(AssertionError):
+            validate_screen([{"label": "Game library"}, {"label": "Party room"}], r"Appearance|Reduce motion")
+        validate_screen([{"label": "APPEARANCE"}, {"label": "Reduce motion"}], r"Appearance|Reduce motion")
+        validate_screen([{"label": "المظهر"}], r"المظهر|تقليل الحركة")
+
+    def test_party_night_waits_for_lobby_ready_and_playlist_editor_detects_top_prompt_without_double_tap(self):
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", return_value="ABCDEF"), \
+                patch("visual_review.wait_network") as wait_net, \
+                patch("visual_review.start_story"), patch("visual_review.finish_story"), \
+                patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            editor_opened = {"value": False}
+
+            def press(pattern, **kwargs):
+                if pattern == "Make a playlist|Edit playlist":
+                    editor_opened["value"] = True
+
+            def tree(*args, **kwargs):
+                if editor_opened["value"]:
+                    # At 200% font scale on iOS small, "Back to party" sits below the fold while
+                    # the top prompt is visible immediately after tapping "Make a playlist".
+                    return {"nodes": [{"label": "Make a playlist"},
+                                      {"label": "Add games in the order you want to play them."}]}
+                return {"nodes": [{"label": "Changes apply immediately and stay on this device."},
+                                  {"label": "Appearance"}]}
+
+            device.press.side_effect = press
+            device.tree.side_effect = tree
+            capture_variant(device, "en", "light", capture)
+
+        editor_taps = [c for c in device.press.call_args_list if c.args and c.args[0] == "Make a playlist|Edit playlist"]
+        self.assertEqual(1, len(editor_taps))
+        self.assertIn(call("Back to party", scroll=12), device.press.call_args_list)
+        party_waits = [c.args[1] for c in wait_net.call_args_list if "Invite players" in c.args[1]]
+        self.assertEqual(1, len(party_waits))
+        self.assertIn("ROOM CODE", party_waits[0])
+        self.assertIn("Make a playlist", party_waits[0])

@@ -7,17 +7,25 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -97,6 +106,7 @@ fun GameScrollFrame(
             } else {
                 body()
             }
+            GameEdgeScrims(drawBottomScrim = bottomActions == null)
         }
     }
     if (accent != null) {
@@ -105,6 +115,61 @@ fun GameScrollFrame(
         renderFrame()
     }
 }
+
+@Composable
+private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
+    val colors = ParlorTheme.colors
+    Column(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth(),
+    ) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(colors.surfaceCanvas),
+        )
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(EDGE_SCRIM_FADE_HEIGHT)
+                .background(
+                    Brush.verticalGradient(
+                        0f to colors.surfaceCanvas,
+                        1f to colors.transparent,
+                    ),
+                ),
+        )
+    }
+    if (drawBottomScrim) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+        ) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(EDGE_SCRIM_FADE_HEIGHT)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to colors.transparent,
+                            1f to colors.surfaceCanvas,
+                        ),
+                    ),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(colors.surfaceCanvas),
+            )
+        }
+    }
+}
+
+private val EDGE_SCRIM_FADE_HEIGHT = 6.dp
 
 /** Elevated card panel with responsive padding and vertical spacing for table beats. */
 @Composable

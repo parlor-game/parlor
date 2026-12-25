@@ -319,6 +319,7 @@ def party_match(devices, game, root, report):
 
 def set_language(device, language):
     device.press(SETTINGS, scroll=4)
+    device.wait(r"Appearance|المظهر|Reduce motion|تقليل الحركة", scroll=6)
     device.press("English" if language == "en" else "العربية", scroll=5)
 
 

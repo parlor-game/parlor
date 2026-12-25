@@ -270,6 +270,34 @@ def _relaunch_after_font(device):
         device.restart()
 
 
+def _return_from_case_picker(device, *, arabic=False):
+    """Leave Whodunit case picker and wait for the transition to settle before deciding on a second Back tap."""
+    if arabic:
+        back_prev = r"العودة إلى الشاشة السابقة\.|رجوع|Back"
+        case_picker = r"مكتبة القصص"
+        home_marker = rf"مكتبة الألعاب|{folded_label('غرفة جماعية')}"
+        settle_marker = rf"{home_marker}|إعداد اللعبة|تمرير ولعب|العودة إلى الشاشة الرئيسية\."
+        back_home = r"رجوع|العودة إلى الشاشة الرئيسية\.|Back"
+    else:
+        back_prev = r"Return to the previous screen\.|Back"
+        case_picker = r"STORY LIBRARY"
+        home_marker = rf"Game library|{folded_label('Party room')}"
+        settle_marker = rf"{home_marker}|GAME SETUP|Pass and Play|Return to the home screen\."
+        back_home = BACK
+    device.press(back_prev, scroll=6)
+    time.sleep(0.8)
+    try:
+        device.wait(settle_marker, timeout=10)
+    except AssertionError:
+        if matching(observed_nodes(device, visible_only=True, include_hidden=False), case_picker):
+            device.press(back_prev, scroll=6)
+            time.sleep(0.8)
+            device.wait(settle_marker, timeout=10)
+    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), home_marker):
+        device.press(back_home, scroll=5)
+        device.wait(home_marker, scroll=4, timeout=15)
+
+
 def audit_whodunit_story_library(device, output_dir, report):
     """Browse all 7 bundled Whodunit cases in EN, EN large text, and AR."""
     whodunit = BY_ID["whodunit"]
@@ -284,9 +312,7 @@ def audit_whodunit_story_library(device, output_dir, report):
             save_audit_screenshot(
                 device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-scrolled.png", report
             )
-    device.press(r"Return to the previous screen\.|Back", scroll=6)
-    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), rf"Game library|{folded_label('Party room')}"):
-        device.press(BACK, scroll=5)
+    _return_from_case_picker(device, arabic=False)
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
@@ -309,9 +335,7 @@ def audit_whodunit_story_library(device, output_dir, report):
     device.wait("مكتبة القصص")
     device.wait("حزم محتوى بلا إنترنت", scroll=5)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-ar.png", report)
-    device.press(r"العودة إلى الشاشة السابقة\.|رجوع|Back", scroll=6)
-    if not matching(observed_nodes(device, visible_only=True, include_hidden=False), rf"مكتبة الألعاب|{folded_label('غرفة جماعية')}"):
-        device.press(r"رجوع|العودة إلى الشاشة الرئيسية\.|Back", scroll=5)
+    _return_from_case_picker(device, arabic=True)
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
     report["journeys"].append({"audit": "whodunit-case-catalog", "checks": ["en-7-cases", "en-large", "ar-rtl"]})

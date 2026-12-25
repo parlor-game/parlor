@@ -103,7 +103,7 @@ def start_story(device, language="en", *, on_screen=None):
     if on_screen is not None:
         on_screen("whodunit-public-intro")
     device.press(r"متابعة|الانتقال من المقدمة إلى شرح القواعد\." if arabic
-                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=12)
+                 else r"Continue|Advance from the public intro to the rules briefing\.", scroll=14)
     if on_screen is not None:
         device.wait(r"متابعة|الانتقال إلى البطاقة التالية\." if arabic
                     else r"Continue|Advance to the next briefing card\.", scroll=5)
@@ -157,31 +157,31 @@ def finish_story(device, language="en", *, on_screen=None):
         press(r"Reveal the Clue|Reveal this round's clue\.", r"اكشف الدليل|اكشف دليل هذه الجولة\.", scroll=5)
         if round_index == 0 and on_screen is not None:
             device.wait(r"ابدأ النقاش|شغّل عداد النقاش\." if arabic
-                        else r"Begin Discussion|Start the discussion timer\.", scroll=5)
+                        else r"Begin Discussion|Start the discussion timer\.", scroll=10)
             on_screen("whodunit-clue-reveal")
-        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=10)
+        press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=14)
         if round_index == 0 and on_screen is not None:
             device.wait(r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\." if arabic
-                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=12)
+                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=14)
             on_screen("whodunit-discussion")
         press(r"Move On|Advance from discussion to the next round or the vote\.",
-              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=12)
+              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=14)
     for index, name in enumerate(PLAYERS):
         pass_to(name, before_tap=(lambda: on_screen("whodunit-vote-handoff"))
                 if index == 0 and on_screen is not None else None)
         device.wait(rf"{name}، أدلِ بصوتك\." if arabic else rf"{name}, cast your vote\.")
         # Five votes for the first seat guarantee a unique tally even though
         # the culprit was assigned randomly.
-        device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=5)
-        press("Confirm accusation", "أكّد الاتهام", scroll=5)
+        device.press(PLAYERS[1] if index == 0 else PLAYERS[0], scroll=10)
+        press("Confirm accusation", "أكّد الاتهام", scroll=14)
     ar_win = r"اختارت الغرفة بشكل صحيح\."
-    verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=5)
+    verdict = device.wait(rf"{ar_win}|أُدين بريء\." if arabic else WHODUNIT_VERDICT, scroll=8)
     if on_screen is not None:
         on_screen("whodunit-verdict-reveal")
     press(r"Continue|Acknowledge the reveal and continue to post-game\.",
-          r"متابعة|تأكيد الكشف والمتابعة إلى ما بعد اللعبة\.", scroll=5)
+          r"متابعة|تأكيد الكشف والمتابعة إلى ما بعد اللعبة\.", scroll=14)
     if on_screen is not None:
-        device.wait("ملخص مباراة من القاتل" if arabic else HIGHLIGHTS, scroll=5)
+        device.wait("ملخص مباراة من القاتل" if arabic else HIGHLIGHTS, scroll=8)
         on_screen("whodunit-postgame")
     return "The investigators win" if matching([verdict], ar_win if arabic else INVESTIGATORS_WIN) else "The culprit wins"
 

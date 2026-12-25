@@ -133,14 +133,23 @@ def capture_variant(device, language, theme, capture):
 
     party = folded_label(localized(*PARTY))
     set_visual(device, language, theme, return_to_games=False)
+    settings_marker = localized(r"Appearance|Reduce motion", r"المظهر|تقليل الحركة")
     settings = localized(r"Changes apply immediately and stay on this device\.",
                          r"تُطبّق التغييرات فورًا وتبقى على هذا الجهاز\.")
+    # Explicitly verify a Settings-only marker before capturing settings.png so
+    # a delayed tab switch can never snap the Home catalog.
+    device.wait(settings_marker, scroll=6)
     # The appearance picker may be below the fold at large text sizes.
     for _ in range(12):
-        if matching(visible_nodes(device), settings):
+        nodes = visible_nodes(device)
+        if matching(nodes, settings) and matching(nodes, settings_marker):
+            break
+        if matching(nodes, settings):
             break
         device.scroll("up")
-    capture("settings", settings)
+    if not matching(visible_nodes(device), settings_marker):
+        device.wait(settings_marker, scroll=6)
+    capture("settings", settings_marker)
     device.press(GAMES_TAB)
     device.wait(party, scroll=4)
     capture("home-catalog", party)
@@ -206,13 +215,21 @@ def capture_variant(device, language, theme, capture):
     device.wait(create_party, scroll=18)
     capture("party-entry", create_party)
     device.press(create_party, scroll=18)
-    wait_network(device, localized("Connected", "متصل"), rationale=rationale, timeout=50)
+    party_lobby_ready = localized(
+        r"ROOM CODE|Invite players|Make a playlist|Edit playlist",
+        r"كود الأوضة|رمز الغرفة|دعوة اللاعبين|أنشئ قائمة لعب|عدّل قائمة اللعب",
+    )
+    wait_network(device, party_lobby_ready, rationale=rationale, timeout=50)
     party_marker = localized(
         r"Start game|Start Party Night|Make a playlist|Edit playlist|Change game|View game rules|Leave party",
         r"ابدأ اللعبة|ابدأ الليلة الجماعية|أنشئ قائمة لعب|عدّل قائمة اللعب|تغيير اللعبة|عرض قواعد اللعبة|مغادرة الغرفة",
     )
     editor_marker = localized("Make a playlist|Edit playlist", "أنشئ قائمة لعب|عدّل قائمة اللعب")
     back_to_party = localized("Back to party", "العودة إلى المجموعة")
+    playlist_open = localized(
+        rf"{back_to_party}|Add games in the order.*|Save playlist",
+        rf"{back_to_party}|أضف الألعاب بالترتيب.*|احفظ قائمة اللعب",
+    )
     opened_editor = False
     try:
         party_code = lobby_view(device, party_marker)
@@ -224,22 +241,26 @@ def capture_variant(device, language, theme, capture):
         # playlist editor sub-route (zero room code) for the party-night capture.
         time.sleep(0.8)
         for _ in range(2):
+            if matching(visible_nodes(device), playlist_open):
+                break
             device.press(editor_marker, scroll=8)
             time.sleep(0.6)
-            if matching(visible_nodes(device), back_to_party):
+            if matching(visible_nodes(device), playlist_open):
                 break
-        device.wait(back_to_party, scroll=8)
-        capture("party-night", rf"{editor_marker}|{back_to_party}")
+        device.wait(playlist_open, scroll=8)
+        capture("party-night", playlist_open)
         opened_editor = True
     if not opened_editor:
         for _ in range(2):
+            if matching(visible_nodes(device), playlist_open):
+                break
             device.press(editor_marker, scroll=8)
             time.sleep(0.6)
-            if matching(visible_nodes(device), back_to_party):
+            if matching(visible_nodes(device), playlist_open):
                 break
-        device.wait(back_to_party, scroll=8)
-    capture("party-playlist-editor", back_to_party)
-    device.press(back_to_party, scroll=8)
+        device.wait(playlist_open, scroll=8)
+    capture("party-playlist-editor", playlist_open)
+    device.press(back_to_party, scroll=12)
     leave_party = localized("Leave party", "مغادرة الغرفة")
     device.press(leave_party, scroll=12)
     device.wait(localized(r"Leave this party\?", "هل تريد مغادرة الغرفة؟"))

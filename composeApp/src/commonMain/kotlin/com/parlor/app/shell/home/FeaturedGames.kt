@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +112,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
 @Composable
 private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
     val colors = ParlorTheme.colors
+    val previousLabel = stringResource(Res.string.featured_previous)
     val nextLabel = stringResource(Res.string.featured_next)
     val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
     Row(
@@ -120,9 +121,31 @@ private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EyebrowLabel(stringResource(Res.string.featured_top))
-        Box(Modifier.weight(1f).padding(start = 14.dp).height(ParlorTheme.borders.hairline).background(colors.borderGlow))
-        IconButton(onClick = onPrevious) {
-            FeaturedChevron(stringResource(Res.string.featured_previous), forward = false)
+        Box(
+            Modifier.weight(1f).padding(start = 14.dp, end = ParlorTheme.spacing.xs)
+                .height(ParlorTheme.borders.hairline).background(colors.borderGlow),
+        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = ParlorTheme.spacing.xxl)
+                .widthIn(min = ParlorTheme.spacing.xxl)
+                .clip(pillShape)
+                .clickable(role = Role.Button, onClick = onPrevious)
+                .semantics { contentDescription = previousLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(colors.surfaceElevated)
+                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
+                    .padding(horizontal = FeaturedPillHorizontalPadding, vertical = FeaturedPillVerticalPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(ParlorTheme.iconSize.m), contentAlignment = Alignment.Center) {
+                    FeaturedChevron(label = null, forward = false)
+                }
+            }
         }
         Row(
             modifier = Modifier
@@ -139,9 +162,9 @@ private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
                     .clip(pillShape)
                     .background(colors.surfaceElevated)
                     .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = FeaturedPillHorizontalPadding, vertical = FeaturedPillVerticalPadding),
             ) {
-                Icon(ParlorIcons.Shuffle, null, Modifier.size(20.dp), tint = colors.accentEmber)
+                Icon(ParlorIcons.Shuffle, null, Modifier.size(ParlorTheme.iconSize.m), tint = colors.accentEmber)
             }
         }
     }
@@ -309,3 +332,5 @@ private const val INACTIVE_TINT = 0.22f
 private val ThumbWidth = 48.dp
 private val ThumbGap = 6.dp
 private val MinThumbGap = 4.dp
+private val FeaturedPillHorizontalPadding = 10.dp
+private val FeaturedPillVerticalPadding = 5.dp

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -249,21 +250,26 @@ private fun CaseLibrary(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-            ) {
-                if (packControls != null) item { packControls() }
-                items(visibleCases, key = { it.caseId }) { summary ->
-                    CaseRow(
-                        summary = summary,
-                        selected = summary.caseId == selected?.caseId,
-                        onClick = { onCaseSelected(summary) },
-                    )
+            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                SectionDivider()
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .selectableGroup(),
+                    contentPadding = PaddingValues(vertical = ParlorTheme.spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                ) {
+                    if (packControls != null) item { packControls() }
+                    items(visibleCases, key = { it.caseId }) { summary ->
+                        CaseRow(
+                            summary = summary,
+                            selected = summary.caseId == selected?.caseId,
+                            onClick = { onCaseSelected(summary) },
+                        )
+                    }
                 }
+                if (selected != null) SectionDivider()
             }
             selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
@@ -452,32 +458,32 @@ private fun CaseRow(
                 }
             }
             SectionDivider()
-            FlowRow(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = playersLabel,
-                    style = ParlorTheme.typography.labelMedium,
-                    color = if (selected) colors.accentEmber else colors.textPrimary,
-                )
-                Text(
-                    text = "·",
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textTertiary,
-                )
-                Text(
-                    text = modeNames,
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = "·",
-                    style = ParlorTheme.typography.labelMedium,
-                    color = colors.textTertiary,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = playersLabel,
+                        style = ParlorTheme.typography.labelMedium,
+                        color = if (selected) colors.accentEmber else colors.textPrimary,
+                    )
+                    Text(
+                        text = "·",
+                        style = ParlorTheme.typography.labelMedium,
+                        color = colors.textTertiary,
+                    )
+                    Text(
+                        text = modeNames,
+                        style = ParlorTheme.typography.labelMedium,
+                        color = colors.textSecondary,
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),

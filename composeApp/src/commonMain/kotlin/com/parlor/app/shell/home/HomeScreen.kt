@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -140,7 +142,11 @@ internal fun HomeScreen(
     LaunchedEffect(catalogScrollState, recoveryLoading, itemKeys) {
         if (!recoveryLoading) catalogScrollState.restoreAfterRecovery(itemKeys)
     }
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(
+        modifier = modifier.fillMaxSize(),
+        litHeader = false,
+        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+    ) {
         val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) {
             ParlorTheme.spacing.m
         } else {
@@ -558,9 +564,26 @@ private fun GameHeroCard(
                 } else {
                     CatalogGameTitle(presentation.title)
                 }
-                if (compact) CatalogMetadata(players, modes)
-                else LibraryText("$players · ${catalogModeLabel(supportsLocal, supportsLan)}",
-                    ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary, preferredLines = 2, minLines = 2)
+                if (compact) {
+                    CatalogMetadata(players, modes)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
+                        Text(
+                            text = players,
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = catalogModeLabel(supportsLocal, supportsLan),
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 if (compact) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),

@@ -72,6 +72,12 @@ def find_in(nodes, pattern, enabled=False, *, exact=False):
 
 
 IDEMPOTENT_ACTIONS = frozenset({"device.info", "app.status", "tree.snapshot", "pointer.swipe", "element.scroll"})
+_STATUS_CHROME = re.compile(
+    r"^(?:\d{1,2}:\d{2}(?:\s*[AP]M)?|Battery\b.*|\d+\s*percent\.?|Wifi\b.*|"
+    r"Mobile signal\b.*|Android System notification:.*|Phone .*(?:bar|signal).*|"
+    r"Charging.*|3G|4G|5G|LTE|No SIM.*)$",
+    re.I,
+)
 
 
 @dataclass
@@ -103,8 +109,11 @@ class Device:
         return reply["result"]
 
     def tree(self, format="compact", *, limit=450, **options):
-        return self.action("tree.snapshot", format=format, force_refresh=True,
-                           limit=limit, max_text_len=512, **options)
+        snapshot = self.action("tree.snapshot", format=format, force_refresh=True,
+                               limit=limit, max_text_len=512, **options)
+        if format == "compact" and not options and isinstance(snapshot, dict):
+            self._last_tree_nodes = snapshot.get("nodes") or []
+        return snapshot
 
     def _viewport(self):
         cached = getattr(self, "_cached_viewport", None)
@@ -408,6 +417,49 @@ class Device:
         sample = f" ({', '.join(parts)})" if parts else ""
         raise AssertionError(f"{self.name}: expected accessible control {pattern}{sample}")
 
+    @staticmethod
+    def _control_identity(node):
+        if not isinstance(node, dict):
+            return None
+        return (
+            tuple(raw_labels(node)),
+            node.get("role"),
+            tuple(sorted(node.get("states") or ())),
+        )
+
+    @staticmethod
+    def _bounds_match(first, second):
+        if not isinstance(first, dict) or not isinstance(second, dict):
+            return True
+        return first == second
+
+    @classmethod
+    def _screen_fingerprint(cls, nodes):
+        entries = []
+        for node in nodes or ():
+            if not isinstance(node, dict):
+                continue
+            lbls = tuple(lbl for lbl in raw_labels(node) if not _STATUS_CHROME.match(lbl))
+            if not lbls:
+                continue
+            entries.append((lbls, node.get("role"), tuple(sorted(node.get("states") or ()))))
+        return tuple(entries)
+
+    def _is_android_action_outcome_unknown(self, error):
+        # Narrow workaround for Android cold-boot a11y-daemon HTTP 503 (action_outcome_unknown):
+        # https://github.com/ui-test-actions/ui-test-actions/issues/161
+        if self.platform != "android" or type(error).__name__ != "ClientError":
+            return False
+        status = getattr(error, "status", None)
+        if status is None:
+            status = getattr(error, "status_code", None)
+        code = getattr(error, "code", None)
+        message = str(error)
+        return (
+            (status == 503 or "HTTP 503" in message)
+            and (code == "action_outcome_unknown" or "action_outcome_unknown" in message)
+        )
+
     def click_node(self, node):
         if not getattr(self, "_in_press", False):
             self._last_click = (
@@ -417,7 +469,34 @@ class Device:
                 node.get("states"),
                 self._safe_label(node),
             )
-        self.action("element.click", ref=node["pinned_ref"], settle=self._settle())
+        before_nodes = getattr(self, "_last_tree_nodes", None)
+        try:
+            self.action("element.click", ref=node["pinned_ref"], settle=self._settle())
+        except Exception as error:
+            if not self._is_android_action_outcome_unknown(error):
+                raise
+            # Narrow resilience guard for Android cold-boot HTTP 503 (action_outcome_unknown):
+            # https://github.com/ui-test-actions/ui-test-actions/issues/161
+            time.sleep(1.0)
+            after_nodes = self.tree().get("nodes") or []
+            target_id = self._control_identity(node)
+            before_has_target = (
+                before_nodes is not None
+                and any(self._control_identity(candidate) == target_id for candidate in before_nodes)
+            )
+            if before_has_target and self._screen_fingerprint(before_nodes) != self._screen_fingerprint(after_nodes):
+                return
+            target_bounds = node.get("bounds")
+            fresh = next(
+                (candidate for candidate in after_nodes
+                 if actionable(candidate)
+                 and self._control_identity(candidate) == target_id
+                 and self._bounds_match(target_bounds, candidate.get("bounds"))),
+                None,
+            )
+            if fresh is None:
+                return
+            self.action("element.click", ref=fresh["pinned_ref"], settle=self._settle())
         if self.platform == "ios":
             # Wait past Compose Multiplatform iOS's 500ms NavDisplay slide transition
             # and AccessibilityElement teardown before the next AXe describe-ui call.
@@ -549,9 +628,16 @@ class Device:
             try:
                 reply = self.ui.wait_ready(self.app_id, timeout_ms=6000, require_tree=True)
                 if reply["ok"] and reply["result"]["ready"]:
+                    if self.platform == "android":
+                        # Warm up Android a11y-daemon after cold boot before the first mutating tap:
+                        # https://github.com/ui-test-actions/ui-test-actions/issues/161
+                        self.tree()
+                        time.sleep(0.75)
+                        self.tree()
                     return
             except ClientError as error:
-                if error.code not in {"app_not_ready", "driver_not_ready", "driver_timeout"} or not error.retryable:
+                if (error.code not in {"app_not_ready", "driver_not_ready", "driver_timeout", "action_outcome_unknown"}
+                        or not error.retryable):
                     raise
             time.sleep(0.25)
         raise TimeoutError(f"{self.name}: app accessibility tree did not become ready")

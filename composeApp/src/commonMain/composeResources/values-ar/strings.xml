@@ -270,10 +270,13 @@
     <string name="party_settings_game">اختر اللعبة الأولى</string>
     <string name="party_game_selected">المختارة · %1$s</string>
     <string name="party_name">اسمك في اللعب</string>
+    <string name="party_name_placeholder">اكتب اسمك</string>
     <string name="party_rules_view">عرض قواعد اللعبة</string>
     <string name="party_rules_back">العودة إلى المجموعة</string>
     <string name="party_room_name">اسم الغرفة (اختياري)</string>
+    <string name="party_room_name_placeholder">مثال: سهرة الجمعة</string>
     <string name="party_code">رمز الغرفة</string>
+    <string name="party_code_placeholder">······</string>
     <string name="party_create">أنشئ غرفة</string>
     <string name="party_join">اطلب الانضمام</string>
     <string name="party_resume">استأنف الغرفة المحفوظة</string>

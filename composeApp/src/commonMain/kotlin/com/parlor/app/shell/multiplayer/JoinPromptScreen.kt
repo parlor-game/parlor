@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,7 +127,14 @@ internal fun JoinPromptScreen(
                     if (seatName != null) {
                         SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
                             if (onChangeName != null) {
-                                TextButton(onClick = onChangeName) {
+                                TextButton(
+                                    onClick = onChangeName,
+                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 0.dp,
+                                        vertical = ParlorTheme.spacing.s,
+                                    ),
+                                ) {
                                     Text(
                                         stringResource(Res.string.join_change_seat),
                                         color = ParlorTheme.colors.accentEmber,

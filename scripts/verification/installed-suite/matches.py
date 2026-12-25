@@ -11,6 +11,7 @@ GHAMZA_ROLE = r"You are the Winker|You are a guest"
 GHAMZA_COMPLETE = "All rounds complete"
 GHAMZA_RESULT = rf"The secret is out|{GHAMZA_COMPLETE}"
 WORD_ROLE = r"Your secret word|You are the Impostor"
+WORD_VOTING = r"Trust your instinct|Pick a player privately\."
 WORD_CHAMPIONS = r"Party champions: .+"
 WORD_RESULT = rf"Behind the words|{WORD_CHAMPIONS}"
 LAST_LIGHT_CARD = r"(?:Crown|Moon|Star|Wild)\. Card \d+ of \d+\."
@@ -206,6 +207,9 @@ def word(devices, words, *, on_phase=None):
             raise AssertionError("Word Impostor never exposed a role to its owner")
         for _ in devices:
             pair = host.wait(r".+ asks .+", scroll=3)
+            if on_phase is not None and "wi-questions" not in captured:
+                for device in devices[1:]:
+                    device.wait(r".+ asks .+", scroll=3)
             _emit_phase(on_phase, captured, "wi-questions", devices)
             asker = next(device for device in devices if matching([pair], rf"{device.name} asks .+"))
             asker.press("Question answered · next", scroll=3)
@@ -216,11 +220,13 @@ def word(devices, words, *, on_phase=None):
                 time.sleep(0.2)
         if on_phase is not None and "wi-discussion" not in captured:
             host.wait(r"Ready\? Start voting", scroll=3)
+            for device in devices[1:]:
+                device.wait(r"Open conversation|The host starts voting when the group is ready\.", scroll=3)
             _emit_phase(on_phase, captured, "wi-discussion", devices)
         host.press(r"Ready\? Start voting", scroll=3)
-        if on_phase is not None and "wi-voting" not in captured:
-            host.wait("Lock my vote", scroll=3)
-            _emit_phase(on_phase, captured, "wi-voting", devices)
+        for device in devices:
+            device.wait(WORD_VOTING, scroll=3)
+        _emit_phase(on_phase, captured, "wi-voting", devices)
         for device in devices:
             pick(device, [item.name for item in devices if item is not device])
             device.press("Lock my vote", scroll=2)
@@ -235,6 +241,9 @@ def word(devices, words, *, on_phase=None):
         pick(impostor, words)
         impostor.press("Lock my guess", scroll=2)
         result = host.wait(WORD_RESULT, scroll=4)
+        if on_phase is not None and "wi-results" not in captured:
+            for device in devices[1:]:
+                device.wait(WORD_RESULT, scroll=4)
         _emit_phase(on_phase, captured, "wi-results", devices)
         public_result(devices, WORD_RESULT, r".+ · Points: \d+ \(\+\d+\)")
         if matching([result], WORD_CHAMPIONS):

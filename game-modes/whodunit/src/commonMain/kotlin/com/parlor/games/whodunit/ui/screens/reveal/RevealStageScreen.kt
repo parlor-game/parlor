@@ -154,6 +154,7 @@ fun RevealStageScreen(
 
     WhodunitTable(
         modifier = modifier,
+        alwaysPinActions = onAcknowledge != null,
         actions = if (onAcknowledge != null || waitingLabel != null) {
             {
                 if (onAcknowledge != null) {
