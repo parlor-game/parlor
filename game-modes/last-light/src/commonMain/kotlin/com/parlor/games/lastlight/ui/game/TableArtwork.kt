@@ -79,6 +79,7 @@ internal fun TablePanel(
     modifier: Modifier = Modifier,
     accent: Color = LastLightColors.Divider,
     padding: Dp = 18.dp,
+    opaque: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ParlorTheme.colors
@@ -89,8 +90,12 @@ internal fun TablePanel(
             .drawWithCache {
                 val fill = Brush.linearGradient(
                     listOf(
-                        colors.surfaceElevated,
-                        colors.surfaceHero.copy(alpha = 0.88f),
+                        colors.surfaceElevated.copy(alpha = 1f),
+                        if (opaque) {
+                            colors.surfaceHero.copy(alpha = 1f)
+                        } else {
+                            colors.surfaceHero.copy(alpha = 0.88f)
+                        },
                     ),
                 )
                 onDrawBehind { drawRect(fill) }

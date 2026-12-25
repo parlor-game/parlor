@@ -53,3 +53,36 @@ fun ForceDarkStatusBar(enabled: Boolean = true) {
         onDispose { controller.release() }
     }
 }
+
+/** Platform-neutral UIKit `UIUserInterfaceStyle` override choice for iOS root shells. */
+enum class IosInterfaceStyleOverride {
+    Light,
+    Dark,
+    Unspecified,
+}
+
+/**
+ * Resolves the iOS interface-style override for Parlor's [themeMode] and [isForcedDark]
+ * (requested via [ForceDarkStatusBar]).
+ *
+ * In [ThemeMode.System], overrides to [IosInterfaceStyleOverride.Dark] only while a full-screen
+ * dark surface is active so status-bar icons remain light even on a Light-mode iOS device, and
+ * returns [IosInterfaceStyleOverride.Unspecified] otherwise so UIKit continues tracking live
+ * system Light/Dark switches.
+ */
+fun resolveIosInterfaceStyle(
+    themeMode: ThemeMode,
+    isForcedDark: Boolean,
+): IosInterfaceStyleOverride = when (themeMode) {
+    ThemeMode.Dark -> IosInterfaceStyleOverride.Dark
+    ThemeMode.Light -> if (isForcedDark) {
+        IosInterfaceStyleOverride.Dark
+    } else {
+        IosInterfaceStyleOverride.Light
+    }
+    ThemeMode.System -> if (isForcedDark) {
+        IosInterfaceStyleOverride.Dark
+    } else {
+        IosInterfaceStyleOverride.Unspecified
+    }
+}

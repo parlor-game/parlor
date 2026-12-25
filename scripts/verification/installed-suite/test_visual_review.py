@@ -512,3 +512,40 @@ class VisualEvidenceTest(unittest.TestCase):
         self.assertEqual(1, len(party_waits))
         self.assertIn("ROOM CODE", party_waits[0])
         self.assertIn("Make a playlist", party_waits[0])
+
+    def test_lobby_view_settles_ios_rubber_band_overscroll_before_returning(self):
+        marker = {"label": "5 rounds"}
+        code = {"label": "ABCDEF"}
+        device = MagicMock(platform="ios")
+        # 1st read: finds room code; 2nd read: marker visible without code;
+        # 3rd read (post-settle): invitation bounced back into view;
+        # 4th read (after extra scroll): marker visible without code;
+        # 5th read (post-settle): stays isolated cleanly.
+        device.tree.side_effect = [
+            {"nodes": [code]},
+            {"nodes": [marker]},
+            {"nodes": [code, marker]},
+            {"nodes": [marker]},
+            {"nodes": [marker]},
+        ]
+        with patch("visual_review.time.sleep") as sleep:
+            self.assertEqual("ABCDEF", lobby_view(device, r"5 rounds|Start in three steps"))
+        self.assertEqual([call(0.65), call(0.65)], sleep.call_args_list)
+        device.scroll.assert_called_once_with("down")
+
+    def test_tall_viewport_host_lobby_expands_full_rules_to_isolate_invitation(self):
+        # First host lobby_view fails (Arabic 956pt viewport too short when collapsed);
+        # expanding "القواعد كاملة" lets the second host lobby_view isolate the room code.
+        lobby_results = [AssertionError("invitation stayed visible"), "ABCDEF", "GHIJKL"]
+        with patch("visual_review.set_visual"), patch("visual_review.public_nodes"), \
+                patch("visual_review.lobby_view", side_effect=lobby_results), \
+                patch("visual_review.wait_network"), patch("visual_review.start_story"), \
+                patch("visual_review.finish_story"), patch("visual_review.time.sleep"):
+            device, capture = MagicMock(), MagicMock()
+            device.tree.return_value = {"nodes": [{"label": "تُطبَّق التغييرات فورًا وتبقى على هذا الجهاز."},
+                                                  {"label": "المظهر"}]}
+            capture_variant(device, "ar", "light", capture)
+        device.press.assert_any_call("القواعد كاملة", scroll=6)
+        host_call = next(c for c in capture.call_args_list if c.args[0] == "host-lobby")
+        self.assertEqual("ABCDEF", host_call.kwargs["code"])
+        self.assertIn("اخفي التفاصيل", host_call.args[1])

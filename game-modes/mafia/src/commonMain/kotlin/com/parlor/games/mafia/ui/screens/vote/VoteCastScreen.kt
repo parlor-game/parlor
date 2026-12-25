@@ -157,37 +157,39 @@ fun VoteAnnouncementScreen(
             TablePill(outcomeLine, ParlorTheme.colors.surfaceInset, ParlorTheme.colors.textPrimary)
         }
 
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
-                EyebrowLabel(text = stringResource(Res.string.vote_announcement_tally), accent = false)
-                val maxVotes = tally.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-                tally.entries
-                    .sortedByDescending { it.value }
-                    .forEach { (id, count) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = nameLookup(id),
-                                    modifier = Modifier.weight(1f),
-                                    style = ParlorTheme.typography.bodyMedium,
-                                    color = ParlorTheme.colors.textPrimary,
-                                )
-                                Text(
-                                    text = count.toString(),
-                                    style = ParlorTheme.typography.headingMedium,
-                                    color = ParlorTheme.colors.accentEmber,
-                                )
+        if (tally.isNotEmpty()) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                ) {
+                    EyebrowLabel(text = stringResource(Res.string.vote_announcement_tally), accent = false)
+                    val maxVotes = tally.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+                    tally.entries
+                        .sortedByDescending { it.value }
+                        .forEach { (id, count) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = nameLookup(id),
+                                        modifier = Modifier.weight(1f),
+                                        style = ParlorTheme.typography.bodyMedium,
+                                        color = ParlorTheme.colors.textPrimary,
+                                    )
+                                    Text(
+                                        text = count.toString(),
+                                        style = ParlorTheme.typography.headingMedium,
+                                        color = ParlorTheme.colors.accentEmber,
+                                    )
+                                }
+                                VoteBar(count, maxVotes)
                             }
-                            VoteBar(count, maxVotes)
                         }
-                    }
+                }
             }
         }
     }

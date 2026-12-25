@@ -159,6 +159,13 @@ def finish_story(device, language="en", *, on_screen=None):
                   rf"أخفِ الهاتف\. مرّره إلى {next_name} دون أن يراك أحد\.", scroll=4)
         else:
             press(r"Hide the phone\. Pass back to the table\.", r"أخفِ الهاتف\. ضعه على الطاولة\.", scroll=4)
+    move_en = r"Move On|Advance from discussion to the next round or the vote\."
+    move_ar = r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\."
+    move_pattern = move_ar if arabic else move_en
+    clue_pattern = (r"اكشف الدليل|اكشف دليل هذه الجولة\." if arabic
+                    else r"Reveal the Clue|Reveal this round's clue\.")
+    vote_handoff = (folded_label(f"سلّموا الهاتف إلى {PLAYERS[0]}.") if arabic
+                    else folded_label(f"Pass to {PLAYERS[0]}."))
     for round_index in range(4):
         press(r"Reveal the Clue|Reveal this round's clue\.", r"اكشف الدليل|اكشف دليل هذه الجولة\.", scroll=5)
         if round_index == 0 and on_screen is not None:
@@ -167,11 +174,17 @@ def finish_story(device, language="en", *, on_screen=None):
             on_screen("whodunit-clue-reveal")
         press(r"Begin Discussion|Start the discussion timer\.", r"ابدأ النقاش|شغّل عداد النقاش\.", scroll=14)
         if round_index == 0 and on_screen is not None:
-            device.wait(r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\." if arabic
-                        else r"Move On|Advance from discussion to the next round or the vote\.", scroll=24)
+            device.wait(move_pattern, scroll=24)
             on_screen("whodunit-discussion")
-        press(r"Move On|Advance from discussion to the next round or the vote\.",
-              r"تابع|انتقل من النقاش إلى الجولة التالية أو التصويت\.", scroll=24)
+        next_marker = vote_handoff if round_index == 3 else clue_pattern
+        for _ in range(3):
+            # Move On is pinned inside StickyActionBar; tap in-place (scroll=0) whenever it
+            # is already visible so iOS clue-list momentum/overscroll never swallows the tap.
+            move_scroll = 0 if device.find(move_pattern, enabled=True) else 24
+            device.press(move_pattern, scroll=move_scroll)
+            time.sleep(0.35)
+            if device.find(next_marker) or not device.find(move_pattern):
+                break
     for index, name in enumerate(PLAYERS):
         pass_to(name, before_tap=(lambda: on_screen("whodunit-vote-handoff"))
                 if index == 0 and on_screen is not None else None)

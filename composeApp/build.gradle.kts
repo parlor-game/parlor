@@ -775,7 +775,6 @@ val verifyGameShellDispatch by tasks.registering {
         "src/commonMain/kotlin/com/parlor/app/shell/game",
     ).matching {
         include("**/*.kt")
-        exclude("**/*GameShellBinding.kt")
     }
     inputs.files(neutralShellSources, multiplayerShellSources, gameShellSupportSources)
     doLast {
