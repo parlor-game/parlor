@@ -152,6 +152,14 @@ internal fun DominoHand(
             dockedOnFelt = dockedOnFelt,
             onVisibility = onVisibility,
         )
+        when {
+            DominoRules.canDraw(state, self) -> DominoButton(stringResource(Res.string.dom_draw), enabled) {
+                onAction(DominoAction.Draw(self, state.public.token, state.public.move))
+            }
+            DominoRules.canPass(state, self) -> DominoButton(stringResource(Res.string.dom_pass), enabled) {
+                onAction(DominoAction.Pass(self, state.public.token, state.public.move))
+            }
+        }
         if (!visible) {
             if (!dockedOnFelt) {
                 DominoBody(stringResource(Res.string.dom_private))
@@ -195,14 +203,6 @@ internal fun DominoHand(
                 enabled = enabled,
                 onAction = onAction,
             )
-        }
-        when {
-            DominoRules.canDraw(state, self) -> DominoButton(stringResource(Res.string.dom_draw), enabled) {
-                onAction(DominoAction.Draw(self, state.public.token, state.public.move))
-            }
-            DominoRules.canPass(state, self) -> DominoButton(stringResource(Res.string.dom_pass), enabled) {
-                onAction(DominoAction.Pass(self, state.public.token, state.public.move))
-            }
         }
     }
 }
@@ -360,7 +360,7 @@ private fun DominoPlacementControls(
                 onAction(DominoAction.Place(self, state.public.token, state.public.move, chosen.id, end))
             }
         }
-    } else if (isMyTurn) {
+    } else if (isMyTurn && DominoRules.hasMove(state, self)) {
         PlacementHint(state, self)
     }
 }

@@ -68,105 +68,109 @@ internal fun DominoBoard(
     val duration = if (ParlorTheme.reducedMotion) 0 else 280
     val origin = remember(motion) { BoardOrigin() }
     val wellShape = RoundedCornerShape(ParlorTheme.radii.card)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val labelStyle = ParlorTheme.typography.labelSmall
-        val markerWidth = rememberTextMeasurer().measure(AnnotatedString("B · 6"), style = labelStyle).size.width +
-            with(density) { 18.dp.toPx() }
-        val scale = minOf(constraints.maxWidth / TABLE_WIDTH,
-            (constraints.maxWidth - 2 * markerWidth).coerceAtLeast(1f) / (TABLE_WIDTH - 128f))
-        val inset = (constraints.maxWidth - TABLE_WIDTH * scale) / 2
-        val minPx = with(density) { minBoardHeight.toPx() }
-        val availableHeightPx = if (constraints.hasBoundedHeight) {
-            maxOf(constraints.maxHeight.toFloat(), minPx)
-        } else {
-            minPx
+    val frameModifier = if (embeddedInFelt) {
+        modifier.fillMaxWidth()
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clip(wellShape)
+            .background(Brush.radialGradient(listOf(Color(0xFF1F6350), Color(0xFF08342C))))
+            .border(2.dp, rail, wellShape)
+    }
+    Box(frameModifier.semantics { contentDescription = title }) {
+        if (!embeddedInFelt) {
+            Box(Modifier.matchParentSize().padding(6.dp).border(1.dp, rail.copy(alpha = 0.55f), wellShape))
         }
-        val top = (availableHeightPx - layout.height * scale).coerceAtLeast(0f) / 2
-        val height = with(density) { (layout.height * scale + top * 2).toDp() }
-        val poses = layout.poses.mapValues { (_, pose) ->
-            DominoFlightPose(Offset(inset + pose.x * scale, pose.y * scale + top), TILE_LONG * scale, pose.angle)
-        }
-        val updateGeometry = {
-            motion.board = poses.mapValues { (_, pose) -> pose.copy(center = pose.center + origin.value) }
-        }
-        SideEffect { updateGeometry() }
-        val surfaceModifier = if (embeddedInFelt) {
-            Modifier
-                .fillMaxWidth()
-                .height(height)
-        } else {
-            Modifier
-                .fillMaxWidth()
-                .height(height)
-                .clip(wellShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF1F6350), Color(0xFF08342C))))
-                .border(2.dp, rail, wellShape)
-        }
-        Box(
-            surfaceModifier
-                .semantics { contentDescription = title }
-                .onGloballyPositioned {
-                    origin.value = it.positionInRoot()
-                    updateGeometry()
-                },
+        BoxWithConstraints(
+            if (embeddedInFelt) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(12.dp),
         ) {
-            if (!embeddedInFelt) {
-                Box(Modifier.matchParentSize().padding(6.dp).border(1.dp, rail.copy(alpha = 0.55f), wellShape))
+            val labelStyle = ParlorTheme.typography.labelSmall
+            val markerWidth = rememberTextMeasurer().measure(AnnotatedString("B · 6"), style = labelStyle).size.width +
+                with(density) { 18.dp.toPx() }
+            val scale = minOf(
+                constraints.maxWidth / TABLE_WIDTH,
+                (constraints.maxWidth - 2 * markerWidth).coerceAtLeast(1f) / (TABLE_WIDTH - 128f),
+            )
+            val inset = (constraints.maxWidth - TABLE_WIDTH * scale) / 2
+            val minPx = with(density) { minBoardHeight.toPx() }
+            val availableHeightPx = if (constraints.hasBoundedHeight) {
+                maxOf(constraints.maxHeight.toFloat(), minPx)
+            } else {
+                minPx
             }
-            if (state.public.chain.isEmpty()) {
-                Box(Modifier.matchParentSize().onGloballyPositioned { drag.zones[DominoEnd.Right] = it.boundsInRoot() }
-                    .border(3.dp, if (drag.target() != null) rail else Color.Transparent, wellShape))
-                Text(
-                    text = stringResource(Res.string.dom_empty),
-                    color = Color(0xFFF4E8CB),
-                    style = ParlorTheme.typography.headingMedium,
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = ParlorTheme.spacing.l),
-                )
+            val top = (availableHeightPx - layout.height * scale).coerceAtLeast(0f) / 2
+            val height = with(density) { (layout.height * scale + top * 2).toDp() }
+            val poses = layout.poses.mapValues { (_, pose) ->
+                DominoFlightPose(Offset(inset + pose.x * scale, pose.y * scale + top), TILE_LONG * scale, pose.angle)
             }
-            // A physical chain is spatial, not a sentence: all peers see the same orientation in both locales.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Box(Modifier.matchParentSize()) {
-                    state.public.chain.forEach { placed ->
-                        key(placed.tile.id) {
-                            val pose = poses.getValue(placed.tile.id)
-                            val position by animateOffsetAsState(pose.center, tween(duration))
-                            val angle by animateFloatAsState(pose.angle, tween(duration))
-                            val label = stringResource(Res.string.dom_tile, placed.left, placed.right)
-                            DominoTileFace(
-                                left = placed.left,
-                                right = placed.right,
-                                modifier = Modifier
-                                    .size(with(density) { pose.length.toDp() }, with(density) { (pose.length / 2).toDp() })
-                                    .graphicsLayer {
-                                        translationX = position.x - pose.length / 2
-                                        translationY = position.y - pose.length / 4
-                                        rotationZ = angle
-                                        alpha = if (motion.hiddenBoardTile == placed.tile.id) 0f else 1f
-                                    }
-                                    .semantics { contentDescription = label },
-                            )
+            val updateGeometry = {
+                motion.board = poses.mapValues { (_, pose) -> pose.copy(center = pose.center + origin.value) }
+            }
+            SideEffect { updateGeometry() }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .onGloballyPositioned {
+                        origin.value = it.positionInRoot()
+                        updateGeometry()
+                    },
+            ) {
+                if (state.public.chain.isEmpty()) {
+                    Box(Modifier.matchParentSize().onGloballyPositioned { drag.zones[DominoEnd.Right] = it.boundsInRoot() }
+                        .border(3.dp, if (drag.target() != null) rail else Color.Transparent, wellShape))
+                    Text(
+                        text = stringResource(Res.string.dom_empty),
+                        color = Color(0xFFF4E8CB),
+                        style = ParlorTheme.typography.headingMedium,
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = ParlorTheme.spacing.l),
+                    )
+                }
+                // A physical chain is spatial, not a sentence: all peers see the same orientation in both locales.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Box(Modifier.matchParentSize()) {
+                        state.public.chain.forEach { placed ->
+                            key(placed.tile.id) {
+                                val pose = poses.getValue(placed.tile.id)
+                                val position by animateOffsetAsState(pose.center, tween(duration))
+                                val angle by animateFloatAsState(pose.angle, tween(duration))
+                                val label = stringResource(Res.string.dom_tile, placed.left, placed.right)
+                                DominoTileFace(
+                                    left = placed.left,
+                                    right = placed.right,
+                                    modifier = Modifier
+                                        .size(with(density) { pose.length.toDp() }, with(density) { (pose.length / 2).toDp() })
+                                        .graphicsLayer {
+                                            translationX = position.x - pose.length / 2
+                                            translationY = position.y - pose.length / 4
+                                            rotationZ = angle
+                                            alpha = if (motion.hiddenBoardTile == placed.tile.id) 0f else 1f
+                                        }
+                                        .semantics { contentDescription = label },
+                                )
+                            }
                         }
                     }
                 }
-            }
-            state.public.chain.firstOrNull()?.let { first ->
-                val pose = poses.getValue(first.tile.id)
-                val edge = layout.poses.getValue(first.tile.id).width * scale / 2
-                EndMark(
-                    "${stringResource(Res.string.dom_mark_a)} · ${first.left}",
-                    pose.center - Offset(edge, 0f), -1, drag, DominoEnd.Left,
-                )
-            }
-            state.public.chain.lastOrNull()?.let { last ->
-                val pose = poses.getValue(last.tile.id)
-                val tile = layout.poses.getValue(last.tile.id)
-                val direction = layout.tailDirection
-                val edge = if (direction == 0) Offset(0f, tile.height * scale / 2)
-                    else Offset(direction * tile.width * scale / 2, 0f)
-                EndMark(
-                    "${stringResource(Res.string.dom_mark_b)} · ${last.right}",
-                    pose.center + edge, direction, drag, DominoEnd.Right,
-                )
+                state.public.chain.firstOrNull()?.let { first ->
+                    val pose = poses.getValue(first.tile.id)
+                    val edge = layout.poses.getValue(first.tile.id).width * scale / 2
+                    EndMark(
+                        "${stringResource(Res.string.dom_mark_a)} · ${first.left}",
+                        pose.center - Offset(edge, 0f), -1, drag, DominoEnd.Left,
+                    )
+                }
+                state.public.chain.lastOrNull()?.let { last ->
+                    val pose = poses.getValue(last.tile.id)
+                    val tile = layout.poses.getValue(last.tile.id)
+                    val direction = layout.tailDirection
+                    val edge = if (direction == 0) Offset(0f, tile.height * scale / 2)
+                        else Offset(direction * tile.width * scale / 2, 0f)
+                    EndMark(
+                        "${stringResource(Res.string.dom_mark_b)} · ${last.right}",
+                        pose.center + edge, direction, drag, DominoEnd.Right,
+                    )
+                }
             }
         }
     }

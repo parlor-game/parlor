@@ -13,8 +13,8 @@ import tarfile
 
 APP_IDS = {"android": "me.parlor.android.debug", "ios": "me.parlor.ios.debug"}
 # v5.7.4 on both platforms: Android DaemonInstrumentation (#153), x86sim focus/keyboard (#158, #159), and physical iOS fixes (#145, #146).
-UITA_SHA = {"android": "5733585bd4e5f351c48630764f812ca5fa9b46d4",
-            "ios": "5733585bd4e5f351c48630764f812ca5fa9b46d4"}
+UITA_SHA = {"android": "90ee90a4519805aa5075b50d58a0639474278b28",
+            "ios": "90ee90a4519805aa5075b50d58a0639474278b28"}
 RELEASE_TOOLS = Path(__file__).resolve().parents[2] / "release"
 ARCHIVES = {"android": "app.apk", "ios": "app.tar"}
 

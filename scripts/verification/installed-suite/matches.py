@@ -512,8 +512,8 @@ def dominoes(devices, *, on_phase=None):
                 return True
         skip_tiles = tried_tiles.get(device.name, set())
         playable = _playable_domino_tile(device, nodes, skip=skip_tiles)
-        if not playable and rack_swipes.get(device.name, 0) == 0:
-            # Draw/Pass sits below the 100dp tile rack; scroll down once before swiping horizontally.
+        if not playable and rack_swipes.get(device.name, 0) % 6 == 0:
+            # Draw/Pass may sit below the fold on compact viewports; re-check after scrolling down.
             device.scroll("down")
             nodes = _seat_nodes(device)
             if _maybe_cached(device, nodes, "Draw one tile|Pass turn"):

@@ -379,8 +379,11 @@ def audit_saved_local_session_lifecycle(device, output_dir, report):
     start_story(device, "en", on_screen=capture_whodunit)
 
     # Advance past the 4-card rules briefing into active investigation (DossierHandoff) where Save & Return Home persists state.
-    for _ in range(3):
+    for _ in range(8):
+        if device.find(r"Begin the Investigation\.?"):
+            break
         device.press(r"Continue|Advance to the next briefing card\.", scroll=5)
+        time.sleep(0.35)
     device.press(r"Begin the Investigation\.?", scroll=5)
     device.wait(r"Open options to leave this game\.", scroll=4)
 

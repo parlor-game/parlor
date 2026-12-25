@@ -151,7 +151,7 @@ jobs:
         with:
           repository: ui-test-actions/ui-test-actions
           # v5.7.4: Android DaemonInstrumentation focus/bounds (#153), Linux X11/AT-SPI (#154-#156), and x86sim focus/keyboard (#158, #159).
-          ref: 5733585bd4e5f351c48630764f812ca5fa9b46d4
+          ref: 90ee90a4519805aa5075b50d58a0639474278b28
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts
@@ -159,7 +159,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 813104f67f848ec9ab266f117f1e40d77234b0d8 # v1.1.13
+          ref: 12cacef89cb3ef9c804b5773d6836f0b8bf0e2f8 # v1.2.0
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false

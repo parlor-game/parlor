@@ -129,9 +129,15 @@ def finish_story(device, language="en", *, on_screen=None):
         if not device.maybe(title):
             press(r"Continue", r"متابعة", scroll=4)
 
-    for _ in range(3):
-        press(r"Continue|Advance to the next briefing card\.", r"متابعة|الانتقال إلى البطاقة التالية\.", scroll=5)
-    press(r"Begin the Investigation\.?", r"ابدأ التحقيق\.?", scroll=5)
+    begin_pattern = r"ابدأ التحقيق\.?" if arabic else r"Begin the Investigation\.?"
+    continue_pattern = (r"متابعة|الانتقال إلى البطاقة التالية\." if arabic
+                        else r"Continue|Advance to the next briefing card\.")
+    for _ in range(8):
+        if device.find(begin_pattern):
+            break
+        device.press(continue_pattern, scroll=5)
+        time.sleep(0.35)
+    device.press(begin_pattern, scroll=5)
     seal = (r"اضغط مطوّلًا على الختم الشمعي لكشف ملفك الشخصي\." if arabic
             else r"Press and hold the wax seal to reveal your dossier\.")
     for index, name in enumerate(PLAYERS):
