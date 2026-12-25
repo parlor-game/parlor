@@ -97,7 +97,7 @@ internal fun DominoHand(
     val spacing = ParlorTheme.spacing
     val isMyTurn = state.public.turn == self
     val rackShape = if (dockedOnFelt) {
-        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        RoundedCornerShape(18.dp)
     } else {
         RoundedCornerShape(ParlorTheme.radii.card)
     }
