@@ -215,8 +215,8 @@ def capture_variant(device, language, theme, capture):
         timeout=50,
     )
     host_marker = localized(
-        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS",
-        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات",
+        r"Make it your game|Rule presets|Players · 1|Circle settings|LIVES PER GUEST|ROUNDS|5 rounds|Start in three steps",
+        r"إعداد لعبتك|إعدادات القواعد المحفوظة|اللاعبين · [1١]|إعدادات الدائرة|المحاولات|الجولات|[5٥] جولات|ابدأ في ثلاث خطوات",
     )
     capture("host-lobby", host_marker, code=lobby_view(device, host_marker))
     device.press(localized("Leave", "خروج"), scroll=24)
