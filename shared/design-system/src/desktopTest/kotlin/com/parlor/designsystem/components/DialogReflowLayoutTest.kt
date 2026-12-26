@@ -203,8 +203,17 @@ class DialogReflowLayoutTest {
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(1, layouts.size, "Expected single text layout for '$label'")
         val layout = layouts.single()
-        assertFalse(layout.hasVisualOverflow, "Button label '$label' overflowed horizontally")
+        assertFalse(layout.didOverflowHeight, "Button label '$label' overflowed vertically")
         assertTrue(layout.size.width > 0, "Button label '$label' collapsed to zero width")
+        assertTrue(layout.lineCount in 1..MAX_STACKED_BUTTON_LINES, "Button label '$label' wrapped into ${layout.lineCount} lines")
+        for (line in 0 until layout.lineCount) {
+            assertFalse(layout.isLineEllipsized(line), "Button label '$label' ellipsized on line $line")
+            val renderedLineWidth = layout.getLineRight(line) - layout.getLineLeft(line)
+            assertTrue(
+                renderedLineWidth <= layout.size.width + 1f,
+                "Button label '$label' line $line width $renderedLineWidth exceeded ${layout.size.width}",
+            )
+        }
     }
 
     private fun assertSideBySide(
@@ -248,6 +257,7 @@ class DialogReflowLayoutTest {
 
     private companion object {
         const val LARGE_FONT_SCALE: Float = 2.0f
+        const val MAX_STACKED_BUTTON_LINES: Int = 3
         const val SAMPLE_INVITE: String = "parlor://join?code=ABCDEF"
         val COMPACT_VIEWPORT_WIDTH: Dp = 320.dp
         val WIDE_VIEWPORT_WIDTH: Dp = 480.dp
