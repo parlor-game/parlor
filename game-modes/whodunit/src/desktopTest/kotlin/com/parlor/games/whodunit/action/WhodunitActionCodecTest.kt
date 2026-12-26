@@ -193,8 +193,6 @@ class WhodunitActionCodecTest {
     @Test
     fun invalidPlayerIdsAreRejectedOnEncodeAndDecode() {
         val invalidIds = listOf(
-            PlayerId(""),
-            PlayerId("   "),
             PlayerId("p".repeat(65)),
             PlayerId("bad\u202Eid"),
         )
@@ -209,10 +207,13 @@ class WhodunitActionCodecTest {
                 WhodunitActionCodec.encode(WhodunitAction.StartCharacterReveal(badId, 1L))
             }
         }
-        val wireWithBidiId =
-            """{"type":"com.parlor.games.whodunit.domain.action.WhodunitAction.AcknowledgeIntro","playerId":"bad\u202Eid"}"""
-        assertFailsWith<IllegalArgumentException> {
-            WhodunitActionCodec.decode(wireWithBidiId.encodeToByteArray())
+        val invalidWireIds = listOf("", "   ", "p".repeat(65), "bad\\u202Eid")
+        invalidWireIds.forEach { badWireId ->
+            val wirePayload =
+                """{"type":"com.parlor.games.whodunit.domain.action.WhodunitAction.AcknowledgeIntro","playerId":"$badWireId"}"""
+            assertFailsWith<IllegalArgumentException> {
+                WhodunitActionCodec.decode(wirePayload.encodeToByteArray())
+            }
         }
     }
 

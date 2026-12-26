@@ -1,6 +1,5 @@
 package com.parlor.app
 
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.uikit.LocalUIViewController
@@ -19,6 +18,7 @@ import kotlin.concurrent.Volatile
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
+import platform.UIKit.UIScreen
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
 
@@ -52,25 +52,10 @@ private fun createMainViewController(
         val settings: SettingsStore = koinInject()
         val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
         val themeMode = ThemeMode.fromTag(themeModeTag)
-        val interfaceStyle = when (resolveIosInterfaceStyle(themeMode)) {
+        val themeInterfaceStyle = when (resolveIosInterfaceStyle(themeMode)) {
             IosInterfaceStyleOverride.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
             IosInterfaceStyleOverride.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
             IosInterfaceStyleOverride.Unspecified -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
-        }
-        SideEffect {
-            if (controller.overrideUserInterfaceStyle != interfaceStyle) {
-                controller.overrideUserInterfaceStyle = interfaceStyle
-            }
-            controller.parentViewController?.let { parent ->
-                if (parent.overrideUserInterfaceStyle != interfaceStyle) {
-                    parent.overrideUserInterfaceStyle = interfaceStyle
-                }
-            }
-            controller.viewIfLoaded?.window?.let { window ->
-                if (window.overrideUserInterfaceStyle != interfaceStyle) {
-                    window.overrideUserInterfaceStyle = interfaceStyle
-                }
-            }
         }
         App(settings) { isLight, isForcedDark ->
             val statusBarStyle = resolveIosStatusBarStyle(
@@ -78,6 +63,32 @@ private fun createMainViewController(
                 themeMode = themeMode,
                 isForcedDark = isForcedDark,
             )
+            // Keep Compose's controller pinned to the real app/OS trait BEFORE darkening the
+            // host UIWindow for SwiftUI's root UIHostingController status bar, so isSystemInDarkTheme()
+            // never flips Light mode into Dark mode during ForceDarkStatusBar() overlays.
+            val contentStyle = if (themeMode == ThemeMode.System && isForcedDark) {
+                UIScreen.mainScreen.traitCollection.userInterfaceStyle
+            } else {
+                themeInterfaceStyle
+            }
+            val windowStyle = if (isForcedDark) {
+                UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            } else {
+                themeInterfaceStyle
+            }
+            if (controller.overrideUserInterfaceStyle != contentStyle) {
+                controller.overrideUserInterfaceStyle = contentStyle
+            }
+            controller.parentViewController?.let { parent ->
+                if (parent.overrideUserInterfaceStyle != contentStyle) {
+                    parent.overrideUserInterfaceStyle = contentStyle
+                }
+            }
+            controller.viewIfLoaded?.window?.let { window ->
+                if (window.overrideUserInterfaceStyle != windowStyle) {
+                    window.overrideUserInterfaceStyle = windowStyle
+                }
+            }
             onStatusBarStyleChange?.invoke(statusBarStyle.iosStyleTag())
         }
     }

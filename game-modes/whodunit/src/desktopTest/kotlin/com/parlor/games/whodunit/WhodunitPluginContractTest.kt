@@ -411,7 +411,7 @@ class WhodunitPluginContractTest {
         assertTrue(plugin.multiplayer.isAllowed(WhodunitAction.AdvanceFromIntro, hostId, hostId, assigned))
 
         // roomLifecycleAction aligns with WhodunitReducer.pauseSession (Round only, not voting, not exposed)
-        // and never auto-resumes a host-initiated manual pause or a disconnected room.
+        // and remains stateless (HostedGameBridge owns per-session pausedByAppLifecycle tracking).
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = assigned))
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = assigned))
 
@@ -426,20 +426,17 @@ class WhodunitPluginContractTest {
         )
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = collectingVote))
 
-        val manuallyPaused = roundState.copy(public = roundState.public.copy(paused = true))
-        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = manuallyPaused))
-        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = manuallyPaused))
-
         assertEquals(WhodunitAction.Pause, plugin.multiplayer.roomLifecycleAction(suspended = true, state = roundState))
         val suspendPaused = roundState.copy(public = roundState.public.copy(paused = true))
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = suspendPaused))
         assertEquals(WhodunitAction.Resume, plugin.multiplayer.roomLifecycleAction(suspended = false, state = suspendPaused))
 
-        assertEquals(WhodunitAction.Pause, plugin.multiplayer.roomLifecycleAction(suspended = true, state = roundState))
         val disconnectedPaused = suspendPaused.copy(
             public = suspendPaused.public.copy(disconnectedPlayers = setOf(peerId)),
         )
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = disconnectedPaused))
+        // After the peer reconnects, stateless roomLifecycleAction still permits resume.
+        assertEquals(WhodunitAction.Resume, plugin.multiplayer.roomLifecycleAction(suspended = false, state = suspendPaused))
 
         val paused = assigned.copy(public = assigned.public.copy(paused = true))
         assertFalse(plugin.multiplayer.isAllowed(WhodunitAction.AcknowledgeIntro(peerId), peerId, hostId, paused))

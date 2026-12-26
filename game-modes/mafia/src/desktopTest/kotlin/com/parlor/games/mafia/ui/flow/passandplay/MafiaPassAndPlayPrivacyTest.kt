@@ -67,7 +67,7 @@ class MafiaPassAndPlayPrivacyTest {
 
         onNodeWithContentDescription(
             "Confirm that you are ${firstPlayer.displayName} and continue to the private reveal.",
-        ).performScrollTo().performClick()
+        ).performClick()
 
         onAllNodesWithText("NIGHT", ignoreCase = true, useUnmergedTree = true).assertCountEquals(1)
         for (leakyRoleLabel in listOf("Mafia", "Mafia · revote", "Detective", "Doctor", "Civilian")) {
@@ -102,10 +102,10 @@ class MafiaPassAndPlayPrivacyTest {
 
         onNodeWithContentDescription(
             "Confirm that you are ${detective.displayName} and continue to the private reveal.",
-        ).performScrollTo().performClick()
-        onNodeWithText("Reveal").performScrollTo().performClick()
+        ).performClick()
+        onNodeWithText("Reveal").performClick()
         onNodeWithText(target.displayName).performScrollTo().performClick()
-        onNodeWithText("Submit inspection").performScrollTo().performClick()
+        onNodeWithText("Submit inspection").performClick()
 
         // Detective sees result immediately while screen is still unlocked (no second handoff).
         onAllNodesWithText("Keep this to yourself. Use it during the next discussion.", useUnmergedTree = true)
@@ -116,17 +116,17 @@ class MafiaPassAndPlayPrivacyTest {
         runOnIdle { privacyEpoch += 1L }
         onNodeWithContentDescription(
             "Confirm that you are ${detective.displayName} and continue to the private reveal.",
-        ).performScrollTo().performClick()
+        ).performClick()
         onAllNodesWithText("NIGHT", ignoreCase = true, useUnmergedTree = true).assertCountEquals(1)
         onAllNodesWithText("Detective · inspection", ignoreCase = true, useUnmergedTree = true).assertCountEquals(0)
 
-        onNodeWithText("Reveal").performScrollTo().performClick()
-        onNodeWithText("Got it — hide screen").performScrollTo().performClick()
+        onNodeWithText("Reveal").performClick()
+        onNodeWithText("Got it — hide screen").performClick()
         val hideLine = pendingNightPlayers(state, state.phase as MafiaPhase.Night)
             .firstOrNull()
             ?.let { "Pass the device to ${it.displayName.asBidiArgument()}" }
             ?: "Hide the screen"
-        onNodeWithText(hideLine).performScrollTo().performClick()
+        onNodeWithText(hideLine).performClick()
 
         assertEquals(MafiaAction.AcknowledgeDetectiveResult(detective.id), submitted.last())
     }

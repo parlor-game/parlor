@@ -85,17 +85,19 @@ fun resolveIosInterfaceStyle(
 }
 
 /**
- * Resolves the iOS status-bar icon style for Parlor's active surface without mutating
- * UIKit's `overrideUserInterfaceStyle`.
+ * Resolves the iOS status-bar icon style for Parlor's active surface.
+ *
+ * Returns [IosStatusBarStyleOverride.Default] for resting [ThemeMode.System] surfaces so the
+ * hosting `UIWindow` stays `.unspecified` and tracks live OS Light/Dark transitions; returns
+ * [IosStatusBarStyleOverride.LightContent] whenever [isForcedDark] or [ThemeMode.Dark] is active.
  */
 fun resolveIosStatusBarStyle(
-    isLightStatusBar: Boolean,
+    @Suppress("UNUSED_PARAMETER") isLightStatusBar: Boolean,
     themeMode: ThemeMode,
     isForcedDark: Boolean,
 ): IosStatusBarStyleOverride = when {
     isForcedDark -> IosStatusBarStyleOverride.LightContent
     themeMode == ThemeMode.Dark -> IosStatusBarStyleOverride.LightContent
     themeMode == ThemeMode.Light -> IosStatusBarStyleOverride.DarkContent
-    isLightStatusBar -> IosStatusBarStyleOverride.DarkContent
-    else -> IosStatusBarStyleOverride.LightContent
+    else -> IosStatusBarStyleOverride.Default
 }

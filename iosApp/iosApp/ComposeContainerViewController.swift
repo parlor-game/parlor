@@ -36,21 +36,27 @@ final class ComposeContainerViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        // Sync first-frame theme override once the container is attached to its window.
-        let effectiveStyle = contentController.overrideUserInterfaceStyle
-        if overrideUserInterfaceStyle != effectiveStyle {
-            overrideUserInterfaceStyle = effectiveStyle
-        }
-        if let window = view.window, window.overrideUserInterfaceStyle != effectiveStyle {
-            window.overrideUserInterfaceStyle = effectiveStyle
-        }
+        applyInterfaceStylesIfAttached()
         setNeedsStatusBarAppearanceUpdate()
     }
 
     func updateStatusBarStyle(_ style: UIStatusBarStyle) {
-        guard statusBarStyleOverride != style else { return }
         statusBarStyleOverride = style
+        applyInterfaceStylesIfAttached()
         setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func applyInterfaceStylesIfAttached() {
+        let contentStyle = contentController.overrideUserInterfaceStyle
+        if overrideUserInterfaceStyle != contentStyle {
+            overrideUserInterfaceStyle = contentStyle
+        }
+        guard let window = view.window else { return }
+        let windowStyle: UIUserInterfaceStyle =
+            statusBarStyleOverride == .lightContent ? .dark : contentStyle
+        if window.overrideUserInterfaceStyle != windowStyle {
+            window.overrideUserInterfaceStyle = windowStyle
+        }
     }
 
     static func statusBarStyle(from tag: String) -> UIStatusBarStyle {

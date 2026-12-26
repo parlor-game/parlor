@@ -96,6 +96,7 @@ PY
       build_fast_pid=""
     fi
     if [[ -n ${_kae_prev_exit_cmd:-} ]]; then
+      set +e
       (exit "$rc")
       eval "$_kae_prev_exit_cmd"
     fi
