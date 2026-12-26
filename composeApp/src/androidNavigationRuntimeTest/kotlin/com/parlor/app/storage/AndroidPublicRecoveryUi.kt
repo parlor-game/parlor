@@ -84,6 +84,7 @@ internal class AndroidPublicRecoveryUi(
         // settling. Keep observing the actual target; one early absent/disabled
         // sample must not commit us to waiting only for a backward action.
         val choice = awaitObservation {
+            if (!instrumentation.uiAutomation.clearCache()) return@awaitObservation null
             androidRecoveryRevealObservation(
                 target = { findNode(resolveClickOwner = true) { it.contentDescription?.toString() == description } },
                 scroll = {
@@ -117,7 +118,15 @@ internal class AndroidPublicRecoveryUi(
     private fun awaitNode(
         resolveClickOwner: Boolean,
         matchesExpected: (AccessibilityNodeInfo) -> Boolean,
-    ): AccessibilityNodeInfo = awaitObservation { findNode(resolveClickOwner, matchesExpected) }
+    ): AccessibilityNodeInfo = awaitObservation {
+        // Mirror awaitHeading: route transitions can leave UiAutomation caching the
+        // previous accessibility tree even after Compose renders the new destination.
+        if (instrumentation.uiAutomation.clearCache()) {
+            findNode(resolveClickOwner, matchesExpected)
+        } else {
+            null
+        }
+    }
 
     private fun <T : Any> awaitObservation(observe: () -> T?): T {
         val deadline = SystemClock.uptimeMillis() + OBSERVATION_TIMEOUT_MILLIS
