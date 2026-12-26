@@ -150,8 +150,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ui-test-actions/ui-test-actions
-          # v5.8.3: Android cold-boot liveness (#161), x86sim v1.2.0 type error recovery (#165), and focus/keyboard fixes (#153-#159).
-          ref: b0e34eebf6c77f0c501a9a637739b1de0032e3bd
+          # v5.9.0: Android cold-boot liveness (#161), x86sim type recovery (#165), and v5.9.0 improvements.
+          ref: 08b217d7d09cf1504d99a7dc920212b2a0a669c5
           path: ui-client
           persist-credentials: false
       - name: Check out the pinned darwinkit x86sim CI scripts
@@ -159,7 +159,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 12cacef89cb3ef9c804b5773d6836f0b8bf0e2f8 # v1.2.0
+          ref: 8eff66f98f3f122127773d86699d004a95bf9f54 # v1.2.3
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false

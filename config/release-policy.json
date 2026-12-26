@@ -73,9 +73,9 @@
       "xcode_inputs_version": "27.2",
       "xcode_inputs_build": "27B52",
       "ios_runtime_build": "24B8117",
-      "darwinkit_release": "v1.2.0",
-      "darwinkit_commit": "12cacef89cb3ef9c804b5773d6836f0b8bf0e2f8",
-      "x86sim_version": "1.2.0",
+      "darwinkit_release": "v1.2.3",
+      "darwinkit_commit": "8eff66f98f3f122127773d86699d004a95bf9f54",
+      "x86sim_version": "1.2.3",
       "deployment_target": "16.0"
     }
   },

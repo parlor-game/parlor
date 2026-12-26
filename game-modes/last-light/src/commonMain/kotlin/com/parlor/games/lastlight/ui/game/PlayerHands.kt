@@ -184,13 +184,13 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
     ) {
         Row(
             // Wrapped Arabic/English labels need space inside the rounded edge,
-            // not just an unellipsized paragraph. Keep ordinary table density.
+            // and the square fuse badge needs breathing room inside the 12dp pill radius.
             modifier = Modifier.padding(
-                horizontal = if (largeText) 12.dp else 6.dp,
-                vertical = if (largeText) 6.dp else 2.dp,
+                horizontal = if (largeText) 12.dp else 8.dp,
+                vertical = if (largeText) 6.dp else 4.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FuseCylinder(player.penaltyAttempts, player.eliminated, Modifier.size(22.dp))
             Text(

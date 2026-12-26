@@ -71,7 +71,7 @@ def owns_simulator(task: dict, cycle: str) -> bool:
 def linux_configuration(root: Path) -> dict:
     policy = x86sim_device.read_record(root / "config/release-policy.json")["toolchains"]["apple_linux"]
     version = policy["x86sim_version"]
-    # darwinkit's x86sim unpacks itself under its release version (1.2.0) or a git-describe build (1.2.0-3-gabc1234).
+    # darwinkit's x86sim unpacks itself under its release version (1.2.3) or a git-describe build (1.2.3-3-gabc1234).
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+-g[0-9a-f]{7,40})?", version):
         raise RuntimeError("Invalid pinned x86sim version")
     application = (LINUX_X86SIM_ROOT / version).resolve(strict=True)

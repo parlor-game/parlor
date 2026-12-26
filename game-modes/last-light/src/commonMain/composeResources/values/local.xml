@@ -10,7 +10,7 @@
     <string name="local_back">Back to games</string>
     <string name="local_loading">Opening your match…</string>
     <string name="local_handoff_title">Pass the device to %1$s</string>
-    <string name="local_handoff_body">Keep the screen private. Your hand stays hidden until you choose to reveal it.</string>
+    <string name="local_handoff_body">Keep the screen private. Your hand stays hidden until you reveal it.</string>
     <string name="local_handoff_continue">I am %1$s</string>
     <string name="local_action_rejected">That action could not be accepted. Take the device to review the current table and choose again.</string>
     <string name="local_recovery_title">This match could not be opened</string>
