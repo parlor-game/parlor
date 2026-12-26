@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -62,56 +63,59 @@ fun RulesBriefingScreen(
     } else {
         stringResource(Res.string.setup_briefing_continue_description)
     }
-    WhodunitTable(
-        modifier = modifier,
-        actions = {
-            ParlorButton(
-                label = buttonLabel,
-                contentDescription = buttonDescription,
-                onClick = { onAdvance(safeIndex + 1) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-    ) {
-        EyebrowLabel(text = stringResource(Res.string.setup_briefing_eyebrow))
-        Row(
-            modifier = Modifier.fillMaxWidth().semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo((safeIndex + 1).toFloat(), 1f..cards.size.toFloat())
-            },
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-        ) {
-            repeat(cards.size) { index ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(ParlorTheme.spacing.xxs)
-                        .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-                        .background(
-                            if (index <= safeIndex) ParlorTheme.colors.accentEmber
-                            else ParlorTheme.colors.borderElevated,
-                        ),
+    key(safeIndex) {
+        WhodunitTable(
+            modifier = modifier,
+            alwaysPinActions = true,
+            actions = {
+                ParlorButton(
+                    label = buttonLabel,
+                    contentDescription = buttonDescription,
+                    onClick = { onAdvance(safeIndex + 1) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
-        }
-        ParlorSpotlight {
-            CatalogArtworkBadge(artwork = ParlorArtwork.CaseFile, modifier = Modifier.size(80.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                cards.indices.forEach { index ->
-                    val current = index == safeIndex
-                    val colors = ParlorTheme.colors
-                    TablePill(
-                        (index + 1).toString().padStart(2, '0'),
-                        if (current) colors.accentEmber else colors.surfaceInset,
-                        if (current) colors.textOnAccent else colors.textSecondary,
+            },
+        ) {
+            EyebrowLabel(text = stringResource(Res.string.setup_briefing_eyebrow))
+            Row(
+                modifier = Modifier.fillMaxWidth().semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo((safeIndex + 1).toFloat(), 1f..cards.size.toFloat())
+                },
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
+                repeat(cards.size) { index ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(ParlorTheme.spacing.xxs)
+                            .clip(RoundedCornerShape(ParlorTheme.radii.pill))
+                            .background(
+                                if (index <= safeIndex) ParlorTheme.colors.accentEmber
+                                else ParlorTheme.colors.borderElevated,
+                            ),
                     )
                 }
             }
-            Text(
-                modifier = Modifier.padding(vertical = 20.dp),
-                text = cards[safeIndex],
-                style = ParlorTheme.typography.headingLarge,
-                color = ParlorTheme.colors.textPrimary,
-            )
+            ParlorSpotlight {
+                CatalogArtworkBadge(artwork = ParlorArtwork.CaseFile, modifier = Modifier.size(80.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cards.indices.forEach { index ->
+                        val current = index == safeIndex
+                        val colors = ParlorTheme.colors
+                        TablePill(
+                            (index + 1).toString().padStart(2, '0'),
+                            if (current) colors.accentEmber else colors.surfaceInset,
+                            if (current) colors.textOnAccent else colors.textSecondary,
+                        )
+                    }
+                }
+                Text(
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    text = cards[safeIndex],
+                    style = ParlorTheme.typography.headingLarge,
+                    color = ParlorTheme.colors.textPrimary,
+                )
+            }
         }
     }
 }

@@ -51,9 +51,14 @@ internal fun LastLightTableToolbar(onRequestLeave: () -> Unit, onOptions: () -> 
     val leaveDescription = stringResource(Res.string.table_leave_description)
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)
+            .padding(
+                start = if (largeText) 8.dp else 20.dp,
+                end = if (largeText) 8.dp else 20.dp,
+                top = 12.dp,
+                bottom = 4.dp,
+            )
             .testTag("game-table-toolbar"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (largeText) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TableControl(
@@ -94,7 +99,7 @@ private fun TableControl(
             containerColor = LastLightColors.Surface.copy(alpha = 0.58f),
             contentColor = LastLightColors.Paper,
         ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = if (largeText) 6.dp else 12.dp, vertical = 10.dp),
     ) {
         if (!largeText) {
             TableControlGlyph(glyph, Modifier.size(18.dp), if (glyph == TableGlyph.Leave) LastLightColors.Muted else LastLightColors.Citron)

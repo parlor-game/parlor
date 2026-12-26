@@ -99,24 +99,37 @@ internal fun WordVoting(
 @Composable
 internal fun WordBallotAction(name: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val cancelLabel = stringResource(Res.string.wi_cancel)
+    val confirmation = stringResource(Res.string.wi_vote_confirm, name)
+    val cancelButton: @Composable () -> Unit = {
+        ParlorButton(
+            label = cancelLabel,
+            contentDescription = cancelLabel,
+            onClick = onCancel,
+            variant = ParlorButtonVariant.Ghost,
+        )
+    }
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (LocalDensity.current.fontScale >= LARGE_BALLOT_STACK_SCALE) {
             Text(
-                stringResource(Res.string.wi_vote_confirm, name),
-                Modifier.weight(1f),
+                confirmation,
                 color = ParlorTheme.colors.textPrimary,
                 style = ParlorTheme.typography.labelLarge,
             )
-            ParlorButton(
-                label = cancelLabel,
-                contentDescription = cancelLabel,
-                onClick = onCancel,
-                variant = ParlorButtonVariant.Ghost,
-            )
+            cancelButton()
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    confirmation,
+                    Modifier.weight(1f),
+                    color = ParlorTheme.colors.textPrimary,
+                    style = ParlorTheme.typography.labelLarge,
+                )
+                cancelButton()
+            }
         }
         WordButton(stringResource(Res.string.wi_lock_vote), enabled, onClick = onConfirm)
     }
@@ -277,3 +290,5 @@ internal fun WordResults(
     }
     PublicMatchSummary(state.completedMatchOutcome())
 }
+
+private const val LARGE_BALLOT_STACK_SCALE = 1.5f

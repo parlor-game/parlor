@@ -56,7 +56,7 @@ internal fun CatalogFilters(selected: HomeCatalogFilter, games: List<GameShellBi
             val labelColor = if (active) colors.textOnAccent else colors.textSecondary
             Row(
                 modifier = Modifier.heightIn(min = 48.dp).libraryFocusOutline(shape)
-                    .selectable(selected = active, role = Role.Checkbox) { onSelected(filter) },
+                    .selectable(selected = active, role = Role.RadioButton) { onSelected(filter) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
