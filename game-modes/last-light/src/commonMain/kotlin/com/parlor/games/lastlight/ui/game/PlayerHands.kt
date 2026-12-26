@@ -187,7 +187,7 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
             // and the square fuse badge needs breathing room inside the 12dp pill radius.
             modifier = Modifier.padding(
                 horizontal = if (largeText) 12.dp else 8.dp,
-                vertical = if (largeText) 6.dp else 4.dp,
+                vertical = if (largeText) 6.dp else 2.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
