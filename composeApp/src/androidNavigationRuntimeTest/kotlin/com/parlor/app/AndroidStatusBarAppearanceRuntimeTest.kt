@@ -43,16 +43,20 @@ class AndroidStatusBarAppearanceRuntimeTest : InstrumentationTestCase() {
 
     private fun awaitStatusBarAppearance(activity: Activity, isLight: Boolean) {
         val deadline = SystemClock.uptimeMillis() + APPEARANCE_TIMEOUT_MILLIS
-        var actual = !isLight
+        var actualStatusBar = !isLight
+        var actualNavigationBar = !isLight
         do {
             instrumentation.runOnMainSync {
                 val window = activity.window
-                actual = WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars
+                val insets = WindowCompat.getInsetsController(window, window.decorView)
+                actualStatusBar = insets.isAppearanceLightStatusBars
+                actualNavigationBar = insets.isAppearanceLightNavigationBars
             }
-            if (actual == isLight) return
+            if (actualStatusBar == isLight && actualNavigationBar == isLight) return
             SystemClock.sleep(APPEARANCE_POLL_MILLIS)
         } while (SystemClock.uptimeMillis() < deadline)
-        assertEquals("Status-bar icon contrast should follow Parlor's palette", isLight, actual)
+        assertEquals("Status-bar icon contrast should follow Parlor's palette", isLight, actualStatusBar)
+        assertEquals("Navigation-bar icon contrast should follow Parlor's palette", isLight, actualNavigationBar)
     }
 
     private companion object {

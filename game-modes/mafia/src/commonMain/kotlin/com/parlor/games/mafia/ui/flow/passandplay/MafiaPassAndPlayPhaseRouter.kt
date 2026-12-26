@@ -17,12 +17,10 @@ import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.VoteOutcome
 import com.parlor.games.mafia.resources.Res
-import com.parlor.games.mafia.resources.night_detective_reveal_eyebrow
-import com.parlor.games.mafia.resources.night_eyebrow_civilian
-import com.parlor.games.mafia.resources.night_eyebrow_detective
-import com.parlor.games.mafia.resources.night_eyebrow_doctor
-import com.parlor.games.mafia.resources.night_eyebrow_mafia
-import com.parlor.games.mafia.resources.night_eyebrow_mafia_revote
+import com.parlor.games.mafia.resources.night_civilian_headline
+import com.parlor.games.mafia.resources.night_civilian_instructions
+import com.parlor.games.mafia.resources.night_civilian_skip
+import com.parlor.games.mafia.resources.night_civilian_submit
 import com.parlor.games.mafia.resources.reveal_eyebrow_your_role
 import com.parlor.games.mafia.resources.vote_eyebrow
 import com.parlor.games.mafia.resources.vote_outcome_all_abstained
@@ -30,6 +28,7 @@ import com.parlor.games.mafia.resources.vote_outcome_eliminated
 import com.parlor.games.mafia.resources.vote_outcome_max_revotes
 import com.parlor.games.mafia.resources.vote_outcome_tied
 import com.parlor.games.mafia.resources.vote_revote_eyebrow_format
+import com.parlor.games.mafia.resources.waiting_night_eyebrow
 import com.parlor.games.mafia.ui.completedMatchOutcome
 import com.parlor.games.mafia.ui.screens.announce.NightAnnouncementScreen
 import com.parlor.games.mafia.ui.screens.discussion.DiscussionScreen
@@ -42,6 +41,7 @@ import com.parlor.games.mafia.ui.screens.night.DetectiveResultScreen
 import com.parlor.games.mafia.ui.screens.night.DoctorProtectScreen
 import com.parlor.games.mafia.ui.screens.night.MafiaKillVoteScreen
 import com.parlor.games.mafia.ui.screens.night.PickableTarget
+import com.parlor.games.mafia.ui.screens.night.TargetPickerScreen
 import com.parlor.games.mafia.ui.screens.night.isDoctorTargetEligible
 import com.parlor.games.mafia.ui.screens.postgame.PostGameScreen
 import com.parlor.games.mafia.ui.screens.reveal.PrivateRoleCardScreen
@@ -239,6 +239,13 @@ private fun NightSegment(
     modifier: Modifier = Modifier,
 ) {
     val aliveActive = aliveActivePlayers(state)
+    var revoteVisited by remember(phase.day, phase.mafiaCoordinationRound) {
+        mutableStateOf(emptySet<PlayerId>())
+    }
+    var inlineDetectiveId by remember(phase.day, phase.mafiaCoordinationRound, privacyEpoch) {
+        mutableStateOf<PlayerId?>(null)
+    }
+    val pending = pendingNightPlayers(state, phase, revoteVisited)
 
     val pendingDetective = aliveActive.firstOrNull { player ->
         val private = state.privatePerPlayer[player.id]
@@ -251,13 +258,16 @@ private fun NightSegment(
             detective = pendingDetective,
             state = state,
             privacyEpoch = privacyEpoch,
-            onAction = onAction,
+            skipCover = inlineDetectiveId == pendingDetective.id,
+            nextPlayerName = pending.firstOrNull()?.displayName,
+            onAction = { action ->
+                inlineDetectiveId = null
+                onAction(action)
+            },
             modifier = modifier,
         )
         return
     }
-
-    val pending = pendingNightPlayers(state, phase)
 
     val current = pending.firstOrNull()
     if (current == null) {
@@ -281,6 +291,7 @@ private fun NightSegment(
     var pendingChoice by remember(current.id, phase.mafiaCoordinationRound, privacyEpoch) {
         mutableStateOf<NightChoice?>(null)
     }
+    val isRevoteDecoy = phase.mafiaCoordinationRound >= 2 && priv.role != Role.Mafia
 
     when (stage) {
         NightStage.Handoff -> MafiaRoleRevealHandoffScreen(
@@ -291,7 +302,7 @@ private fun NightSegment(
 
         NightStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = current.displayName,
-            eyebrow = nightEyebrow(priv.role, phase.mafiaCoordinationRound),
+            eyebrow = stringResource(Res.string.waiting_night_eyebrow),
             onRevealed = { stage = NightStage.Choose },
             modifier = modifier,
         )
@@ -302,8 +313,15 @@ private fun NightSegment(
             state = state,
             phase = phase,
             onSubmit = { target ->
-                pendingChoice = NightChoice(role = priv.role, target = target)
-                stage = NightStage.Hide
+                if (!isRevoteDecoy && priv.role == Role.Detective && target != null) {
+                    if (enabled) {
+                        inlineDetectiveId = current.id
+                        onAction(MafiaAction.SubmitDetectiveInspect(current.id, target))
+                    }
+                } else {
+                    pendingChoice = NightChoice(role = priv.role, target = target)
+                    stage = NightStage.Hide
+                }
             },
             modifier = modifier,
         )
@@ -311,6 +329,10 @@ private fun NightSegment(
         NightStage.Hide -> MafiaHideAndPassScreen(
             nextPlayerName = next?.displayName,
             onTap = {
+                if (isRevoteDecoy) {
+                    if (enabled) revoteVisited = revoteVisited + current.id
+                    return@MafiaHideAndPassScreen
+                }
                 val choice = pendingChoice ?: return@MafiaHideAndPassScreen
                 onAction(actionFor(choice.role, current.id, choice.target))
             },
@@ -320,19 +342,6 @@ private fun NightSegment(
 }
 
 private data class NightChoice(val role: Role, val target: PlayerId?)
-
-@Composable
-private fun nightEyebrow(role: Role, round: Int): String = when (role) {
-    Role.Mafia -> if (round >= 2) {
-        stringResource(Res.string.night_eyebrow_mafia_revote)
-    } else {
-        stringResource(Res.string.night_eyebrow_mafia)
-    }
-
-    Role.Detective -> stringResource(Res.string.night_eyebrow_detective)
-    Role.Doctor -> stringResource(Res.string.night_eyebrow_doctor)
-    Role.Civilian -> stringResource(Res.string.night_eyebrow_civilian)
-}
 
 private fun actionFor(role: Role, by: PlayerId, target: PlayerId?): MafiaAction = when (role) {
     Role.Mafia -> MafiaAction.SubmitMafiaKillVote(by, target)
@@ -352,6 +361,24 @@ private fun NightChooseScreen(
 ) {
     val settings = state.public.settings
     val aliveIds = aliveActiveIds(state)
+
+    if (phase.mafiaCoordinationRound >= 2 && currentRole != Role.Mafia) {
+        val targets = aliveIds
+            .filter { it != current.id }
+            .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
+        TargetPickerScreen(
+            eyebrow = stringResource(Res.string.waiting_night_eyebrow),
+            headline = stringResource(Res.string.night_civilian_headline),
+            instructions = stringResource(Res.string.night_civilian_instructions),
+            targets = targets,
+            submitLabel = stringResource(Res.string.night_civilian_submit),
+            onSubmit = onSubmit,
+            allowSkip = true,
+            skipLabel = stringResource(Res.string.night_civilian_skip),
+            modifier = modifier,
+        )
+        return
+    }
 
     when (currentRole) {
         Role.Mafia -> {
@@ -479,6 +506,8 @@ private fun DetectivePrivateResultSegment(
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
+    skipCover: Boolean = false,
+    nextPlayerName: String? = null,
 ) {
     val priv = state.privatePerPlayer[detective.id]
     val result = priv?.pendingDetectiveResult
@@ -487,7 +516,9 @@ private fun DetectivePrivateResultSegment(
         return
     }
 
-    var stage by remember(detective.id, result.day, privacyEpoch) { mutableStateOf(RevealStage.Handoff) }
+    var stage by remember(detective.id, result.day, privacyEpoch, skipCover) {
+        mutableStateOf(if (skipCover) RevealStage.Reveal else RevealStage.Handoff)
+    }
     val inspectedName = displayNameOf(state, result.target) ?: result.target.raw
 
     when (stage) {
@@ -499,7 +530,7 @@ private fun DetectivePrivateResultSegment(
 
         RevealStage.Gate -> MafiaRoleRevealGateScreen(
             playerName = detective.displayName,
-            eyebrow = stringResource(Res.string.night_detective_reveal_eyebrow),
+            eyebrow = stringResource(Res.string.waiting_night_eyebrow),
             onRevealed = { stage = RevealStage.Reveal },
             modifier = modifier,
         )
@@ -513,7 +544,7 @@ private fun DetectivePrivateResultSegment(
         )
 
         RevealStage.Hide -> MafiaHideAndPassScreen(
-            nextPlayerName = null,
+            nextPlayerName = nextPlayerName,
             onTap = { onAction(MafiaAction.AcknowledgeDetectiveResult(detective.id)) },
             modifier = modifier,
         )
@@ -702,19 +733,24 @@ private fun aliveActivePlayers(state: MafiaState): List<Player> {
 /**
  * Canonical pass-and-play night queue.
  *
- * A player disappears from this list only after the reducer commits their
- * action. UI-local click state is deliberately excluded so cancellation,
- * validation failure, or a closed session cannot silently advance the handoff.
+ * A Mafia/round-1 player disappears from this list only after the reducer
+ * commits their action. During a round-2 Mafia coordination revote, every
+ * living active seat stays in seat order using local [revoteVisited] tracking
+ * for non-Mafia seats so pass-and-play handoffs never expose who is Mafia.
  */
 internal fun pendingNightPlayers(
     state: MafiaState,
     phase: MafiaPhase.Night,
+    revoteVisited: Set<PlayerId> = emptySet(),
 ): List<Player> {
     val eligible = aliveActivePlayers(state)
     return eligible.filter { player ->
         val private = state.privatePerPlayer[player.id] ?: return@filter true
-        val participates = phase.mafiaCoordinationRound < 2 || private.role == Role.Mafia
-        participates && !private.nightChoiceSubmitted
+        if (phase.mafiaCoordinationRound < 2 || private.role == Role.Mafia) {
+            !private.nightChoiceSubmitted
+        } else {
+            player.id !in revoteVisited
+        }
     }
 }
 

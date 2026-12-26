@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import com.parlor.designsystem.localization.AppLanguage
+import com.parlor.designsystem.localization.ProvideAppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.tokens.CozyNoirPalette
@@ -49,6 +52,56 @@ class RecoveryActionContrastTest {
             assertLeaveContrast(theme, cover = false) {
                 Box(Modifier.fillMaxSize().background(ParlorTheme.colors.surfaceCanvas)) {
                     ParlorButton("Leave", {}, "Leave", variant = ParlorButtonVariant.Ghost)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun session_exit_stay_button_is_readable_in_both_themes_when_idle_and_disabled() {
+        listOf(ThemeMode.Light, ThemeMode.Dark).forEach { theme ->
+            listOf(false, true).forEach { exitInFlight ->
+                runComposeUiTest {
+                    val colors = if (theme == ThemeMode.Light) LightCozyNoirPalette else CozyNoirPalette
+                    setContent {
+                        ProvideAppLanguage(AppLanguage.English) {
+                            ParlorTheme(themeMode = theme, reducedMotion = true) {
+                                SessionExitConfirmation(
+                                    kind = SessionExitKind.Host,
+                                    onStay = {},
+                                    onExit = {},
+                                    exitInFlight = exitInFlight,
+                                    destructive = true,
+                                )
+                            }
+                        }
+                    }
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    onNodeWithText("Stay in game", useUnmergedTree = true)
+                        .assertIsDisplayed()
+                        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                    assertEquals(1, layouts.size)
+                    val foreground = layouts.single().layoutInput.style.color
+                    val expectedForeground = if (exitInFlight) {
+                        colors.coverScreenTextTertiary
+                    } else {
+                        colors.coverScreenTextPrimary
+                    }
+                    assertEquals(expectedForeground, foreground)
+                    val resolvedStyle = if (exitInFlight) {
+                        ParlorButtonVariantStyle.disabledOf(ParlorButtonVariant.CoverSecondary, colors)
+                    } else {
+                        ParlorButtonVariantStyle.of(ParlorButtonVariant.CoverSecondary, colors)
+                    }
+                    assertEquals(
+                        1f,
+                        resolvedStyle.background.alpha,
+                        "CoverSecondary background must stay opaque for iOS AdaptiveButton",
+                    )
+                    assertTrue(
+                        contrast(foreground, resolvedStyle.background) >= 4.5f,
+                        "Stay button must meet AA contrast in $theme (exitInFlight=$exitInFlight)",
+                    )
                 }
             }
         }

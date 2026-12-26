@@ -107,6 +107,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         ctx: WhodunitReducerContext,
     ): Reduction<WhodunitState, WhodunitEvent> {
         if (state.phase != WhodunitPhase.Setup) return Reduction(state)
+        if (state.public.disconnectedPlayers.isNotEmpty()) return Reduction(state)
         val players = state.players
         // UI validation is advisory. The canonical reducer rejects an unknown
         // mode, duplicate identity/seat, out-of-range count, or a case that

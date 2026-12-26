@@ -61,28 +61,43 @@ enum class IosInterfaceStyleOverride {
     Unspecified,
 }
 
+/** Platform-neutral UIKit `UIStatusBarStyle` override choice for iOS root shells. */
+enum class IosStatusBarStyleOverride {
+    Default,
+    LightContent,
+    DarkContent,
+}
+
 /**
- * Resolves the iOS interface-style override for Parlor's [themeMode] and [isForcedDark]
- * (requested via [ForceDarkStatusBar]).
+ * Resolves the iOS interface-style override strictly from Parlor's user-chosen [themeMode].
  *
- * In [ThemeMode.System], overrides to [IosInterfaceStyleOverride.Dark] only while a full-screen
- * dark surface is active so status-bar icons remain light even on a Light-mode iOS device, and
- * returns [IosInterfaceStyleOverride.Unspecified] otherwise so UIKit continues tracking live
- * system Light/Dark switches.
+ * Full-screen dark surfaces ([ForceDarkStatusBar]) must never override `UIUserInterfaceStyle`
+ * under [ThemeMode.System] because mutating `overrideUserInterfaceStyle` feeds back into
+ * UIKit's `traitCollection` and Compose's `isSystemInDarkTheme()`, flipping the whole app
+ * into Dark Mode. Status-bar icon contrast is resolved separately via [resolveIosStatusBarStyle].
  */
 fun resolveIosInterfaceStyle(
     themeMode: ThemeMode,
-    isForcedDark: Boolean,
 ): IosInterfaceStyleOverride = when (themeMode) {
     ThemeMode.Dark -> IosInterfaceStyleOverride.Dark
-    ThemeMode.Light -> if (isForcedDark) {
-        IosInterfaceStyleOverride.Dark
-    } else {
-        IosInterfaceStyleOverride.Light
-    }
-    ThemeMode.System -> if (isForcedDark) {
-        IosInterfaceStyleOverride.Dark
-    } else {
-        IosInterfaceStyleOverride.Unspecified
-    }
+    ThemeMode.Light -> IosInterfaceStyleOverride.Light
+    ThemeMode.System -> IosInterfaceStyleOverride.Unspecified
+}
+
+/**
+ * Resolves the iOS status-bar icon style for Parlor's active surface.
+ *
+ * Returns [IosStatusBarStyleOverride.Default] for resting [ThemeMode.System] surfaces so the
+ * hosting `UIWindow` stays `.unspecified` and tracks live OS Light/Dark transitions; returns
+ * [IosStatusBarStyleOverride.LightContent] whenever [isForcedDark] or [ThemeMode.Dark] is active.
+ */
+fun resolveIosStatusBarStyle(
+    @Suppress("UNUSED_PARAMETER") isLightStatusBar: Boolean,
+    themeMode: ThemeMode,
+    isForcedDark: Boolean,
+): IosStatusBarStyleOverride = when {
+    isForcedDark -> IosStatusBarStyleOverride.LightContent
+    themeMode == ThemeMode.Dark -> IosStatusBarStyleOverride.LightContent
+    themeMode == ThemeMode.Light -> IosStatusBarStyleOverride.DarkContent
+    else -> IosStatusBarStyleOverride.Default
 }

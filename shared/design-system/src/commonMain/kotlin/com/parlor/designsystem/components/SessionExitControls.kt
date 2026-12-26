@@ -336,7 +336,7 @@ fun SessionExitConfirmation(
             onClick = onStay,
             enabled = !exitInFlight,
             modifier = Modifier.fillMaxWidth(),
-            variant = ParlorButtonVariant.Secondary,
+            variant = ParlorButtonVariant.CoverSecondary,
         )
         ParlorButton(
             label = stringResource(copy.confirm),

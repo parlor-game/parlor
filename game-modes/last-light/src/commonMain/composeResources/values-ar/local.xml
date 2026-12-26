@@ -10,7 +10,7 @@
     <string name="local_back">العودة إلى الألعاب</string>
     <string name="local_loading">جارٍ فتح مباراتك…</string>
     <string name="local_handoff_title">مرّر الجهاز إلى %1$s</string>
-    <string name="local_handoff_body">أبقِ الشاشة بعيدة عن أنظار الآخرين. تبقى أوراقك مخفية حتى تختار كشفها.</string>
+    <string name="local_handoff_body">أبقِ الشاشة بعيدة عن أنظار الآخرين. تبقى أوراقك مخفية حتى تكشفها.</string>
     <string name="local_handoff_continue">أنا %1$s</string>
     <string name="local_action_rejected">تعذّر قبول هذا الإجراء. خذ الجهاز لمراجعة حالة الطاولة الحالية والاختيار مجدداً.</string>
     <string name="local_recovery_title">تعذّر فتح هذه المباراة</string>

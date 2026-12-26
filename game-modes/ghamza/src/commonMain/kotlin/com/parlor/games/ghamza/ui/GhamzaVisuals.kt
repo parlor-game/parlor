@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
@@ -261,6 +262,7 @@ internal fun GhamzaButton(
             .clip(shape)
             .background(containerColor)
             .background(pressedTint)
+            .libraryFocusOutline(shape)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
             .clickable(
                 interactionSource = interaction,
@@ -300,6 +302,7 @@ internal fun GhamzaHeaderAction(
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
+            .libraryFocusOutline(shape)
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = if (accent) colors.borderAccent.copy(alpha = 0.6f) else colors.borderSubtle,

@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -154,11 +155,16 @@ fun TiedRevoteScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     EyebrowLabel(text = stringResource(Res.string.vote_tied_eyebrow))
+                    val compactHeading = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
                     Text(
                         text = tiedNames.joinToString(
                             separator = stringResource(Res.string.whodunit_list_separator),
                         ) { it.asBidiArgument() },
-                        style = ParlorTheme.typography.displayLarge,
+                        style = if (compactHeading) {
+                            ParlorTheme.typography.headingLarge
+                        } else {
+                            ParlorTheme.typography.displayLarge
+                        },
                         color = ParlorTheme.colors.textPrimary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { heading() },
@@ -181,3 +187,5 @@ fun TiedRevoteScreen(
         }
     }
 }
+
+private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

@@ -37,9 +37,11 @@ original paths; historical results do not certify a newer checkout.
   narrowly scoped workaround (linking its issue) is applied. Never file on
   third-party upstream repositories.
 - Debug Android/iOS IDs use a `.debug` suffix so they can sit beside Store
-  installs. `com.parlor.app` is pinned by `verifyApplicationIdentities` and is
-  a known Store-identity collision; do not “fix” or ship it, and do not
-  re-enable the disabled candidate/promotion workflows.
+  installs (`me.parlor.android.debug` / `me.parlor.ios.debug`). Store IDs
+  (`me.parlor.android` / `me.parlor.ios`) are pinned by
+  `verifyApplicationIdentities` and remain `store_identity_ownership: blocked`
+  in `config/release-policy.json` until verified; do not re-enable the disabled
+  candidate/promotion workflows.
 
 ## Commands
 
@@ -70,27 +72,38 @@ tasks, all on `ubuntu-24.04` (no macOS runner; Apple runtime evidence is
 
 - `:composeApp` — catalog, navigation, DI, platform entry. Register games at
   the composition root only.
+- `:shared:core` — common IDs, results, time, randomness, logging, and
+  versioning.
+- `:shared:design-system` — shared Parlor UI tokens, typography, surfaces, and
+  reusable components.
 - `:shared:engine` — generic definitions/reducers/projections. No UI, DI,
   transport, storage, or game module. Konsist in `:shared:engine:desktopTest`.
+- `:shared:game-sdk` — shared `ParlorGamePlugin` / `SdkGameShellBinding`
+  integration contracts between game modules and the app shell.
 - `:shared:session` — local + host/peer authority. UI talks to
   `SessionController`.
 - `:shared:networking` — transport-independent protocol (exact 4.3).
 - `:shared:transport-p2p` — the only P2pKit import. Always in the graph.
 - `:shared:content` / `:shared:storage` — bundled cases; authenticated
   snapshots and rejoin credentials (distinct stores).
-- `:shared:engine-testing` — non-shipping registration fixture.
-- `:shared:networking-testing` — test fixtures; never a shipping source-set
-  dependency.
-- `:game-modes:whodunit` / `:game-modes:mafia` — rules, codecs, UI, resources.
+- `:shared:engine-testing`, `:shared:game-sdk-testing`,
+  `:shared:content-testing`, `:shared:networking-testing` — non-shipping test
+  fixtures; never a shipping source-set dependency.
+- `:game-modes:whodunit`, `:game-modes:mafia`, `:game-modes:last-light`,
+  `:game-modes:egyptian-dominoes`, `:game-modes:ghamza`,
+  `:game-modes:word-impostor` — rules, codecs, UI, resources.
 
-Game domain packages stay pure Kotlin (`:shared:core` / `:shared:engine` only).
-Shared modules never depend on a shipping game. Adding a game is module
+Game domain packages stay pure Kotlin (`:shared:core` / `:shared:engine` only;
+Whodunit's domain additionally references `:shared:content`'s `ValidatedCase`
+model). Shared modules never depend on a shipping game. Adding a game is module
 inclusion + composition-root binding, not a `when` in lobby, transport,
 protocol, or session code.
 
-`verifyGameShellDispatch` forbids `whodunit`, `mafia`, and `com.parlor.games.`
-in `App.kt`, `AppBackPolicy.kt`, `LocalResumeRouter.kt`, `HomeScreen.kt`, and
-`shell/multiplayer/**`. Bindings own setup/lobby/resume routes.
+`verifyGameShellDispatch` forbids `whodunit`, `mafia`, `lastlight`,
+`last-light`, `com.parlor.games.`, `domino`, `egyptian-dominoes`, `ghamza`,
+`wordimpostor`, and `word-impostor` in `App.kt`, `AppBackPolicy.kt`,
+`LocalResumeRouter.kt`, `HomeScreen.kt`, `shell/multiplayer/**`, and
+`shell/game/**`. Bindings own setup/lobby/resume routes.
 
 New KMP modules that apply the multiplatform plugin join Detekt,
 `productionDesktopCheck`, and `allTests` automatically.

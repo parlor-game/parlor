@@ -26,6 +26,7 @@ import com.parlor.games.whodunit.domain.authority.WhodunitActionAuthority
 import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.rules.WhodunitRules
+import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.completedPartyMatch
 import com.parlor.games.whodunit.domain.state.partyMatchWinners
@@ -183,12 +184,14 @@ class WhodunitGamePlugin(
 
         override fun roomLifecycleAction(suspended: Boolean, state: WhodunitState): WhodunitAction? =
             if (suspended) {
-                val canPause = state.phase != WhodunitPhase.Setup &&
-                    state.phase != WhodunitPhase.Reveal &&
-                    state.phase != WhodunitPhase.PostGame
+                val canPause = state.phase is WhodunitPhase.Round &&
+                    state.public.voteState !is VoteState.Collecting &&
+                    state.privatePerPlayer.values.none { it.privateReviewOpen || it.dossierUnlocked }
                 if (!state.public.paused && canPause) WhodunitAction.Pause else null
+            } else if (state.public.paused && state.public.disconnectedPlayers.isEmpty()) {
+                WhodunitAction.Resume
             } else {
-                if (state.public.paused) WhodunitAction.Resume else null
+                null
             }
 
         override suspend fun resolveContentIdentity(

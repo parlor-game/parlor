@@ -139,20 +139,12 @@
     <string name="night_detective_result_keep_private">احتفظ بهذه المعلومة لنفسك. استخدمها في النقاش القادم.</string>
     <string name="night_detective_result_ack">فهمت — اخفِ الشاشة</string>
     <string name="night_detective_result_ack_description">تأكيد نتيجة التفتيش</string>
-    <string name="night_detective_reveal_eyebrow">محقق · تفتيش</string>
 
     <string name="night_civilian_eyebrow_format">مدني · %1$s</string>
     <string name="night_civilian_headline">على من تشك؟</string>
     <string name="night_civilian_instructions">اختر لاعبًا تشك فيه. هذه ملاحظة خاصة وليس لها أثر على اللعبة — فقط لتذكرك.</string>
     <string name="night_civilian_submit">أرسل شكك</string>
     <string name="night_civilian_skip">تخطي</string>
-
-    <!-- Eyebrow per role (used by PaP night gate) -->
-    <string name="night_eyebrow_mafia">حرامي</string>
-    <string name="night_eyebrow_mafia_revote">حرامي · إعادة تصويت</string>
-    <string name="night_eyebrow_detective">محقق</string>
-    <string name="night_eyebrow_doctor">دكتور</string>
-    <string name="night_eyebrow_civilian">مدني</string>
 
     <!-- Public night announcement -->
     <string name="night_announcement_eyebrow_format">اليوم %1$d · الفجر</string>

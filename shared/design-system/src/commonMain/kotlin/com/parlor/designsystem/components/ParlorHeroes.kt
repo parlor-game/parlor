@@ -38,6 +38,8 @@ import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.CozyNoirPalette
+import com.parlor.designsystem.tokens.isLight
 
 /** Use only public handoff instructions here. The caller owns the reveal transition. */
 @Composable
@@ -83,17 +85,18 @@ fun ParlorPrivacyCover(
                 }
             }
             Spacer(Modifier.weight(1f))
+            val coverAccent = if (colors.isLight) CozyNoirPalette.accentEmber else colors.accentEmber
             Column(
                 Modifier.fillMaxWidth().clip(shape)
                     .background(Brush.verticalGradient(listOf(Color(0xFF25232C), Color(0xFF121217))))
-                    .border(1.dp, colors.accentEmber.copy(alpha = .52f), shape)
+                    .border(1.dp, coverAccent.copy(alpha = .52f), shape)
                     .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(Modifier.size(104.dp, 3.dp).background(colors.accentEmber, CircleShape))
+                Box(Modifier.size(104.dp, 3.dp).background(coverAccent, CircleShape))
                 Spacer(Modifier.height(6.dp))
-                HeroEmblem(emblem, colors.coverScreenTextPrimary, colors.accentEmber)
+                HeroEmblem(emblem, colors.coverScreenTextPrimary, coverAccent)
                 eyebrow?.let {
                     Text(it.uppercase(), color = colors.coverScreenTextSecondary,
                         style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)

@@ -27,7 +27,7 @@ EXPECTED = {
 }
 # Exact reviewed hosted labs. Changed privileges, runners, triggers or uploads fail closed.
 ANDROID_RUNTIME_BENCHMARK_SHA256 = "69bd782207f2d7a0704fb46f592b12b1deb30270558200c838bd8b5d3d1aca96"
-INSTALLED_APP_SUITE_SHA256 = "a73de4bef5e1bf9f8bc7675544efe85f581cf06dde0bfc6358d06dd69a8d65a9"
+INSTALLED_APP_SUITE_SHA256 = "d62d087c3c28bacdd5d8b0e88085cd36c79b04b93c96609b00c56c82c6a47703"
 STORE_WORKFLOWS = {"testing-candidate.yml", "testing-external-promotion.yml", "production-promotion.yml"}
 PROMOTION_WORKFLOWS = {"testing-external-promotion.yml", "production-promotion.yml"}
 # Apple on Linux (ubuntu-24.04, xtool + kotlin-linux-apple + x86sim). The operational input-staging
@@ -205,6 +205,69 @@ def verify_no_archived_ios_linux(texts: dict[str, str]) -> None:
     for name, text in texts.items():
         if ARCHIVED_IOS_LINUX.search(text):
             fail(f"{name}: references an archived ios-linux repository; use ios-linux/darwinkit")
+
+
+def verify_darwinkit_pins(
+    files: dict[str, str] | None = None,
+    setup_action: str | None = None,
+    install_script: str | None = None,
+    policy: dict | None = None,
+) -> None:
+    """Every workflow checkout, setup action cache/version, and install script must match release-policy.json."""
+    if policy is None:
+        policy = json.loads((ROOT / "config" / "release-policy.json").read_text(encoding="utf-8"))
+    if files is None:
+        files = load_files()
+    if setup_action is None:
+        setup_action = APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8")
+    if install_script is None:
+        install_script = (ROOT / "scripts" / "apple-linux" / "install-darwinkit.sh").read_text(encoding="utf-8")
+
+    apple_linux = policy.get("toolchains", {}).get("apple_linux", {})
+    commit = str(apple_linux.get("darwinkit_commit", ""))
+    version = str(apple_linux.get("x86sim_version", ""))
+    release = str(apple_linux.get("darwinkit_release", ""))
+    if not FULL_SHA.fullmatch(commit):
+        fail("release-policy.json toolchains.apple_linux.darwinkit_commit must be a full 40-char SHA")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        fail("release-policy.json toolchains.apple_linux.x86sim_version must be a semver release")
+    if release != f"v{version}":
+        fail("release-policy.json toolchains.apple_linux.darwinkit_release must match v<x86sim_version>")
+
+    checkout_pattern = re.compile(
+        r"repository:\s*ios-linux/darwinkit\s*\n\s*ref:\s*([0-9a-f]{40})(?:\s+#.*)?$"
+        r"|repository:\s*ios-linux/darwinkit\s*\n\s*ref:\s*(\S+)",
+        re.MULTILINE,
+    )
+    workflow_refs = 0
+    for name, text in files.items():
+        for match in checkout_pattern.finditer(text):
+            ref = match.group(1) or match.group(2)
+            workflow_refs += 1
+            if ref != commit:
+                fail(f"{name}: ios-linux/darwinkit checkout ref {ref!r} differs from policy {commit!r}")
+    if workflow_refs == 0:
+        fail("Expected at least one workflow checkout of ios-linux/darwinkit")
+
+    action_refs = [m.group(1) or m.group(2) for m in checkout_pattern.finditer(setup_action)]
+    if not action_refs or any(ref != commit for ref in action_refs):
+        fail(f"linux-apple-setup/action.yml: ios-linux/darwinkit checkout ref differs from policy {commit!r}")
+
+    actool_key = re.search(
+        r"^\s+key:\s*parlor-linux-actool-v1-([0-9a-f]{40})-\$\{\{\s*runner\.os\s*\}\}-\$\{\{\s*runner\.arch\s*\}\}$",
+        setup_action,
+        re.MULTILINE,
+    )
+    if actool_key is None or actool_key.group(1) != commit:
+        fail(f"linux-apple-setup/action.yml: actool cache key commit differs from policy {commit!r}")
+
+    action_version = re.search(r"^\s+darwinkit_version=(\S+)\s*$", setup_action, re.MULTILINE)
+    if action_version is None or action_version.group(1) != version:
+        fail(f"linux-apple-setup/action.yml: darwinkit_version differs from policy {version!r}")
+
+    script_version = re.search(r"^version=(\S+)\s*$", install_script, re.MULTILINE)
+    if script_version is None or script_version.group(1) != version:
+        fail(f"scripts/apple-linux/install-darwinkit.sh: version differs from policy {version!r}")
 
 
 def verify_apple_linux_workflow(name: str, text: str) -> None:
@@ -2134,10 +2197,12 @@ def main() -> int:
     verify_public_testing(files["github-test-release.yml"])
     for name in APPLE_LINUX_WORKFLOWS:
         verify_apple_linux_workflow(name, files[name])
-    verify_apple_linux_setup_action(APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8"))
-    verify_no_archived_ios_linux({**files, "linux-apple-setup/action.yml": APPLE_LINUX_SETUP_ACTION.read_text(
-        encoding="utf-8"), **{f"scripts/apple-linux/{path.name}": path.read_text(encoding="utf-8")
-                              for path in sorted((ROOT / "scripts/apple-linux").iterdir()) if path.is_file()}})
+    setup_action = APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8")
+    verify_apple_linux_setup_action(setup_action)
+    verify_darwinkit_pins(files=files, setup_action=setup_action)
+    verify_no_archived_ios_linux({**files, "linux-apple-setup/action.yml": setup_action,
+                                  **{f"scripts/apple-linux/{path.name}": path.read_text(encoding="utf-8")
+                                     for path in sorted((ROOT / "scripts/apple-linux").iterdir()) if path.is_file()}})
     print("release workflow contract: PASS")
     return 0
 

@@ -47,6 +47,7 @@ import com.parlor.games.dominoes.resources.dom_award
 import com.parlor.games.dominoes.resources.dom_blocked
 import com.parlor.games.dominoes.resources.dom_match_result
 import com.parlor.games.dominoes.resources.dom_next
+import com.parlor.games.dominoes.resources.dom_party_exit
 import com.parlor.games.dominoes.resources.dom_remaining
 import com.parlor.games.dominoes.resources.dom_rematch
 import com.parlor.games.dominoes.resources.dom_round_winner
@@ -62,6 +63,8 @@ internal fun DominoResults(
     host: Boolean,
     enabled: Boolean,
     onAction: (DominoAction) -> Unit,
+    onLeave: () -> Unit = {},
+    isPartyMatch: Boolean = false,
 ) {
     val result = checkNotNull(state.public.result)
     val match = state.phase == DominoPhase.MatchResult
@@ -106,12 +109,12 @@ internal fun DominoResults(
         if (match && DominoScoring.isShutout(state.public.settings, state.public.scores)) {
             DominoBody(stringResource(Res.string.dom_shutout))
         }
-        if (host) {
-            DominoButton(stringResource(if (match) Res.string.dom_rematch else Res.string.dom_next), enabled) {
+        when {
+            match && isPartyMatch -> DominoButton(stringResource(Res.string.dom_party_exit), onClick = onLeave)
+            host -> DominoButton(stringResource(if (match) Res.string.dom_rematch else Res.string.dom_next), enabled) {
                 onAction(if (match) DominoAction.Rematch(state.public.token) else DominoAction.NextRound(state.public.token))
             }
-        } else {
-            DominoBody(stringResource(Res.string.dom_wait_host))
+            else -> DominoBody(stringResource(Res.string.dom_wait_host))
         }
 
         val rankedSides = DominoScoring.sides(state.players, state.public.settings).entries.sortedByDescending {

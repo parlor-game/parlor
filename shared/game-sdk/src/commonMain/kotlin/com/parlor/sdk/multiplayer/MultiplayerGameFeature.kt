@@ -15,6 +15,7 @@ import com.parlor.engine.state.GameState
 import com.parlor.engine.state.Player
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.host.SdkHostServices
+import com.parlor.sdk.rules.RosterPolicy
 
 /** Optional content version and digest included in a multiplayer start offer. */
 data class GameContentIdentity(
@@ -144,7 +145,8 @@ interface MultiplayerGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     suspend fun validateStartOffer(
         offer: GameStartOffer,
         host: SdkHostServices,
-    ): Boolean = validRoster(offer.players) &&
+    ): Boolean = RosterPolicy.isValidPlayerId(offer.sessionId.raw) &&
+        validRoster(offer.players) &&
         acceptsSettings(offer.caseId.raw, offer.players.size) &&
         offer.players.firstOrNull()?.id == offer.hostPlayerId &&
         offer.players.any { it.id == offer.selfPlayerId }

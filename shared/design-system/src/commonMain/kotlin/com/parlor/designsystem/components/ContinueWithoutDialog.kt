@@ -1,24 +1,28 @@
 package com.parlor.designsystem.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -47,12 +51,18 @@ fun ContinueWithoutDialog(
 ) {
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
+    val fontScale = LocalDensity.current.fontScale
+    val dialogPadding = if (fontScale >= DIALOG_LARGE_TEXT_SCALE) {
+        ParlorTheme.spacing.m
+    } else {
+        ParlorTheme.spacing.l
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.coverScreen)
             .semantics { paneTitle = title }
-            .parlorSafeContentPadding(ParlorTheme.spacing.l),
+            .parlorSafeContentPadding(dialogPadding),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -61,7 +71,7 @@ fun ContinueWithoutDialog(
                 .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(ParlorTheme.radii.elevated))
                 .background(colors.surfaceElevated)
-                .padding(ParlorTheme.spacing.l),
+                .padding(dialogPadding),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
             Text(
@@ -75,6 +85,49 @@ fun ContinueWithoutDialog(
                 style = ParlorTheme.typography.bodyMedium,
                 color = colors.textSecondary,
             )
+            ContinueWithoutActions(
+                cancelLabel = cancelLabel,
+                confirmLabel = confirmLabel,
+                confirmContentDescription = confirmContentDescription,
+                onCancel = onCancel,
+                onConfirm = onConfirm,
+                fontScale = fontScale,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContinueWithoutActions(
+    cancelLabel: String,
+    confirmLabel: String,
+    confirmContentDescription: String,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    fontScale: Float,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (shouldStackDialogButtons(maxWidth, fontScale)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            ) {
+                ParlorButton(
+                    label = cancelLabel,
+                    contentDescription = cancelLabel,
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ParlorButtonVariant.Ghost,
+                )
+                ParlorButton(
+                    label = confirmLabel,
+                    contentDescription = confirmContentDescription,
+                    onClick = onConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ParlorButtonVariant.Destructive,
+                )
+            }
+        } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
@@ -97,3 +150,13 @@ fun ContinueWithoutDialog(
         }
     }
 }
+
+internal fun shouldStackDialogButtons(maxWidth: Dp, fontScale: Float): Boolean {
+    val effectiveScale = fontScale.coerceAtLeast(1f)
+    return fontScale >= DIALOG_REFLOW_FONT_SCALE ||
+        maxWidth / effectiveScale < DialogButtonRowMinWidth
+}
+
+private const val DIALOG_LARGE_TEXT_SCALE: Float = 1.5f
+private const val DIALOG_REFLOW_FONT_SCALE: Float = 1.3f
+private val DialogButtonRowMinWidth: Dp = 340.dp

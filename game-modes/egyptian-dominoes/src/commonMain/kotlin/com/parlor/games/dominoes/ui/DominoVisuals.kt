@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -182,6 +183,7 @@ internal fun DominoButton(
                     stateDescription = tile
                 }
             }
+            .libraryFocusOutline(shape)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
             .clickable(enabled = enabled, role = Role.Button) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -246,6 +248,7 @@ internal fun DominoTopAction(
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(palette.container)
+            .libraryFocusOutline(shape)
             .border(ParlorTheme.borders.hairline, palette.border, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),

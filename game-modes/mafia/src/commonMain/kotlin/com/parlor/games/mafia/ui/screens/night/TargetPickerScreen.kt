@@ -43,6 +43,7 @@ import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.PlayerSeat
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card
@@ -204,6 +205,7 @@ private fun TargetRow(
             .heightIn(min = ParlorTheme.spacing.xxl)
             .clip(shape)
             .background(backgroundColor)
+            .libraryFocusOutline(shape)
             .border(borderWidth, borderColor, shape)
             .selectable(
                 selected = selected,

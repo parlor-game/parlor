@@ -40,6 +40,8 @@ target_stamp="$BUILD_ROOT/.kotlin-apple-$XTOOL_KONAN_TARGET-ready"
 # and parallel pigz unpacking of the Kotlin/Native archives.
 overlay_runner=""
 build_fast_pid=""
+_kae_prev_exit_trap=""
+_kae_prev_exit_cmd=""
 if [[ ! -e $target_stamp ]]; then
   overlay_runner="$BUILD_ROOT/kotlin-linux-apple"
   rm -rf "$overlay_runner"
@@ -82,6 +84,24 @@ assert old in text, "prepare.sh host archive unpack line changed upstream"
 p.write_text(text.replace(old, new, 1), encoding="utf-8")
 PY
 
+  _kae_prev_exit_trap=$(trap -p EXIT)
+  if [[ $_kae_prev_exit_trap =~ ^trap\ --\ \'(.*)\'\ EXIT$ ]]; then
+    _kae_prev_exit_cmd=${BASH_REMATCH[1]}
+  fi
+  _kae_on_exit() {
+    local rc=$?
+    if [[ -n ${build_fast_pid:-} ]]; then
+      kill "$build_fast_pid" 2>/dev/null || true
+      wait "$build_fast_pid" 2>/dev/null || true
+      build_fast_pid=""
+    fi
+    if [[ -n ${_kae_prev_exit_cmd:-} ]]; then
+      set +e
+      (exit "$rc")
+      eval "$_kae_prev_exit_cmd"
+    fi
+  }
+  trap _kae_on_exit EXIT
   "$overlay_runner/scripts/build-fast.sh" &
   build_fast_pid=$!
 fi
@@ -116,6 +136,12 @@ export XTOOL_NATIVE_TOOL="$KOTLIN_LINUX_APPLE/scripts/native-tool"
 export PATH="$PATH:$LLVM_HOME/bin"
 if [[ ! -e $target_stamp ]]; then
   wait "$build_fast_pid"
+  build_fast_pid=""
+  if [[ -n ${_kae_prev_exit_trap:-} ]]; then
+    eval "$_kae_prev_exit_trap"
+  else
+    trap - EXIT
+  fi
   "$overlay_runner/scripts/prepare.sh"
   rm -rf "$overlay_runner"
   touch "$target_stamp"
@@ -125,4 +151,4 @@ install -m 755 "$OPTION_A/gradle-bridge" .option-a/gradle-bridge
 cp "$OPTION_A/parlor/compat.init.gradle" .option-a/compat.init.gradle
 cp "$OPTION_A/parlor/xtool.yml" xtool.yml
 python3 "$OPTION_A/overlay-verification.py"
-unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple sdk_stamp target_stamp overlay_runner build_fast_pid
+unset XTOOL_ACTOOL XTOOL_IBTOOL apple_bundle apple_sdk apple_sdk_triple sdk_stamp target_stamp overlay_runner build_fast_pid _kae_prev_exit_trap _kae_prev_exit_cmd

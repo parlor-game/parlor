@@ -3,12 +3,12 @@ package com.parlor.games.whodunit.domain.rules
 import com.parlor.content.validation.ValidatedCase
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.ModeId
-import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.engine.state.Player
 import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.content.WhodunitCase
 import com.parlor.games.whodunit.domain.modes.ClassicVoteMode
 import com.parlor.games.whodunit.domain.modes.EliminationMode
+import com.parlor.sdk.rules.RosterPolicy
 
 /**
  * Authoritative, UI-independent Whodunit session rules.
@@ -30,14 +30,7 @@ object WhodunitRules {
 
     fun isValidRoster(modeId: ModeId, players: List<Player>): Boolean {
         val supportedCounts = supportedPlayerCounts(modeId) ?: return false
-        if (players.size !in supportedCounts) return false
-        if (players.map { it.id }.toSet().size != players.size) return false
-        if (players.any { it.seat < 0 }) return false
-        if (!DisplayNamePolicy.areValidDistinctDisplayNames(players.map(Player::displayName))) {
-            return false
-        }
-        if (players.withIndex().any { (seat, player) -> player.seat != seat }) return false
-        return true
+        return RosterPolicy.isValidRoster(players, supportedCounts)
     }
 
     /** Intersection of engine mode support and one validated case's authored capacity. */

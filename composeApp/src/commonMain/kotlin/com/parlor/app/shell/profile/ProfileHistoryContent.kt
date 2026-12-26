@@ -296,13 +296,22 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
         contentDescription = clear,
         variant = ParlorButtonVariant.Destructive,
         modifier = Modifier.fillMaxWidth(),
-        onClick = { confirming = true },
+        onClick = {
+            failed = false
+            confirming = true
+        },
     )
     if (confirming) {
         val resetTitle = stringResource(Res.string.profile_reset_title)
         val resetBody = stringResource(Res.string.profile_reset_body)
         val failedText = stringResource(Res.string.profile_reset_failed)
         val cancelLabel = stringResource(Res.string.profile_cancel)
+        val dismiss = {
+            if (!busy) {
+                confirming = false
+                failed = false
+            }
+        }
         val triggerReset = {
             if (!busy) {
                 busy = true
@@ -318,7 +327,7 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
         }
         AdaptiveAlertDialog(
             onConfirm = triggerReset,
-            onDismiss = { if (!busy) confirming = false },
+            onDismiss = dismiss,
             confirmText = clear,
             dismissText = cancelLabel,
             title = resetTitle,
@@ -337,7 +346,7 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
                 TextButton(enabled = !busy, onClick = triggerReset) { Text(clear) }
             },
             materialDismissButton = {
-                TextButton(enabled = !busy, onClick = { confirming = false }) { Text(cancelLabel) }
+                TextButton(enabled = !busy, onClick = dismiss) { Text(cancelLabel) }
             },
         )
     }

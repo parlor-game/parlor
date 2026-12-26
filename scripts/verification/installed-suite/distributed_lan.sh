@@ -47,6 +47,10 @@ case "${1:?}" in
       "$openssl" req -x509 -newkey ed25519 -nodes -days 1 -subj /CN=ui-mobile-lan \
         -addext subjectAltName=DNS:ui-mobile-lan -keyout "$root/relay-key.pem" -out "$root/public/relay-cert.pem"
       for _attempt in 1 2 3 4; do
+        if [[ -s "$root/tunnel.pid" ]]; then
+          kill "$(cat "$root/tunnel.pid")" 2>/dev/null || true
+          rm -f "$root/tunnel.pid"
+        fi
         rm -rf "$root/tunnel" "$root/public/origin"
         "$root/venv/bin/python" "$upstream/open-tunnel.py" "$root/tunnel" "$root/public/origin" \
           > "$root/tunnel.log" 2>&1 &
@@ -114,7 +118,7 @@ case "${1:?}" in
       printf '%s\n' "$!" > "$root/relay.pid"
       for _ in {1..20}; do
         [[ ! -s "$proof/distributed-relay.json" ]] || break
-        kill -0 "$(cat "$root/relay.pid")"
+        kill -0 "$(cat "$root/relay.pid")" 2>/dev/null || break
         sleep 1
       done
       if [[ ! -s "$proof/distributed-relay.json" ]]; then

@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -259,6 +260,9 @@ private fun PasteCodeButton(onPaste: (String, String) -> Unit) {
 private fun RoomCodeSlots(code: String, focused: Boolean) {
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(12.dp)
+    val compactScale = LocalDensity.current.fontScale > ROOM_CODE_COMPACT_FONT_SCALE
+    val glyphSize = if (compactScale) RoomCodeCompactGlyphSize else RoomCodeGlyphSize
+    val glyphLineHeight = if (compactScale) RoomCodeCompactGlyphLineHeight else RoomCodeGlyphLineHeight
     Row(
         modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -266,19 +270,38 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
         repeat(RoomInputPolicy.ROOM_CODE_LENGTH) { index ->
             val active = focused && index == code.length.coerceAtMost(RoomInputPolicy.ROOM_CODE_LENGTH - 1)
             Box(
-                modifier = Modifier.weight(1f).aspectRatio(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = RoomCodeSlotMinHeight)
                     .background(if (active) colors.surfaceHero else colors.surfaceInset, shape)
-                    .border(if (active) 2.dp else 1.dp, if (active) colors.accentEmber else colors.borderElevated, shape),
+                    .border(
+                        width = if (active) 2.dp else 1.dp,
+                        color = if (active) colors.accentEmber else colors.borderElevated,
+                        shape = shape,
+                    )
+                    .padding(vertical = RoomCodeSlotVerticalPadding),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = code.getOrNull(index)?.toString().orEmpty(),
                     color = colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
                     style = ParlorTheme.typography.timerMedium.copy(
-                        fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 19.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = glyphSize,
+                        lineHeight = glyphLineHeight,
                     ),
                 )
             }
         }
     }
 }
+
+private const val ROOM_CODE_COMPACT_FONT_SCALE = 1.25f
+private val RoomCodeSlotMinHeight = 48.dp
+private val RoomCodeSlotVerticalPadding = 4.dp
+private val RoomCodeGlyphSize = 18.sp
+private val RoomCodeCompactGlyphSize = 16.sp
+private val RoomCodeGlyphLineHeight = 24.sp
+private val RoomCodeCompactGlyphLineHeight = 22.sp

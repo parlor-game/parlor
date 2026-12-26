@@ -146,7 +146,12 @@ def await_profile(work, seconds=900):
     while time.monotonic() < deadline:
         profiles = list(work.glob("ui-session-*/connection.json"))
         if len(profiles) == 1:
-            if json.loads(profiles[0].read_text()).get("transport") != "local":
+            try:
+                profile = json.loads(profiles[0].read_text())
+            except (json.JSONDecodeError, OSError):
+                time.sleep(0.25)
+                continue
+            if profile.get("transport") != "local":
                 raise ValueError("Expected a loopback UI controller")
             return profiles[0]
         if len(profiles) > 1:

@@ -131,7 +131,11 @@ fun NightAnnouncementScreen(
                 }
                 Text(
                     text = headline,
-                    style = ParlorTheme.typography.displayLarge,
+                    style = if (compactTypography) {
+                        ParlorTheme.typography.headingLarge
+                    } else {
+                        ParlorTheme.typography.displayLarge
+                    },
                     textAlign = TextAlign.Center,
                     color = headlineColor,
                     modifier = Modifier.semantics { heading() },

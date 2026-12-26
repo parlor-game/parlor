@@ -20,27 +20,42 @@ fi
 
 pid=$(cat "$pid_file")
 started=$(date +%s)
-while kill -0 "$pid" 2>/dev/null; do
+max_wait=1200
+while [[ ! -f $rc_file ]] && kill -0 "$pid" 2>/dev/null; do
+  if (( $(date +%s) - started >= max_wait )); then
+    echo "::error::Deferred x86sim runtime fetch 24B8117 timed out after ${max_wait}s" >&2
+    if [[ -f $log_file ]]; then
+      tail -n 100 "$log_file" >&2 || true
+    fi
+    kill "$pid" 2>/dev/null || true
+    exit 1
+  fi
   sleep 2
 done
 waited=$(( $(date +%s) - started ))
 
 if [[ ! -f $rc_file ]]; then
   echo "::error::Deferred x86sim runtime fetch exited without writing rc file ($rc_file)" >&2
-  [[ -f $log_file ]] && tail -n 100 "$log_file" >&2 || true
+  if [[ -f $log_file ]]; then
+    tail -n 100 "$log_file" >&2 || true
+  fi
   exit 1
 fi
 
 rc=$(cat "$rc_file")
 if [[ $rc != 0 ]]; then
   echo "::error::Deferred x86sim runtime fetch 24B8117 failed (exit $rc)" >&2
-  [[ -f $log_file ]] && cat "$log_file" >&2 || true
+  if [[ -f $log_file ]]; then
+    cat "$log_file" >&2 || true
+  fi
   exit "$rc"
 fi
 
 if [[ ! -d $runtime_root ]]; then
   echo "::error::Deferred x86sim runtime fetch succeeded but RuntimeRoot is missing: $runtime_root" >&2
-  [[ -f $log_file ]] && tail -n 100 "$log_file" >&2 || true
+  if [[ -f $log_file ]]; then
+    tail -n 100 "$log_file" >&2 || true
+  fi
   exit 1
 fi
 

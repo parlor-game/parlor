@@ -273,6 +273,9 @@ class ParlorGamePluginTest {
         }
 
         assertTrue(stubMultiplayer.validateStartOffer(validOffer, dummyHost))
+        assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("s".repeat(65))), dummyHost))
+        assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("bad\u202Eid")), dummyHost))
+        assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(sessionId = SessionId("bad\u0000id")), dummyHost))
         assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(caseId = CaseId("unknown")), dummyHost))
         assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(hostPlayerId = p2), dummyHost))
         assertFalse(stubMultiplayer.validateStartOffer(validOffer.copy(selfPlayerId = PlayerId("outsider")), dummyHost))

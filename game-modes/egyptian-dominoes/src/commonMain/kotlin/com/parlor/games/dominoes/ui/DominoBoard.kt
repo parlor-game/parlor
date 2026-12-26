@@ -192,8 +192,10 @@ private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDra
                 }
                 val y = edge.y.roundToInt() + if (direction == 0) gap else -pillSize.height / 2
                 layout(constraints.maxWidth, constraints.maxHeight) {
-                    pillSize.place(x.coerceIn(0, constraints.maxWidth - pillSize.width),
-                        y.coerceIn(0, constraints.maxHeight - pillSize.height))
+                    pillSize.place(
+                        x.coerceIn(0, (constraints.maxWidth - pillSize.width).coerceAtLeast(0)),
+                        y.coerceIn(0, (constraints.maxHeight - pillSize.height).coerceAtLeast(0)),
+                    )
                 }
             },
     ) {

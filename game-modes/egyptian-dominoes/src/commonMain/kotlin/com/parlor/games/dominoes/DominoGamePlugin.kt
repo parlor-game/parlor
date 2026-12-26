@@ -147,6 +147,7 @@ private class DominoMultiplayerFeature(
             onAction = session.onAction,
             onLeave = session.onLeave,
             modifier = modifier,
+            isPartyMatch = session.isPartyMatch,
         )
     }
 

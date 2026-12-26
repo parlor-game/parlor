@@ -3,6 +3,7 @@ package com.parlor.games.whodunit.protocol
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.sdk.codec.SdkWireBounds
+import com.parlor.sdk.rules.RosterPolicy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -25,7 +26,7 @@ object WhodunitActionCodec {
 
     /** Encode an action to strict JSON bytes within protocol payload bounds. */
     fun encode(action: WhodunitAction): ByteArray =
-        json.encodeToString(WhodunitAction.serializer(), action.requireValidRevealGeneration())
+        json.encodeToString(WhodunitAction.serializer(), action.requireValidAction())
             .encodeToByteArray()
             .also(::requireBounded)
 
@@ -36,16 +37,24 @@ object WhodunitActionCodec {
         val encoded = bytes.decodeToString(throwOnInvalidSequence = true)
         rejectRetiredAction(encoded)
         return json.decodeFromString(WhodunitAction.serializer(), encoded)
-            .requireValidRevealGeneration()
+            .requireValidAction()
     }
 
-    internal fun isValidAction(action: WhodunitAction): Boolean {
-        val generation = when (action) {
-            is WhodunitAction.StartCharacterReveal -> action.roleAssignmentGeneration
-            is WhodunitAction.CompleteCharacterReveal -> action.roleAssignmentGeneration
-            else -> return true
-        }
-        return generation > 0L
+    internal fun isValidAction(action: WhodunitAction): Boolean = when (action) {
+        is WhodunitAction.StartCharacterReveal ->
+            RosterPolicy.isValidPlayerId(action.playerId) && action.roleAssignmentGeneration > 0L
+        is WhodunitAction.CompleteCharacterReveal ->
+            RosterPolicy.isValidPlayerId(action.playerId) && action.roleAssignmentGeneration > 0L
+        is WhodunitAction.AcknowledgeIntro -> RosterPolicy.isValidPlayerId(action.playerId)
+        is WhodunitAction.AcknowledgeBriefing -> RosterPolicy.isValidPlayerId(action.playerId)
+        is WhodunitAction.MarkPlayerDisconnected -> RosterPolicy.isValidPlayerId(action.playerId)
+        is WhodunitAction.MarkPlayerReconnected -> RosterPolicy.isValidPlayerId(action.playerId)
+        is WhodunitAction.ContinueWithoutPlayer -> RosterPolicy.isValidPlayerId(action.playerId)
+        is WhodunitAction.CastVote ->
+            RosterPolicy.isValidPlayerId(action.voter) && RosterPolicy.isValidPlayerId(action.target)
+        is WhodunitAction.AbstainVote -> RosterPolicy.isValidPlayerId(action.voter)
+        is WhodunitAction.RefuseToVote -> RosterPolicy.isValidPlayerId(action.voter)
+        else -> true
     }
 
     /**
@@ -69,8 +78,8 @@ object WhodunitActionCodec {
         }
     }
 
-    private fun WhodunitAction.requireValidRevealGeneration(): WhodunitAction = also {
-        require(isValidAction(this)) { "Reveal action has an invalid assignment generation" }
+    private fun WhodunitAction.requireValidAction(): WhodunitAction = also {
+        require(isValidAction(this)) { "Whodunit action contains invalid fields" }
     }
 
     private const val TYPE_DISCRIMINATOR = "type"

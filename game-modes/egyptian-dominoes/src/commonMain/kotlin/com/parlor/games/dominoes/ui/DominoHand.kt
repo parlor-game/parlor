@@ -17,7 +17,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoAction
@@ -306,6 +309,7 @@ private fun DominoTileSlot(
             .size(52.dp, 100.dp)
             .clip(slotShape)
             .background(slotBackground)
+            .libraryFocusOutline(slotShape)
             .border(if (isSelected) 2.dp else 1.dp, slotBorder, slotShape)
             .tileDrag(drag, tile, ends, enabled, onPlace)
             .selectable(isSelected, enabled = enabled && playable, role = Role.RadioButton, onClick = onSelect)
@@ -337,6 +341,19 @@ private fun DominoTileSlot(
                 },
             vertical = true,
         )
+        if (isSelected) {
+            Icon(
+                imageVector = ParlorIcons.Check,
+                contentDescription = null,
+                tint = colors.textOnAccent,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(3.dp)
+                    .size(16.dp)
+                    .background(colors.accentEmber, CircleShape)
+                    .padding(2.dp),
+            )
+        }
     }
 }
 

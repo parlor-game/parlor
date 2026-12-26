@@ -22,7 +22,7 @@ object LastLightWireCodec : GameWireCodec<LastLightState, LastLightAction> {
         val ownPrivate = requireNotNull(projected.privatePerPlayer[playerId]) {
             "Missing Last Light private projection"
         }
-        return LastLightProjectionCodec.encodePrivate(ownPrivate)
+        return LastLightProjectionCodec.encodePrivate(ownPrivate, playerId)
     }
 
     override fun decodePublic(bytes: ByteArray): LastLightState =
@@ -36,7 +36,7 @@ object LastLightWireCodec : GameWireCodec<LastLightState, LastLightAction> {
         require(LastLightProjectionPolicy.toPublic(publicState).state == publicState) {
             "Last Light public projection must be redacted"
         }
-        val ownPrivate = LastLightProjectionCodec.decodePrivate(privateBytes)
+        val ownPrivate = LastLightProjectionCodec.decodePrivate(privateBytes, playerId)
         require(LastLightPeerSnapshotValidator.isValid(publicState, ownPrivate, playerId)) {
             "Invalid Last Light peer projection"
         }

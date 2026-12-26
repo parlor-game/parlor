@@ -5,6 +5,7 @@ import UIKit
 /// direction on the Compose view. Navigation and session ownership stay in Compose.
 final class ComposeContainerViewController: UIViewController {
     private let contentController: UIViewController
+    private var statusBarStyleOverride: UIStatusBarStyle = .default
 
     init(contentController: UIViewController) {
         self.contentController = contentController
@@ -33,7 +34,44 @@ final class ComposeContainerViewController: UIViewController {
         contentController.didMove(toParent: self)
     }
 
-    override var childForStatusBarStyle: UIViewController? { contentController }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        applyInterfaceStylesIfAttached()
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    func updateStatusBarStyle(_ style: UIStatusBarStyle) {
+        statusBarStyleOverride = style
+        applyInterfaceStylesIfAttached()
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func applyInterfaceStylesIfAttached() {
+        let contentStyle = contentController.overrideUserInterfaceStyle
+        if overrideUserInterfaceStyle != contentStyle {
+            overrideUserInterfaceStyle = contentStyle
+        }
+        guard let window = view.window else { return }
+        let windowStyle: UIUserInterfaceStyle =
+            statusBarStyleOverride == .lightContent ? .dark : contentStyle
+        if window.overrideUserInterfaceStyle != windowStyle {
+            window.overrideUserInterfaceStyle = windowStyle
+        }
+    }
+
+    static func statusBarStyle(from tag: String) -> UIStatusBarStyle {
+        switch tag {
+        case "light":
+            return .lightContent
+        case "dark":
+            return .darkContent
+        default:
+            return .default
+        }
+    }
+
+    override var childForStatusBarStyle: UIViewController? { nil }
+    override var preferredStatusBarStyle: UIStatusBarStyle { statusBarStyleOverride }
     override var childForStatusBarHidden: UIViewController? { contentController }
     override var childForHomeIndicatorAutoHidden: UIViewController? { contentController }
     override var childForScreenEdgesDeferringSystemGestures: UIViewController? { contentController }

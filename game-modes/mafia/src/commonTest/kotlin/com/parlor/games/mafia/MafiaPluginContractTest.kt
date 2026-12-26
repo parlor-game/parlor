@@ -146,6 +146,14 @@ class MafiaPluginContractTest {
         val mafiaTwo = mafiaMembers[1]
         val sampleAction = MafiaAction.SubmitMafiaKillVote(mafiaOne, players.first { it.id !in mafiaMembers }.id)
 
+        GameSdkContractVerifier.assertWireCodecRoundTripAndFailClosed(
+            codec = MafiaWireCodec,
+            sampleAction = sampleAction,
+            canonicalState = nightState,
+            playerId = mafiaOne,
+            otherPlayerId = mafiaTwo,
+        )
+
         val actionBytes = MafiaWireCodec.encodeAction(sampleAction)
         assertEquals(sampleAction, MafiaWireCodec.decodeAction(actionBytes))
 
@@ -157,9 +165,32 @@ class MafiaPluginContractTest {
         val decodedPlayer = MafiaWireCodec.decodePlayer(decodedPublic, privateBytes, mafiaOne)
         assertTrue(privateBytes.contentEquals(MafiaWireCodec.encodePrivate(decodedPlayer, mafiaOne)))
 
-        // Mafia teammate's private slice lists mafiaTwo in knownTeammates, so delivering it to mafiaTwo fails closed.
-        assertFails("Private projection must reject mismatched Mafia recipient") {
-            MafiaWireCodec.decodePlayer(decodedPublic, privateBytes, mafiaTwo)
+        // Cross-role recipient rejection: Detective, Doctor, and Mafia payloads must fail if delivered to a Civilian.
+        val detective = nightState.privatePerPlayer.entries.first { it.value.role == Role.Detective }.key
+        val doctor = nightState.privatePerPlayer.entries.first { it.value.role == Role.Doctor }.key
+        val civilian = nightState.privatePerPlayer.entries.first { it.value.role == Role.Civilian }.key
+        assertFails("Private projection must reject Detective payload delivered to Civilian") {
+            MafiaWireCodec.decodePlayer(decodedPublic, MafiaWireCodec.encodePrivate(nightState, detective), civilian)
+        }
+        assertFails("Private projection must reject Doctor payload delivered to Civilian") {
+            MafiaWireCodec.decodePlayer(decodedPublic, MafiaWireCodec.encodePrivate(nightState, doctor), civilian)
+        }
+        assertFails("Private projection must reject Mafia payload delivered to Civilian") {
+            MafiaWireCodec.decodePlayer(decodedPublic, privateBytes, civilian)
+        }
+
+        // Lone-Mafia 5-player game (empty knownTeammates): Mafia payload decoded as Civilian must still fail closed.
+        val fivePlayers = samplePlayers(5)
+        val loneMafiaNight = advanceToFirstNight(fivePlayers, seed = 88L, host = host)
+        val loneMafia = loneMafiaNight.privatePerPlayer.entries.single { it.value.role == Role.Mafia }.key
+        val fivePlayerCivilian = loneMafiaNight.privatePerPlayer.entries.first { it.value.role == Role.Civilian }.key
+        val fivePlayerPublic = MafiaWireCodec.decodePublic(MafiaWireCodec.encodePublic(loneMafiaNight))
+        assertFails("Private projection must reject lone-Mafia payload delivered to Civilian") {
+            MafiaWireCodec.decodePlayer(
+                fivePlayerPublic,
+                MafiaWireCodec.encodePrivate(loneMafiaNight, loneMafia),
+                fivePlayerCivilian,
+            )
         }
 
         // Canonical host state passed as publicPayload must fail closed.

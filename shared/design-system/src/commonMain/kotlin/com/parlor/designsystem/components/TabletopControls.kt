@@ -37,6 +37,7 @@ fun BallotSeat(name: String, selected: Boolean, onSelect: () -> Unit, enabled: B
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(colors.surfaceElevated)
+            .libraryFocusOutline(shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentEmber else colors.borderElevated, shape)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),

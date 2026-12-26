@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +94,7 @@ fun DominoTable(
     onAction: (DominoAction) -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    isPartyMatch: Boolean = false,
 ) {
     var help by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
     var visible by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
@@ -142,7 +144,7 @@ fun DominoTable(
                 } else {
                     DominoStatusHeader(state, self)
                     if (state.phase == DominoPhase.RoundResult || state.phase == DominoPhase.MatchResult) {
-                        DominoResults(state, isHost, enabled, onAction)
+                        DominoResults(state, isHost, enabled, onAction, onLeave, isPartyMatch)
                     }
                     DominoTeams(state, self)
                     DominoBoard(state, motion, drag)
@@ -271,7 +273,10 @@ private fun DominoFullScreenFeltTable(
                                 },
                                 color = if (isMyTurn) Color(0xFFF3D58D) else Color(0xFFF6F2E7),
                                 style = ParlorTheme.typography.labelMedium,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                modifier = Modifier.semantics {
+                                    heading()
+                                    liveRegion = LiveRegionMode.Polite
+                                },
                             )
                         }
 

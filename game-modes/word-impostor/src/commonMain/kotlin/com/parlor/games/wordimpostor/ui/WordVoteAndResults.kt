@@ -55,6 +55,7 @@ import com.parlor.games.wordimpostor.resources.wi_lock_guess
 import com.parlor.games.wordimpostor.resources.wi_lock_vote
 import com.parlor.games.wordimpostor.resources.wi_next
 import com.parlor.games.wordimpostor.resources.wi_no_correct_voters
+import com.parlor.games.wordimpostor.resources.wi_party_exit
 import com.parlor.games.wordimpostor.resources.wi_rematch
 import com.parlor.games.wordimpostor.resources.wi_result
 import com.parlor.games.wordimpostor.resources.wi_reveal
@@ -100,16 +101,21 @@ internal fun WordVoting(
 internal fun WordBallotAction(name: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val cancelLabel = stringResource(Res.string.wi_cancel)
     val confirmation = stringResource(Res.string.wi_vote_confirm, name)
+    val stacked = LocalDensity.current.fontScale >= LARGE_BALLOT_STACK_SCALE
     val cancelButton: @Composable () -> Unit = {
         ParlorButton(
             label = cancelLabel,
             contentDescription = cancelLabel,
             onClick = onCancel,
+            modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
             variant = ParlorButtonVariant.Ghost,
         )
     }
-    Column(Modifier.fillMaxWidth()) {
-        if (LocalDensity.current.fontScale >= LARGE_BALLOT_STACK_SCALE) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+    ) {
+        if (stacked) {
             Text(
                 confirmation,
                 color = ParlorTheme.colors.textPrimary,
@@ -211,6 +217,8 @@ internal fun WordResults(
     host: Boolean,
     enabled: Boolean,
     onAction: (WordImpostorAction) -> Unit,
+    onLeave: () -> Unit = {},
+    isPartyMatch: Boolean = false,
 ) {
     val result = checkNotNull(state.public.result)
     val matchFinished = state.phase == WordImpostorPhase.MatchResult
@@ -238,15 +246,15 @@ internal fun WordResults(
         )
     }
 
-    if (host) {
-        WordButton(stringResource(if (matchFinished) Res.string.wi_rematch else Res.string.wi_next), enabled) {
+    when {
+        matchFinished && isPartyMatch -> WordButton(stringResource(Res.string.wi_party_exit), onClick = onLeave)
+        host -> WordButton(stringResource(if (matchFinished) Res.string.wi_rematch else Res.string.wi_next), enabled) {
             onAction(
                 if (matchFinished) WordImpostorAction.Rematch(state.public.token)
                 else WordImpostorAction.NextRound(state.public.token),
             )
         }
-    } else {
-        WordStatusPill(text = stringResource(Res.string.wi_wait_host), accent = false)
+        else -> WordStatusPill(text = stringResource(Res.string.wi_wait_host), accent = false)
     }
 
     WordPanel {

@@ -1,7 +1,7 @@
 """Fail-closed join of isolated free-hosted Apple Release lanes.
 
 Outputs identify current source and retained evidence, not cached build products.
-The original required check succeeds only if all three lanes succeed, including
+The original required check succeeds only if both lanes succeed, including
 their source-bound native retirement and output-cleanup controls. The device
 lane must complete both the optimized link and the Apple static analysis cycle.
 """

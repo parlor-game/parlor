@@ -159,7 +159,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ios-linux/darwinkit
-          ref: 7b48994b85c49e68575f9309c232e8ae1ef37455 # v1.2.4
+          ref: d2a54a0b2b9c3f6f09b22bc6617dc8d45e6e9a79 # v1.2.5
           path: .deps/darwinkit-skills
           sparse-checkout: skills/ios-build-and-run-on-linux/scripts
           persist-credentials: false
@@ -201,7 +201,8 @@ jobs:
         timeout-minutes: 5
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get install -y -qq libpulse0 libxcb-cursor0 zbar-tools ethtool
           if [[ "$TARGET" == android ]]; then
             printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
