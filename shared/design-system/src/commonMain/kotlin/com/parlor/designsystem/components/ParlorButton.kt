@@ -154,7 +154,7 @@ private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
 private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
 private val ParlorButtonCornerRadius = 14.dp
 
-private data class ParlorButtonVariantStyle(
+internal data class ParlorButtonVariantStyle(
     val background: Color,
     val foreground: Color,
     val border: Color,
@@ -175,7 +175,10 @@ private data class ParlorButtonVariantStyle(
                 border = colors.borderElevated,
             )
             ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
-                background = colors.coverScreenTextPrimary.copy(alpha = COVER_SECONDARY_FILL_ALPHA),
+                // Pre-composite over coverScreen so iOS AdaptiveButton receives an opaque dark fill.
+                background = colors.coverScreenTextPrimary
+                    .copy(alpha = COVER_SECONDARY_FILL_ALPHA)
+                    .compositeOver(colors.coverScreen),
                 foreground = colors.coverScreenTextPrimary,
                 border = colors.coverScreenTextTertiary.copy(alpha = COVER_SECONDARY_BORDER_ALPHA),
             )
@@ -206,7 +209,7 @@ private data class ParlorButtonVariantStyle(
                 border = colors.transparent,
             )
             ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
-                background = colors.transparent,
+                background = colors.coverScreen,
                 foreground = colors.coverScreenTextTertiary,
                 border = colors.coverScreenTextTertiary.copy(alpha = COVER_SECONDARY_BORDER_ALPHA),
             )

@@ -87,14 +87,19 @@ class RecoveryActionContrastTest {
                     } else {
                         colors.coverScreenTextPrimary
                     }
-                    val background = if (exitInFlight) {
-                        colors.coverScreen
-                    } else {
-                        colors.coverScreenTextPrimary.copy(alpha = 0.14f).compositeOver(colors.coverScreen)
-                    }
                     assertEquals(expectedForeground, foreground)
+                    val resolvedStyle = if (exitInFlight) {
+                        ParlorButtonVariantStyle.disabledOf(ParlorButtonVariant.CoverSecondary, colors)
+                    } else {
+                        ParlorButtonVariantStyle.of(ParlorButtonVariant.CoverSecondary, colors)
+                    }
+                    assertEquals(
+                        1f,
+                        resolvedStyle.background.alpha,
+                        "CoverSecondary background must stay opaque for iOS AdaptiveButton",
+                    )
                     assertTrue(
-                        contrast(foreground, background) >= 4.5f,
+                        contrast(foreground, resolvedStyle.background) >= 4.5f,
                         "Stay button must meet AA contrast in $theme (exitInFlight=$exitInFlight)",
                     )
                 }
