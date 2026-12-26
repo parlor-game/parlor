@@ -245,6 +245,7 @@ private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFol
         Modifier.fillMaxWidth().background(colors.surfaceInset, shape)
             .border(1.dp, colors.borderSubtle, shape).padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         DiscussionFolder.entries.forEach { tab ->
             val active = folder == tab

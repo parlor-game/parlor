@@ -235,22 +235,29 @@ class AndroidSnapshotFileSystem(
     }
 
     private fun snapshotKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        loadExistingKey()?.let { return it }
+        synchronized(keyLock) {
+            loadExistingKey()?.let { return it }
 
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(AES_KEY_BITS)
+                    .setRandomizedEncryptionRequired(true)
+                    .build(),
             )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(AES_KEY_BITS)
-                .setRandomizedEncryptionRequired(true)
-                .build(),
-        )
-        return generator.generateKey()
+            return generator.generateKey()
+        }
+    }
+
+    private fun loadExistingKey(): SecretKey? {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
     }
 
     private fun aad(name: String): ByteArray =
@@ -299,5 +306,6 @@ class AndroidSnapshotFileSystem(
         const val FORMAT_VERSION: Byte = 1
 
         val MAGIC: ByteArray = "PARSNAP".toByteArray(StandardCharsets.US_ASCII)
+        val keyLock = Any()
     }
 }

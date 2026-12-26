@@ -26,9 +26,11 @@ import com.parlor.games.dominoes.domain.DominoCompetition
 import com.parlor.games.dominoes.domain.DominoScoring
 import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.resources.Res
+import com.parlor.games.dominoes.resources.dom_player_tiles_count
 import com.parlor.games.dominoes.resources.dom_score
 import com.parlor.games.dominoes.resources.dom_team_name
 import com.parlor.games.dominoes.resources.dom_team_summary
+import com.parlor.games.dominoes.resources.dom_tiles_count
 import com.parlor.games.dominoes.resources.dom_your_team
 import org.jetbrains.compose.resources.stringResource
 
@@ -78,8 +80,19 @@ internal fun DominoTeams(state: DominoState, self: PlayerId) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (!teams) DominoBody(stringResource(Res.string.dom_score, state.public.scores.getValue(side)))
                     members.forEach { id ->
+                        val count = state.public.handCounts.getValue(id)
                         val name = if (teams) state.name(id) else ""
-                        TablePill("$name ▥ ${state.public.handCounts.getValue(id)}", colors.surfaceInset, colors.textPrimary)
+                        val accessibleCount = if (teams) {
+                            stringResource(Res.string.dom_player_tiles_count, name, count)
+                        } else {
+                            stringResource(Res.string.dom_tiles_count, count)
+                        }
+                        TablePill(
+                            text = if (teams) "$name ▥ $count" else "▥ $count",
+                            background = colors.surfaceInset,
+                            ink = colors.textPrimary,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = accessibleCount },
+                        )
                     }
                 }
             }

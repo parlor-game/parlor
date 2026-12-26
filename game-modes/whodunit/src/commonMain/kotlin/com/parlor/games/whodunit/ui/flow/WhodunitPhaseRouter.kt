@@ -561,15 +561,23 @@ private fun LocalCharacterRevealSegment(
     }
 
     val nextPlayer = pending.getOrNull(1)
-    LaunchedEffect(currentPlayer.id) {
-        latestOnSetActiveViewer(currentPlayer.id)
-    }
-
     val privateData = state.privatePerPlayer[currentPlayer.id]
     val role = privateData?.role
     val characterId = privateData?.characterId?.raw
     val character = characterId?.let { id -> payload.characters.firstOrNull { it.id == id } }
 
+    val dossierUnlocked = privateData?.dossierUnlocked == true
+    var seenPrivacyEpoch by remember(currentPlayer.id, roleAssignmentGeneration) {
+        mutableLongStateOf(privacyEpoch)
+    }
+    var coveredAtEpoch by remember(currentPlayer.id, roleAssignmentGeneration) {
+        mutableLongStateOf(if (dossierUnlocked && privacyEpoch > 0L) privacyEpoch else NO_COVER_EPOCH)
+    }
+    val privacyChanged = seenPrivacyEpoch != privacyEpoch
+    val requiresManualReopen = privacyChanged || coveredAtEpoch == privacyEpoch
+    var gateOpened by remember(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
+        mutableStateOf(false)
+    }
     var stage by remember(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
         mutableStateOf(RevealStage.Handoff)
     }
@@ -577,12 +585,34 @@ private fun LocalCharacterRevealSegment(
         mutableStateOf(false)
     }
     InPlaceBackHandler(privacyOpen) { privacyOpen = false }
-    val dossierUnlocked = privateData?.dossierUnlocked == true
 
-    LaunchedEffect(currentPlayer.id, roleAssignmentGeneration, dossierUnlocked, stage) {
+    LaunchedEffect(currentPlayer.id, roleAssignmentGeneration, privacyEpoch) {
+        if (seenPrivacyEpoch != privacyEpoch) {
+            coveredAtEpoch = privacyEpoch
+            seenPrivacyEpoch = privacyEpoch
+            gateOpened = false
+            stage = RevealStage.Handoff
+        }
+    }
+
+    LaunchedEffect(currentPlayer.id, roleAssignmentGeneration, privacyEpoch, gateOpened, requiresManualReopen) {
+        val viewerId = if (gateOpened && !requiresManualReopen) currentPlayer.id else null
+        latestOnSetActiveViewer(viewerId)
+    }
+
+    LaunchedEffect(
+        currentPlayer.id,
+        roleAssignmentGeneration,
+        dossierUnlocked,
+        stage,
+        requiresManualReopen,
+        gateOpened,
+    ) {
         when {
-            dossierUnlocked && stage == RevealStage.Gate -> stage = RevealStage.Dossier
-            !dossierUnlocked && (stage == RevealStage.Dossier || stage == RevealStage.Hide) -> {
+            dossierUnlocked && !requiresManualReopen && gateOpened && stage == RevealStage.Gate -> {
+                stage = RevealStage.Dossier
+            }
+            !dossierUnlocked && gateOpened && stage == RevealStage.Dossier -> {
                 stage = RevealStage.Gate
             }
         }
@@ -613,12 +643,19 @@ private fun LocalCharacterRevealSegment(
                     playerName = currentPlayer.displayName,
                     onRevealed = {
                         runIfEnabled(enabled) {
-                            onAction(
-                                WhodunitAction.StartCharacterReveal(
-                                    currentPlayer.id,
-                                    roleAssignmentGeneration,
-                                ),
-                            )
+                            coveredAtEpoch = NO_COVER_EPOCH
+                            gateOpened = true
+                            latestOnSetActiveViewer(currentPlayer.id)
+                            if (dossierUnlocked) {
+                                stage = RevealStage.Dossier
+                            } else {
+                                onAction(
+                                    WhodunitAction.StartCharacterReveal(
+                                        currentPlayer.id,
+                                        roleAssignmentGeneration,
+                                    ),
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
@@ -630,7 +667,13 @@ private fun LocalCharacterRevealSegment(
                         DossierRevealScreen(
                             character = character,
                             role = role,
-                            onDone = { runIfEnabled(enabled) { stage = RevealStage.Hide } },
+                            onDone = {
+                                runIfEnabled(enabled) {
+                                    gateOpened = false
+                                    latestOnSetActiveViewer(null)
+                                    stage = RevealStage.Hide
+                                }
+                            },
                             modifier = Modifier.fillMaxSize(),
                             allCharacters = payload.characters,
                             deflectionTargets = privateData.deflectionTargets,
@@ -641,6 +684,7 @@ private fun LocalCharacterRevealSegment(
                     nextPlayerName = nextPlayer?.displayName,
                     onTap = {
                         runIfEnabled(enabled) {
+                            gateOpened = false
                             onSetActiveViewer(null)
                             onAction(
                                 WhodunitAction.CompleteCharacterReveal(
@@ -1038,6 +1082,7 @@ private fun VoteSegment(
 
     val localVoter = presentation.voterId
     var ballotOpen by remember(localVoter, privacyEpoch) { mutableStateOf(false) }
+    InPlaceBackHandler(ballotOpen) { ballotOpen = false }
     if (!ballotOpen) {
         VoteHandoffScreen(
             nextVoterName = nextVoterName ?: nextVoterFallback,

@@ -38,12 +38,14 @@ internal val ParlorButtonMinimumHeight = 52.dp
  *    the screen.
  *  - [Secondary] — surfaceElevated body, hairline border, primary text.
  *    Companion to a primary on the same screen.
+ *  - [CoverSecondary] — translucent light-tinted body, hairline border,
+ *    and light text for black privacy/recovery covers in both themes.
  *  - [Ghost] — transparent body, no border, secondary text. Back/nav
  *    style actions that should recede.
  *  - [CoverGhost] — transparent action with light text for black privacy/recovery covers.
  *  - [Destructive] — danger-tinted body for leave/end/delete paths.
  */
-enum class ParlorButtonVariant { Primary, Secondary, Ghost, CoverGhost, Destructive }
+enum class ParlorButtonVariant { Primary, Secondary, CoverSecondary, Ghost, CoverGhost, Destructive }
 
 /**
  * An action button with optional illuminated shell styling. Press feedback
@@ -68,28 +70,14 @@ fun ParlorButton(
     val interactive = enabled && !loading
     val raisedAction = interactive && illuminated && variant == ParlorButtonVariant.Primary
 
-    val style = ParlorButtonVariantStyle.of(variant, colors)
-
-    val containerColor: Color
-    val contentColor: Color
-    val borderColor: Color
-    if (!enabled) {
-        containerColor = when (variant) {
-            ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost,
-            ParlorButtonVariant.Secondary -> colors.transparent
-            else -> colors.surfaceHigher
-        }
-        contentColor = when (variant) {
-            ParlorButtonVariant.CoverGhost -> colors.coverScreenTextTertiary
-            ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> colors.textSecondary
-            ParlorButtonVariant.Secondary, ParlorButtonVariant.Ghost -> colors.textTertiary
-        }
-        borderColor = if (variant == ParlorButtonVariant.CoverGhost) colors.transparent else colors.borderSubtle
+    val style = if (enabled) {
+        ParlorButtonVariantStyle.of(variant, colors)
     } else {
-        containerColor = style.background
-        contentColor = style.foreground
-        borderColor = style.border
+        ParlorButtonVariantStyle.disabledOf(variant, colors)
     }
+    val containerColor = style.background
+    val contentColor = style.foreground
+    val borderColor = style.border
 
     // Press feedback: a brief tint shift on the background only. No scale,
     // no glow.
@@ -98,6 +86,7 @@ fun ParlorButton(
             ParlorButtonVariant.Primary -> colors.accentEmberGlow.copy(alpha = 0.35f)
             ParlorButtonVariant.Destructive -> colors.semanticDanger.copy(alpha = 0.35f)
             ParlorButtonVariant.Secondary -> colors.accentEmber.copy(alpha = 0.10f)
+            ParlorButtonVariant.CoverSecondary -> colors.coverScreenTextPrimary.copy(alpha = 0.10f)
             ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost -> colors.accentEmber.copy(alpha = 0.08f)
         }
     } else {
@@ -161,6 +150,8 @@ fun ParlorButton(
 }
 
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
+private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
+private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
 private val ParlorButtonCornerRadius = 14.dp
 
 private data class ParlorButtonVariantStyle(
@@ -183,6 +174,11 @@ private data class ParlorButtonVariantStyle(
                 foreground = colors.textPrimary,
                 border = colors.borderElevated,
             )
+            ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
+                background = colors.coverScreenTextPrimary.copy(alpha = COVER_SECONDARY_FILL_ALPHA),
+                foreground = colors.coverScreenTextPrimary,
+                border = colors.coverScreenTextTertiary.copy(alpha = COVER_SECONDARY_BORDER_ALPHA),
+            )
             ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
                 background = colors.transparent,
                 foreground = colors.textSecondary,
@@ -197,6 +193,32 @@ private data class ParlorButtonVariantStyle(
                 background = colors.semanticDanger,
                 foreground = colors.textOnAccent,
                 border = colors.transparent,
+            )
+        }
+
+        fun disabledOf(
+            variant: ParlorButtonVariant,
+            colors: com.parlor.designsystem.tokens.ParlorColors,
+        ): ParlorButtonVariantStyle = when (variant) {
+            ParlorButtonVariant.CoverGhost -> ParlorButtonVariantStyle(
+                background = colors.transparent,
+                foreground = colors.coverScreenTextTertiary,
+                border = colors.transparent,
+            )
+            ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
+                background = colors.transparent,
+                foreground = colors.coverScreenTextTertiary,
+                border = colors.coverScreenTextTertiary.copy(alpha = COVER_SECONDARY_BORDER_ALPHA),
+            )
+            ParlorButtonVariant.Secondary, ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
+                background = colors.transparent,
+                foreground = colors.textTertiary,
+                border = colors.borderSubtle,
+            )
+            ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> ParlorButtonVariantStyle(
+                background = colors.surfaceHigher,
+                foreground = colors.textSecondary,
+                border = colors.borderSubtle,
             )
         }
     }

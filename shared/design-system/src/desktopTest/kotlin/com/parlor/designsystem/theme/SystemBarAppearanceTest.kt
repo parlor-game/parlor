@@ -138,43 +138,80 @@ class SystemBarAppearanceTest {
     }
 
     @Test
-    fun ios_interface_style_honors_forced_dark_in_system_and_light_modes() {
+    fun ios_interface_style_follows_only_theme_mode() {
         assertEquals(
             IosInterfaceStyleOverride.Unspecified,
-            resolveIosInterfaceStyle(ThemeMode.System, isForcedDark = false),
-        )
-        assertEquals(
-            IosInterfaceStyleOverride.Dark,
-            resolveIosInterfaceStyle(ThemeMode.System, isForcedDark = true),
+            resolveIosInterfaceStyle(ThemeMode.System),
         )
         assertEquals(
             IosInterfaceStyleOverride.Light,
-            resolveIosInterfaceStyle(ThemeMode.Light, isForcedDark = false),
+            resolveIosInterfaceStyle(ThemeMode.Light),
         )
         assertEquals(
             IosInterfaceStyleOverride.Dark,
-            resolveIosInterfaceStyle(ThemeMode.Light, isForcedDark = true),
-        )
-        assertEquals(
-            IosInterfaceStyleOverride.Dark,
-            resolveIosInterfaceStyle(ThemeMode.Dark, isForcedDark = false),
-        )
-        assertEquals(
-            IosInterfaceStyleOverride.Dark,
-            resolveIosInterfaceStyle(ThemeMode.Dark, isForcedDark = true),
+            resolveIosInterfaceStyle(ThemeMode.Dark),
         )
     }
 
     @Test
-    fun force_dark_status_bar_drives_ios_system_mode_override_lifecycle() = runComposeUiTest {
+    fun ios_status_bar_style_honors_forced_dark_across_all_theme_modes() {
+        assertEquals(
+            IosStatusBarStyleOverride.DarkContent,
+            resolveIosStatusBarStyle(isLightStatusBar = true, themeMode = ThemeMode.System, isForcedDark = false),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = false, themeMode = ThemeMode.System, isForcedDark = false),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = true, themeMode = ThemeMode.System, isForcedDark = true),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = false, themeMode = ThemeMode.System, isForcedDark = true),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.DarkContent,
+            resolveIosStatusBarStyle(isLightStatusBar = true, themeMode = ThemeMode.Light, isForcedDark = false),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = false, themeMode = ThemeMode.Light, isForcedDark = true),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = false, themeMode = ThemeMode.Dark, isForcedDark = false),
+        )
+        assertEquals(
+            IosStatusBarStyleOverride.LightContent,
+            resolveIosStatusBarStyle(isLightStatusBar = false, themeMode = ThemeMode.Dark, isForcedDark = true),
+        )
+    }
+
+    @Test
+    fun force_dark_status_bar_updates_ios_status_bar_without_mutating_system_interface_style() = runComposeUiTest {
         var showDarkCover by mutableStateOf(false)
-        val observed = mutableListOf<IosInterfaceStyleOverride>()
+        var systemIsLight = true
+        val observedInterfaceStyles = mutableListOf<IosInterfaceStyleOverride>()
+        val observedStatusBarStyles = mutableListOf<IosStatusBarStyleOverride>()
 
         setContent {
             ParlorTheme(themeMode = ThemeMode.System, reducedMotion = true) {
                 val controller = remember { DarkStatusBarController() }
-                val overrideStyle = resolveIosInterfaceStyle(ThemeMode.System, controller.isForcedDark)
-                SideEffect { observed.add(overrideStyle) }
+                val paletteIsLight = ParlorTheme.colors.isLight
+                val isLightStatusBar = paletteIsLight && !controller.isForcedDark
+                val interfaceStyle = resolveIosInterfaceStyle(ThemeMode.System)
+                val statusBarStyle = resolveIosStatusBarStyle(
+                    isLightStatusBar = isLightStatusBar,
+                    themeMode = ThemeMode.System,
+                    isForcedDark = controller.isForcedDark,
+                )
+                SideEffect {
+                    systemIsLight = paletteIsLight
+                    observedInterfaceStyles.add(interfaceStyle)
+                    observedStatusBarStyles.add(statusBarStyle)
+                }
                 CompositionLocalProvider(LocalDarkStatusBarController provides controller) {
                     if (showDarkCover) {
                         ForceDarkStatusBar()
@@ -184,14 +221,65 @@ class SystemBarAppearanceTest {
         }
 
         waitForIdle()
-        assertEquals(IosInterfaceStyleOverride.Unspecified, observed.last())
+        val expectedResting = if (systemIsLight) {
+            IosStatusBarStyleOverride.DarkContent
+        } else {
+            IosStatusBarStyleOverride.LightContent
+        }
+        assertEquals(IosInterfaceStyleOverride.Unspecified, observedInterfaceStyles.last())
+        assertEquals(expectedResting, observedStatusBarStyles.last())
 
         runOnIdle { showDarkCover = true }
         waitForIdle()
-        assertEquals(IosInterfaceStyleOverride.Dark, observed.last())
+        assertEquals(IosInterfaceStyleOverride.Unspecified, observedInterfaceStyles.last())
+        assertEquals(IosStatusBarStyleOverride.LightContent, observedStatusBarStyles.last())
 
         runOnIdle { showDarkCover = false }
         waitForIdle()
-        assertEquals(IosInterfaceStyleOverride.Unspecified, observed.last())
+        assertEquals(IosInterfaceStyleOverride.Unspecified, observedInterfaceStyles.last())
+        assertEquals(expectedResting, observedStatusBarStyles.last())
+    }
+
+    @Test
+    fun force_dark_status_bar_preserves_light_interface_style_while_requesting_light_status_icons() = runComposeUiTest {
+        var showDarkCover by mutableStateOf(false)
+        val observedInterfaceStyles = mutableListOf<IosInterfaceStyleOverride>()
+        val observedStatusBarStyles = mutableListOf<IosStatusBarStyleOverride>()
+
+        setContent {
+            ParlorTheme(themeMode = ThemeMode.Light, reducedMotion = true) {
+                val controller = remember { DarkStatusBarController() }
+                val isLightStatusBar = ParlorTheme.colors.isLight && !controller.isForcedDark
+                val interfaceStyle = resolveIosInterfaceStyle(ThemeMode.Light)
+                val statusBarStyle = resolveIosStatusBarStyle(
+                    isLightStatusBar = isLightStatusBar,
+                    themeMode = ThemeMode.Light,
+                    isForcedDark = controller.isForcedDark,
+                )
+                SideEffect {
+                    observedInterfaceStyles.add(interfaceStyle)
+                    observedStatusBarStyles.add(statusBarStyle)
+                }
+                CompositionLocalProvider(LocalDarkStatusBarController provides controller) {
+                    if (showDarkCover) {
+                        ForceDarkStatusBar()
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Light, observedInterfaceStyles.last())
+        assertEquals(IosStatusBarStyleOverride.DarkContent, observedStatusBarStyles.last())
+
+        runOnIdle { showDarkCover = true }
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Light, observedInterfaceStyles.last())
+        assertEquals(IosStatusBarStyleOverride.LightContent, observedStatusBarStyles.last())
+
+        runOnIdle { showDarkCover = false }
+        waitForIdle()
+        assertEquals(IosInterfaceStyleOverride.Light, observedInterfaceStyles.last())
+        assertEquals(IosStatusBarStyleOverride.DarkContent, observedStatusBarStyles.last())
     }
 }

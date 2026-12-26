@@ -600,6 +600,8 @@ internal fun validateResumedSessionForCase(
         )
         Result.Success(Unit)
     }
+} catch (cancelled: CancellationException) {
+    throw cancelled
 } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
     Result.Failure(DataError.CorruptedData)
 }

@@ -51,9 +51,11 @@ class LastLightProjectionTest {
             assertEquals(setOf(recipient.id), projected.privatePerPlayer.keys)
             assertEquals(LastLightHostOnly.Redacted, projected.hostOnly)
             val own = projected.privatePerPlayer.getValue(recipient.id)
-            val bytes = LastLightProjectionCodec.encodePrivate(own)
-            val private = LastLightProjectionCodec.decodePrivate(bytes)
+            val bytes = LastLightProjectionCodec.encodePrivate(own, recipient.id)
+            val private = LastLightProjectionCodec.decodePrivate(bytes, recipient.id)
             assertTrue(LastLightPeerSnapshotValidator.isValid(public, private, recipient.id))
+            val other = state.players.first { it.id != recipient.id }.id
+            assertFails { LastLightProjectionCodec.decodePrivate(bytes, other) }
             val forbiddenCards = state.privatePerPlayer.filterKeys { it != recipient.id }.values.flatMap { it.hand }
             for (card in forbiddenCards + state.hostOnly.undealtCards) {
                 assertFalse(bytes.decodeToString().contains("\"${card.id}\""))
@@ -75,7 +77,11 @@ class LastLightProjectionTest {
             val public = LastLightProjectionCodec.decodePublic(LastLightProjectionCodec.encodePublic(state))
             for (player in state.players) {
                 val own = LastLightProjectionCodec.decodePrivate(
-                    LastLightProjectionCodec.encodePrivate(LastLightProjectionPolicy.toPlayer(state, player.id).state.privatePerPlayer.getValue(player.id)),
+                    LastLightProjectionCodec.encodePrivate(
+                        LastLightProjectionPolicy.toPlayer(state, player.id).state.privatePerPlayer.getValue(player.id),
+                        player.id,
+                    ),
+                    player.id,
                 )
                 assertTrue(LastLightPeerSnapshotValidator.isValid(public, own, player.id), "${state.phase}/${state.public.roundNumber}")
             }
@@ -181,11 +187,15 @@ class LastLightProjectionTest {
     @Test
     fun publicAndPrivateWireFormatsRejectUnknownFieldsVersionsAndNoncanonicalPayloads() {
         val initial = fixture.initial()
+        val firstPlayer = initial.players[0].id
         val public = LastLightProjectionCodec.encodePublic(initial).decodeToString()
-        val private = LastLightProjectionCodec.encodePrivate(initial.privatePerPlayer.getValue(initial.players[0].id)).decodeToString()
+        val private = LastLightProjectionCodec.encodePrivate(
+            initial.privatePerPlayer.getValue(firstPlayer),
+            firstPlayer,
+        ).decodeToString()
         for ((text, decode) in listOf(
             public to { bytes: ByteArray -> LastLightProjectionCodec.decodePublic(bytes) },
-            private to { bytes: ByteArray -> LastLightProjectionCodec.decodePrivate(bytes) },
+            private to { bytes: ByteArray -> LastLightProjectionCodec.decodePrivate(bytes, firstPlayer) },
         )) {
             assertFails { decode(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":2").encodeToByteArray()) }
             assertFails { decode(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":1,\"hostOnly\":{}").encodeToByteArray()) }

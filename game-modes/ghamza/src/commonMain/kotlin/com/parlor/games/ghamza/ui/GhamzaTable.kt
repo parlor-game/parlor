@@ -85,7 +85,10 @@ import com.parlor.games.ghamza.resources.gh_match_complete
 import com.parlor.games.ghamza.resources.gh_next
 import com.parlor.games.ghamza.resources.gh_next_lives
 import com.parlor.games.ghamza.resources.gh_out
+import com.parlor.games.ghamza.resources.gh_party_exit
 import com.parlor.games.ghamza.resources.gh_quick_start
+import com.parlor.games.ghamza.resources.gh_rank_second
+import com.parlor.games.ghamza.resources.gh_rank_winner
 import com.parlor.games.ghamza.resources.gh_ready
 import com.parlor.games.ghamza.resources.gh_ready_count
 import com.parlor.games.ghamza.resources.gh_rematch
@@ -120,6 +123,7 @@ fun GhamzaTable(
     onAction: (GhamzaAction) -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    isPartyMatch: Boolean = false,
 ) {
     var help by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
     var fullRules by remember(state.public.token, privacyEpoch, help) { mutableStateOf(false) }
@@ -186,7 +190,14 @@ fun GhamzaTable(
                 GhamzaPhase.Reveal -> GhamzaRoleCard(state, self, enabled, privacyEpoch, true, onAction)
                 GhamzaPhase.Social -> GhamzaSocial(state, self, enabled, privacyEpoch, onAction)
                 GhamzaPhase.FinalGuess -> GhamzaFinalGuess(state, self, enabled, privacyEpoch, onAction)
-                GhamzaPhase.RoundResult, GhamzaPhase.MatchResult -> GhamzaResults(state, isHost, enabled, onAction)
+                GhamzaPhase.RoundResult, GhamzaPhase.MatchResult -> GhamzaResults(
+                    state = state,
+                    host = isHost,
+                    enabled = enabled,
+                    onAction = onAction,
+                    onLeave = onLeave,
+                    isPartyMatch = isPartyMatch,
+                )
                 GhamzaPhase.Aborted -> Unit // The session shell replaces aborted games with a public-only terminal surface.
             }
         }
@@ -459,6 +470,8 @@ private fun GhamzaResults(
     host: Boolean,
     enabled: Boolean,
     onAction: (GhamzaAction) -> Unit,
+    onLeave: () -> Unit,
+    isPartyMatch: Boolean,
 ) {
     val result = checkNotNull(state.public.result)
     val matchFinished = state.phase == GhamzaPhase.MatchResult
@@ -474,15 +487,15 @@ private fun GhamzaResults(
             textAlign = TextAlign.Center,
         )
     }
-    if (host) {
-        GhamzaButton(stringResource(if (matchFinished) Res.string.gh_rematch else Res.string.gh_next), enabled) {
+    when {
+        matchFinished && isPartyMatch -> GhamzaButton(stringResource(Res.string.gh_party_exit), onClick = onLeave)
+        host -> GhamzaButton(stringResource(if (matchFinished) Res.string.gh_rematch else Res.string.gh_next), enabled) {
             onAction(
                 if (matchFinished) GhamzaAction.Rematch(state.public.token)
                 else GhamzaAction.NextRound(state.public.token),
             )
         }
-    } else {
-        GhamzaStatusPill(text = stringResource(Res.string.gh_wait_host), accent = false)
+        else -> GhamzaStatusPill(text = stringResource(Res.string.gh_wait_host), accent = false)
     }
 
     // Only the final duel has a winner. Earlier eliminations may be absent from the bounded feed.
@@ -492,19 +505,34 @@ private fun GhamzaResults(
         val colors = ParlorTheme.colors
         (order + state.players.map { it.id }).distinct().forEachIndexed { index, id ->
             if (index > 0) SectionDivider()
+            val rawName = state.players.first { it.id == id }.displayName
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                PlayerAvatar(state.name(id), Modifier.size(36.dp))
+                PlayerAvatar(rawName, Modifier.size(36.dp))
                 GhamzaBody(state.name(id), modifier = Modifier.weight(1f), emphasized = index == 0)
                 val label = when (id) {
                     result.winner -> "★  1"
                     result.loser -> "2"
                     else -> stringResource(Res.string.gh_eliminated)
                 }
-                TablePill(label, colors.surfaceInset, if (index == 0) colors.accentEmber else colors.textPrimary)
+                val rankDescription = when (id) {
+                    result.winner -> stringResource(Res.string.gh_rank_winner)
+                    result.loser -> stringResource(Res.string.gh_rank_second)
+                    else -> null
+                }
+                TablePill(
+                    text = label,
+                    background = colors.surfaceInset,
+                    ink = if (index == 0) colors.accentEmber else colors.textPrimary,
+                    modifier = if (rankDescription != null) {
+                        Modifier.clearAndSetSemantics { contentDescription = rankDescription }
+                    } else {
+                        Modifier
+                    },
+                )
             }
         }
         GhamzaBody(stringResource(Res.string.gh_loser, state.name(result.loser)))

@@ -53,7 +53,11 @@ object MafiaReducer : GameReducer<MafiaState, MafiaAction, MafiaEvent> {
         state: MafiaState,
         action: MafiaAction,
         ctx: ReducerContext,
-    ): Reduction<MafiaState, MafiaEvent> = when (action) {
+    ): Reduction<MafiaState, MafiaEvent> {
+        if (state.public.disconnectedPlayers.isNotEmpty() && !action.isAllowedWhileDisconnected()) {
+            return Reduction(state)
+        }
+        return when (action) {
         // Setup
         is MafiaAction.ApplySettings -> applySettings(state, action)
         is MafiaAction.ConfigureAndStart -> configureAndStart(state, action.settings)
@@ -84,6 +88,16 @@ object MafiaReducer : GameReducer<MafiaState, MafiaAction, MafiaEvent> {
         is MafiaAction.MarkPlayerDisconnected -> markDisconnected(state, action.playerId)
         is MafiaAction.MarkPlayerReconnected -> markReconnected(state, action.playerId)
         is MafiaAction.ContinueWithoutPlayer -> continueWithout(state, action.playerId)
+        }
+    }
+
+    private fun MafiaAction.isAllowedWhileDisconnected(): Boolean = when (this) {
+        is MafiaAction.MarkPlayerDisconnected,
+        is MafiaAction.MarkPlayerReconnected,
+        is MafiaAction.ContinueWithoutPlayer,
+        MafiaAction.EndGame,
+        -> true
+        else -> false
     }
 
     // ============================================================ Setup ==

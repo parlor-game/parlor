@@ -89,6 +89,7 @@ import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.profile.InMemoryProfileStatsStore
 import com.parlor.storage.profile.ProfileHistoryStatus
@@ -409,7 +410,7 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
     val greeting = buildAnnotatedString {
         append(template.substringBefore(GREETING_NAME_PLACEHOLDER))
-        withStyle(SpanStyle(color = colors.accentEmber)) { append(name) }
+        withStyle(SpanStyle(color = colors.accentEmber)) { append(name.asBidiArgument()) }
         append(template.substringAfter(GREETING_NAME_PLACEHOLDER, missingDelimiterValue = ""))
     }
     Text(

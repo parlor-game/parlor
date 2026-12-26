@@ -1,5 +1,6 @@
 package com.parlor.app
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.uikit.LocalUIViewController
@@ -9,14 +10,17 @@ import com.parlor.app.di.allModules
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.shell.multiplayer.IncomingJoinLinks
 import com.parlor.designsystem.theme.IosInterfaceStyleOverride
+import com.parlor.designsystem.theme.IosStatusBarStyleOverride
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.theme.resolveIosInterfaceStyle
+import com.parlor.designsystem.theme.resolveIosStatusBarStyle
 import com.parlor.storage.settings.SettingsStore
 import kotlin.concurrent.Volatile
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
 import platform.UIKit.UIUserInterfaceStyle
+import platform.UIKit.UIViewController
 
 /**
  * iOS Compose Multiplatform entry. The Xcode wrapper (iosApp project) calls
@@ -26,7 +30,16 @@ import platform.UIKit.UIUserInterfaceStyle
  * twice (e.g., on hot-reload).
  */
 @Suppress("FunctionName", "Unused")
-fun MainViewController() = ComposeUIViewController(
+fun MainViewController(): UIViewController = createMainViewController(onStatusBarStyleChange = null)
+
+@Suppress("FunctionName", "Unused")
+fun MainViewController(
+    onStatusBarStyleChange: (String) -> Unit,
+): UIViewController = createMainViewController(onStatusBarStyleChange = onStatusBarStyleChange)
+
+private fun createMainViewController(
+    onStatusBarStyleChange: ((String) -> Unit)?,
+): UIViewController = ComposeUIViewController(
     configure = {
         // Input screens own IME padding and focused-field scrolling. Moving the
         // whole scene as well can push chrome offscreen and leave a second gap.
@@ -39,17 +52,41 @@ fun MainViewController() = ComposeUIViewController(
         val settings: SettingsStore = koinInject()
         val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
         val themeMode = ThemeMode.fromTag(themeModeTag)
-        App(settings) { _, isForcedDark ->
-            val style = when (resolveIosInterfaceStyle(themeMode, isForcedDark)) {
-                IosInterfaceStyleOverride.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                IosInterfaceStyleOverride.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
-                IosInterfaceStyleOverride.Unspecified -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+        val interfaceStyle = when (resolveIosInterfaceStyle(themeMode)) {
+            IosInterfaceStyleOverride.Dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            IosInterfaceStyleOverride.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            IosInterfaceStyleOverride.Unspecified -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+        }
+        SideEffect {
+            if (controller.overrideUserInterfaceStyle != interfaceStyle) {
+                controller.overrideUserInterfaceStyle = interfaceStyle
             }
-            controller.overrideUserInterfaceStyle = style
-            controller.parentViewController?.overrideUserInterfaceStyle = style
-            controller.viewIfLoaded?.window?.overrideUserInterfaceStyle = style
+            controller.parentViewController?.let { parent ->
+                if (parent.overrideUserInterfaceStyle != interfaceStyle) {
+                    parent.overrideUserInterfaceStyle = interfaceStyle
+                }
+            }
+            controller.viewIfLoaded?.window?.let { window ->
+                if (window.overrideUserInterfaceStyle != interfaceStyle) {
+                    window.overrideUserInterfaceStyle = interfaceStyle
+                }
+            }
+        }
+        App(settings) { isLight, isForcedDark ->
+            val statusBarStyle = resolveIosStatusBarStyle(
+                isLightStatusBar = isLight,
+                themeMode = themeMode,
+                isForcedDark = isForcedDark,
+            )
+            onStatusBarStyleChange?.invoke(statusBarStyle.iosStyleTag())
         }
     }
+}
+
+private fun IosStatusBarStyleOverride.iosStyleTag(): String = when (this) {
+    IosStatusBarStyleOverride.Default -> "default"
+    IosStatusBarStyleOverride.LightContent -> "light"
+    IosStatusBarStyleOverride.DarkContent -> "dark"
 }
 
 @Volatile

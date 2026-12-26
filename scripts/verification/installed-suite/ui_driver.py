@@ -236,8 +236,11 @@ class Device:
 
     @staticmethod
     def _is_private_text(text):
-        return bool(re.search(r"dossier|secret|impostor|winker|alibi|motive|parlor://", text, re.I)
-                    or re.search(r"\b[A-Z2-9]{6}\b", text))
+        return bool(re.search(
+            r"dossier|secret|impostor|winker|alibi|motive|parlor://|"
+            r"ملفك الشخصي|الدوافع|الحجج|كلمتك السرية|إنت الإمبوستر|القاتل|الجاسوس|دورك السري|غمزة",
+            text, re.I,
+        ) or re.search(r"\b[A-Z2-9]{6}\b", text))
 
     def _public_visible_sample(self, limit=8):
         seen = []
@@ -340,11 +343,15 @@ class Device:
                     time.sleep(0.2)
             scrolled = False
             for direction, steps in (("down", scroll), ("up", scroll * 2)):
+                if time.monotonic() >= deadline:
+                    break
                 prev_sig = None
                 prev_y = None
                 stale = 0
                 aligned_streak = 0
                 for _ in range(steps):
+                    if time.monotonic() >= deadline:
+                        break
                     node = find()
                     clip = self._edge_clip_side(node) if node and enabled else None
                     if len(trace) < 32:
@@ -413,9 +420,13 @@ class Device:
                         prev_y = None
                         stale = 0
                         aligned_streak = 0
+                    if time.monotonic() >= deadline:
+                        break
                     self._nudge_next_scroll = bool(node and clip in {"top", "bottom"})
                     self.scroll(direction)
                     scrolled = True
+                if time.monotonic() >= deadline:
+                    break
                 node = find()
                 clip = self._edge_clip_side(node) if node and enabled else None
                 if node and (clip is None or (direction == "up" and clip == "top" and not self._offscreen(node))):

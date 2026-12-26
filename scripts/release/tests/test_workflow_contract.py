@@ -46,7 +46,7 @@ class WorkflowContractTest(unittest.TestCase):
             ("    needs: ios-app-build\n", "    needs: ios-kmp\n"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ secrets.APPLE_SIGNING_KEY }}"),
             ("${{ secrets.APPLE_LINUX_AGE_IDENTITY }}", "${{ toJSON(secrets) }}"),
-            ("ref: 7b48994b85c49e68575f9309c232e8ae1ef37455 # v1.2.4", "ref: main"),
+            ("ref: d2a54a0b2b9c3f6f09b22bc6617dc8d45e6e9a79 # v1.2.5", "ref: main"),
             ("repository: ios-linux/darwinkit", "repository: someone-else/darwinkit"),
             ("repository: ios-linux/darwinkit", "repository: ios-linux/darwinkit-fork"),
             ("ref: 08b217d7d09cf1504d99a7dc920212b2a0a669c5 # v5.9.0", "ref: v5.9.0"),
@@ -73,7 +73,7 @@ class WorkflowContractTest(unittest.TestCase):
         action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text()
         workflow_contract.verify_apple_linux_setup_action(action)
         for original, replacement, message in (
-            ("ref: 7b48994b85c49e68575f9309c232e8ae1ef37455 # v1.2.4", "ref: main", "full commit SHA"),
+            ("ref: d2a54a0b2b9c3f6f09b22bc6617dc8d45e6e9a79 # v1.2.5", "ref: main", "full commit SHA"),
             ("repository: ios-linux/darwinkit", "repository: elsewhere/darwinkit", "outside ios-linux/darwinkit"),
             ("repository: ios-linux/darwinkit", "repository: ios-linux/x86sim", "outside ios-linux/darwinkit"),
             ("persist-credentials: false", "persist-credentials: true", "persist"),
@@ -92,6 +92,39 @@ class WorkflowContractTest(unittest.TestCase):
                          f"https://github.com/ios-linux/{archived}/releases/download/v1/tool.AppImage\n"):
                 with self.subTest(text=text), self.assertRaisesRegex(RuntimeError, "archived ios-linux repository"):
                     workflow_contract.verify_no_archived_ios_linux({"scripts/apple-linux/install.sh": text})
+
+    def test_darwinkit_pin_consistency_rejects_stale_workflow_action_or_script_drift(self) -> None:
+        policy = json.loads((workflow_contract.ROOT / "config/release-policy.json").read_text(encoding="utf-8"))
+        files = workflow_contract.load_files()
+        action = workflow_contract.APPLE_LINUX_SETUP_ACTION.read_text(encoding="utf-8")
+        install = (workflow_contract.ROOT / "scripts/apple-linux/install-darwinkit.sh").read_text(encoding="utf-8")
+        commit = policy["toolchains"]["apple_linux"]["darwinkit_commit"]
+        version = policy["toolchains"]["apple_linux"]["x86sim_version"]
+        stale_commit = "0" * 40
+        stale_version = "0.0.0"
+
+        workflow_contract.verify_darwinkit_pins(files=files, setup_action=action, install_script=install, policy=policy)
+
+        drifted_files = dict(files)
+        drifted_files["production-verification.yml"] = files["production-verification.yml"].replace(commit, stale_commit, 1)
+        with self.assertRaisesRegex(RuntimeError, "differs from policy"):
+            workflow_contract.verify_darwinkit_pins(files=drifted_files, setup_action=action, install_script=install, policy=policy)
+
+        drifted_action_ref = action.replace(f"ref: {commit}", f"ref: {stale_commit}", 1)
+        with self.assertRaisesRegex(RuntimeError, "checkout ref differs from policy"):
+            workflow_contract.verify_darwinkit_pins(files=files, setup_action=drifted_action_ref, install_script=install, policy=policy)
+
+        drifted_actool = action.replace(f"parlor-linux-actool-v1-{commit}", f"parlor-linux-actool-v1-{stale_commit}", 1)
+        with self.assertRaisesRegex(RuntimeError, "actool cache key commit differs from policy"):
+            workflow_contract.verify_darwinkit_pins(files=files, setup_action=drifted_actool, install_script=install, policy=policy)
+
+        drifted_action_version = action.replace(f"darwinkit_version={version}", f"darwinkit_version={stale_version}", 1)
+        with self.assertRaisesRegex(RuntimeError, "darwinkit_version differs from policy"):
+            workflow_contract.verify_darwinkit_pins(files=files, setup_action=drifted_action_version, install_script=install, policy=policy)
+
+        drifted_script = install.replace(f"version={version}", f"version={stale_version}", 1)
+        with self.assertRaisesRegex(RuntimeError, "install-darwinkit.sh: version differs from policy"):
+            workflow_contract.verify_darwinkit_pins(files=files, setup_action=action, install_script=drifted_script, policy=policy)
 
     def test_windows_only_selection_cannot_skip_full_or_run_other_jobs(self) -> None:
         workflow = (workflow_contract.ROOT / ".github/workflows/production-verification.yml").read_text(encoding="utf-8")

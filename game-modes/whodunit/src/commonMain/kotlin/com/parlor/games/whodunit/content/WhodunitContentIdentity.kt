@@ -35,7 +35,7 @@ data class WhodunitContentIdentity(
 private fun String.isValidSemVer(): Boolean = try {
     SemVer.parse(this)
     true
-} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+} catch (_: IllegalArgumentException) {
     false
 }
 

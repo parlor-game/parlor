@@ -59,7 +59,7 @@ bash "$here/build-xcuitest-x86sim.sh" "$framework_tar" "$app" "$input" "$evidenc
 settings_pids=()
 for configuration in Debug Release; do
   settings="$evidence/xcode-${configuration,,}-settings.txt"
-  OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES timeout 180 x86sim tool xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
     -configuration "$configuration" -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
     -showBuildSettings > "$settings" 2>&1 &
   settings_pids+=("$!")

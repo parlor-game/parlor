@@ -22,9 +22,19 @@ cipher_dir=${APPLE_LINUX_CIPHERTEXT_DIR:-$work/cipher}
 mkdir -p "$cipher_dir"
 if [[ ! -f "$cipher_dir/inputs.zip.age" ]]; then
   : "${GH_TOKEN:?GH_TOKEN with packages: read is required to pull}"
-  printf '%s' "$GH_TOKEN" | oras login --registry-config "$work/registry.json" \
-    --username "${GITHUB_ACTOR:-parlor}" --password-stdin ghcr.io >/dev/null
-  oras pull --registry-config "$work/registry.json" --output "$cipher_dir" "$ref" >/dev/null
+  pulled=0
+  for attempt in 1 2 3; do
+    if printf '%s' "$GH_TOKEN" | timeout 180 oras login --registry-config "$work/registry.json" \
+      --username "${GITHUB_ACTOR:-parlor}" --password-stdin ghcr.io >/dev/null &&
+      timeout 180 oras pull --registry-config "$work/registry.json" --output "$cipher_dir" "$ref" >/dev/null; then
+      pulled=1
+      break
+    fi
+    if (( attempt < 3 )); then
+      sleep $((attempt * 5))
+    fi
+  done
+  (( pulled == 1 )) || { echo "failed to pull $ref after 3 attempts" >&2; exit 1; }
 fi
 age --decrypt --identity "$work/identity.txt" --output "$work/inputs.zip" "$cipher_dir/inputs.zip.age"
 rm -f "$work/identity.txt"

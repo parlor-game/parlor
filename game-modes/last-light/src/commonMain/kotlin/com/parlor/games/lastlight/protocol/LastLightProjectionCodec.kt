@@ -1,5 +1,6 @@
 package com.parlor.games.lastlight.protocol
 
+import com.parlor.core.ids.PlayerId
 import com.parlor.engine.state.Player
 import com.parlor.games.lastlight.domain.model.GamePhase
 import com.parlor.games.lastlight.domain.model.immutableSnapshot
@@ -12,6 +13,7 @@ import com.parlor.games.lastlight.domain.state.LastLightPublic
 import com.parlor.games.lastlight.domain.state.LastLightState
 import com.parlor.games.lastlight.domain.state.detached
 import com.parlor.sdk.codec.SdkWireBounds
+import com.parlor.sdk.rules.RosterPolicy
 import kotlinx.serialization.Serializable
 
 /**
@@ -49,22 +51,25 @@ object LastLightProjectionCodec {
         return state
     }
 
-    fun encodePrivate(private: LastLightPrivate): ByteArray {
+    fun encodePrivate(private: LastLightPrivate, recipient: PlayerId): ByteArray {
+        require(RosterPolicy.isValidPlayerId(recipient)) { "Invalid Last Light recipient" }
         requireValidPrivate(private)
         return wire.encode(
             PrivateEnvelope.serializer(),
-            PrivateEnvelope(private = private),
+            PrivateEnvelope(recipient = recipient, private = private),
             SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
         )
     }
 
-    fun decodePrivate(payload: ByteArray): LastLightPrivate {
+    fun decodePrivate(payload: ByteArray, expectedRecipient: PlayerId): LastLightPrivate {
+        require(RosterPolicy.isValidPlayerId(expectedRecipient)) { "Invalid Last Light recipient" }
         val envelope = wire.decode(
             PrivateEnvelope.serializer(),
             payload,
             SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
         )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light private version" }
+        require(envelope.recipient == expectedRecipient) { "Last Light private recipient mismatch" }
         requireValidPrivate(envelope.private)
         return envelope.private.copy(hand = envelope.private.hand.immutableSnapshot())
     }
@@ -87,6 +92,7 @@ object LastLightProjectionCodec {
     @Serializable
     private data class PrivateEnvelope(
         val schemaVersion: Int = LastLightWireFormat.SCHEMA_VERSION,
+        val recipient: PlayerId,
         val private: LastLightPrivate,
     )
 }

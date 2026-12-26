@@ -137,6 +137,7 @@ class GhamzaGamePlugin(
                     onAction = session.onAction,
                     onLeave = session.onLeave,
                     modifier = modifier,
+                    isPartyMatch = session.isPartyMatch,
                 )
             }
         }

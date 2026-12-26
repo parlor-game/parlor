@@ -492,6 +492,36 @@ class MafiaReducerTest {
     // Helpers
     // ----------------------------------------------------------------------
 
+    @Test
+    fun gameplay_actions_are_rejected_while_any_player_is_disconnected() {
+        val setup = initialState(7)
+        val disconnectedSeat = setup.players.first().id
+        val setupDisconnected = MafiaReducer.reduce(
+            setup,
+            MafiaAction.MarkPlayerDisconnected(disconnectedSeat),
+            ctx(),
+        ).newState
+        assertThat(MafiaReducer.reduce(setupDisconnected, MafiaAction.StartGame, ctx()).newState)
+            .isEqualTo(setupDisconnected)
+
+        val discussion = advanceToDiscussion(setup)
+        val discussionDisconnected = MafiaReducer.reduce(
+            discussion,
+            MafiaAction.MarkPlayerDisconnected(disconnectedSeat),
+            ctx(),
+        ).newState
+        assertThat(MafiaReducer.reduce(discussionDisconnected, MafiaAction.OpenVote, ctx()).newState)
+            .isEqualTo(discussionDisconnected)
+
+        val reconnected = MafiaReducer.reduce(
+            discussionDisconnected,
+            MafiaAction.MarkPlayerReconnected(disconnectedSeat),
+            ctx(),
+        ).newState
+        assertThat(MafiaReducer.reduce(reconnected, MafiaAction.OpenVote, ctx()).newState.phase)
+            .isEqualTo(MafiaPhase.Voting(day = 1, revoteRound = 0))
+    }
+
     private fun advanceToDiscussion(initial: MafiaState): MafiaState {
         var state = initial
         state = MafiaReducer.reduce(state, MafiaAction.StartGame, ctx()).newState

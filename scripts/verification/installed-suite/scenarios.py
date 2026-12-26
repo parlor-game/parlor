@@ -475,18 +475,25 @@ def visual(device, output, report):
         except AssertionError:
             if getattr(device, "platform", None) != "ios":
                 raise
-            time.sleep(1.5)
-            try:
-                device.action("app.terminate", id=device.app_id)
-            except Exception:
-                pass
-            time.sleep(1.5)
-            try:
-                device.action("app.launch", id=device.app_id)
-            except Exception as error:
-                if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
-                    raise
-            device.ready()
+            before_pid = device.tag()
+            for _ in range(2):
+                time.sleep(1.5)
+                try:
+                    device.action("app.terminate", id=device.app_id)
+                except Exception:
+                    pass
+                time.sleep(1.5)
+                try:
+                    device.action("app.launch", id=device.app_id)
+                except Exception as error:
+                    if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
+                        raise
+                device.ready()
+                after_pid = device.tag()
+                if after_pid and after_pid != before_pid:
+                    break
+            else:
+                raise AssertionError(f"{device.name}: expected a new app process after iOS font relaunch")
         set_visual(device, language, theme)
         for game in GAMES:
             try:

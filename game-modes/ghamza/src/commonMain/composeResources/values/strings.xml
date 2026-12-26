@@ -69,4 +69,7 @@
     <string name="gh_full_rules">Full rules</string>
     <string name="gh_hide_details">Hide details</string>
     <string name="ghamza_genre">Social deduction</string>
+    <string name="gh_party_exit">Back to party</string>
+    <string name="gh_rank_winner">1st place · winner</string>
+    <string name="gh_rank_second">2nd place</string>
 </resources>

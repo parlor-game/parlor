@@ -552,10 +552,17 @@ class WaitDiagnosticsTest(unittest.TestCase):
         ui = MagicMock()
         ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
         device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        now = [0.0]
+
+        def fake_sleep(dt):
+            now[0] += dt
+
         with patch.object(device, "find", return_value=None), patch.object(device, "scroll"), \
-                patch.object(device, "tree", return_value={"nodes": []}), patch("ui_driver.time.sleep"):
+                patch.object(device, "tree", return_value={"nodes": []}), \
+                patch("ui_driver.time.monotonic", side_effect=lambda: now[0]), \
+                patch("ui_driver.time.sleep", side_effect=fake_sleep):
             with self.assertRaisesRegex(AssertionError, r"steps=d0,d0,u0,u0,u0,u0"):
-                device.wait("Open Word Impostor", scroll=2, timeout=0)
+                device.wait("Open Word Impostor", scroll=2, timeout=1)
 
     def test_failed_wait_reports_only_counts_for_private_labels(self):
         device = Device(MagicMock(), "ios", "me.parlor.ios.debug", "TestSeat1", None)
@@ -841,6 +848,7 @@ class NativeShareJourneyTest(unittest.TestCase):
         for platform in ("android", "ios"):
             with self.subTest(platform=platform):
                 device = MagicMock(platform=platform)
+                device._settle.return_value = "off" if platform == "ios" else "fast"
                 if platform == "android":
                     native = {"window": {"title": "com.android.intentresolver/.ChooserActivity"}}
                     device.action.side_effect = [native, {}, {}, native, {}, {}]
@@ -856,7 +864,7 @@ class NativeShareJourneyTest(unittest.TestCase):
                 if platform == "android":
                     self.assertEqual(2, device.action.call_args_list.count(call("keyboard.press", keys=["back"])))
                 else:
-                    self.assertEqual([call("pointer.click", x=90, y=20, settle="fast")] * 2,
+                    self.assertEqual([call("pointer.click", x=90, y=20, settle="off")] * 2,
                                      device.action.call_args_list)
 
     def test_verdict_mismatch_fails_before_any_share(self):
@@ -2824,3 +2832,93 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         self.assertEqual("r3", result["pinned_ref"])
         self.assertEqual(1, scroll.call_count)
         self.assertEqual([call(0.45), call(0.45)], sleep.call_args_list)
+
+    def test_wait_enforces_deadline_inside_scroll_loop(self):
+        ui = MagicMock()
+        ui.action.return_value = {"ok": True, "result": {"viewport": {"width": 402, "height": 874}}}
+        device = Device(ui, "ios", "me.parlor.ios.debug", "TestSeat1", None)
+        now = [0.0]
+
+        def fake_sleep(dt):
+            now[0] += dt
+
+        def slow_scroll(_direction):
+            now[0] += 5.0
+
+        with patch.object(device, "find", return_value=None), \
+                patch.object(device, "scroll", side_effect=slow_scroll) as scroll, \
+                patch.object(device, "tree", return_value={"nodes": []}), \
+                patch("ui_driver.time.monotonic", side_effect=lambda: now[0]), \
+                patch("ui_driver.time.sleep", side_effect=fake_sleep):
+            with self.assertRaises(AssertionError):
+                device.wait("Never Appears", scroll=10, timeout=10)
+        # Grace poll consumes 0.4s; two 5s scrolls push monotonic past 10s so the loop aborts well before 30 scrolls.
+        self.assertEqual(2, scroll.call_count)
+
+    def test_is_private_text_redacts_arabic_private_keywords(self):
+        arabic_private = (
+            "ملفك الشخصي السري",
+            "الدوافع الحقيقية",
+            "الحجج ضدك",
+            "كلمتك السرية: بيتزا",
+            "إنت الإمبوستر",
+            "أنت القاتل",
+            "أنت الجاسوس",
+            "دورك السري هنا",
+            "غمزة سرية",
+        )
+        for sample in arabic_private:
+            with self.subTest(sample=sample):
+                self.assertTrue(Device._is_private_text(sample))
+                self.assertEqual("[redacted]", Device._safe_label({"label": sample}))
+        self.assertFalse(Device._is_private_text("مكتبة الألعاب"))
+        self.assertEqual("مكتبة الألعاب", Device._safe_label({"label": "مكتبة الألعاب"}))
+
+    def test_await_profile_retries_mid_write_json_decode_error(self):
+        from run import await_profile
+
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            session_dir = work / "ui-session-1"
+            session_dir.mkdir()
+            profile = session_dir / "connection.json"
+            profile.write_text('{"transport": ')
+            reads = iter(['{"transport": ', '{"transport": "local"}'])
+
+            def fake_read_text(self_path, *args, **kwargs):
+                return next(reads)
+
+            with patch.object(Path, "read_text", fake_read_text), patch("run.time.sleep") as sleep:
+                resolved = await_profile(work)
+            self.assertEqual(profile, resolved)
+            sleep.assert_called_once_with(0.25)
+
+    def test_relaunch_after_font_retries_until_pid_changes_and_library_restores_default_font(self):
+        from audit_extras import _relaunch_after_font, audit_whodunit_story_library
+
+        device = MagicMock(spec=Device)
+        device.platform = "ios"
+        device.app_id = "me.parlor.ios.debug"
+        device.name = "TestSeat1"
+        # First relaunch keeps PID 42; second relaunch yields PID 99.
+        device.tag.side_effect = [42, 42, 99]
+        with patch("audit_extras.time.sleep"):
+            _relaunch_after_font(device)
+        self.assertEqual(2, sum(1 for c in device.action.call_args_list if c.args == ("app.launch",)))
+
+        # If PID never changes across both attempts, fail closed.
+        device.reset_mock()
+        device.tag.side_effect = [42, 42, 42]
+        with patch("audit_extras.time.sleep"), self.assertRaisesRegex(AssertionError, "new app process"):
+            _relaunch_after_font(device)
+
+        # audit_whodunit_story_library restores default font in finally even if large-text check fails.
+        failing = MagicMock(spec=Device)
+        failing.platform = "android"
+        failing.font = MagicMock()
+        with patch("audit_extras.catalog"), patch("audit_extras.save_audit_screenshot"), \
+                patch("audit_extras._return_from_case_picker"), \
+                patch("audit_extras._relaunch_after_font", side_effect=RuntimeError("boom")):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                audit_whodunit_story_library(failing, Path("/tmp/audit"), {"journeys": []})
+        self.assertEqual([call("large"), call("default")], failing.font.call_args_list)

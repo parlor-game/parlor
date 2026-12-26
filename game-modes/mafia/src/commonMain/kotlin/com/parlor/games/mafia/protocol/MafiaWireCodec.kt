@@ -9,16 +9,17 @@ import com.parlor.games.mafia.domain.state.MafiaPrivate
 import com.parlor.games.mafia.domain.state.MafiaState
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.codec.SdkWireBounds
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
  * Game-owned wire codec for Mafia multiplayer commands and viewer-scoped projections.
  *
- * Preserves the exact Mafia v2 wire JSON format:
+ * Preserves Mafia's strict canonical wire JSON format:
  *  - Actions serialize via [MafiaActionCodec].
  *  - Public snapshots serialize `MafiaProjectionPolicy.toPublic(state).state`.
- *  - Private snapshots serialize `state.privatePerPlayer[playerId]` (or empty
- *    bytes before role assignment).
+ *  - Private snapshots serialize a recipient-bound [PrivateEnvelope] wrapping
+ *    `state.privatePerPlayer[playerId]` (or empty bytes before role assignment).
  */
 object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
 
@@ -43,7 +44,7 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
     override fun encodePrivate(state: MafiaState, playerId: PlayerId): ByteArray {
         val slice = state.privatePerPlayer[playerId] ?: return ByteArray(0)
         return json
-            .encodeToString(MafiaPrivate.serializer(), slice)
+            .encodeToString(PrivateEnvelope.serializer(), PrivateEnvelope(recipient = playerId, slice = slice))
             .encodeToByteArray()
             .also(::requireBoundedSnapshot)
     }
@@ -82,16 +83,19 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
             requireBoundedSnapshot(privateBytes)
             requireBoundedJsonNesting(privateBytes)
             val decoded = json.decodeFromString(
-                MafiaPrivate.serializer(),
+                PrivateEnvelope.serializer(),
                 privateBytes.decodeToString(throwOnInvalidSequence = true),
             )
             val canonical = json
-                .encodeToString(MafiaPrivate.serializer(), decoded)
+                .encodeToString(PrivateEnvelope.serializer(), decoded)
                 .encodeToByteArray()
             require(privateBytes.contentEquals(canonical)) {
                 "Mafia private snapshot payload is not canonical"
             }
-            decoded
+            require(decoded.recipient == playerId) {
+                "Mafia private snapshot recipient mismatch"
+            }
+            decoded.slice
         }
         require(MafiaPeerSnapshotValidator.isValid(publicState, ownPrivate, playerId)) {
             "Mafia peer snapshot failed invariant validation"
@@ -106,4 +110,10 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
             "Mafia snapshot exceeds ${SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES} bytes"
         }
     }
+
+    @Serializable
+    private data class PrivateEnvelope(
+        val recipient: PlayerId,
+        val slice: MafiaPrivate,
+    )
 }

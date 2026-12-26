@@ -292,9 +292,15 @@ private fun LazyGridScope.partyEntry(onParty: (() -> Unit)?) {
     if (onParty == null) return
     item(span = { GridItemSpan(maxLineSpan) }, key = "party-entry") {
         val label = stringResource(Res.string.party_open)
-        ParlorCard(modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onParty),
-            contentPadding = ParlorTheme.spacing.rowGap) {
+        val shape = RoundedCornerShape(ParlorTheme.radii.card)
+        ParlorCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .libraryFocusOutline(shape)
+                .clickable(role = Role.Button, onClick = onParty),
+            contentPadding = ParlorTheme.spacing.rowGap,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(ParlorIcons.GamesGrid, null, tint = ParlorTheme.colors.accentEmber)
                 Column(Modifier.weight(1f)) {

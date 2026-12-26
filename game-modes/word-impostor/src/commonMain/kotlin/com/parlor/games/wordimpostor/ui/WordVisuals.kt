@@ -67,6 +67,7 @@ import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.TablePill
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
@@ -217,10 +218,11 @@ internal fun WordCollectorFace(topic: String, word: String, player: String, prog
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     EyebrowLabel(stringResource(Res.string.wi_ordinary), accent = true, textAlign = TextAlign.Center)
+                    val compactWord = LocalDensity.current.fontScale >= 1.3f
                     Text(
                         text = word,
                         color = colors.textPrimary,
-                        style = ParlorTheme.typography.displayLarge,
+                        style = if (compactWord) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayLarge,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -381,6 +383,7 @@ internal fun WordButton(
             .clip(shape)
             .background(containerColor)
             .background(pressedTint)
+            .libraryFocusOutline(shape)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
             .clickable(
                 interactionSource = interaction,
@@ -420,6 +423,7 @@ internal fun WordHeaderAction(
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
+            .libraryFocusOutline(shape)
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = if (accent) colors.borderAccent.copy(alpha = 0.6f) else colors.borderSubtle,

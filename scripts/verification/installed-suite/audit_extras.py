@@ -284,18 +284,24 @@ def audit_shell_navigation(device, output_dir, report):
 def _relaunch_after_font(device):
     """Relaunch app cleanly after an OS font/content-size change without relying on x86sim app.restart timeout."""
     if device.platform == "ios":
-        time.sleep(1.5)
-        try:
-            device.action("app.terminate", id=device.app_id)
-        except Exception:
-            pass
-        time.sleep(1.5)
-        try:
-            device.action("app.launch", id=device.app_id)
-        except Exception as error:
-            if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
-                raise
-        device.ready()
+        before_pid = device.tag()
+        for _ in range(2):
+            time.sleep(1.5)
+            try:
+                device.action("app.terminate", id=device.app_id)
+            except Exception:
+                pass
+            time.sleep(1.5)
+            try:
+                device.action("app.launch", id=device.app_id)
+            except Exception as error:
+                if type(error).__name__ != "ClientError" or getattr(error, "code", None) != "backend_failed":
+                    raise
+            device.ready()
+            after_pid = device.tag()
+            if after_pid and after_pid != before_pid:
+                return
+        raise AssertionError(f"{device.name}: expected a new app process after iOS font relaunch")
     else:
         device.restart()
 
@@ -346,15 +352,17 @@ def audit_whodunit_story_library(device, output_dir, report):
 
     # Large text (200% / Accessibility Extra Large) story library check
     device.font("large")
-    _relaunch_after_font(device)
-    catalog(device, whodunit, "en")
-    device.press(PASS_AND_PLAY, scroll=5)
-    device.wait("STORY LIBRARY")
-    device.wait("Offline content packs", scroll=5)
-    save_audit_screenshot(
-        device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-large.png", report
-    )
-    device.font("default")
+    try:
+        _relaunch_after_font(device)
+        catalog(device, whodunit, "en")
+        device.press(PASS_AND_PLAY, scroll=5)
+        device.wait("STORY LIBRARY")
+        device.wait("Offline content packs", scroll=5)
+        save_audit_screenshot(
+            device, output_dir, f"audit/{device.platform}/whodunit/whodunit-case-picker-en-large.png", report
+        )
+    finally:
+        device.font("default")
     _relaunch_after_font(device)
 
     # Arabic RTL story library check

@@ -29,6 +29,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -74,8 +75,17 @@ class LastLightPluginContractTest {
             canonicalState = canonical,
             playerId = player0,
             otherPlayerId = player1,
-            checkRecipient = false,
         )
+        // Cross-player hand delivery must still fail closed after latestClaim != null.
+        val afterFirstClaim = fixture.accepted(canonical, fixture.legalAction(canonical))
+        assertNotNull(afterFirstClaim.public.latestClaim)
+        val claimedPublic = plugin.multiplayer.wireCodec.decodePublic(
+            plugin.multiplayer.wireCodec.encodePublic(afterFirstClaim),
+        )
+        val recipient0Private = plugin.multiplayer.wireCodec.encodePrivate(afterFirstClaim, player0)
+        assertFails("Private projection must reject cross-player delivery after first claim") {
+            plugin.multiplayer.wireCodec.decodePlayer(claimedPublic, recipient0Private, player1)
+        }
         GameSdkContractVerifier.assertProjectionRedaction(
             projectionPolicy = plugin.definition.projectionPolicy(),
             codec = plugin.multiplayer.wireCodec,

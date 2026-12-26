@@ -23,6 +23,7 @@ import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.projection.WhodunitProjectionPolicy
 import com.parlor.games.whodunit.domain.state.PlayerRole
+import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.snapshot.WHODUNIT_SNAPSHOT_ENGINE_VERSION
@@ -409,13 +410,59 @@ class WhodunitPluginContractTest {
         assertFalse(plugin.multiplayer.isAllowed(WhodunitAction.AdvanceFromIntro, peerId, hostId, assigned))
         assertTrue(plugin.multiplayer.isAllowed(WhodunitAction.AdvanceFromIntro, hostId, hostId, assigned))
 
-        assertEquals(WhodunitAction.Pause, plugin.multiplayer.roomLifecycleAction(suspended = true, state = assigned))
+        // roomLifecycleAction aligns with WhodunitReducer.pauseSession (Round only, not voting, not exposed)
+        // and never auto-resumes a host-initiated manual pause or a disconnected room.
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = assigned))
         assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = assigned))
+
+        val roundState = assigned.copy(phase = WhodunitPhase.Round(1))
+        val collectingVote = roundState.copy(
+            public = roundState.public.copy(
+                voteState = VoteState.Collecting(
+                    isElimination = false,
+                    ballotPlayerIds = players.map { it.id },
+                ),
+            ),
+        )
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = collectingVote))
+
+        val manuallyPaused = roundState.copy(public = roundState.public.copy(paused = true))
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = manuallyPaused))
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = manuallyPaused))
+
+        assertEquals(WhodunitAction.Pause, plugin.multiplayer.roomLifecycleAction(suspended = true, state = roundState))
+        val suspendPaused = roundState.copy(public = roundState.public.copy(paused = true))
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = suspendPaused))
+        assertEquals(WhodunitAction.Resume, plugin.multiplayer.roomLifecycleAction(suspended = false, state = suspendPaused))
+
+        assertEquals(WhodunitAction.Pause, plugin.multiplayer.roomLifecycleAction(suspended = true, state = roundState))
+        val disconnectedPaused = suspendPaused.copy(
+            public = suspendPaused.public.copy(disconnectedPlayers = setOf(peerId)),
+        )
+        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = false, state = disconnectedPaused))
+
         val paused = assigned.copy(public = assigned.public.copy(paused = true))
-        assertNull(plugin.multiplayer.roomLifecycleAction(suspended = true, state = paused))
-        assertEquals(WhodunitAction.Resume, plugin.multiplayer.roomLifecycleAction(suspended = false, state = paused))
         assertFalse(plugin.multiplayer.isAllowed(WhodunitAction.AcknowledgeIntro(peerId), peerId, hostId, paused))
         assertTrue(plugin.multiplayer.isAllowed(WhodunitAction.Resume, hostId, hostId, paused))
+
+        // AssignRoles must reject starting while a seated player is disconnected.
+        val setupConfig = SessionConfig(
+            sessionId = SessionId("contract-disconnected-setup"),
+            caseId = CaseId(WhodunitPacks.DEFAULT_CASE_ID),
+            modeId = WhodunitIds.ClassicVoteModeId,
+            players = players,
+            randomSeed = SEED,
+        )
+        val setupState = plugin.multiplayer.createInitialHostState(setupConfig, host)
+        val ctx = DefaultReducerContext(host.clock, RandomSource.seeded(SEED))
+        val setupDisconnected = plugin.definition.reducer()
+            .reduce(setupState, WhodunitAction.MarkPlayerDisconnected(peerId), ctx)
+            .newState
+        val assignWhileDisconnected = plugin.definition.reducer()
+            .reduce(setupDisconnected, WhodunitAction.AssignRoles(SEED), ctx)
+            .newState
+        assertEquals(setupDisconnected, assignWhileDisconnected)
+        assertEquals(WhodunitPhase.Setup, assignWhileDisconnected.phase)
     }
 
     @Test

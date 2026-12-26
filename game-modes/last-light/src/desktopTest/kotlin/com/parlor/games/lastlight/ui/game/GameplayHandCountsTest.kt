@@ -432,7 +432,10 @@ class GameplayHandCountsTest {
     private fun peerView(state: LastLightState, recipient: PlayerId): GameView {
         val public = LastLightProjectionCodec.decodePublic(LastLightProjectionCodec.encodePublic(state))
         val own = LastLightProjectionPolicy.toPlayer(state, recipient).state.privatePerPlayer.getValue(recipient)
-        val private = LastLightProjectionCodec.decodePrivate(LastLightProjectionCodec.encodePrivate(own))
+        val private = LastLightProjectionCodec.decodePrivate(
+            LastLightProjectionCodec.encodePrivate(own, recipient),
+            recipient,
+        )
         assertTrue(LastLightPeerSnapshotValidator.isValid(public, private, recipient))
         return LastLightProjectionPolicy.viewFor(public.copy(privatePerPlayer = mapOf(recipient to private)), recipient)
     }

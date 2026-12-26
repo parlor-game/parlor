@@ -816,12 +816,23 @@ def whodunit(devices, *, on_round_ready=None, on_phase=None):
                 for other in devices:
                     if other is not device:
                         other.assert_absent(r"YOUR SECRET\.|YOUR MOTIVE\.|YOUR ALIBI\.")
-                node = next(node for node in matching(device.tree("full")["nodes"],
-                                                      r"Press and hold the wax seal to reveal your dossier\.")
-                            if node.get("bounds"))
+                seal_pattern = r"Press and hold the wax seal to reveal your dossier\."
+                node = None
+                for _ in range(3):
+                    node = next(
+                        (candidate for candidate in matching(device.tree("full")["nodes"], seal_pattern)
+                         if candidate.get("bounds")),
+                        None,
+                    )
+                    if node is not None:
+                        break
+                    time.sleep(0.35)
+                if node is None:
+                    raise AssertionError(f"{device.name}: wax seal has no accessible bounds")
                 bounds = node["bounds"]
                 device.action("pointer.long_press", x=int(bounds["x"] + bounds["width"] / 2),
-                              y=int(bounds["y"] + bounds["height"] / 2), duration_ms=2600)
+                              y=int(bounds["y"] + bounds["height"] / 2), duration_ms=2600,
+                              settle=device._settle())
                 device.press(WHODUNIT_DOSSIER_DONE, scroll=24)
                 device.press(WHODUNIT_HIDE_PASS)
                 return True

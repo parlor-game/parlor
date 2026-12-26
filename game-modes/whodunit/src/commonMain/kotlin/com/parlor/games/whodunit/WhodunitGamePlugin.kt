@@ -26,6 +26,7 @@ import com.parlor.games.whodunit.domain.authority.WhodunitActionAuthority
 import com.parlor.games.whodunit.domain.event.WhodunitEvent
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.rules.WhodunitRules
+import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.completedPartyMatch
 import com.parlor.games.whodunit.domain.state.partyMatchWinners
@@ -181,14 +182,25 @@ class WhodunitGamePlugin(
         override fun startAction(seed: Long, state: WhodunitState): WhodunitAction? =
             if (state.phase == WhodunitPhase.Setup) WhodunitAction.AssignRoles(seed) else null
 
+        private var pausedByRoomSuspend: Boolean = false
+
         override fun roomLifecycleAction(suspended: Boolean, state: WhodunitState): WhodunitAction? =
             if (suspended) {
-                val canPause = state.phase != WhodunitPhase.Setup &&
-                    state.phase != WhodunitPhase.Reveal &&
-                    state.phase != WhodunitPhase.PostGame
-                if (!state.public.paused && canPause) WhodunitAction.Pause else null
+                val canPause = state.phase is WhodunitPhase.Round &&
+                    state.public.voteState !is VoteState.Collecting &&
+                    state.privatePerPlayer.values.none { it.privateReviewOpen || it.dossierUnlocked }
+                if (!state.public.paused && canPause) {
+                    pausedByRoomSuspend = true
+                    WhodunitAction.Pause
+                } else {
+                    null
+                }
             } else {
-                if (state.public.paused) WhodunitAction.Resume else null
+                val shouldResume = pausedByRoomSuspend &&
+                    state.public.paused &&
+                    state.public.disconnectedPlayers.isEmpty()
+                pausedByRoomSuspend = false
+                if (shouldResume) WhodunitAction.Resume else null
             }
 
         override suspend fun resolveContentIdentity(

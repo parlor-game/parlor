@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -143,9 +144,10 @@ fun DossierCard(
             )
             Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
 
+            val compactVerdict = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
             Text(
                 text = brief.verdict,
-                style = ParlorTheme.typography.displayLarge,
+                style = if (compactVerdict) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayLarge,
                 color = when (role) {
                     PlayerRole.Innocent -> ParlorTheme.colors.semanticSuccess
                     PlayerRole.Killer -> ParlorTheme.colors.semanticDanger
@@ -308,3 +310,5 @@ private fun OptionalDetailsBlock(character: Character) {
         od.extraNightDetails?.let { LabeledLine(thatNightLabel, it) }
     }
 }
+
+private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

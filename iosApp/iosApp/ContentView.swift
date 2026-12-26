@@ -58,7 +58,17 @@ struct ContentView: View {
 
 private struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        ComposeContainerViewController(contentController: MainViewControllerKt.MainViewController())
+        weak var containerRef: ComposeContainerViewController?
+        var pendingStatusBarStyle: UIStatusBarStyle = .default
+        let content = MainViewControllerKt.MainViewController(onStatusBarStyleChange: { style in
+            let resolved = ComposeContainerViewController.statusBarStyle(from: style)
+            pendingStatusBarStyle = resolved
+            containerRef?.updateStatusBarStyle(resolved)
+        })
+        let container = ComposeContainerViewController(contentController: content)
+        containerRef = container
+        container.updateStatusBarStyle(pendingStatusBarStyle)
+        return container
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {

@@ -114,7 +114,7 @@ def aggregate(
     shard_junits: list[Path] | None = None,
 ) -> dict:
     if not isinstance(needs, dict) or set(needs) != set(LANES):
-        raise RuntimeError("Apple runtime requires the KMP lane, app build, and both Swift XCUITest shards")
+        raise RuntimeError("Apple runtime requires the KMP lane, app build, and all three Swift XCUITest shards")
     for lane in LANES:
         value = needs[lane]
         if not isinstance(value, dict) or value.get("result") != "success":

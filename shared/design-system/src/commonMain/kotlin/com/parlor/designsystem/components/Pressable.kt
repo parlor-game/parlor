@@ -46,9 +46,11 @@ fun Modifier.pressableSurface(
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val fill = if (isPressed) pressedColor else restingColor
+    val shape = RoundedCornerShape(cornerRadius)
     this
-        .clip(RoundedCornerShape(cornerRadius))
+        .clip(shape)
         .background(fill)
+        .libraryFocusOutline(shape)
         .clickable(
             interactionSource = interaction,
             indication = null,

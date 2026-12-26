@@ -37,7 +37,6 @@ object GameSdkContractVerifier {
         otherPlayerId: PlayerId,
         maxCommandBytes: Int = SdkWireBounds.MAX_PROTOCOL_COMMAND_BYTES,
         maxProjectionBytes: Int = SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES,
-        checkRecipient: Boolean = true,
     ) {
         require(playerId != otherPlayerId) { "Distinct player IDs are required to verify recipient checks" }
 
@@ -58,10 +57,8 @@ object GameSdkContractVerifier {
             "Private projection round-trip was not canonical",
         )
 
-        if (checkRecipient) {
-            assertFails("Private projection must reject mismatched recipient") {
-                codec.decodePlayer(publicState, privateBytes, otherPlayerId)
-            }
+        assertFails("Private projection must reject mismatched recipient") {
+            codec.decodePlayer(publicState, privateBytes, otherPlayerId)
         }
 
         assertRejectsInvalidPayloads(

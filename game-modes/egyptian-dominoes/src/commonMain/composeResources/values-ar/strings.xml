@@ -64,4 +64,7 @@
     <string name="dom_hide_details">اخفي التفاصيل</string>
     <string name="dom_drag_hint">أو اسحب قطعة مميزة للطرف أ أو ب.</string>
     <string name="domino_genre">استراتيجية</string>
+    <string name="dom_party_exit">العودة إلى المجموعة</string>
+    <string name="dom_tiles_count">%1$d قطع</string>
+    <string name="dom_player_tiles_count">%1$s · %2$d قطع</string>
 </resources>

@@ -89,15 +89,19 @@ class MafiaPassAndPlayNightQueueTest {
     }
 
     @Test
-    fun coordination_revote_contains_only_mafia_without_round_two_submission() {
+    fun coordination_revote_cycles_all_living_seats_without_exposing_mafia() {
         val initial = nightState()
         val roundTwo = (initial.phase as MafiaPhase.Night).copy(mafiaCoordinationRound = 2)
-        val mafiaIds = initial.privatePerPlayer
-            .filterValues { it.role == Role.Mafia }
-            .keys
-            .sortedBy { id -> initial.players.first { it.id == id }.seat }
+        val allLivingIds = initial.players.sortedBy { it.seat }.map { it.id }
 
         assertThat(pendingNightPlayers(initial, roundTwo).map { it.id })
-            .containsExactly(*mafiaIds.toTypedArray())
+            .containsExactly(*allLivingIds.toTypedArray())
+
+        val townSeat = initial.privatePerPlayer.entries.first { it.value.role != Role.Mafia }.key
+        val mafiaSeat = initial.privatePerPlayer.entries.first { it.value.role == Role.Mafia }.key
+        val afterLocalDecoy = pendingNightPlayers(initial, roundTwo, revoteVisited = setOf(townSeat, mafiaSeat))
+        // Non-Mafia seats advance via local decoy visit; Mafia seats still wait on reducer commit.
+        assertThat(afterLocalDecoy.map { it.id }).doesNotContain(townSeat)
+        assertThat(afterLocalDecoy.map { it.id }.contains(mafiaSeat)).isEqualTo(true)
     }
 }

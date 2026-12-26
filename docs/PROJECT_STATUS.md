@@ -1,4 +1,46 @@
-# Project status — December 12, 2026
+# Project status — December 26, 2026
+
+## December 26, 2026 — `darwinkit v1.2.5`, `:shared:game-sdk`, `me.parlor.*`, and mixed Android+iOS hosted LAN rosters
+
+- **Pinned Linux-Apple & UI automation toolchains:** Apple CI pins
+  [`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) `v1.2.5`
+  (`d2a54a0b2b9c3f6f09b22bc6617dc8d45e6e9a79`, `darwinkit-1.2.5-x86_64.AppImage`
+  SHA-256 `e9591710…3015`, cross-checked across `config/release-policy.json`,
+  workflows, `linux-apple-setup/action.yml`, and `install-darwinkit.sh` by
+  `scripts/release/workflow_contract.py`), and
+  [`ui-test-actions/ui-test-actions`](https://github.com/ui-test-actions/ui-test-actions)
+  `v5.9.0` (`08b217d7d09cf1504d99a7dc920212b2a0a669c5`).
+- **Modular SDK & design-system architecture:** Shared shell integration and UI
+  tokens live in `:shared:design-system` and `:shared:game-sdk`
+  (`ParlorGamePlugin` / `SdkGameShellBinding`), with isolated non-shipping
+  fixtures in `:shared:game-sdk-testing` and `:shared:content-testing`. All six
+  shipping game modules (`whodunit`, `mafia`, `last-light`,
+  `egyptian-dominoes`, `ghamza`, `word-impostor`) compose through
+  `GameShellRegistry` with zero game-specific dispatch in central shell files.
+- **Application identities:** Store identities are `me.parlor.android` and
+  `me.parlor.ios` (with `.debug` isolation for local/CI installs), pinned by
+  `verifyApplicationIdentities` and kept `store_identity_ownership: blocked` in
+  `config/release-policy.json` with all Store workflows disabled until external
+  ownership and signing credentials are verified.
+- **CI & hosted installed-app verification:** `production-verification.yml`
+  qualifies five required check groups across twelve gating producer job
+  definitions (including two Apple Release lanes `ios-release-simulator` and
+  `ios-release-device`, and five Apple runtime lanes `ios-kmp`, `ios-app-build`,
+  `ios-shard-1..3`), with Apple runtime evidence labelled
+  `x86sim-translated-linux-x86_64`. `installed-app-suite.yml` now drives mixed
+  Android + iOS (`x86sim` veth `uilan0`/`uilan1` + `X86SIM_MDNS_WIRE`)
+  distributed LAN rosters in both host directions (`android`, `ios`, `both`,
+  `android-only`), alongside `visual-review` (136 screenshots = 17 screens × 8
+  variants), `pass-and-play-audit`, and `mobile-interop-audit`.
+- **Remaining external physical-device & Store gates (11 open issues):**
+  Physical-device LAN/hotspot/accessibility/lifecycle rows (`#182`, `#251`,
+  `#252`, `#253`, `#259`, `#260`), iOS `Complete` file-protection physical
+  keybag verification (`#258`), Store identity ownership/signing/legal/review
+  (`#230`), and upstream runner/platform items (`#267`, `#276`) plus external
+  release readiness remain open and are never inferred from simulator or CI
+  passes.
+
+---
 
 ## December 12, 2026 — Unified `ios-linux/darwinkit` toolchain and UI Test Actions v5.4.3
 

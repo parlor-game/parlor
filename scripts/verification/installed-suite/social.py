@@ -148,7 +148,7 @@ def finish_story(device, language="en", *, on_screen=None):
         if node is None:
             raise AssertionError("Wax seal has no accessible bounds")
         for _ in range(2):
-            device.action("pointer.long_press", **center(node), duration_ms=2600)
+            device.action("pointer.long_press", **center(node), duration_ms=2600, settle=device._settle())
             time.sleep(0.5)
             if not device.find(seal):
                 break
@@ -319,7 +319,7 @@ def dismiss_native_share(device, *, attempt=1):
                         point = {"x": int(bounds["x"] + bounds["width"] / 2), "y": int(bounds["y"] + 80)}
                     else:
                         point = center(close)
-                    device.action("pointer.click", **point, settle="fast")
+                    device.action("pointer.click", **point, settle=device._settle())
                 else:
                     # iOS 27.2 UIActivityViewController omits an AX close/backdrop node in SIMAX;
                     # dismiss using the standard UIKit sheet gestures (top scrim tap, then swipe down).

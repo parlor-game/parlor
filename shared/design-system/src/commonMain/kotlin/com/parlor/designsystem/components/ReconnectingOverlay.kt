@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -56,6 +57,11 @@ fun ReconnectingOverlay(
 ) {
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
+    val contentPadding = if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
+        ParlorTheme.spacing.m
+    } else {
+        ParlorTheme.spacing.xl
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -63,8 +69,7 @@ fun ReconnectingOverlay(
             .semantics {
                 paneTitle = title
                 liveRegion = LiveRegionMode.Assertive
-            }
-            .parlorSafeContentPadding(ParlorTheme.spacing.xl),
+            },
         contentAlignment = Alignment.Center,
     ) {
         // The observing session remains composed behind this surface so it can
@@ -91,12 +96,13 @@ fun ReconnectingOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .parlorSafeContentPadding(contentPadding),
         ) {
             ParlorActivityIndicator(
                 modifier = Modifier.size(ParlorTheme.spacing.xxl),
-                color = colors.accentEmber,
-                trackColor = colors.borderSubtle,
+                color = colors.coverScreenTextPrimary,
+                trackColor = colors.coverScreenTextTertiary.copy(alpha = SPINNER_TRACK_ALPHA),
                 strokeWidth = ParlorTheme.borders.strong,
             )
             Text(
@@ -116,3 +122,6 @@ fun ReconnectingOverlay(
         }
     }
 }
+
+private const val LARGE_TEXT_SCALE: Float = 1.5f
+private const val SPINNER_TRACK_ALPHA: Float = 0.35f

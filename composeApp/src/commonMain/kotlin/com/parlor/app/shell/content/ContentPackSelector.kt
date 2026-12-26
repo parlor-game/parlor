@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,6 +43,8 @@ import com.parlor.app.resources.content_pack_details
 import com.parlor.app.resources.content_packs_title
 import com.parlor.content.pack.ContentPack
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.libraryFocusOutline
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.content.ContentHistoryStore
 import com.parlor.storage.settings.SettingsPersistenceException
@@ -107,10 +111,11 @@ private fun ContentPackChip(
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     val shape = RoundedCornerShape(ParlorTheme.radii.subtle)
-    Box(
+    Row(
         modifier = Modifier
             .heightIn(min = spacing.xxl)
             .clip(shape)
+            .libraryFocusOutline(shape)
             .background(
                 if (selected) colors.accentEmber.copy(alpha = SELECTED_PACK_CHIP_ALPHA)
                 else colors.surfaceHigher,
@@ -127,8 +132,17 @@ private fun ContentPackChip(
                 onClick = onClick,
             )
             .padding(horizontal = spacing.m, vertical = spacing.xs),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.spacedBy(PackChipGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selected) {
+            Icon(
+                imageVector = ParlorIcons.Check,
+                contentDescription = null,
+                modifier = Modifier.size(PackChipCheckSize),
+                tint = colors.accentEmber,
+            )
+        }
         Text(
             text = label,
             color = if (selected) colors.accentEmber else colors.textPrimary,
@@ -267,4 +281,5 @@ internal suspend fun ContentHistoryStore.tryRecord(pack: ContentPack, itemId: St
 
 private const val SELECTED_PACK_CHIP_ALPHA = 0.14f
 private val PackChipGap = 6.dp
+private val PackChipCheckSize = 14.dp
 private val CompactResetRowMinWidth = 300.dp

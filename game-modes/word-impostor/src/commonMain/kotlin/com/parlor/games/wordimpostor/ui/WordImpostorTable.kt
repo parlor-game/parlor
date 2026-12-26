@@ -97,6 +97,7 @@ fun WordImpostorTable(
     onAction: (WordImpostorAction) -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
+    isPartyMatch: Boolean = false,
 ) {
     var help by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
     var fullRules by remember(state.public.token, privacyEpoch, help) { mutableStateOf(false) }
@@ -148,7 +149,14 @@ fun WordImpostorTable(
                 WordImpostorPhase.Discussion -> WordDiscussion(state, isHost, enabled, onAction)
                 WordImpostorPhase.Voting -> WordVoting(state, self, enabled, target) { vote = it }
                 WordImpostorPhase.Guessing -> WordGuessing(state, self, enabled, privacyEpoch, onAction)
-                WordImpostorPhase.RoundResult, WordImpostorPhase.MatchResult -> WordResults(state, isHost, enabled, onAction)
+                WordImpostorPhase.RoundResult, WordImpostorPhase.MatchResult -> WordResults(
+                    state = state,
+                    host = isHost,
+                    enabled = enabled,
+                    onAction = onAction,
+                    onLeave = onLeave,
+                    isPartyMatch = isPartyMatch,
+                )
                 WordImpostorPhase.Aborted -> Unit // Public-only termination is owned by the shared session shell.
             }
             if (state.phase in listOf(WordImpostorPhase.Questions, WordImpostorPhase.Discussion, WordImpostorPhase.Voting)) {

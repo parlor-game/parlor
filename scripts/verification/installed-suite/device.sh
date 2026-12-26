@@ -76,8 +76,11 @@ boot_ios() {
 boot_android_local() {
   local sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
   local image='system-images;android-35;google_apis;x86_64'
-  sudo apt-get -qq update
-  sudo apt-get -qq install -y libpulse0 libxcb-cursor0
+  if ! dpkg -s libpulse0 libxcb-cursor0 >/dev/null 2>&1; then
+    sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+    sudo apt-get -o Acquire::Retries=3 -qq update
+    sudo apt-get -qq install -y libpulse0 libxcb-cursor0
+  fi
   export ANDROID_USER_HOME="$HOME/.android"
   export ANDROID_AVD_HOME="$work/parlor-avds"
   mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"

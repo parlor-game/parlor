@@ -77,4 +77,7 @@
     <string name="gh_full_rules">القواعد كاملة</string>
     <string name="gh_hide_details">اخفي التفاصيل</string>
     <string name="ghamza_genre">استنتاج اجتماعي</string>
+    <string name="gh_party_exit">العودة إلى المجموعة</string>
+    <string name="gh_rank_winner">المركز الأول · الفائز</string>
+    <string name="gh_rank_second">المركز الثاني</string>
 </resources>
