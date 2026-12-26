@@ -8,8 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,35 @@ class StickyActionLayoutTest {
                 "First action $firstActionBounds overlaps the second action $secondActionBounds",
             )
         }
+
+    @Test
+    fun short_viewport_keeps_body_and_last_action_reachable() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 2f)) {
+                ParlorTheme(reducedMotion = true) {
+                    StickyActionLayout(
+                        modifier = Modifier.size(width = 320.dp, height = 280.dp),
+                        content = { Box(Modifier.fillMaxSize().testTag(CONTENT_TAG)) },
+                        actions = {
+                            repeat(4) { index ->
+                                ParlorButton(
+                                    label = "Action $index",
+                                    contentDescription = "Action $index",
+                                    onClick = {},
+                                    modifier = Modifier.testTag("action-$index"),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        val body = onNodeWithTag(CONTENT_TAG).getUnclippedBoundsInRoot()
+        assertTrue(body.bottom - body.top >= 140.dp)
+        onNodeWithTag("action-3").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("action-0").performScrollTo().assertIsDisplayed()
+    }
 
     private companion object {
         const val CONTENT_TAG = "sticky-content"

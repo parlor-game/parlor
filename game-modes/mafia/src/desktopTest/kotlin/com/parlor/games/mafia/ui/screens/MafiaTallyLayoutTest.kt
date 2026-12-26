@@ -54,6 +54,37 @@ class MafiaTallyLayoutTest {
         verifyTally(AppLanguage.English, 1f, night = true)
 
     @Test
+    fun empty_tally_verdict_hides_tally_card_and_centers_vertically() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(themeMode = ThemeMode.Light, reducedMotion = true) {
+                        ParlorAccentScope(ParlorAccent.Amber) {
+                            VoteAnnouncementScreen(
+                                day = 1,
+                                tally = emptyMap(),
+                                nameLookup = { it.raw },
+                                eliminatedName = null,
+                                eliminatedRole = null,
+                                outcomeLine = "Everyone abstained — no one is eliminated.",
+                                onAcknowledged = {},
+                                modifier = Modifier.size(360.dp, 720.dp).testTag(VIEWPORT),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Tally", ignoreCase = true, useUnmergedTree = true).assertDoesNotExist()
+        val headline = onNodeWithText("No elimination", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val viewport = onNodeWithTag(VIEWPORT).getUnclippedBoundsInRoot()
+        assertTrue(
+            headline.top > viewport.top + 120.dp,
+            "Expected empty-tally verdict card to be vertically centered, got headline=$headline viewport=$viewport",
+        )
+    }
+
+    @Test
     fun compact_arabic_mafia_revote_tally_keeps_each_count_visible(): Unit =
         verifyTally(AppLanguage.Arabic, 1f, night = true)
 

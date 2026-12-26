@@ -1,6 +1,12 @@
 package com.parlor.app.shell.multiplayer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.nearby_clear
@@ -22,6 +32,7 @@ import com.parlor.app.resources.nearby_selected
 import com.parlor.app.resources.nearby_stop
 import com.parlor.app.resources.nearby_update_required
 import com.parlor.core.result.Result
+import com.parlor.designsystem.components.ParlorActivityIndicator
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.icons.ParlorIcons
@@ -90,7 +101,7 @@ private fun NearbyRoomResults(
     onSelect: (String, DiscoveredRoomSelection) -> Unit,
 ) {
     when (found) {
-        null -> NearbyStatus(stringResource(Res.string.nearby_searching))
+        null -> NearbyStatus(stringResource(Res.string.nearby_searching), busy = true)
         is Result.Failure -> NearbyStatus(stringResource(
             if (found.error == NetError.IncompatibleProtocol) Res.string.nearby_update_required else Res.string.nearby_error,
         ))
@@ -117,8 +128,18 @@ private fun NearbyRoomResults(
 }
 
 @Composable
-private fun NearbyStatus(message: String) {
-    Text(message, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
+private fun NearbyStatus(message: String, busy: Boolean = false) {
+    val colors = ParlorTheme.colors
+    Row(
+        Modifier.fillMaxWidth().background(colors.surfaceInset, RoundedCornerShape(ParlorTheme.radii.card))
+            .padding(ParlorTheme.spacing.rowGap)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (busy) ParlorActivityIndicator(Modifier.size(ParlorTheme.iconSize.m))
+        Text(message, color = colors.textPrimary, style = ParlorTheme.typography.bodyMedium)
+    }
 }
 
 private const val SEARCH_LIMIT_MS = 120_000L

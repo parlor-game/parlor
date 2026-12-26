@@ -42,7 +42,7 @@ runs:
       if: inputs.compilers == 'true' || inputs.xcuitest-build == 'true'
       with:
         repository: ios-linux/darwinkit
-        ref: 12cacef89cb3ef9c804b5773d6836f0b8bf0e2f8 # v1.2.0
+        ref: 8eff66f98f3f122127773d86699d004a95bf9f54 # v1.2.3
         path: .deps/darwinkit
         fetch-depth: 1
         # Kotlin/Native overlay, the option-a Parlor bridge, setup scripts, JUnit check and actool sources.
@@ -92,7 +92,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/parlor-linux-actool
-        key: parlor-linux-actool-v1-12cacef89cb3ef9c804b5773d6836f0b8bf0e2f8-${{ runner.os }}-${{ runner.arch }}
+        key: parlor-linux-actool-v1-8eff66f98f3f122127773d86699d004a95bf9f54-${{ runner.os }}-${{ runner.arch }}
 
     - name: Prepare volumes, system packages, darwinkit, Apple inputs and runtime in parallel
       shell: bash
@@ -180,7 +180,7 @@ runs:
 
         darwinkit_prefetch="$RUNNER_TEMP/darwinkit-prefetch"
         mkdir -p "$darwinkit_prefetch"
-        darwinkit_version=1.2.0
+        darwinkit_version=1.2.3
         darwinkit_release="https://github.com/ios-linux/darwinkit/releases/download/v$darwinkit_version"
         darwinkit_name="darwinkit-$darwinkit_version-x86_64.AppImage"
         darwinkit_pid=

@@ -1,12 +1,15 @@
 package com.parlor.games.mafia.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.parlor.designsystem.backdrop.HeroBackdrop
@@ -20,6 +23,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 internal fun MafiaTable(
     modifier: Modifier = Modifier,
     night: Boolean = false,
+    centerContent: Boolean = false,
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -28,15 +32,22 @@ internal fun MafiaTable(
             // Let large-text actions share the scroll viewport instead of squeezing the body.
             val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE
             val body: @Composable () -> Unit = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .parlorSafeContentPadding(ParlorTheme.spacing.l),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                ) {
-                    content()
-                    if (!pinActions) actions?.invoke()
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(min = maxHeight)
+                            .parlorSafeContentPadding(ParlorTheme.spacing.l),
+                        verticalArrangement = if (centerContent) {
+                            Arrangement.spacedBy(ParlorTheme.spacing.m, Alignment.CenterVertically)
+                        } else {
+                            Arrangement.spacedBy(ParlorTheme.spacing.m)
+                        },
+                    ) {
+                        content()
+                        if (!pinActions) actions?.invoke()
+                    }
                 }
             }
             if (pinActions && actions != null) {

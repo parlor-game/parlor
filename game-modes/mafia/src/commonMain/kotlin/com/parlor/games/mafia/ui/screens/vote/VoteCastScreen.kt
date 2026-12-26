@@ -105,6 +105,7 @@ fun VoteAnnouncementScreen(
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     MafiaTable(
         modifier = modifier,
+        centerContent = tally.isEmpty(),
         actions = if (onAcknowledged != null || waitingLabel != null) {
             {
                 if (onAcknowledged != null) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the pinned public ios-linux/darwinkit AppImage (x86sim engine + xtool in one image) into DEST
 # and put `xtool` and/or `x86sim` commands on PATH. The image must match both the pinned SHA-256 and
-# the release's SHA256SUMS. Mirrors ios-linux/darwinkit actions/setup-toolchain@v1.2.0 without a
+# the release's SHA256SUMS. Mirrors ios-linux/darwinkit actions/setup-toolchain@v1.2.3 without a
 # third-party Action: both commands run the AppImage's AppRun, which leaves LD_LIBRARY_PATH alone, so
 # host git/curl need no wrappers.
 # Usage: install-darwinkit.sh DEST [xtool] [x86sim]
@@ -10,10 +10,10 @@ set -euo pipefail
 dest=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
-version=1.2.0
+version=1.2.3
 release=https://github.com/ios-linux/darwinkit/releases/download/v$version
 name=darwinkit-$version-x86_64.AppImage
-sha=93af0e8a0228786e0fb9ba20fe7e2b4a632f3ed1dde5e5b6d1d52d8f9c6f9761
+sha=714c3a6a4c4fd2932c50b710a339e6a6727550a2ea706e24c31311ab9068a2a7
 dir=$dest/darwinkit
 
 want_xtool=0 want_x86sim=0

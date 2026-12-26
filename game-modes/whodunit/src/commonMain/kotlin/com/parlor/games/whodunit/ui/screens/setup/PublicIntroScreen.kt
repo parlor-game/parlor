@@ -39,6 +39,7 @@ fun PublicIntroScreen(
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
         modifier = modifier,
+        alwaysPinActions = true,
         actions = {
             ParlorButton(
                 label = stringResource(Res.string.setup_intro_continue),
@@ -77,7 +78,10 @@ fun PublicIntroScreen(
             style = ParlorTheme.typography.bodyLarge,
             color = ParlorTheme.colors.textSecondary,
         )
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.l) {
+        ParlorCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = if (compactTypography) ParlorTheme.spacing.m else ParlorTheme.spacing.l,
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
