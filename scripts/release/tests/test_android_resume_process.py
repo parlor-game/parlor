@@ -280,9 +280,13 @@ class AndroidResumeProcessDriverTest(unittest.TestCase):
         self.assertIn('"captureFailed=true"', failure)
         self.assertIn("$original; evidence=$evidence", failure)
         self.assertNotIn("clearCache", failure)
-        self.assertEqual(ui.count(".clearCache()"), 1)
+        self.assertEqual(ui.count(".clearCache()"), 3)
         heading = ui.split("fun awaitHeading(", 1)[1].split("fun headingPresentNow", 1)[0]
+        reveal = ui.split("fun revealDescription(", 1)[1].split("fun awaitPoliteStatus", 1)[0]
+        await_node = ui.split("private fun awaitNode(", 1)[1].split("private fun <T : Any> awaitObservation", 1)[0]
         self.assertIn(".clearCache()", heading)
+        self.assertIn(".clearCache()", reveal)
+        self.assertIn(".clearCache()", await_node)
         self.assertEqual(evidence.count(".clearCache()"), 1)
         self.assertLess(evidence.index("val composeBefore = composeState()"), evidence.index("val cached ="))
         self.assertLess(evidence.index("val cached ="), evidence.index(".clearCache()"))
