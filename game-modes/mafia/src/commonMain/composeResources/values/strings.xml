@@ -139,20 +139,12 @@
     <string name="night_detective_result_keep_private">Keep this to yourself. Use it during the next discussion.</string>
     <string name="night_detective_result_ack">Got it — hide screen</string>
     <string name="night_detective_result_ack_description">Acknowledge inspection result</string>
-    <string name="night_detective_reveal_eyebrow">Detective · inspection</string>
 
     <string name="night_civilian_eyebrow_format">Civilian · %1$s</string>
     <string name="night_civilian_headline">Who do you suspect?</string>
     <string name="night_civilian_instructions">Pick one player you suspect. This is private and has no game effect — it just helps you remember.</string>
     <string name="night_civilian_submit">Submit suspicion</string>
     <string name="night_civilian_skip">Skip</string>
-
-    <!-- Eyebrow per role (used by PaP night gate) -->
-    <string name="night_eyebrow_mafia">Mafia</string>
-    <string name="night_eyebrow_mafia_revote">Mafia · revote</string>
-    <string name="night_eyebrow_detective">Detective</string>
-    <string name="night_eyebrow_doctor">Doctor</string>
-    <string name="night_eyebrow_civilian">Civilian</string>
 
     <!-- Public night announcement -->
     <string name="night_announcement_eyebrow_format">Day %1$d · Dawn</string>
