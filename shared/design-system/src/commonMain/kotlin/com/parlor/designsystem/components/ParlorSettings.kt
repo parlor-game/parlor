@@ -1,8 +1,5 @@
 package com.parlor.designsystem.components
 
-import io.github.nativra.ui.ExperimentalNativraUiApi
-import io.github.nativra.ui.tabs.AdaptiveTabRow
-import io.github.nativra.ui.tabs.AdaptiveTabItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +36,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.nativra.ui.ExperimentalNativraUiApi
+import io.github.nativra.ui.tabs.AdaptiveTabItem
+import io.github.nativra.ui.tabs.AdaptiveTabRow
 
 @Composable
 fun ParlorSettingSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

@@ -67,7 +67,6 @@ import com.parlor.app.resources.join_title
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
@@ -125,29 +124,27 @@ internal fun JoinPromptScreen(
                         backContentDescription = stringResource(Res.string.join_cancel_description),
                     )
 
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true, contentPadding = ParlorTheme.spacing.m) {
-                        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                            RoomCodeInput(
-                                code = code,
-                                onChange = { code = it },
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    },
-                                ),
-                            )
-                            Text(
-                                text = stringResource(Res.string.join_code_help),
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                            )
-                            Text(
-                                text = stringResource(Res.string.join_steps_approval),
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                            )
-                        }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoomCodeInput(
+                            code = code,
+                            onChange = { code = it },
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
+                            ),
+                        )
+                        Text(
+                            text = stringResource(Res.string.join_code_help),
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textSecondary,
+                        )
+                        Text(
+                            text = stringResource(Res.string.join_steps_approval),
+                            style = ParlorTheme.typography.bodySmall,
+                            color = ParlorTheme.colors.textSecondary,
+                        )
                     }
                     if (seatName != null) {
                         SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {

@@ -3,7 +3,6 @@ package com.parlor.app.shell.profile
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,12 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -41,7 +38,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,7 +47,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,13 +74,14 @@ import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.LocalParlorToastState
+import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorDeleteButton
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.bringIntoViewOnFocus
-import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
@@ -95,6 +91,8 @@ import com.parlor.storage.profile.InMemoryProfileStatsStore
 import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.storage.profile.ProfileStatsStore
 import com.parlor.storage.settings.SettingsStore
+import io.github.nativra.ui.sheet.AdaptiveBottomSheet
+import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
@@ -158,7 +156,7 @@ internal fun ProfileScreen(
             LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.labelLarge,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
             PlayerPassport(saved ?: guest, caption) {
-                if (editing) {
+                val editor: @Composable () -> Unit = {
                     ProfileNameEditor(
                         saved = saved,
                         onSave = { name ->
@@ -176,7 +174,22 @@ internal fun ProfileScreen(
                             editing = false
                         },
                     )
+                }
+                if (editing && saved == null) {
+                    editor()
                 } else {
+                    if (editing) {
+                        AdaptiveBottomSheet(
+                            onDismissRequest = { editing = false },
+                            adaptiveSheetState = rememberAdaptiveSheetState(skipPartiallyExpanded = true),
+                            containerColor = ParlorTheme.colors.surfaceCanvas,
+                            contentColor = ParlorTheme.colors.textPrimary,
+                        ) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                                editor()
+                            }
+                        }
+                    }
                     PassportActions(onEdit = { editing = true }) {
                         mutations.submit {
                             settings.setPreferredDisplayName(null)
@@ -200,41 +213,23 @@ internal fun ProfileScreen(
 private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
     val colors = ParlorTheme.colors
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
-    Column(
-        Modifier.fillMaxWidth().then(motion),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PlayerAvatar(name, Modifier.size(76.dp))
-        LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary, textAlign = TextAlign.Center)
-        LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary, textAlign = TextAlign.Center)
+    Column(Modifier.fillMaxWidth().then(motion), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            PlayerAvatar(name, Modifier.size(60.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LibraryText(name, ParlorTheme.typography.headingLarge, colors.textPrimary)
+                LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
+            }
+        }
         controls()
     }
 }
 
 @Composable
 private fun PassportActions(onEdit: () -> Unit, onClear: () -> Unit) {
-    val colors = ParlorTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .libraryFocusOutline(CircleShape)
-                .clickable(role = Role.Button, onClick = onEdit),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(colors.accentEmber)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(ParlorIcons.Edit, null, Modifier.size(14.dp), tint = colors.textOnAccent)
-                LibraryText(stringResource(Res.string.profile_edit), ParlorTheme.typography.labelMedium, colors.textOnAccent)
-            }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val edit = stringResource(Res.string.profile_edit)
+        ParlorButton(edit, onEdit, edit, Modifier.weight(1f), variant = ParlorButtonVariant.Secondary, icon = ParlorIcons.Edit)
         ParlorDeleteButton(stringResource(Res.string.profile_clear), onClear)
     }
 }
@@ -358,41 +353,8 @@ private fun ProfilePillAction(
     primary: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
-    val container = when {
-        primary && enabled -> colors.accentEmber
-        primary -> colors.surfaceHigher
-        else -> colors.transparent
-    }
-    val borderColor = when {
-        primary && enabled -> colors.accentEmber
-        primary -> colors.borderSubtle
-        else -> colors.borderElevated
-    }
-    val textColor = when {
-        primary && enabled -> colors.textOnAccent
-        !enabled -> colors.textTertiary
-        else -> colors.textPrimary
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .libraryFocusOutline(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(container)
-                .border(1.dp, borderColor, CircleShape)
-                .padding(horizontal = 18.dp, vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(label, style = ParlorTheme.typography.labelLarge, color = textColor)
-        }
-    }
+    ParlorButton(label, onClick, label, enabled = enabled,
+        variant = if (primary) ParlorButtonVariant.Primary else ParlorButtonVariant.Ghost)
 }
 
 @Composable

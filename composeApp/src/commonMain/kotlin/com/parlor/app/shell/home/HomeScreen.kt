@@ -1,7 +1,5 @@
 package com.parlor.app.shell.home
 
-import io.github.nativra.ui.gesture.adaptiveClickable
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,8 +23,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,12 +58,14 @@ import androidx.compose.ui.unit.sp
 import com.parlor.app.LocalShellOwnsBottomBarSpace
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
+import com.parlor.app.resources.catalog_any_size
 import com.parlor.app.resources.catalog_empty_body
 import com.parlor.app.resources.catalog_empty_title
 import com.parlor.app.resources.catalog_filtered_games
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
+import com.parlor.app.resources.catalog_party_size
 import com.parlor.app.resources.home_all_games
 import com.parlor.app.resources.home_continue_label
 import com.parlor.app.resources.home_games_count
@@ -99,6 +103,7 @@ import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorDeleteButton
 import com.parlor.designsystem.components.libraryFocusOutline
@@ -106,6 +111,9 @@ import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import io.github.nativra.ui.gesture.adaptiveClickable
+import io.github.nativra.ui.sheet.AdaptiveBottomSheet
+import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -131,7 +139,9 @@ internal fun HomeScreen(
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(HomeCatalogFilter.All) }
     var returnFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val filteredGames = games.filter { selectedFilter.accepts(it.capabilities) }
+    var partySize by rememberSaveable { mutableStateOf<Int?>(null) }
+    val sizedGames = games.filter { game -> partySize?.let { it in game.groupSizes() } ?: true }
+    val filteredGames = sizedGames.filter { selectedFilter.accepts(it.capabilities) }
     val itemKeys = homeCatalogItemKeys(
         filteredGames, unfinishedSessions, hasResumableMultiplayer, recoveryLoading, recoveryUnavailable,
     )
@@ -189,18 +199,22 @@ internal fun HomeScreen(
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    CatalogFilters(selectedFilter, games) {
+                    CatalogFilters(selectedFilter, sizedGames) {
                         catalogScrollState.cancelPendingRestoration()
                         selectedFilter = it
+                        if (it == HomeCatalogFilter.All) partySize = null
                     }
                     if (showFeatured && filteredGames.size > 1) {
-                        androidx.compose.runtime.key(selectedFilter) { FeaturedGames(filteredGames, onGameSelected) }
+                        androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
                     }
                 }
             }
             recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
             item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
-                CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter)
+                CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter, partySize, games) {
+                    catalogScrollState.cancelPendingRestoration()
+                    partySize = it
+                }
             }
             if (filteredGames.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
@@ -310,8 +324,39 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
 }
 
 @Composable
-private fun CatalogHeading(detail: String, filter: HomeCatalogFilter) {
-    val title = if (filter == HomeCatalogFilter.All) Res.string.home_all_games else Res.string.catalog_filtered_games
+private fun CatalogHeading(
+    detail: String,
+    filter: HomeCatalogFilter,
+    partySize: Int?,
+    games: List<GameShellBinding>,
+    onGroup: (Int?) -> Unit,
+) {
+    val all = filter == HomeCatalogFilter.All && partySize == null
+    val title = if (all) Res.string.home_all_games else Res.string.catalog_filtered_games
+    var open by remember { mutableStateOf(false) }
+    val sizeLabel = stringResource(Res.string.catalog_party_size)
+    if (open) {
+        AdaptiveBottomSheet(
+            onDismissRequest = { open = false },
+            adaptiveSheetState = rememberAdaptiveSheetState(skipPartiallyExpanded = true),
+            containerColor = ParlorTheme.colors.surfaceCanvas,
+            contentColor = ParlorTheme.colors.textPrimary,
+        ) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LibraryText(sizeLabel, ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
+                val any = stringResource(Res.string.catalog_any_size)
+                ParlorButton(any, { onGroup(null); open = false }, any, Modifier.fillMaxWidth(),
+                    variant = if (partySize == null) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    games.flatMap { it.groupSizes() }.distinct().sorted().forEach { count ->
+                        ParlorButton(count.toString(), { onGroup(count); open = false }, playerRangeLabel(count..count),
+                            variant = if (count == partySize) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary)
+                    }
+                }
+            }
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +365,16 @@ private fun CatalogHeading(detail: String, filter: HomeCatalogFilter) {
         Column(Modifier.weight(1f).semantics { heading() }) {
             LibraryText(stringResource(title), ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
         }
-        CatalogBadge(detail)
+        Row(Modifier.clip(RoundedCornerShape(18.dp)).adaptiveClickable(role = Role.Button, onClickLabel = sizeLabel) {
+            open = true
+        }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CatalogBadge(detail)
+            Icon(ParlorIcons.Profile, sizeLabel, Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
+            if (partySize != null || LocalDensity.current.fontScale < 1.3f) {
+                LibraryText(partySize?.toString() ?: sizeLabel, ParlorTheme.typography.labelMedium, ParlorTheme.colors.accentEmber)
+            }
+        }
     }
 }
 
@@ -624,3 +678,7 @@ private val LibraryWidth = 960.dp
 private val RecoveryRowWidth = 304.dp
 private const val HOME_BRAND_TEST_TAG = "parlor-home-brand"
 private val HomeFloatingDockClearance = 96.dp
+
+
+private fun GameShellBinding.groupSizes(): IntRange =
+    multiplayerContract?.supportedPlayerCounts ?: definition.supportedPlayerCounts

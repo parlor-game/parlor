@@ -1,6 +1,5 @@
 package com.parlor.app.shell.party
 
-import com.parlor.designsystem.components.ParlorTabs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +39,7 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme

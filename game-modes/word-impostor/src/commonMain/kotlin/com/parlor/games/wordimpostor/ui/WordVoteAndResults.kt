@@ -94,7 +94,7 @@ internal fun WordVoting(
         WordPanel { WordBody(stringResource(Res.string.wi_vote_recorded), emphasized = true) }
     } else {
         WordBody(stringResource(Res.string.wi_voting_hint))
-        AdaptiveCardGrid(state.players.filter { it.id != self }, columns = 1) { player ->
+        AdaptiveCardGrid(state.players.filter { it.id != self }, columns = 2) { player ->
             BallotSeat(player.displayName, player.id == selected, { onSelect(player.id) }, enabled)
         }
     }

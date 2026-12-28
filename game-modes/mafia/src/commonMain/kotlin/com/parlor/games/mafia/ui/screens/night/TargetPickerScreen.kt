@@ -131,7 +131,7 @@ fun TargetPickerScreen(
         ) {
             if (!privateSelection) Text(stringResource(Res.string.discussion_alive_card),
                 color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.labelMedium)
-            AdaptiveCardGrid(targets, columns = if (privateSelection || targets.size < 3) 1 else 3) { target ->
+            AdaptiveCardGrid(targets, columns = if (privateSelection || targets.size < 3) 1 else if (targets.size == 4) 2 else 3) { target ->
                 TargetRow(
                     target = target,
                     portrait = !privateSelection && targets.size >= 3 && LocalDensity.current.fontScale < COMPACT_FONT_SCALE_LIMIT,
@@ -188,6 +188,8 @@ private fun TargetRow(
     val borderWidth = if (selected) ParlorTheme.borders.regular else ParlorTheme.borders.hairline
     val backgroundColor = if (selected) {
         ParlorTheme.colors.accentEmber.copy(alpha = SELECTED_BG_ALPHA)
+    } else if (portrait) {
+        ParlorTheme.colors.transparent
     } else {
         ParlorTheme.colors.surfaceElevated
     }
@@ -197,7 +199,7 @@ private fun TargetRow(
             .clip(shape)
             .background(backgroundColor)
             .libraryFocusOutline(shape)
-            .border(borderWidth, borderColor, shape)
+            .then(if (portrait && !selected) Modifier else Modifier.border(borderWidth, borderColor, shape))
             .selectable(
                 selected = selected,
                 enabled = target.enabled,
@@ -208,7 +210,7 @@ private fun TargetRow(
     if (portrait) {
         Column(tile, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PlayerAvatar(target.name, Modifier.size(42.dp))
+                PlayerAvatar(target.name, Modifier.size(56.dp))
                 if (selected) {
                     Icon(ParlorIcons.Check, null, Modifier.align(Alignment.TopEnd).size(18.dp),
                         tint = ParlorTheme.colors.accentEmber)

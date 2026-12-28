@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
@@ -335,7 +334,6 @@ private fun GhamzaSocial(
 
     GhamzaTitle(stringResource(Res.string.gh_social))
     GhamzaBody(stringResource(Res.string.gh_social_hint))
-    GhamzaReportFeed(state)
     if (isGuest) {
         GhamzaPanel(hero = canReport) {
             if (used < state.public.settings.attempts) {
@@ -357,6 +355,7 @@ private fun GhamzaSocial(
     }
 
     GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
+    GhamzaReportFeed(state)
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
     AdaptiveCardGrid(state.players) { player ->
         val remaining = GhamzaRules.livesRemaining(state, player.id)
@@ -377,50 +376,17 @@ private fun GhamzaCircleSeat(
     val seatSummary = stringResource(Res.string.gh_status, displayName.asBidiArgument(), remaining)
     val livesLabel = stringResource(Res.string.gh_attempts_left, remaining)
     val statusLabel = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated)
-    ParlorCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = "$seatSummary, $statusLabel"
-            },
-        contentPadding = ParlorTheme.spacing.s,
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$seatSummary, $statusLabel" }
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            PlayerAvatar(displayName, Modifier.size(34.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = displayName,
-                    color = colors.textPrimary,
-                    style = ParlorTheme.typography.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = livesLabel,
-                    color = colors.textSecondary,
-                    style = ParlorTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = statusLabel,
-                    color = colors.textSecondary,
-                    style = ParlorTheme.typography.bodySmall,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .background(colors.surfaceHigher, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
-        }
+        PlayerAvatar(displayName, Modifier.size(46.dp))
+        Text(displayName, style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
+        Text(livesLabel, style = ParlorTheme.typography.bodySmall, color = colors.textSecondary)
+        Text(statusLabel, style = ParlorTheme.typography.labelMedium,
+            color = if (remaining > 0) colors.accentEmber else colors.textSecondary)
     }
 }
 

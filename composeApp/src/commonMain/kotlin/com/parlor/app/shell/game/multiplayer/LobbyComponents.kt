@@ -1,7 +1,6 @@
 package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -48,7 +47,6 @@ import com.parlor.designsystem.components.InviteToLobbyButton
 import com.parlor.designsystem.components.LobbyRoomTag
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.RoomCodeWithCopy
 import com.parlor.designsystem.icons.ParlorIcons
@@ -66,34 +64,23 @@ internal fun LobbyInvitation(
     party: PartyBanner? = null,
     game: GameCatalogPresentation? = null,
 ) {
-    val spacing = ParlorTheme.spacing
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    ParlorCard(
-        modifier = Modifier.fillMaxWidth().border(
-            ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = 0.45f), shape,
-        ),
-        contentPadding = if (party == null) 10.dp else spacing.m,
-        bordered = false,
-        hero = true,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            key(code, roomTag, createLink) {
-                val link by produceState<String?>(null) {
-                    value = if (roomTag == null) null else createLink?.invoke()
-                }
-                InvitationCode(code, link)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        InvitationHeading(game, party, hostName)
+        key(code, roomTag, createLink) {
+            val link by produceState<String?>(null) {
+                value = if (roomTag == null) null else createLink?.invoke()
             }
-            LobbyRoomTag(roomTag)
-            InvitationHeading(game, party, hostName)
-            if (party != null) {
-                val label = stringResource(Res.string.party_invite_players)
-                ParlorButton(
-                    label, party.invite, label, icon = ParlorIcons.Share, enabled = party.connected,
-                    modifier = Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary,
-                )
-            } else if (roomTag != null && createLink != null) {
-                InviteToLobbyButton(createLink)
-            }
+            InvitationCode(code, link)
+        }
+        LobbyRoomTag(roomTag)
+        if (party != null) {
+            val label = stringResource(Res.string.party_invite_players)
+            ParlorButton(
+                label, party.invite, label, icon = ParlorIcons.Share, enabled = party.connected,
+                modifier = Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary,
+            )
+        } else if (roomTag != null && createLink != null) {
+            InviteToLobbyButton(createLink)
         }
     }
 }

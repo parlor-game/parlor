@@ -8,13 +8,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,26 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class HomeCatalogRenderingTest {
+    @Test
+    fun player_count_filters_both_the_launcher_and_catalog_without_starting_a_game() = runComposeUiTest {
+        val opened = mutableListOf<GameId>()
+        setContent {
+            ProvideAppLanguage(AppLanguage.English) {
+                ParlorTheme(reducedMotion = true) {
+                    HomeScreen(listOf(dominoTestBinding(), mafiaTestBinding()), opened::add)
+                }
+            }
+        }
+        onNodeWithContentDescription("Players").performScrollTo().performClick()
+        onNodeWithContentDescription("5 players").performClick()
+        waitUntil { onAllNodesWithText("1 game").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Next featured game").assertDoesNotExist()
+        onNodeWithContentDescription("Open the Mafia game.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("All").performScrollTo().performClick()
+        onNodeWithText("2 games").assertExists()
+        assertEquals(emptyList(), opened)
+    }
+
     @Test
     fun one_device_filter_excludes_multiplayer_only_games_and_routes_registered_selection() {
         verifyCatalog(AppLanguage.English, 1f)

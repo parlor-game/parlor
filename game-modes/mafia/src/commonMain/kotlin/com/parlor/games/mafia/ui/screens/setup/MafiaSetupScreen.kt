@@ -1,6 +1,5 @@
 package com.parlor.games.mafia.ui.screens.setup
 
-import com.parlor.designsystem.components.ParlorTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +41,7 @@ import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.components.ParlorStepperRow
 import com.parlor.designsystem.components.ParlorSwitch
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons

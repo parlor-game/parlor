@@ -400,6 +400,8 @@
     <string name="content_history_exhausted">استُخدمت جميع العناصر. يبدأ الاختيار التالي دورة جديدة.</string>
     <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
     <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
+    <string name="catalog_party_size">اللاعبون</string>
+    <string name="catalog_any_size">أي عدد من اللاعبين</string>
     <string name="catalog_filtered_games">الألعاب المطابقة</string>
     <string name="home_all_games">كل الألعاب</string>
     <string name="room_rules_title">إعدادات القواعد المحفوظة</string>

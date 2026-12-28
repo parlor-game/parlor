@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -245,27 +244,14 @@ private fun DominoFullScreenFeltTable(
                         }
 
 
-                        when (opponents.size) {
-                            1 -> DominoFeltSeat(state, opponents[0], motion)
-                            2 -> Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
-                                DominoFeltSeat(state, opponents[1], motion, Modifier.weight(1f))
-                            }
-                            else -> {
-                                DominoFeltSeat(state, opponents[1], motion)
-                                Spacer(Modifier.height(2.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
-                                    DominoFeltSeat(state, opponents[2], motion, Modifier.weight(1f))
-                                }
+                        DominoFeltScoreStrip(state)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            opponents.forEach { opponent ->
+                                DominoFeltSeat(state, opponent, motion, Modifier.weight(1f))
                             }
                         }
                     }
@@ -277,8 +263,7 @@ private fun DominoFullScreenFeltTable(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        DominoFeltScoreStrip(state)
-                        val boardHeight = (safeHeight * if (visible) 0.28f else 0.32f).coerceAtLeast(176.dp)
+                        val boardHeight = (safeHeight * if (visible) 0.36f else 0.42f).coerceAtLeast(176.dp)
                         DominoBoard(
                             state = state,
                             motion = motion,

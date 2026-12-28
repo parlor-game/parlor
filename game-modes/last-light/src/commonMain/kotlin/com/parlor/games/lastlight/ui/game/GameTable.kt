@@ -81,14 +81,19 @@ internal fun PublicGameTable(
     Column(modifier) {
         TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact, largeText)
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
-        // Lead with the claim. The private rack remains independently concealed.
+        // Keep the other seats across the table, opposite the private hand.
+        if (!largeText) {
+            PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.weight(1f, fill = false))
+            Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
+        }
         LatestClaim(view, largeText, Modifier.padding(horizontal = 20.dp), compact)
         if (primaryContent != null) {
             Spacer(Modifier.height(16.dp))
             primaryContent()
         }
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
-        PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
+        if (largeText) PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
         ChallengeHelp(Modifier.padding(horizontal = 20.dp))
         view.roundOutcome?.takeIf { it.roundNumber < view.roundNumber }?.let { outcome ->
             var showHistory by rememberSaveable(outcome.roundNumber) { mutableStateOf(false) }
