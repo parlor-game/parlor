@@ -27,7 +27,7 @@ internal fun MafiaTable(
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ParlorAccentScope(if (night) ParlorAccent.Indigo else ParlorAccent.Amber) {
+    ParlorAccentScope(if (night) ParlorAccent.Indigo else ParlorAccent.Crimson) {
         HeroBackdrop(modifier = modifier) {
             // Let large-text actions share the scroll viewport instead of squeezing the body.
             val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE

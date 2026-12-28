@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
-/** Raised paper surface shared by catalog boxes, room seats and settings sections. */
+/** Shared solid surface for catalog tiles, room seats and settings sections. */
 @Composable
 fun ParlorCard(
     modifier: Modifier = Modifier,

@@ -105,7 +105,7 @@ internal val LocalPreferredDisplayName = staticCompositionLocalOf<String?> { nul
 internal fun OpenProfileButton(onClick: () -> Unit) {
     val saved = LocalPreferredDisplayName.current != null
     ParlorIconButton(
-        icon = if (saved) ParlorIcons.Lantern else ParlorIcons.Profile,
+        icon = ParlorIcons.Profile,
         contentDescription = stringResource(Res.string.navigation_profile_description),
         onClick = onClick,
         tint = ParlorTheme.colors.accentEmber.takeIf { saved },

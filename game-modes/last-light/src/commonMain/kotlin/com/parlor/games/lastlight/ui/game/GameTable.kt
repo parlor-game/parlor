@@ -139,7 +139,7 @@ private fun ChallengeHelp(modifier: Modifier = Modifier) {
                     if (expanded) Res.string.game_challenge_help_hide else Res.string.game_challenge_help,
                 ),
                 color = LastLightColors.Citron,
-                modifier = Modifier.background(Color(0x4D593124), RoundedCornerShape(20.dp))
+                modifier = Modifier.background(LastLightColors.SurfaceHero, RoundedCornerShape(20.dp))
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             )
         }

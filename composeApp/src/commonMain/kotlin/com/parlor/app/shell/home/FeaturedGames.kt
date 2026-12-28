@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +103,7 @@ private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
     ) {
         EyebrowLabel(stringResource(Res.string.featured_top), Modifier.weight(1f))
         ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), onPrevious)
-        ParlorIconButton(ParlorIcons.Shuffle, stringResource(Res.string.featured_next), onNext)
+        ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next), onNext)
     }
 }
 
@@ -123,7 +125,14 @@ private fun FeaturedPoster(
         val artworkWidth = minOf(maxWidth * FEATURED_ART_FRACTION, 236.dp)
         val details: @Composable () -> Unit = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                presentation.genre?.let { LibraryText(it.uppercase(), ParlorTheme.typography.labelSmall, colors.textOnPaper) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        ParlorIcons.Play, null,
+                        Modifier.size(26.dp).background(colors.textOnPaper, CircleShape).padding(3.dp),
+                        tint = art.pigment,
+                    )
+                    presentation.genre?.let { LibraryText(it.uppercase(), ParlorTheme.typography.labelSmall, colors.textOnPaper) }
+                }
                 LibraryText(play, ParlorTheme.typography.headingLarge, colors.textOnPaper)
                 LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, colors.textOnPaper)
                 LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textOnPaper)
@@ -137,7 +146,7 @@ private fun FeaturedPoster(
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { details() }
-                CatalogCover(art, Modifier.width(artworkWidth).height(150.dp))
+                CatalogCover(art, Modifier.width(artworkWidth).height(minOf(artworkWidth, 144.dp)))
             }
         }
     }
