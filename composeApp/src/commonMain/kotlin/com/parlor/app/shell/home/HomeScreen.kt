@@ -309,7 +309,7 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            LibraryText(stringResource(Res.string.home_title), ParlorTheme.typography.labelSmall,
+            LibraryText(stringResource(Res.string.home_title), ParlorTheme.typography.labelMedium,
                 ParlorTheme.colors.textSecondary, modifier = Modifier.semantics { heading() })
             ProfileGreeting(name, Modifier.testTag(HOME_BRAND_TEST_TAG))
         }

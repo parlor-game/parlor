@@ -242,20 +242,16 @@ internal fun DominoTopAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(palette.container)
+            .background(if (accented) palette.container else Color.Transparent)
             .libraryFocusOutline(shape)
-            .border(ParlorTheme.borders.hairline, palette.border, shape)
+            .border(ParlorTheme.borders.hairline, if (accented) palette.border else Color.Transparent, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, Modifier.size(18.dp), palette.content)
-            Text(
-                text = text,
-                color = palette.content,
-                style = ParlorTheme.typography.labelLarge,
-            )
+            ParlorActionLabel(text, palette.content)
         }
     }
 }

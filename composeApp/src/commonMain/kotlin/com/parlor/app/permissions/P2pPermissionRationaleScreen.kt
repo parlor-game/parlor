@@ -153,7 +153,7 @@ fun P2pPermissionRationaleScreen(
                         variant = if (primaryContinue) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary,
                         illuminated = primaryContinue,
                     )
-                    ParlorButton(
+                    if (roomAction == null) ParlorButton(
                         label = stringResource(Res.string.permission_back),
                         contentDescription = stringResource(Res.string.permission_back_description),
                         onClick = onBack,

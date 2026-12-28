@@ -297,22 +297,17 @@ internal fun GhamzaHeaderAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
+            .background(if (accent) colors.surfaceHero else colors.transparent)
             .libraryFocusOutline(shape)
-            .border(
-                width = ParlorTheme.borders.hairline,
-                color = if (accent) colors.borderAccent.copy(alpha = 0.6f) else colors.borderSubtle,
-                shape = shape,
-            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+            .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = ParlorTheme.typography.labelMedium,
-            color = if (accent) colors.accentEmber else colors.textPrimary,
+        ParlorActionLabel(
+            label,
+            if (accent) colors.accentEmber else colors.textPrimary,
+            ParlorTheme.typography.labelLarge,
         )
     }
 }

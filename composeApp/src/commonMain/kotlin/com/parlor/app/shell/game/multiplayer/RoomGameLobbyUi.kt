@@ -130,6 +130,11 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     }
     val scrollState = rememberScrollState()
     val body: @Composable () -> Unit = {
+        LobbyInvitation(
+            info.code, info.hostDisplayName, info.roomTag,
+            createLink = room::createJoinLink, game = presentation,
+        )
+        actions()
         PendingAdmissionsSection(
             pending = pending,
             admitting = admitting,
@@ -147,12 +152,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 }
             },
         )
-        LobbyInvitation(
-            info.code, info.hostDisplayName, info.roomTag,
-            createLink = room::createJoinLink, game = presentation,
-        )
         LobbyRoster(info.hostDisplayName, connected)
-        actions()
         Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
             style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
         spec.Settings(state.caseId, count, enabled, setup::select)

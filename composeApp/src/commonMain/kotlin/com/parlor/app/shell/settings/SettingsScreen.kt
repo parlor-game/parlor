@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.parlor.app.LocalDockHeight
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.settings_accessibility_help
@@ -63,7 +62,6 @@ import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorSwitch
 import com.parlor.designsystem.components.ParlorThemePreview
 import com.parlor.designsystem.components.ParlorToastSeverity
-import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.AppLanguage
@@ -116,11 +114,10 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             SettingsHeading(onOpenProfile)
 
-            SectionDivider()
             SettingsSection(
                 label = stringResource(Res.string.settings_language_label),
                 description = stringResource(Res.string.settings_language_help),
@@ -133,7 +130,6 @@ fun SettingsScreen(
                 }
             }
 
-            SectionDivider()
             SettingsSection(
                 label = stringResource(Res.string.settings_appearance_label),
                 description = stringResource(Res.string.settings_appearance_help),
@@ -143,7 +139,6 @@ fun SettingsScreen(
                 }
             }
 
-            SectionDivider()
             SettingsSection(
                 label = stringResource(Res.string.settings_experience_label),
                 description = if (LocalDensity.current.fontScale >= SETTINGS_STACKED_FONT_SCALE) {
@@ -176,12 +171,12 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
             Text(
-                text = title, style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.textPrimary,
+                text = title, style = ParlorTheme.typography.headingLarge, color = ParlorTheme.colors.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = summary,
-                style = ParlorTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                style = ParlorTheme.typography.bodySmall,
                 color = ParlorTheme.colors.textSecondary,
             )
         }

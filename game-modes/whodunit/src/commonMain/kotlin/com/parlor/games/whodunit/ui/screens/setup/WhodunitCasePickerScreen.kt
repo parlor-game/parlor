@@ -136,6 +136,7 @@ fun WhodunitCasePickerScreen(
             eyebrow = stringResource(Res.string.case_picker_eyebrow),
             subtitle = stringResource(Res.string.case_picker_subtitle),
             onBack = onBack,
+            compact = true,
             backContentDescription = stringResource(Res.string.case_picker_back_description),
         )
     }
@@ -250,12 +251,11 @@ private fun CaseLibrary(
                 )
             }
         } else {
-            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                SectionDivider()
+            Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .weight(1f, fill = false)
                         .selectableGroup(),
                     contentPadding = PaddingValues(vertical = ParlorTheme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),

@@ -154,7 +154,7 @@ internal fun ProfileScreen(
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.labelLarge,
+            LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.headingLarge,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
             PlayerPassport(saved ?: guest, caption) {
                 val editor: @Composable () -> Unit = {
@@ -226,9 +226,9 @@ private fun PlayerPassport(name: String, caption: String, controls: @Composable 
 
 @Composable
 private fun PassportActions(onEdit: () -> Unit, onClear: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         val edit = stringResource(Res.string.profile_edit)
-        ParlorButton(edit, onEdit, edit, Modifier.weight(1f), variant = ParlorButtonVariant.Secondary, icon = ParlorIcons.Edit)
+        ParlorButton(edit, onEdit, edit, Modifier.weight(1f, fill = false), variant = ParlorButtonVariant.Ghost, icon = ParlorIcons.Edit)
         ParlorDeleteButton(stringResource(Res.string.profile_clear), onClear)
     }
 }
@@ -248,7 +248,6 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val fieldShape = RoundedCornerShape(12.dp)
-    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp).height(1.dp).background(colors.borderSubtle))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BasicTextField(
             value = draft,
@@ -356,8 +355,8 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
     Text(
         text = greeting,
         style = ParlorTheme.typography.headingMedium.copy(
-            fontSize = 17.sp,
-            lineHeight = 21.sp,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
             fontWeight = FontWeight.Bold,
         ),
         color = colors.textPrimary,
