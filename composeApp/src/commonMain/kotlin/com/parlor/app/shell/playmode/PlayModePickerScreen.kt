@@ -1,9 +1,11 @@
 package com.parlor.app.shell.playmode
 
+import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.SectionDivider
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -67,12 +68,10 @@ import com.parlor.app.shell.home.CatalogBadge
 import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
-import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorIconButton
-import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -189,7 +188,7 @@ private fun NearbyPlayOptions(
         modifier = if (showTopSpacing) Modifier.padding(top = ParlorTheme.spacing.s) else Modifier,
     )
     val options = listOfNotNull(SetupIcon.Host.takeIf { availability.host }, SetupIcon.Join.takeIf { availability.join })
-    AdaptiveCardGrid(options, columns = options.size) { icon ->
+    options.forEach { icon ->
         val host = icon == SetupIcon.Host
         SetupOptionCard(
             icon = icon,
@@ -281,28 +280,19 @@ private fun SetupOptionCard(
 ) {
     val colors = ParlorTheme.colors
     val local = icon == SetupIcon.PassAndPlay || icon == SetupIcon.Solo
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    val surface = if (local) colors.accentEmber else colors.surfaceElevated
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(surface).libraryFocusOutline(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    if (local) {
+        ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
+        LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
+    } else {
+        SectionDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            ModeGlyph(icon, Modifier.size(36.dp))
-            if (local && LocalDensity.current.fontScale < PICKER_LARGE_TYPE) {
-                LibraryText(title, ParlorTheme.typography.headingMedium, colors.textOnAccent,
-                    Modifier.weight(1f).padding(horizontal = 8.dp))
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ModeGlyph(icon, Modifier.size(40.dp))
+            Column(Modifier.weight(1f)) {
+                ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary)
+                LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary, Modifier.padding(top = 6.dp))
             }
-            Icon(ParlorIcons.Forward, null, Modifier.size(20.dp), tint = if (local) colors.textOnAccent else colors.accentEmber)
         }
-        if (!local || LocalDensity.current.fontScale >= PICKER_LARGE_TYPE) {
-            LibraryText(title, ParlorTheme.typography.headingMedium, if (local) colors.textOnAccent else colors.textPrimary)
-        }
-        LibraryText(body, ParlorTheme.typography.bodySmall, if (local) colors.textOnAccent else colors.textSecondary, preferredLines = 2)
     }
 }
 

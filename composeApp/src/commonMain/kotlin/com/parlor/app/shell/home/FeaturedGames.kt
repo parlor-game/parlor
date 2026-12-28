@@ -1,7 +1,16 @@
 package com.parlor.app.shell.home
 
+import com.parlor.designsystem.components.ParlorButton
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,10 +40,8 @@ import com.parlor.app.resources.featured_next
 import com.parlor.app.resources.featured_play
 import com.parlor.app.resources.featured_previous
 import com.parlor.app.resources.featured_select
-import com.parlor.app.resources.featured_top
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -45,33 +51,31 @@ import org.jetbrains.compose.resources.stringResource
 internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(games.lastIndex / 2) }
     val index = selected.coerceIn(0, games.lastIndex)
-    val activeGame = games[index]
-    val presentation = activeGame.catalogPresentation()
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(FeaturedCardRadius)
-    val play = stringResource(Res.string.featured_play, presentation.title)
-    Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)) {
-        Row(
-            Modifier.fillMaxWidth().background(presentation.artwork.pigment).padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous),
-                { selected = (index + games.size - 1) % games.size })
-            Column(
-                Modifier.weight(1f).clip(shape).clickable(role = Role.Button) { onPlay(activeGame.definition.id) }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                LibraryText(stringResource(Res.string.featured_top).uppercase(),
-                    ParlorTheme.typography.labelSmall, colors.textOnPaper)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(ParlorIcons.Play, null, Modifier.size(20.dp), tint = colors.textOnPaper)
-                    LibraryText(play, ParlorTheme.typography.headingMedium, colors.textOnPaper)
-                }
+    var distance by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 40.dp.toPx() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    fun advance(delta: Int) { selected = (index + games.size + delta) % games.size }
+    val launch: @Composable (Int) -> Unit = { position ->
+        val game = games[position]
+        val play = stringResource(Res.string.featured_play, game.catalogPresentation().title)
+        ParlorButton(play, { onPlay(game.definition.id) }, play, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
+    }
+    Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)
+        .draggable(rememberDraggableState { distance += it }, Orientation.Horizontal, reverseDirection = rtl,
+            onDragStarted = { distance = 0f },
+            onDragStopped = {
+                if (distance > threshold) advance(-1)
+                if (distance < -threshold) advance(1)
+            })) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), { advance(-1) })
+            Box(Modifier.weight(1f)) {
+                if (ParlorTheme.reducedMotion) launch(index)
+                else Crossfade(index, label = "featured") { launch(it) }
             }
-            ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next),
-                { selected = (index + 1) % games.size })
+            ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next), { advance(1) })
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
             games.forEachIndexed { position, game ->

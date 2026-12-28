@@ -1,5 +1,8 @@
 package com.parlor.designsystem.components
 
+import io.github.nativra.ui.ExperimentalNativraUiApi
+import io.github.nativra.ui.tabs.AdaptiveTabRow
+import io.github.nativra.ui.tabs.AdaptiveTabItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -202,6 +205,37 @@ fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boo
                 Text(label, color = if (selected) colors.textOnAccent else colors.textPrimary,
                     style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
+        }
+    }
+}
+
+/** Prefer platform segments for short labels. Always let long translations reflow. */
+@OptIn(ExperimentalNativraUiApi::class)
+@Composable
+fun ParlorTabs(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = ParlorTheme.colors
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth / LocalDensity.current.fontScale
+        val required = options.size * (options.maxOf { it.length } * 8 + 32)
+        if (width < required.dp || LocalDensity.current.fontScale >= 1.5f || ParlorTheme.reducedMotion) {
+            ParlorOptionChipRow(options, selectedIndex, onSelect, enabled = enabled)
+        } else {
+            AdaptiveTabRow(
+                selectedTabIndex = selectedIndex,
+                tabs = options.map { AdaptiveTabItem(label = it, enabled = enabled) },
+                onTabSelected = onSelect,
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                equalWidth = true,
+                containerColor = colors.surfaceInset,
+                indicatorColor = colors.accentEmber,
+                selectedContentColor = colors.textOnAccent,
+                unselectedContentColor = colors.textPrimary,
+            )
         }
     }
 }

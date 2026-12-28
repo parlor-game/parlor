@@ -1,5 +1,7 @@
 package com.parlor.app.shell.home
 
+import io.github.nativra.ui.gesture.adaptiveClickable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +62,6 @@ import com.parlor.app.resources.catalog_filtered_games
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
-import com.parlor.app.resources.catalog_players_and_genre
 import com.parlor.app.resources.home_all_games
 import com.parlor.app.resources.home_continue_label
 import com.parlor.app.resources.home_games_count
@@ -241,7 +242,8 @@ private fun libraryColumns(width: Dp, padding: PaddingValues): Int {
     val fontScale = LocalDensity.current.fontScale
     val available = minOf(width, LibraryWidth) - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
     return when {
-        fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE || available / fontScale < TwoCoverWidth -> 1
+        fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE || available / fontScale < 270.dp -> 1
+        available / fontScale >= TwoCoverWidth -> 3
         else -> 2
     }
 }
@@ -520,12 +522,15 @@ private fun GameHeroCard(
                 contentDescription = presentation.openContentDescription
                 stateDescription = "${presentation.tagline} $players · $modes"
             }
-            .clickable(role = Role.Button) { onOpen(focused) },
+            .adaptiveClickable(role = Role.Button, shape = shape) { onOpen(focused) },
         contentPadding = 0.dp,
     ) {
         if (compact) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CatalogGameTitle(presentation.title)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CatalogCover(presentation.artwork, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
+                    Box(Modifier.weight(1f)) { CatalogGameTitle(presentation.title) }
+                }
                 CatalogMetadata(players, modes)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LibraryText(presentation.openLabel, ParlorTheme.typography.labelLarge,
@@ -543,16 +548,17 @@ private fun GameHeroCard(
 @Composable
 private fun GameTicket(presentation: GameCatalogPresentation, players: String, mode: String) {
     val colors = ParlorTheme.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        CatalogCover(presentation.artwork, Modifier.size(100.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LibraryText(presentation.title, ParlorTheme.typography.headingMedium, colors.textPrimary)
-            val details = presentation.genre?.let { stringResource(Res.string.catalog_players_and_genre, it, players) } ?: players
-            LibraryText(details, ParlorTheme.typography.labelMedium, colors.textSecondary)
-            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textTertiary)
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth()) {
+            CatalogCover(presentation.artwork, Modifier.fillMaxWidth().aspectRatio(1.36f))
+            LibraryText(players, ParlorTheme.typography.labelMedium, colors.textPrimary,
+                Modifier.align(Alignment.BottomStart).padding(8.dp)
+                    .background(colors.surfaceCanvas, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
         }
-        Icon(ParlorIcons.ChevronNext, null, Modifier.padding(end = 12.dp).size(20.dp), tint = colors.textSecondary)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(presentation.title, ParlorTheme.typography.headingMedium, colors.textPrimary)
+            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textSecondary)
+        }
     }
 }
 

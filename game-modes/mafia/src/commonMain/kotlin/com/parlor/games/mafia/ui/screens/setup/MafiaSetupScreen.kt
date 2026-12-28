@@ -1,5 +1,6 @@
 package com.parlor.games.mafia.ui.screens.setup
 
+import com.parlor.designsystem.components.ParlorTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -188,7 +189,7 @@ fun MafiaSetupScreen(
         }
 
         var rules by remember { mutableStateOf(false) }
-        ParlorOptionChipRow(
+        ParlorTabs(
             options = listOf(stringResource(Res.string.settings_roles_card), stringResource(Res.string.settings_rules_card)),
             selectedIndex = if (rules) 1 else 0,
             onSelect = { rules = it == 1 },

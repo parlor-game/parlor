@@ -1,5 +1,6 @@
 package com.parlor.app.shell.party
 
+import com.parlor.designsystem.components.ParlorTabs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +40,6 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
-import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -127,7 +127,7 @@ internal fun PartyEntry(
     PartyScaffold {
         PartyHeading(stringResource(if (invitation == null) Res.string.party_open else Res.string.party_invitation))
         if (invitation == null) {
-            ParlorOptionChipRow(
+            ParlorTabs(
                 listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
                 selectedIndex = if (creating) 1 else 0,
                 enabled = !waiting,
