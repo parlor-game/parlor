@@ -31,6 +31,24 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class HomeCatalogRenderingTest {
     @Test
+    fun join_party_opens_directly_without_selecting_a_game() = runComposeUiTest {
+        var joins = 0
+        val opened = mutableListOf<GameId>()
+        setContent {
+            ProvideAppLanguage(AppLanguage.English) {
+                ParlorTheme(reducedMotion = true) {
+                    HomeScreen(listOf(dominoTestBinding(), mafiaTestBinding()), opened::add, onJoinParty = { joins++ })
+                }
+            }
+        }
+        onNodeWithContentDescription("Join party").assertIsDisplayed().performClick()
+        runOnIdle {
+            assertEquals(1, joins)
+            assertEquals(emptyList(), opened)
+        }
+    }
+
+    @Test
     fun player_count_filters_both_the_launcher_and_catalog_without_starting_a_game() = runComposeUiTest {
         val opened = mutableListOf<GameId>()
         setContent {
