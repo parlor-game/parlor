@@ -134,7 +134,6 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             info.code, info.hostDisplayName, info.roomTag,
             createLink = room::createJoinLink, game = presentation,
         )
-        actions()
         PendingAdmissionsSection(
             pending = pending,
             admitting = admitting,
@@ -175,11 +174,24 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
         }
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+        val inline = LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxHeight < 480.dp
+        val gap = Arrangement.spacedBy(ParlorTheme.spacing.m)
+        val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize()
         Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(scrollState)
-                .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-        ) { body() }
+            modifier = (if (inline) viewport.verticalScroll(scrollState) else viewport)
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
+            verticalArrangement = gap,
+        ) {
+            actions()
+            if (inline) {
+                body()
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState).padding(bottom = 16.dp),
+                    verticalArrangement = gap,
+                ) { body() }
+            }
+        }
     }
 }
 
