@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.neonShell
 import io.github.nativra.ui.ExperimentalNativraUiApi
@@ -144,17 +144,22 @@ fun ParlorBottomTabBar(
                     }
                 },
                 label = {
-                    Text(
+                    val lines = if (enlarged && tab.label.any { it.isWhitespace() }) 2 else 1
+                    BasicText(
                         text = tab.label,
                         modifier = Modifier.clearAndSetSemantics {},
                         style = ParlorTheme.typography.labelMedium.copy(
-                            fontSize = if (enlarged) 10.sp else 11.sp,
-                            lineHeight = if (enlarged) 11.sp else 13.sp,
+                            color = contentColor,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 1.2.em,
                         ),
-                        color = contentColor,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        maxLines = if (enlarged) 2 else 1,
+                        autoSize = LibraryTypeFit(
+                            minimum = if (enlarged) 7 else 9,
+                            maximum = if (enlarged) 10 else 11,
+                            preferredLines = lines,
+                        ),
+                        maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
