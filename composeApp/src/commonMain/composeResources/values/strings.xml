@@ -346,6 +346,9 @@
     <string name="profile_game_breakdown">By game</string>
     <string name="profile_game_stats">%1$s · %2$d played · %3$d wins</string>
     <string name="profile_unknown_game">Game unavailable</string>
+    <string name="profile_tab_awards">Awards</string>
+    <string name="profile_tab_matches">Matches</string>
+    <string name="profile_tab_friends">Friends</string>
     <string name="profile_achievements">Achievements</string>
     <string name="profile_achievement_first_match">Complete a match</string>
     <string name="profile_achievement_first_win">Win a match from your LAN seat</string>

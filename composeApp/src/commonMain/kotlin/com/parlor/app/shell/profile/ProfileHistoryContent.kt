@@ -75,6 +75,9 @@ import com.parlor.app.resources.profile_reset_failed
 import com.parlor.app.resources.profile_reset_title
 import com.parlor.app.resources.profile_stats
 import com.parlor.app.resources.profile_stats_help
+import com.parlor.app.resources.profile_tab_awards
+import com.parlor.app.resources.profile_tab_friends
+import com.parlor.app.resources.profile_tab_matches
 import com.parlor.app.resources.profile_unknown_game
 import com.parlor.app.resources.stat_details
 import com.parlor.app.resources.stat_played
@@ -82,14 +85,13 @@ import com.parlor.app.resources.stat_streak
 import com.parlor.app.resources.stat_wins
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -114,15 +116,22 @@ internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<Game
     }
     StatisticsCard(ledger)
     var selected by rememberSaveable { mutableStateOf(0) }
-    ParlorOptionChipRow(
-        options = listOf(
-            stringResource(Res.string.profile_achievements),
-            stringResource(Res.string.profile_history),
-            stringResource(Res.string.profile_leaderboard),
+    val fullLabels = listOf(
+        stringResource(Res.string.profile_achievements),
+        stringResource(Res.string.profile_history),
+        stringResource(Res.string.profile_leaderboard),
+    )
+    val enlarged = LocalDensity.current.fontScale >= 1.5f
+    ParlorTabs(
+        options = if (enlarged) fullLabels else listOf(
+            stringResource(Res.string.profile_tab_awards),
+            stringResource(Res.string.profile_tab_matches),
+            stringResource(Res.string.profile_tab_friends),
         ),
         selectedIndex = selected,
         onSelect = { selected = it },
     )
+    if (!enlarged) ProfileHeading(fullLabels[selected])
     when (selected) {
         0 -> AchievementsCard(ledger)
         1 -> RecentMatchesCard(ledger, titles)
@@ -204,15 +213,12 @@ private fun StatisticsDetails(ledger: PlayerProfileLedger, titles: Map<GameId, S
 @Composable
 private fun AchievementsCard(ledger: PlayerProfileLedger) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if (maxWidth / LocalDensity.current.fontScale < 310.dp) 1 else 2
-            AdaptiveCardGrid(ledger.achievements.toList(), columns) { AchievementTile(it, columns == 1) }
-        }
+        ledger.achievements.forEach { AchievementTile(it) }
     }
 }
 
 @Composable
-private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) {
+private fun AchievementTile(achievement: AchievementProgress) {
     val colors = ParlorTheme.colors
     val criterion = stringResource(when (achievement.id) {
         AchievementId.FirstMatch -> Res.string.profile_achievement_first_match
@@ -222,14 +228,15 @@ private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) 
     })
     val unlocked = achievement.unlocked
     val fraction = (achievement.current.toFloat() / achievement.id.target).coerceIn(0f, 1f)
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
             else Modifier.border(1.dp, colors.borderElevated, CircleShape)
-            Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
-                tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
-                modifier = Modifier.size(28.dp).then(badge).padding(6.dp))
-            LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary, minLines = if (stacked) 1 else 2)
+        Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
+            tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
+            modifier = Modifier.size(40.dp).then(badge).padding(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary)
             Box(Modifier.fillMaxWidth().height(5.dp).background(colors.surfaceHigher, CircleShape)) {
                 Spacer(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.accentEmber, CircleShape))
             }

@@ -131,7 +131,12 @@ fun TargetPickerScreen(
         ) {
             if (!privateSelection) Text(stringResource(Res.string.discussion_alive_card),
                 color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.labelMedium)
-            AdaptiveCardGrid(targets, columns = if (privateSelection || targets.size < 3) 1 else if (targets.size == 4) 2 else 3) { target ->
+            val columns = when {
+                privateSelection || targets.size < 3 -> 1
+                targets.size == 4 -> 2
+                else -> 3
+            }
+            AdaptiveCardGrid(targets, columns = columns) { target ->
                 TargetRow(
                     target = target,
                     portrait = !privateSelection && targets.size >= 3 && LocalDensity.current.fontScale < COMPACT_FONT_SCALE_LIMIT,

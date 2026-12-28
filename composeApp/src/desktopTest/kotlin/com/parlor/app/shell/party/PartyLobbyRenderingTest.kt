@@ -157,7 +157,7 @@ class PartyLobbyRenderingTest {
         runComposeUiTest {
             setContent {
                 ProvideAppLanguage(AppLanguage.English) {
-                    ParlorTheme(reducedMotion = true) {
+                    ParlorTheme(reducedMotion = false) {
                         CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
                             Box(Modifier.size(390.dp, 780.dp).testTag("party-preview")) {
                                 PartyEntry(owner, transport, mapOf(game to "Mafia"), null, 0) {}

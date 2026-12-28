@@ -1,34 +1,20 @@
 package com.parlor.app.shell.playmode
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -65,6 +51,7 @@ import com.parlor.app.shell.home.CatalogBadge
 import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
@@ -136,17 +123,17 @@ internal fun PlayModePickerScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SelectedGameHeader(presentation, model, onBack)
-            if (availability.solo || availability.passAndPlay) {
-                LocalPlayOptions(model, onModeSelected)
-            }
             if (availability.host || availability.join) {
                 NearbyPlayOptions(
                     availability = availability,
-                    showTopSpacing = availability.solo || availability.passAndPlay,
                     onHost = onHost,
                     onJoin = onJoin,
                 )
                 LocalPreferredDisplayName.current?.let { SeatIdentityCard(it, stringResource(Res.string.profile_saved_seat)) }
+            }
+            if (availability.solo || availability.passAndPlay) {
+                SectionDivider()
+                LocalPlayOptions(model, onModeSelected)
             }
         }
     }
@@ -179,16 +166,14 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
 @Composable
 private fun NearbyPlayOptions(
     availability: PlayModePickerAvailability,
-    showTopSpacing: Boolean,
     onHost: () -> Unit,
     onJoin: () -> Unit,
 ) {
     TopologyHeading(
         text = stringResource(Res.string.setup_each_device_label),
-        modifier = if (showTopSpacing) Modifier.padding(top = ParlorTheme.spacing.s) else Modifier,
     )
     val options = listOfNotNull(SetupIcon.Host.takeIf { availability.host }, SetupIcon.Join.takeIf { availability.join })
-    options.forEach { icon ->
+    AdaptiveCardGrid(options, columns = options.size) { icon ->
         val host = icon == SetupIcon.Host
         SetupOptionCard(
             icon = icon,
@@ -284,96 +269,14 @@ private fun SetupOptionCard(
         ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
         LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
     } else {
-        SectionDivider()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ModeGlyph(icon, Modifier.size(40.dp))
-            Column(Modifier.weight(1f)) {
-                ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary)
-                LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary, Modifier.padding(top = 6.dp))
-            }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(),
+                icon = if (icon == SetupIcon.Host) ParlorIcons.Wifi else ParlorIcons.Phone,
+                variant = ParlorButtonVariant.Secondary)
+            LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
         }
     }
-}
-
-@Composable
-private fun ModeGlyph(icon: SetupIcon, modifier: Modifier) {
-    val emphasized = icon == SetupIcon.PassAndPlay
-    val colors = ParlorTheme.colors
-    val iconColor = if (emphasized) colors.textOnAccent else colors.accentEmber
-    val shape = RoundedCornerShape(13.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .then(
-                if (emphasized) Modifier.background(colors.accentEmber)
-                else Modifier.background(colors.surfaceHigher).border(1.dp, colors.borderSubtle, shape),
-            )
-            .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon == SetupIcon.Host) {
-            Icon(ParlorIcons.Wifi, null, Modifier.size(ParlorTheme.iconSize.l), tint = iconColor)
-            return@Box
-        }
-        Canvas(modifier = Modifier.size(ParlorTheme.iconSize.l)) {
-            val stroke = Stroke(width = size.minDimension * ICON_STROKE_RATIO)
-            when (icon) {
-                SetupIcon.Solo -> drawSoloGlyph(iconColor, stroke)
-                SetupIcon.PassAndPlay -> drawPassAndPlayGlyph(iconColor, stroke)
-                SetupIcon.Host -> Unit
-                SetupIcon.Join -> drawJoinGlyph(iconColor, stroke)
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawSoloGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * SOLO_PHONE_LEFT, size.height * PHONE_TOP),
-        size = Size(size.width * SOLO_PHONE_WIDTH, size.height * PHONE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * PHONE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawCircle(color, radius = size.width * PHONE_HOME_RADIUS)
-}
-
-private fun DrawScope.drawPassAndPlayGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * PASS_PHONE_LEFT, size.height * PHONE_TOP),
-        size = Size(size.width * PASS_PHONE_WIDTH, size.height * PHONE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * PHONE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawCircle(
-        color = color,
-        radius = size.width * PRIMARY_PERSON_RADIUS,
-        center = Offset(size.width * PRIMARY_PERSON_X, size.height * PRIMARY_PERSON_Y),
-    )
-    drawCircle(
-        color = color,
-        radius = size.width * SECONDARY_PERSON_RADIUS,
-        center = Offset(size.width * SECONDARY_PERSON_X, size.height * SECONDARY_PERSON_Y),
-    )
-}
-
-private fun DrawScope.drawJoinGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * JOIN_LARGE_DEVICE_LEFT, size.height * JOIN_LARGE_DEVICE_TOP),
-        size = Size(size.width * JOIN_LARGE_DEVICE_WIDTH, size.height * JOIN_LARGE_DEVICE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * JOIN_LARGE_DEVICE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * JOIN_SMALL_DEVICE_LEFT, size.height * JOIN_SMALL_DEVICE_TOP),
-        size = Size(size.width * JOIN_SMALL_DEVICE_WIDTH, size.height * JOIN_SMALL_DEVICE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * JOIN_SMALL_DEVICE_CORNER_RADIUS),
-        style = stroke,
-    )
 }
 
 @Composable
@@ -393,31 +296,5 @@ private fun soloRequirement(playerCounts: IntRange): String =
 
 private const val PICKER_LARGE_TYPE = 1.5f
 private val PickerWidth = 560.dp
-
-private const val ICON_STROKE_RATIO = 0.07f
-private const val PHONE_TOP = 0.08f
-private const val PHONE_HEIGHT = 0.84f
-private const val PHONE_CORNER_RADIUS = 0.10f
-private const val PHONE_HOME_RADIUS = 0.05f
-private const val SOLO_PHONE_LEFT = 0.22f
-private const val SOLO_PHONE_WIDTH = 0.56f
-private const val PASS_PHONE_LEFT = 0.30f
-private const val PASS_PHONE_WIDTH = 0.48f
-private const val PRIMARY_PERSON_RADIUS = 0.10f
-private const val PRIMARY_PERSON_X = 0.23f
-private const val PRIMARY_PERSON_Y = 0.42f
-private const val SECONDARY_PERSON_RADIUS = 0.08f
-private const val SECONDARY_PERSON_X = 0.18f
-private const val SECONDARY_PERSON_Y = 0.66f
-private const val JOIN_LARGE_DEVICE_LEFT = 0.08f
-private const val JOIN_LARGE_DEVICE_TOP = 0.18f
-private const val JOIN_LARGE_DEVICE_WIDTH = 0.52f
-private const val JOIN_LARGE_DEVICE_HEIGHT = 0.68f
-private const val JOIN_LARGE_DEVICE_CORNER_RADIUS = 0.09f
-private const val JOIN_SMALL_DEVICE_LEFT = 0.62f
-private const val JOIN_SMALL_DEVICE_TOP = 0.30f
-private const val JOIN_SMALL_DEVICE_WIDTH = 0.30f
-private const val JOIN_SMALL_DEVICE_HEIGHT = 0.48f
-private const val JOIN_SMALL_DEVICE_CORNER_RADIUS = 0.07f
 
 private enum class SetupIcon { Solo, PassAndPlay, Host, Join }

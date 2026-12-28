@@ -354,6 +354,9 @@
     <string name="profile_game_breakdown">حسب اللعبة</string>
     <string name="profile_game_stats">%1$s · %2$d مباراة · %3$d انتصار</string>
     <string name="profile_unknown_game">اللعبة غير متاحة</string>
+    <string name="profile_tab_awards">الجوائز</string>
+    <string name="profile_tab_matches">المباريات</string>
+    <string name="profile_tab_friends">الأصدقاء</string>
     <string name="profile_achievements">الإنجازات</string>
     <string name="profile_achievement_first_match">أكمل مباراة</string>
     <string name="profile_achievement_first_win">فُز بمباراة من مقعدك على الشبكة المحلية</string>

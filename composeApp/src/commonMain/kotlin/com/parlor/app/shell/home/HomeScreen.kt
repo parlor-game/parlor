@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -154,97 +153,106 @@ internal fun HomeScreen(
         drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
     ) {
         val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) ParlorTheme.spacing.m else HomeFloatingDockClearance
+        val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE && filteredGames.size > 1
+        val pinQuickPlay = showFeatured && maxHeight >= 620.dp && LocalDensity.current.fontScale < 1.25f
         val padding = parlorSafeContentPaddingValues(
-            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m, bottom = bottomClearance,
+            horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m,
+            bottom = if (pinQuickPlay) 8.dp else bottomClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
-        val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            state = catalogScrollState.listState,
-            modifier = Modifier.widthIn(max = if (columns == 1) ReadingWidth else LibraryWidth).fillMaxSize(),
-            contentPadding = padding,
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile) }
+        Column(Modifier.widthIn(max = if (columns == 1) ReadingWidth else LibraryWidth).fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                state = catalogScrollState.listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = padding,
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile) }
 
-            if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") { RecoveryHeading() }
-                itemsIndexed(
-                    items = unfinishedSessions,
-                    span = { _, _ -> GridItemSpan(maxLineSpan) },
-                    key = { _, entry -> "local:${entry.sessionId.raw}" },
-                ) { index, entry ->
-                    LocalResumeTile(
-                        entry = entry,
-                        position = index + 1,
-                        total = unfinishedSessions.size,
-                        games = games,
-                        onResume = onResume,
-                        onDiscard = onDiscardLocal,
-                        enabled = recoveryActionsEnabled,
-                    )
-                }
-                if (hasResumableMultiplayer) {
-                    multiplayerResumeItem(
-                        games = games,
-                        gameId = resumableMultiplayerGameId,
-                        enabled = recoveryActionsEnabled,
-                        onResume = onResumeMultiplayer,
-                        onDiscard = onDiscardMultiplayer,
-                    )
-                }
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    CatalogFilters(selectedFilter, sizedGames) {
-                        catalogScrollState.cancelPendingRestoration()
-                        selectedFilter = it
-                        if (it == HomeCatalogFilter.All) partySize = null
+                if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") { RecoveryHeading() }
+                    itemsIndexed(
+                        items = unfinishedSessions,
+                        span = { _, _ -> GridItemSpan(maxLineSpan) },
+                        key = { _, entry -> "local:${entry.sessionId.raw}" },
+                    ) { index, entry ->
+                        LocalResumeTile(
+                            entry = entry,
+                            position = index + 1,
+                            total = unfinishedSessions.size,
+                            games = games,
+                            onResume = onResume,
+                            onDiscard = onDiscardLocal,
+                            enabled = recoveryActionsEnabled,
+                        )
                     }
-                    if (showFeatured && filteredGames.size > 1) {
-                        androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
+                    if (hasResumableMultiplayer) {
+                        multiplayerResumeItem(
+                            games = games,
+                            gameId = resumableMultiplayerGameId,
+                            enabled = recoveryActionsEnabled,
+                            onResume = onResumeMultiplayer,
+                            onDiscard = onDiscardMultiplayer,
+                        )
                     }
                 }
-            }
-            recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
-            item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
-                CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter, partySize, games) {
-                    catalogScrollState.cancelPendingRestoration()
-                    partySize = it
+
+                item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
+                    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                        CatalogFilters(selectedFilter, sizedGames) {
+                            catalogScrollState.cancelPendingRestoration()
+                            selectedFilter = it
+                            if (it == HomeCatalogFilter.All) partySize = null
+                        }
+                        if (showFeatured && !pinQuickPlay) {
+                            androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
+                        }
+                    }
                 }
-            }
-            if (filteredGames.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
-                    EmptyState(
-                        title = stringResource(Res.string.catalog_empty_title),
-                        body = stringResource(Res.string.catalog_empty_body),
+                recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
+                item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
+                    CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter, partySize, games) {
+                        catalogScrollState.cancelPendingRestoration()
+                        partySize = it
+                    }
+                }
+                if (filteredGames.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
+                        EmptyState(
+                            title = stringResource(Res.string.catalog_empty_title),
+                            body = stringResource(Res.string.catalog_empty_body),
+                        )
+                    }
+                }
+                items(
+                    items = filteredGames,
+                    key = { game -> "game:${game.definition.id.raw}" },
+                ) { game ->
+                    val presentation = game.catalogPresentation()
+                    GameLibraryEntry(
+                        presentation = presentation,
+                        compact = LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE,
+                        restoreFocus = returnFocusKey == game.definition.id.raw,
+                        onFocusRestored = { returnFocusKey = null },
+                        supportedPlayerCounts = game.multiplayerContract
+                            ?.supportedPlayerCounts
+                            ?: game.definition.supportedPlayerCounts,
+                        supportsLan = game.capabilities.supportsNearbyPlay(),
+                        supportsLocal = game.capabilities.supportsLocalPlay(),
+                        onOpen = { focused ->
+                            returnFocusKey = game.definition.id.raw.takeIf { focused }
+                            catalogScrollState.cancelPendingRestoration()
+                            onGameSelected(game.definition.id)
+                        },
                     )
                 }
             }
-            items(
-                items = filteredGames,
-                key = { game -> "game:${game.definition.id.raw}" },
-            ) { game ->
-                val presentation = game.catalogPresentation()
-                GameHeroCard(
-                    presentation = presentation,
-                    compact = LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE,
-                    restoreFocus = returnFocusKey == game.definition.id.raw,
-                    onFocusRestored = { returnFocusKey = null },
-                    supportedPlayerCounts = game.multiplayerContract
-                        ?.supportedPlayerCounts
-                        ?: game.definition.supportedPlayerCounts,
-                    supportsLan = game.capabilities.supportsNearbyPlay(),
-                    supportsLocal = game.capabilities.supportsLocalPlay(),
-                    onOpen = { focused ->
-                        returnFocusKey = game.definition.id.raw.takeIf { focused }
-                        catalogScrollState.cancelPendingRestoration()
-                        onGameSelected(game.definition.id)
-                    },
-                )
+            if (pinQuickPlay) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = ParlorTheme.spacing.m).padding(bottom = bottomClearance)) {
+                    androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
+                }
             }
         }
     }
@@ -256,8 +264,7 @@ private fun libraryColumns(width: Dp, padding: PaddingValues): Int {
     val fontScale = LocalDensity.current.fontScale
     val available = minOf(width, LibraryWidth) - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
     return when {
-        fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE || available / fontScale < 270.dp -> 1
-        available / fontScale >= TwoCoverWidth -> 3
+        fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE || available / fontScale < TwoColumnWidth -> 1
         else -> 2
     }
 }
@@ -365,7 +372,7 @@ private fun CatalogHeading(
         Column(Modifier.weight(1f).semantics { heading() }) {
             LibraryText(stringResource(title), ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
         }
-        Row(Modifier.clip(RoundedCornerShape(18.dp)).adaptiveClickable(role = Role.Button, onClickLabel = sizeLabel) {
+        Row(Modifier.catalogPress(RoundedCornerShape(18.dp), sizeLabel) {
             open = true
         }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -547,7 +554,7 @@ private fun ResumeTile(
 }
 
 @Composable
-private fun GameHeroCard(
+private fun GameLibraryEntry(
     presentation: GameCatalogPresentation,
     supportedPlayerCounts: IntRange,
     supportsLan: Boolean,
@@ -569,15 +576,14 @@ private fun GameHeroCard(
         if (restoreFocus && requester.requestFocus()) onFocusRestored()
     }
     val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    ParlorCard(
+    Box(
         modifier = Modifier.fillMaxWidth().clip(shape).focusRequester(requester)
             .onFocusChanged { focused = it.isFocused }.libraryFocusOutline(shape)
             .semantics {
                 contentDescription = presentation.openContentDescription
                 stateDescription = "${presentation.tagline} $players · $modes"
             }
-            .adaptiveClickable(role = Role.Button, shape = shape) { onOpen(focused) },
-        contentPadding = 0.dp,
+            .catalogPress(shape) { onOpen(focused) },
     ) {
         if (compact) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -594,25 +600,23 @@ private fun GameHeroCard(
                 CatalogTagline(presentation.tagline)
             }
         } else {
-            GameTicket(presentation, players, catalogModeLabel(supportsLocal, supportsLan))
+            GameSummary(presentation, players, catalogModeLabel(supportsLocal, supportsLan))
         }
     }
 }
 
 @Composable
-private fun GameTicket(presentation: GameCatalogPresentation, players: String, mode: String) {
+private fun GameSummary(presentation: GameCatalogPresentation, players: String, mode: String) {
     val colors = ParlorTheme.colors
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth()) {
-            CatalogCover(presentation.artwork, Modifier.fillMaxWidth().aspectRatio(1.36f))
-            LibraryText(players, ParlorTheme.typography.labelMedium, colors.textPrimary,
-                Modifier.align(Alignment.BottomStart).padding(8.dp)
-                    .background(colors.surfaceCanvas, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
-        }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        CatalogCover(presentation.artwork, Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             LibraryText(presentation.title, ParlorTheme.typography.headingMedium, colors.textPrimary)
-            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textSecondary)
+            LibraryText(players, ParlorTheme.typography.labelLarge, colors.textSecondary)
+            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textTertiary)
         }
+        Icon(ParlorIcons.ChevronNext, null, Modifier.size(20.dp), tint = colors.textSecondary)
     }
 }
 
@@ -672,7 +676,7 @@ internal fun playerRangeLabel(range: IntRange): String =
     }
 
 private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
-private val TwoCoverWidth = 640.dp
+private val TwoColumnWidth = 640.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp
 private val RecoveryRowWidth = 304.dp
@@ -682,3 +686,11 @@ private val HomeFloatingDockClearance = 96.dp
 
 private fun GameShellBinding.groupSizes(): IntRange =
     multiplayerContract?.supportedPlayerCounts ?: definition.supportedPlayerCounts
+
+@Composable
+private fun Modifier.catalogPress(shape: RoundedCornerShape, label: String? = null, onClick: () -> Unit): Modifier =
+    if (ParlorTheme.reducedMotion) {
+        clip(shape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+    } else {
+        adaptiveClickable(role = Role.Button, shape = shape, onClickLabel = label, onClick = onClick)
+    }
