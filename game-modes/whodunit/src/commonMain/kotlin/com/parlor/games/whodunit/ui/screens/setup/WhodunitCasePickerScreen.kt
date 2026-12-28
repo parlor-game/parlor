@@ -269,7 +269,6 @@ private fun CaseLibrary(
                         )
                     }
                 }
-                if (selected != null) SectionDivider()
             }
             selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }

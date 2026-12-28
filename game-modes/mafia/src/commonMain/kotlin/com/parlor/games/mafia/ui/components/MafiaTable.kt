@@ -38,11 +38,11 @@ internal fun MafiaTable(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .heightIn(min = maxHeight)
-                            .parlorSafeContentPadding(ParlorTheme.spacing.l),
+                            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.s),
                         verticalArrangement = if (centerContent) {
                             Arrangement.spacedBy(ParlorTheme.spacing.m, Alignment.CenterVertically)
                         } else {
-                            Arrangement.spacedBy(ParlorTheme.spacing.m)
+                            Arrangement.spacedBy(ParlorTheme.spacing.s)
                         },
                     ) {
                         content()

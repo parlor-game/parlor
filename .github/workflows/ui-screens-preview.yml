@@ -129,6 +129,7 @@ jobs:
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'
               --tests '*CatalogArtworkRenderingTest'
+              --tests '*StickyActionLayoutTest'
               --tests '*ActiveTextContrastCallSiteTest'
               --tests '*PaletteCoverageTest'
               --tests '*RecoveryActionContrastTest'

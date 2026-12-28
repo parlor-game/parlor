@@ -51,7 +51,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parlor.app.LocalShellOwnsBottomBarSpace
+import com.parlor.app.LocalDockHeight
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_guest
 import com.parlor.app.resources.home_profile_greeting
@@ -147,7 +147,7 @@ internal fun ProfileScreen(
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
         litHeader = false,
-        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+        drawNavigationBarScrim = false,
     ) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().parlorImePadding()
@@ -203,9 +203,7 @@ internal fun ProfileScreen(
             if (ledger.statistics.matchesPlayed > 0 || ledger.status != ProfileHistoryStatus.Ready) {
                 ResetProfileHistory(stats, scope)
             }
-            if (!LocalShellOwnsBottomBarSpace.current) {
-                Spacer(Modifier.height(ProfileFloatingDockClearance))
-            }
+            Spacer(Modifier.height(LocalDockHeight.current))
         }
     }
 }
@@ -380,7 +378,6 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
 }
 
 internal const val IDENTITY_STACK_SCALE = 1.35f
-private val ProfileFloatingDockClearance = 76.dp
 private const val GREETING_NAME_PLACEHOLDER = "\uFFF0"
 
 /** A public display label. The emblem is decorative and independent of room identity. */

@@ -83,7 +83,6 @@ fun GameScrollFrame(
 ) {
     val renderFrame: @Composable () -> Unit = {
         val scroll = key(resetKey) { rememberScrollState() }
-        val compact = LocalDensity.current.fontScale >= 1.5f
         val colors = ParlorTheme.colors
         val spacing = ParlorTheme.spacing
         Box(
@@ -96,8 +95,8 @@ fun GameScrollFrame(
                         .widthIn(max = maxWidth)
                         .fillMaxSize()
                         .verticalScroll(scroll)
-                        .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                        .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
                     content = content,
                 )
             }

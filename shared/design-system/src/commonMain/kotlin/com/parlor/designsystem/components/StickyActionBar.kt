@@ -1,6 +1,5 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
@@ -48,17 +46,14 @@ fun StickyActionBar(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.borderSubtle))
         // Keep the action above gesture/navigation areas without shrinking
         // the full-screen backdrop or its scroll viewport.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceCanvas)
                 .windowInsetsPadding(
                     WindowInsets.navigationBars
                         .union(WindowInsets.displayCutout)
@@ -68,8 +63,8 @@ fun StickyActionBar(
                 .padding(
                     start = ParlorTheme.spacing.l,
                     end = ParlorTheme.spacing.l,
-                    top = ParlorTheme.spacing.rowGap,
-                    bottom = ParlorTheme.spacing.rowGap,
+                    top = ParlorTheme.spacing.xs,
+                    bottom = ParlorTheme.spacing.s,
                 ),
             contentAlignment = Alignment.Center,
         ) {

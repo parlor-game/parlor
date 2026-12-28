@@ -58,6 +58,7 @@ import com.parlor.app.resources.room_rules_title
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -275,19 +276,7 @@ private fun PendingAdmissionsSection(
 
 @Composable
 private fun LobbyActions(start: @Composable () -> Unit, leave: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 334.dp && LocalDensity.current.fontScale <= 1f) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(2f)) { start() }
-                Box(Modifier.weight(1f)) { leave() }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                start()
-                leave()
-            }
-        }
-    }
+    AdaptiveCardGrid(listOf(start, leave)) { action -> action() }
 }
 
 @Composable

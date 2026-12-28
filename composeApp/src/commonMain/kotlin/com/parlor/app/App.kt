@@ -10,7 +10,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -289,18 +291,21 @@ internal fun App(
                 }
 
                 var navBarHeightPx by remember { mutableIntStateOf(0) }
-                val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
+                val navBarHeight = with(LocalDensity.current) {
+                    if (navBarHeightPx == 0) 100.dp
+                    else (navBarHeightPx - WindowInsets.navigationBars.getBottom(this)).coerceAtLeast(0).toDp()
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(ParlorTheme.colors.surfaceCanvas)
                         .dismissKeyboardOnTap(),
                 ) {
-                    CompositionLocalProvider(LocalShellOwnsBottomBarSpace provides true) {
+                    CompositionLocalProvider(LocalDockHeight provides navBarHeight) {
                         AppNavDisplay(
                             navigator = navigator,
                             homeContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     AppHomeRoute(
                                         registry = gameShellRegistry,
                                         router = gameShellRouter,
@@ -358,7 +363,7 @@ internal fun App(
                                 )
                             },
                             settingsContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     SettingsScreen(
                                         mutationScope = appScope,
                                         modifier = Modifier.fillMaxSize(),
@@ -367,7 +372,7 @@ internal fun App(
                                 }
                             },
                             profileContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
                                 }
                             },
@@ -434,7 +439,7 @@ internal fun App(
                         state = toastState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (currentRoute.isTopLevel) 84.dp else 0.dp),
+                            .padding(bottom = if (currentRoute.isTopLevel) navBarHeightPx.let { with(LocalDensity.current) { it.toDp() } } else 0.dp),
                     )
                 }
             }
@@ -552,5 +557,5 @@ private fun navigateShellBack(navigator: AppNavigator, route: AppRoute, onGuarde
 private const val NAV_BAR_ENTER_MILLIS = 180
 private const val NAV_BAR_EXIT_MILLIS = 140
 
-/** True when [App] already reserves the measured bottom bar height around top-level routes. */
-internal val LocalShellOwnsBottomBarSpace = staticCompositionLocalOf { false }
+/** Extra scroll clearance for the overlay, excluding the system inset handled by each route. */
+internal val LocalDockHeight = staticCompositionLocalOf { 100.dp }

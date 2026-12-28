@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,11 +21,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
 import io.github.nativra.ui.button.AdaptiveButton
 
@@ -107,8 +109,8 @@ fun ParlorButton(
             disabledContentColor = contentColor,
         ),
         contentPadding = PaddingValues(
-            horizontal = ParlorTheme.spacing.l,
-            vertical = ParlorTheme.spacing.m,
+            horizontal = 12.dp,
+            vertical = 9.dp,
         ),
         interactionSource = interaction,
         modifier = modifier
@@ -139,11 +141,18 @@ fun ParlorButton(
                     modifier = Modifier.size(ParlorTheme.iconSize.s),
                 )
             }
-            Text(
+            val labelStyle = ParlorTheme.typography.labelLarge
+            val ceiling = labelStyle.fontSize.value.toInt()
+            BasicText(
                 text = label,
-                style = ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                color = contentColor,
-                textAlign = TextAlign.Center,
+                style = labelStyle.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 1.25.em,
+                ),
+                autoSize = if (LocalDensity.current.fontScale >= 1.3f) null
+                    else LibraryTypeFit(minimum = minOf(12, ceiling), maximum = ceiling, preferredLines = 1),
             )
         }
     }

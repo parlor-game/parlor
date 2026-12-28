@@ -58,7 +58,7 @@ fun LibraryText(
     )
 }
 
-private data class LibraryTypeFit(val minimum: Int, val maximum: Int, val preferredLines: Int) : TextAutoSize {
+internal data class LibraryTypeFit(val minimum: Int, val maximum: Int, val preferredLines: Int) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
         for (size in maximum downTo minimum + 1) {
             val layout = performLayout(constraints, text, size.sp)

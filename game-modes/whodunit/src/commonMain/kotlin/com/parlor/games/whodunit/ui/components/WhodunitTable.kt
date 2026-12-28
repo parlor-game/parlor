@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.parlor.designsystem.backdrop.HeroBackdrop
-import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
@@ -33,15 +32,12 @@ internal fun WhodunitTable(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .parlorSafeContentPadding(ParlorTheme.spacing.l),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                    .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             ) {
                 content()
                 if (!pinActions) {
-                    actions?.let {
-                        SectionDivider()
-                        it()
-                    }
+                    actions?.invoke()
                 }
             }
         }

@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parlor.app.LocalShellOwnsBottomBarSpace
+import com.parlor.app.LocalDockHeight
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_any_size
@@ -150,14 +150,13 @@ internal fun HomeScreen(
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
         litHeader = false,
-        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+        drawNavigationBarScrim = false,
     ) {
-        val bottomClearance = if (LocalShellOwnsBottomBarSpace.current) ParlorTheme.spacing.m else HomeFloatingDockClearance
+        val bottomClearance = LocalDockHeight.current
         val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE && filteredGames.size > 1
-        val pinQuickPlay = showFeatured && maxHeight >= 620.dp && LocalDensity.current.fontScale < 1.25f
         val padding = parlorSafeContentPaddingValues(
             horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m,
-            bottom = if (pinQuickPlay) 8.dp else bottomClearance,
+            bottom = bottomClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
         Column(Modifier.widthIn(max = if (columns == 1) ReadingWidth else LibraryWidth).fillMaxSize()) {
@@ -206,7 +205,7 @@ internal fun HomeScreen(
                             selectedFilter = it
                             if (it == HomeCatalogFilter.All) partySize = null
                         }
-                        if (showFeatured && !pinQuickPlay) {
+                        if (showFeatured) {
                             androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
                         }
                     }
@@ -249,11 +248,7 @@ internal fun HomeScreen(
                     )
                 }
             }
-            if (pinQuickPlay) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = ParlorTheme.spacing.m).padding(bottom = bottomClearance)) {
-                    androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
-                }
-            }
+
         }
     }
 }
@@ -682,7 +677,6 @@ private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp
 private val RecoveryRowWidth = 304.dp
 private const val HOME_BRAND_TEST_TAG = "parlor-home-brand"
-private val HomeFloatingDockClearance = 96.dp
 
 
 private fun GameShellBinding.groupSizes(): IntRange =

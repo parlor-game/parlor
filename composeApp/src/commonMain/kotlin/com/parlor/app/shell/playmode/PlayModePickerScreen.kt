@@ -58,7 +58,6 @@ import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorIconButton
-import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -132,7 +131,6 @@ internal fun PlayModePickerScreen(
                 LocalPreferredDisplayName.current?.let { SeatIdentityCard(it, stringResource(Res.string.profile_saved_seat)) }
             }
             if (availability.solo || availability.passAndPlay) {
-                SectionDivider()
                 LocalPlayOptions(model, onModeSelected)
             }
         }
@@ -175,15 +173,20 @@ private fun NearbyPlayOptions(
     val options = listOfNotNull(SetupIcon.Host.takeIf { availability.host }, SetupIcon.Join.takeIf { availability.join })
     AdaptiveCardGrid(options, columns = options.size) { icon ->
         val host = icon == SetupIcon.Host
-        SetupOptionCard(
-            icon = icon,
-            title = stringResource(if (host) Res.string.setup_host_title else Res.string.setup_join_title),
-            body = stringResource(if (host) Res.string.setup_host_body else Res.string.setup_join_body),
+        ParlorButton(
+            label = stringResource(if (host) Res.string.setup_host_title else Res.string.setup_join_title),
             contentDescription = stringResource(
                 if (host) Res.string.setup_host_choose_description else Res.string.setup_join_choose_description,
             ),
+            modifier = Modifier.fillMaxWidth(),
+            icon = if (host) ParlorIcons.Wifi else ParlorIcons.Phone,
+            variant = ParlorButtonVariant.Secondary,
             onClick = if (host) onHost else onJoin,
         )
+    }
+    AdaptiveCardGrid(options, columns = options.size) { icon ->
+        LibraryText(stringResource(if (icon == SetupIcon.Host) Res.string.setup_host_body else Res.string.setup_join_body),
+            ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary)
     }
     LibraryText(stringResource(Res.string.setup_lan_note), ParlorTheme.typography.labelMedium, ParlorTheme.colors.textPrimary)
     if (availability.join) {
@@ -202,7 +205,6 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
     if (!availability.solo && !inlineHint) SoloUnavailable(model.supportedPlayerCounts)
     if (availability.solo) {
         SetupOptionCard(
-            icon = SetupIcon.Solo,
             title = stringResource(Res.string.playmode_solo_title),
             body = stringResource(Res.string.playmode_solo_body),
             contentDescription = stringResource(Res.string.playmode_solo_choose_description),
@@ -211,7 +213,6 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
     }
     if (availability.passAndPlay) {
         SetupOptionCard(
-            icon = SetupIcon.PassAndPlay,
             title = stringResource(Res.string.playmode_passandplay_title),
             body = stringResource(Res.string.playmode_passandplay_body),
             contentDescription = stringResource(Res.string.playmode_passandplay_choose_description),
@@ -257,26 +258,14 @@ private fun TopologyHeading(
 
 @Composable
 private fun SetupOptionCard(
-    icon: SetupIcon,
     title: String,
     body: String,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
-    val local = icon == SetupIcon.PassAndPlay || icon == SetupIcon.Solo
-    if (local) {
-        ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
-        LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
-    } else {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(),
-                icon = if (icon == SetupIcon.Host) ParlorIcons.Wifi else ParlorIcons.Phone,
-                variant = ParlorButtonVariant.Secondary)
-            LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
-        }
-    }
+    ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
+    LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
 }
 
 @Composable
@@ -297,4 +286,4 @@ private fun soloRequirement(playerCounts: IntRange): String =
 private const val PICKER_LARGE_TYPE = 1.5f
 private val PickerWidth = 560.dp
 
-private enum class SetupIcon { Solo, PassAndPlay, Host, Join }
+private enum class SetupIcon { Host, Join }

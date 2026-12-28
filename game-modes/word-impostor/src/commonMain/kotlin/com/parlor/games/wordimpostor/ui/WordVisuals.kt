@@ -86,7 +86,6 @@ internal fun WordFrame(
 ) = ParlorAccentScope(ParlorAccent.Cobalt) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
     val scroll = key(resetKey) { rememberScrollState() }
-    val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
@@ -96,8 +95,8 @@ internal fun WordFrame(
                     .widthIn(max = 760.dp)
                     .fillMaxSize()
                     .verticalScroll(scroll)
-                    .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-                verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                    .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                verticalArrangement = Arrangement.spacedBy(spacing.s),
                 content = content,
             )
         }

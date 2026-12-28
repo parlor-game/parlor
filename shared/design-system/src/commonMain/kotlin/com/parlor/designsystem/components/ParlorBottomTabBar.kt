@@ -4,13 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -18,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,7 +70,14 @@ fun ParlorBottomTabBar(
 ) {
     val colors = ParlorTheme.colors.neonShell
     val enlarged = LocalDensity.current.fontScale >= 1.5f
-    val containerBackdrop = if (floating) Modifier else Modifier.background(colors.surfaceCanvas)
+    val shape = RoundedCornerShape(36.dp)
+    val safeEdges = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+    val dock = if (floating) {
+        modifier.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .shadow(12.dp, shape).clip(shape).background(colors.surfaceElevated)
+    } else modifier.fillMaxWidth().background(colors.surfaceCanvas)
     val iosItems = tabs.map { tab ->
         val normalImage = tab.iosSymbol?.let(UIKitImage::SystemName) ?: UIKitImage.Vector(tab.icon)
         val selectedImage = tab.iosSelectedSymbol?.let(UIKitImage::SystemName)
@@ -74,11 +89,11 @@ fun ParlorBottomTabBar(
     }
 
     AdaptiveNavigationBar(
-        modifier = modifier.fillMaxWidth().then(containerBackdrop),
+        modifier = dock,
         containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary,
         tonalElevation = 0.dp,
-        windowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+        windowInsets = if (floating) WindowInsets(0, 0, 0, 0) else safeEdges,
         iosItems = iosItems,
         iosSelectedIndex = selectedIndex,
         iosOnItemSelected = onTabSelected,
