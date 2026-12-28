@@ -32,13 +32,13 @@ import io.github.nativra.ui.button.AdaptiveButton
 internal val ParlorButtonMinimumHeight = 52.dp
 
 /**
- * Visual variants — editorial direction.
+ * Nativra action button variants.
  *
  *  - [Primary] — accent-filled, no border. The most important action on
  *    the screen.
  *  - [Secondary] — surfaceElevated body, hairline border, primary text.
  *    Companion to a primary on the same screen.
- *  - [CoverSecondary] — translucent light-tinted body, hairline border,
+ *  - [CoverSecondary] — opaque tinted body, hairline border,
  *    and light text for black privacy/recovery covers in both themes.
  *  - [Ghost] — transparent body, no border, secondary text. Back/nav
  *    style actions that should recede.

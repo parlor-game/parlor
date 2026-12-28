@@ -17,22 +17,22 @@ data class ParlorColors(
     val textOnPaper: Color,
     val textOnPaperSecondary: Color,
 
-    /** Primary brand/game accent. Amber by default; overridable by a game scope. */
+    /** Adaptive brand accent, overridable by each game. */
     val accentEmber: Color,
     /** Lighter accent — used for subtle highlights / focus glows. */
     val accentEmberGlow: Color,
     /** Deeper accent — used for pressed-state accents and rare emphasis. */
     val accentEmberDeep: Color,
-    /** Neutral mid-grey, retained for back-compat. Editorial: a muted grey. */
+    /** Secondary brand accent for notices and host indicators. */
     val accentBrass: Color,
-    /** High-contrast surface highlight. Editorial: pure white-tone on dark; deep ink on light. */
+    /** High-contrast surface highlight. */
     val accentParchment: Color,
 
     val textPrimary: Color,
     val textSecondary: Color,
     val textTertiary: Color,
     val textOnAccent: Color,
-    /** Quoted / narration body — same as textSecondary in editorial direction. */
+    /** Narration and quoted text. */
     val textNarration: Color,
 
     val semanticSuccess: Color,

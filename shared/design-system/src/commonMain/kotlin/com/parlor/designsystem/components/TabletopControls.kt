@@ -34,9 +34,10 @@ fun TablePill(text: String, background: Color, ink: Color, modifier: Modifier = 
 @Composable
 fun BallotSeat(name: String, selected: Boolean, onSelect: () -> Unit, enabled: Boolean = true, number: Int? = null) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(colors.surfaceElevated)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
+            .background(if (selected) colors.accentEmber else colors.surfaceElevated)
             .libraryFocusOutline(shape)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accentEmber else colors.borderElevated, shape)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(10.dp),
@@ -46,7 +47,8 @@ fun BallotSeat(name: String, selected: Boolean, onSelect: () -> Unit, enabled: B
         else Box(Modifier.clearAndSetSemantics {}) {
             TablePill(number.toString().padStart(2, '0'), colors.surfaceHigher, colors.accentEmber)
         }
-        Text(name, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
-        if (selected) Icon(ParlorIcons.Check, null, Modifier.size(18.dp), colors.accentEmber)
+        Text(name, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge,
+            color = if (selected) colors.textOnAccent else colors.textPrimary)
+        if (selected) Icon(ParlorIcons.Check, null, Modifier.size(18.dp), colors.textOnAccent)
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.withAccent
 import kotlin.math.pow
@@ -42,7 +43,7 @@ class PaletteCoverageTest {
     )
 
     @Test
-    fun dark_canvas_and_elevations_use_the_neutral_shell_stock() {
+    fun dark_canvas_and_elevations_use_the_clubhouse_palette() {
         assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF121125))
         assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF201F39))
         assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF2B2948))
@@ -121,6 +122,15 @@ class PaletteCoverageTest {
         val lightRatio = contrastRatio(light.accentEmber, light.surfaceCanvas)
         assertThat(darkRatio >= AA_NORMAL_TEXT_MINIMUM).isTrue()
         assertThat(lightRatio >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+    }
+
+    @Test
+    fun featured_game_labels_are_readable_on_each_cover() {
+        ParlorArtwork.entries.forEach { artwork ->
+            listOf(dark, light).forEach { palette ->
+                assertThat(contrastRatio(palette.textOnPaper, artwork.pigment) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+            }
+        }
     }
 
     @Test

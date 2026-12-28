@@ -119,7 +119,8 @@ private fun FeaturedPoster(
         Modifier.fillMaxWidth().background(art.pigment)
             .clickable(role = Role.Button, onClick = onPlay),
     ) {
-        val stack = maxWidth < 310.dp || LocalDensity.current.fontScale >= 1.3f
+        val stack = maxWidth < 310.dp || LocalDensity.current.fontScale >= FEATURED_STACK_SCALE
+        val artworkWidth = minOf(maxWidth * FEATURED_ART_FRACTION, 236.dp)
         val details: @Composable () -> Unit = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 presentation.genre?.let { LibraryText(it.uppercase(), ParlorTheme.typography.labelSmall, colors.textOnPaper) }
@@ -136,7 +137,7 @@ private fun FeaturedPoster(
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { details() }
-                CatalogCover(art, Modifier.width(minOf(this@BoxWithConstraints.maxWidth * 0.44f, 236.dp)).height(150.dp))
+                CatalogCover(art, Modifier.width(artworkWidth).height(150.dp))
             }
         }
     }
@@ -216,3 +217,5 @@ private const val INACTIVE_TINT = 0.18f
 private val ThumbWidth = 48.dp
 private val ThumbGap = 6.dp
 private val MinThumbGap = 4.dp
+private const val FEATURED_STACK_SCALE = 1.3f
+private const val FEATURED_ART_FRACTION = 0.44f

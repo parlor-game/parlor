@@ -1,6 +1,5 @@
 package com.parlor.app.shell.settings
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import com.parlor.designsystem.components.ParlorThemePreview
 import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,19 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.app.LocalShellOwnsBottomBarSpace
@@ -78,9 +70,6 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.designsystem.tokens.CozyNoirPalette
-import com.parlor.designsystem.tokens.LightCozyNoirPalette
-import com.parlor.designsystem.tokens.ParlorColors
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
@@ -208,7 +197,8 @@ private fun SettingsSection(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, Modifier.semantics { heading() }, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.headingMedium)
+            Text(label, Modifier.semantics { heading() }, color = ParlorTheme.colors.textPrimary,
+                style = ParlorTheme.typography.headingMedium)
             if (description != null) {
                 Text(description, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary)
             }
@@ -252,14 +242,14 @@ private fun ThemeTile(mode: ThemeMode, label: String, selected: Boolean, modifie
     val ink = if (selected) colors.accentEmber else colors.textPrimary
     if (compact) {
         Row(tile, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Miniature(mode, Modifier.size(68.dp, 54.dp))
+            ParlorThemePreview(mode, Modifier.size(68.dp, 54.dp))
             Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelMedium, color = ink)
             if (selected) SelectionBadge()
         }
     } else {
         Box(tile) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Miniature(mode, Modifier.fillMaxWidth().height(52.dp))
+                ParlorThemePreview(mode, Modifier.fillMaxWidth().height(52.dp))
                 Text(label, style = ParlorTheme.typography.labelLarge, color = ink)
             }
             if (selected) SelectionBadge(Modifier.align(Alignment.TopEnd))
@@ -272,28 +262,6 @@ private fun SelectionBadge(modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
     Icon(ParlorIcons.Check, null, modifier.size(22.dp).background(colors.accentEmber, CircleShape).padding(4.dp),
         tint = colors.textOnAccent)
-}
-
-@Composable
-private fun Miniature(mode: ThemeMode, modifier: Modifier) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier.clip(RoundedCornerShape(9.dp)).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
-        drawPreview(if (mode == ThemeMode.Light) LightCozyNoirPalette else CozyNoirPalette)
-        if (mode == ThemeMode.System) {
-            clipRect(right = size.width / 2) { drawPreview(LightCozyNoirPalette) }
-        }
-    }
-}
-
-private fun DrawScope.drawPreview(palette: ParlorColors) {
-    val gutter = size.width * .09f
-    val radius = CornerRadius(5.dp.toPx())
-    drawRect(palette.surfaceCanvas)
-    drawRoundRect(palette.textPrimary, Offset(gutter, size.height * .13f), Size(size.width * .44f, size.height * .08f), radius)
-    drawRoundRect(palette.surfaceHero, Offset(gutter, size.height * .32f), Size(size.width - 2 * gutter, size.height * .54f), radius)
-    drawCircle(palette.accentEmber, size.minDimension * .14f, Offset(size.width * .7f, size.height * .59f))
-    drawRoundRect(palette.textSecondary, Offset(gutter * 2, size.height * .47f), Size(size.width * .28f, size.height * .07f), radius)
-    drawRoundRect(palette.accentEmber, Offset(gutter * 2, size.height * .62f), Size(size.width * .19f, size.height * .09f), radius)
 }
 
 @Composable

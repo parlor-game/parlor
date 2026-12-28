@@ -113,6 +113,7 @@ jobs:
               --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
               --tests '*ProductionUiAccessibilityContractTest'
               --tests '*RoomGameLobbyRenderingTest'
+              --tests '*PartyLobbyRenderingTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'

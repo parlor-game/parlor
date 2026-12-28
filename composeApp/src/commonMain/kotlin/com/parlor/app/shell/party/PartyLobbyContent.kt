@@ -68,6 +68,7 @@ import com.parlor.app.resources.party_rules_view
 import com.parlor.app.resources.party_start
 import com.parlor.app.resources.party_view_match
 import com.parlor.app.resources.party_waiting
+import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.game.multiplayer.LobbyInvitation
 import com.parlor.app.shell.game.multiplayer.PartyBanner
 import com.parlor.core.ids.PlayerId
@@ -80,6 +81,8 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.components.CatalogArtworkBadge
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -283,6 +286,7 @@ internal fun PartyGameOptions(
         AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
             val isSelected = selected == game
             PartyGameOptionTile(
+                artwork = LocalCatalogArt.current[game.protocol.gameId],
                 title = title,
                 isSelected = isSelected,
                 enabled = enabled,
@@ -294,6 +298,7 @@ internal fun PartyGameOptions(
 
 @Composable
 private fun PartyGameOptionTile(
+    artwork: ParlorArtwork?,
     title: String,
     isSelected: Boolean,
     enabled: Boolean,
@@ -337,10 +342,11 @@ private fun PartyGameOptionTile(
                 contentDescription = description
                 selected = isSelected
             }
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+            .padding(ParlorTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
+        if (artwork != null) CatalogArtworkBadge(artwork, Modifier.size(32.dp))
         if (isSelected) {
             Icon(
                 imageVector = ParlorIcons.Check,
@@ -351,14 +357,14 @@ private fun PartyGameOptionTile(
         }
         Text(
             text = title,
-            modifier = Modifier.clearAndSetSemantics {},
+            modifier = Modifier.weight(1f).clearAndSetSemantics {},
             style = if (isSelected) {
                 ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
             } else {
                 ParlorTheme.typography.labelLarge
             },
             color = contentColor,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     }
 }
