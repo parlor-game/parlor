@@ -63,9 +63,10 @@ internal fun LobbyInvitation(
     createLink: (suspend () -> String?)? = null,
     party: PartyBanner? = null,
     game: GameCatalogPresentation? = null,
+    showHeading: Boolean = true,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InvitationHeading(game, party, hostName)
+        if (showHeading) InvitationHeading(game, party, hostName)
         key(code, roomTag, createLink) {
             val link by produceState<String?>(null) {
                 value = if (roomTag == null) null else createLink?.invoke()
@@ -135,7 +136,7 @@ internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
 internal data class PartyBanner(val name: String, val connected: Boolean, val invite: () -> Unit)
 
 @Composable
-private fun InvitationHeading(game: GameCatalogPresentation?, party: PartyBanner?, hostName: String) {
+internal fun InvitationHeading(game: GameCatalogPresentation?, party: PartyBanner?, hostName: String) {
     val colors = ParlorTheme.colors
     val connection = when {
         party == null -> Res.string.room_game_local

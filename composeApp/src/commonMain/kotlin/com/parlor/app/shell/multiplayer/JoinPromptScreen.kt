@@ -69,7 +69,6 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ScreenHeader
-import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -103,94 +102,84 @@ internal fun JoinPromptScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
-        StickyActionLayout(
-            modifier = Modifier.fillMaxSize().parlorImePadding(),
-            content = {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = RoomEntryMaxWidth)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .parlorSafeContentPadding(ParlorTheme.spacing.m),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                ) {
-                    ScreenHeader(
-                        title = stringResource(Res.string.join_title),
-                        eyebrow = gameTitle,
-                        subtitle = stringResource(Res.string.join_steps_network),
-                        onBack = onCancel,
-                        compact = true,
-                        backContentDescription = stringResource(Res.string.join_cancel_description),
-                    )
+        Column(
+            modifier = Modifier
+                .widthIn(max = RoomEntryMaxWidth)
+                .fillMaxSize().parlorImePadding()
+                .verticalScroll(rememberScrollState())
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+        ) {
+            ScreenHeader(
+                title = stringResource(Res.string.join_title),
+                eyebrow = gameTitle,
+                subtitle = stringResource(Res.string.join_steps_network),
+                onBack = onCancel,
+                compact = true,
+                backContentDescription = stringResource(Res.string.join_cancel_description),
+            )
 
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoomCodeInput(
-                            code = code,
-                            onChange = { code = it },
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                },
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoomCodeInput(
+                    code = code,
+                    onChange = { code = it },
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                    ),
+                )
+                Text(
+                    text = stringResource(Res.string.join_code_help),
+                    style = ParlorTheme.typography.bodySmall,
+                    color = ParlorTheme.colors.textSecondary,
+                )
+                Text(
+                    text = stringResource(Res.string.join_steps_approval),
+                    style = ParlorTheme.typography.bodySmall,
+                    color = ParlorTheme.colors.textSecondary,
+                )
+            }
+            if (seatName != null) {
+                SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
+                    if (onChangeName != null) {
+                        TextButton(
+                            onClick = onChangeName,
+                            modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
+                            contentPadding = PaddingValues(
+                                horizontal = 0.dp,
+                                vertical = ParlorTheme.spacing.s,
                             ),
-                        )
-                        Text(
-                            text = stringResource(Res.string.join_code_help),
-                            style = ParlorTheme.typography.bodySmall,
-                            color = ParlorTheme.colors.textSecondary,
-                        )
-                        Text(
-                            text = stringResource(Res.string.join_steps_approval),
-                            style = ParlorTheme.typography.bodySmall,
-                            color = ParlorTheme.colors.textSecondary,
-                        )
-                    }
-                    if (seatName != null) {
-                        SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
-                            if (onChangeName != null) {
-                                TextButton(
-                                    onClick = onChangeName,
-                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 0.dp,
-                                        vertical = ParlorTheme.spacing.s,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.join_change_seat),
-                                        color = ParlorTheme.colors.accentEmber,
-                                    )
-                                }
-                            }
+                        ) {
+                            Text(
+                                stringResource(Res.string.join_change_seat),
+                                color = ParlorTheme.colors.accentEmber,
+                            )
                         }
                     }
-                    if (transport?.capability?.supportsDiscovery == true && game != null) {
-                        NearbyRoomsPanel(transport, game, selection) { selection = it }
+                }
+            }
+            ParlorButton(
+                label = stringResource(Res.string.join_confirm),
+                contentDescription = stringResource(Res.string.join_confirm_description),
+                onClick = {
+                    // An enabled callback can outlive the draft it was rendered for.
+                    val currentCode = code
+                    if (RoomInputPolicy.isValidRoomCode(currentCode)) {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        onConfirm(currentCode, selection)
                     }
-                }
-            },
-            actions = {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ParlorButton(
-                        label = stringResource(Res.string.join_confirm),
-                        contentDescription = stringResource(Res.string.join_confirm_description),
-                        onClick = {
-                            // An enabled callback can outlive the draft it was rendered for.
-                            val currentCode = code
-                            if (RoomInputPolicy.isValidRoomCode(currentCode)) {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                onConfirm(currentCode, selection)
-                            }
-                        },
-                        modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
-                        enabled = RoomInputPolicy.isValidRoomCode(code),
-                        illuminated = true,
-                    )
-                }
-            },
-        )
+                },
+                modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
+                enabled = RoomInputPolicy.isValidRoomCode(code),
+                illuminated = true,
+            )
+            if (transport?.capability?.supportsDiscovery == true && game != null) {
+                NearbyRoomsPanel(transport, game, selection) { selection = it }
+            }
+        }
     }
 }
 

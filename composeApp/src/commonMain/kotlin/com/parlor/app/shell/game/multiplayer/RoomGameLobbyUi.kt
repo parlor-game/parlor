@@ -132,7 +132,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val body: @Composable () -> Unit = {
         LobbyInvitation(
             info.code, info.hostDisplayName, info.roomTag,
-            createLink = room::createJoinLink, game = presentation,
+            createLink = room::createJoinLink, showHeading = false,
         )
         PendingAdmissionsSection(
             pending = pending,
@@ -174,7 +174,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
         }
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
-        val inline = LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxHeight < 480.dp
+        val inline = LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxHeight < 560.dp || maxWidth < 350.dp
         val gap = Arrangement.spacedBy(ParlorTheme.spacing.m)
         val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize()
         Column(
@@ -182,6 +182,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = gap,
         ) {
+            InvitationHeading(presentation, party = null, hostName = info.hostDisplayName)
             actions()
             if (inline) {
                 body()

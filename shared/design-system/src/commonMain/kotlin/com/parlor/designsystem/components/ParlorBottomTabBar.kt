@@ -25,7 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -74,7 +78,21 @@ fun ParlorBottomTabBar(
     val safeEdges = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
     val dock = if (floating) {
-        modifier.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
+        modifier.drawBehind {
+            // Soften the last visible row as it passes under the floating navigation.
+            val fade = 28.dp.toPx()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to colors.surfaceCanvas.copy(alpha = 0f),
+                    0.52f to colors.surfaceCanvas.copy(alpha = 0.85f),
+                    1f to colors.surfaceCanvas,
+                    startY = -fade,
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, -fade),
+                size = Size(size.width, size.height + fade),
+            )
+        }.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .shadow(12.dp, shape).clip(shape).background(colors.surfaceElevated)
     } else modifier.fillMaxWidth().background(colors.surfaceCanvas)
@@ -131,12 +149,12 @@ fun ParlorBottomTabBar(
                         modifier = Modifier.clearAndSetSemantics {},
                         style = ParlorTheme.typography.labelMedium.copy(
                             fontSize = if (enlarged) 10.sp else 11.sp,
-                            lineHeight = if (enlarged) 14.sp else 13.sp,
+                            lineHeight = if (enlarged) 11.sp else 13.sp,
                         ),
                         color = contentColor,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = if (enlarged) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
