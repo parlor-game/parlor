@@ -160,7 +160,10 @@ internal fun ChallengeResult(
     val verdict = stringResource(if (outcome.truthful) Res.string.game_truth_title else Res.string.game_bluff_title)
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 10.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(
+            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), RoundedCornerShape(20.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
             Text(
                 verdict,

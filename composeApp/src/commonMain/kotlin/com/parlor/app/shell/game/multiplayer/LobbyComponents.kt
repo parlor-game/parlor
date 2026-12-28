@@ -21,7 +21,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -106,10 +105,7 @@ private fun InvitationCode(code: String, link: String?) {
         Modifier
             .fillMaxWidth()
             .clip(insetShape)
-            .background(Brush.horizontalGradient(listOf(
-                ParlorTheme.colors.accentEmber.copy(alpha = .14f), ParlorTheme.colors.accentEmber.copy(alpha = .04f),
-            )))
-            .border(ParlorTheme.borders.hairline, ParlorTheme.colors.borderAccent.copy(alpha = .45f), insetShape)
+            .background(ParlorTheme.colors.surfaceCanvas)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         val roomCode: @Composable () -> Unit = {
@@ -165,14 +161,14 @@ private fun InvitationHeading(game: GameCatalogPresentation?, party: PartyBanner
                 Icon(ParlorIcons.Lantern, null, Modifier.size(46.dp)
                     .background(colors.accentEmber, RoundedCornerShape(14.dp)).padding(10.dp), tint = colors.textOnAccent)
             } else if (game != null) {
-                CatalogCover(game.artwork, Modifier.size(60.dp, 46.dp).clip(RoundedCornerShape(12.dp)))
+                CatalogCover(game.artwork, Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)))
             }
             Column {
                 EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
                 Text(
                     party?.name ?: game?.title ?: stringResource(Res.string.room_game_local),
                     Modifier.semantics { heading() }, color = colors.textPrimary,
-                    style = ParlorTheme.typography.headingMedium,
+                    style = ParlorTheme.typography.headingLarge,
                 )
             }
         }

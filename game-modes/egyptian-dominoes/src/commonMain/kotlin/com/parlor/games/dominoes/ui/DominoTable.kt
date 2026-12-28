@@ -249,7 +249,7 @@ private fun DominoFullScreenFeltTable(
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (isMyTurn) Color(0x33C7FA75) else Color(0x99111831))
+                                .background(if (isMyTurn) Color(0xFFC7FA75) else Color(0x99111831))
                                 .border(
                                     1.dp,
                                     if (isMyTurn) Color(0xFFC7FA75) else Color(0x4462EBC7),
@@ -263,7 +263,7 @@ private fun DominoFullScreenFeltTable(
                                 Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isMyTurn) Color(0xFFC7FA75) else Color(0xFF6BE0B8)),
+                                    .background(if (isMyTurn) Color(0xFF111831) else Color(0xFF6BE0B8)),
                             )
                             Text(
                                 text = if (isMyTurn) {
@@ -271,7 +271,7 @@ private fun DominoFullScreenFeltTable(
                                 } else {
                                     stringResource(Res.string.dom_turn_other, state.name(checkNotNull(state.public.turn)))
                                 },
-                                color = if (isMyTurn) Color(0xFFC7FA75) else Color(0xFFF6F2E7),
+                                color = if (isMyTurn) Color(0xFF111831) else Color(0xFFF6F2E7),
                                 style = ParlorTheme.typography.labelMedium,
                                 modifier = Modifier.semantics {
                                     heading()
@@ -358,16 +358,16 @@ private fun orderedOpponents(state: DominoState, self: PlayerId): List<PlayerId>
 
 @Composable
 private fun DominoFeltScoreStrip(state: DominoState) {
-    val pill = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pill = RoundedCornerShape(16.dp)
     val teams = state.public.settings.competition == DominoCompetition.Teams
     val sides = DominoScoring.sides(state.players, state.public.settings).entries.toList()
     Row(
         modifier = Modifier
-            .clip(pill)
+            .fillMaxWidth().clip(pill)
             .background(Color(0xB8111831))
             .border(1.dp, Color(0x5562EBC7), pill)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (teams && sides.size == 2) {

@@ -373,7 +373,7 @@ private fun ForcedChallengeActions(
         else stringResource(Res.string.game_challenge_player, claimantName),
         onClick = onChallenge,
         enabled = canSendAction,
-        accent = LastLightColors.Copper,
+        challenge = true,
         modifier = Modifier.fillMaxWidth().testTag("game-challenge"),
     )
 }

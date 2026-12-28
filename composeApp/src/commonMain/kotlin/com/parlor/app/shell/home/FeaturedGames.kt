@@ -136,7 +136,7 @@ private fun FeaturedPoster(
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { details() }
-                CatalogCover(art, Modifier.width(minOf(maxWidth * 0.44f, 236.dp)).height(150.dp))
+                CatalogCover(art, Modifier.width(minOf(this@BoxWithConstraints.maxWidth * 0.44f, 236.dp)).height(150.dp))
             }
         }
     }

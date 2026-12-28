@@ -69,7 +69,6 @@ import com.parlor.app.resources.settings_save_failed
 import com.parlor.app.resources.settings_subtitle
 import com.parlor.app.resources.settings_title
 import com.parlor.app.shell.profile.OpenProfileButton
-import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorCard
@@ -209,7 +208,7 @@ private fun SettingsSection(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            EyebrowLabel(label, Modifier.semantics { heading() })
+            Text(label, Modifier.semantics { heading() }, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.headingMedium)
             if (description != null) {
                 Text(description, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary)
             }
@@ -287,14 +286,14 @@ private fun Miniature(mode: ThemeMode, modifier: Modifier) {
 }
 
 private fun DrawScope.drawPreview(palette: ParlorColors) {
-    val inset = 8.dp.toPx()
-    val radius = CornerRadius(4.dp.toPx())
+    val gutter = size.width * .09f
+    val radius = CornerRadius(5.dp.toPx())
     drawRect(palette.surfaceCanvas)
-    drawCircle(palette.accentEmber, 3.dp.toPx(), Offset(11.dp.toPx(), 11.dp.toPx()))
-    drawRoundRect(palette.textPrimary, Offset(18.dp.toPx(), 9.dp.toPx()), Size(24.dp.toPx(), 4.dp.toPx()), radius)
-    drawRoundRect(palette.surfaceHigher, Offset(inset, 20.dp.toPx()), Size(size.width - 2 * inset, size.height - 26.dp.toPx()), radius)
-    drawRoundRect(palette.textSecondary, Offset(14.dp.toPx(), 26.dp.toPx()), Size(size.width - 28.dp.toPx(), 3.dp.toPx()), radius)
-    drawRoundRect(palette.accentEmber, Offset(14.dp.toPx(), size.height - 18.dp.toPx()), Size(28.dp.toPx(), 7.dp.toPx()), radius)
+    drawRoundRect(palette.textPrimary, Offset(gutter, size.height * .13f), Size(size.width * .44f, size.height * .08f), radius)
+    drawRoundRect(palette.surfaceHero, Offset(gutter, size.height * .32f), Size(size.width - 2 * gutter, size.height * .54f), radius)
+    drawCircle(palette.accentEmber, size.minDimension * .14f, Offset(size.width * .7f, size.height * .59f))
+    drawRoundRect(palette.textSecondary, Offset(gutter * 2, size.height * .47f), Size(size.width * .28f, size.height * .07f), radius)
+    drawRoundRect(palette.accentEmber, Offset(gutter * 2, size.height * .62f), Size(size.width * .19f, size.height * .09f), radius)
 }
 
 @Composable

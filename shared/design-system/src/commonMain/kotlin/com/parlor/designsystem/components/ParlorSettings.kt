@@ -2,7 +2,6 @@ package com.parlor.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +39,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 fun ParlorSettingSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(3.dp, 14.dp).background(ParlorTheme.colors.accentEmber, CircleShape))
+            Box(Modifier.size(9.dp, 9.dp).background(ParlorTheme.colors.accentEmber, CircleShape))
             EyebrowLabel(title, Modifier.semantics { heading() })
         }
         ParlorCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
@@ -67,7 +64,7 @@ fun ParlorOptionChipRow(
     optionEnabled: (Int) -> Boolean = { true },
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(24.dp)
     FlowRow(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,34 +129,15 @@ private fun CompactStepperButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
-    Box(
-        modifier = Modifier
-            .size(ParlorTheme.spacing.xxl)
-            .libraryFocusOutline(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(StepperVisualSize)
-                .clip(CircleShape)
-                .background(if (enabled) colors.surfaceHigher else colors.surfaceInset)
-                .border(1.dp, if (enabled) colors.borderElevated else colors.borderSubtle, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) colors.textPrimary else colors.textTertiary,
-                modifier = Modifier.size(14.dp),
-            )
-        }
-    }
+    ParlorIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        enabled = enabled,
+        onClick = onClick,
+        tint = ParlorTheme.colors.accentEmber,
+        modifier = Modifier.libraryFocusOutline(CircleShape),
+    )
 }
-
-private val StepperVisualSize = 29.dp
 
 @Composable
 fun ParlorRulesPreview(
@@ -185,7 +163,7 @@ fun ParlorRulesPreview(
 @Composable
 fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier.fillMaxWidth().background(colors.surfaceInset, shape).border(1.dp, colors.borderSubtle, shape)
             .padding(horizontal = 5.dp).selectableGroup(),

@@ -20,10 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -95,11 +92,12 @@ internal fun GhamzaAttemptMarks(remaining: Int, total: Int) {
         repeat(total) { index ->
             val x = index * 22 * unit
             val lit = index < remaining
-            val color = if (lit) Color(0xFFDC9C39) else colors.textSecondary
-            drawCircle(color, 4 * unit, Offset(x + 15 * unit, 11 * unit), style = Stroke(1.5f * unit))
-            drawRoundRect(color, Offset(x + unit, 6 * unit), Size(13 * unit, 12 * unit), CornerRadius(3 * unit),
-                style = if (lit) Fill else Stroke(1.5f * unit))
-            drawLine(color, Offset(x, 20 * unit), Offset(x + 16 * unit, 20 * unit), unit, StrokeCap.Round)
+            val color = if (lit) colors.accentEmber else colors.textTertiary
+            drawCircle(color, 9 * unit, Offset(x + 10 * unit, 12 * unit), style = if (lit) Fill else Stroke(1.5f * unit))
+            val ink = if (lit) colors.textOnAccent else color
+            drawCircle(ink, 1.5f * unit, Offset(x + 7 * unit, 10 * unit))
+            drawLine(ink, Offset(x + 12 * unit, 10 * unit), Offset(x + 15 * unit, 9 * unit), 2 * unit, StrokeCap.Round)
+            drawLine(ink, Offset(x + 8 * unit, 15 * unit), Offset(x + 12 * unit, 15 * unit), 1.5f * unit, StrokeCap.Round)
         }
     }
 }

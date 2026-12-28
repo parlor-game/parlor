@@ -88,7 +88,7 @@ fun ParlorPrivacyCover(
             val coverAccent = if (colors.isLight) CozyNoirPalette.accentEmber else colors.accentEmber
             Column(
                 Modifier.fillMaxWidth().clip(shape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF25232C), Color(0xFF121217))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF292445), Color(0xFF17152D))))
                     .border(1.dp, coverAccent.copy(alpha = .52f), shape)
                     .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,7 +113,7 @@ fun ParlorPrivacyCover(
             Spacer(Modifier.weight(1f))
             ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(), enabled = enabled, illuminated = true)
             if (detail.isNotEmpty()) {
-                Text(detail, Modifier.background(Color(0xFF1E1C24), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                Text(detail, Modifier.background(Color(0xFF201F39), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
             footer?.invoke()

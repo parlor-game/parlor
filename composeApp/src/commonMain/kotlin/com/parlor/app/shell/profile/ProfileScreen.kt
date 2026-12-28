@@ -37,7 +37,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -196,20 +195,16 @@ internal fun ProfileScreen(
     }
 }
 
-private const val PASSPORT_WASH = 0.09f
-
 @Composable
 private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
     val colors = ParlorTheme.colors
-    val wash = Brush.verticalGradient(listOf(colors.accentEmber.copy(alpha = PASSPORT_WASH), colors.transparent))
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
     ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
-        Column(Modifier.fillMaxWidth().background(wash).then(motion).padding(14.dp),
+        Column(Modifier.fillMaxWidth().then(motion).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val stacked = LocalDensity.current.fontScale >= IDENTITY_STACK_SCALE
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                PlayerAvatar(name, Modifier.size(60.dp).border(1.dp, colors.borderAccent, CircleShape)
-                    .padding(4.dp).border(2.dp, colors.accentEmber, CircleShape).clip(CircleShape))
+                PlayerAvatar(name, Modifier.size(if (stacked) 48.dp else 68.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary)
                     if (!stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)

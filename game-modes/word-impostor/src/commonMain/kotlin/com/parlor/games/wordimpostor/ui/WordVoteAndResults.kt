@@ -82,11 +82,13 @@ internal fun WordVoting(
     selected: PlayerId?,
     onSelect: (PlayerId) -> Unit,
 ) {
-    WordTitle(stringResource(Res.string.wi_voting))
-    WordBody(
-        text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    WordPanel(hero = true) {
+        WordTitle(stringResource(Res.string.wi_voting))
+        WordBody(
+            text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
     if (self in state.public.voted) {
         WordPanel { WordBody(stringResource(Res.string.wi_vote_recorded), emphasized = true) }
     } else {

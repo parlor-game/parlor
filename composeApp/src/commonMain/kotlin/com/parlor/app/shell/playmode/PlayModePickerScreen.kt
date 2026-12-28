@@ -212,13 +212,12 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                 caption()
             }
         } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, hero = true, contentPadding = 0.dp) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp, bordered = false, contentPadding = 0.dp) {
                 Column(Modifier.fillMaxWidth()) {
                     if (!largeText) {
                         CatalogCover(
                             presentation.artwork,
-                            Modifier.fillMaxWidth().padding(6.dp).height(100.dp).clip(coverShape)
-                                .border(1.dp, ParlorTheme.colors.borderGlow, coverShape),
+                            Modifier.fillMaxWidth().height(130.dp),
                         )
                     }
                     Column(

@@ -333,11 +333,16 @@ private fun GhamzaSocial(
         GhamzaBody(stringResource(Res.string.gh_social_hint))
         if (isGuest) {
             if (used < state.public.settings.attempts) {
-                GhamzaAttemptMarks(state.public.settings.attempts - used, state.public.settings.attempts)
-                GhamzaStatusPill(
-                    text = stringResource(Res.string.gh_attempts_left, state.public.settings.attempts - used),
-                    accent = true,
-                )
+                val attempts = state.public.settings.attempts
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts - used))
+                    GhamzaAttemptMarks(attempts - used, attempts)
+                }
                 GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
             } else {
                 GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
