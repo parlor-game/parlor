@@ -120,6 +120,7 @@ internal fun ProfileRoute(settings: SettingsStore, scope: CoroutineScope, games:
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun ProfileScreen(
     settings: SettingsStore,
     scope: CoroutineScope,

@@ -331,6 +331,7 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun CatalogHeading(
     detail: String,
     filter: HomeCatalogFilter,

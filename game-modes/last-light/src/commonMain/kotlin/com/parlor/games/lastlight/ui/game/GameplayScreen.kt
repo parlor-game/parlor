@@ -266,7 +266,7 @@ private fun PlayingLayout(
                         view,
                         largeText = false,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .heightIn(min = publicHeight).padding(vertical = 6.dp),
+                            .heightIn(min = publicHeight).padding(vertical = if (compact) 0.dp else 6.dp),
                         // Reserve space for the claim and help below two rows of public card fans.
                         compact = compact || publicHeight < 480.dp ||
                             (publicHeight < 580.dp && (view.players.size > 3 || (view.latestClaim == null && maxWidth < 392.dp))),
