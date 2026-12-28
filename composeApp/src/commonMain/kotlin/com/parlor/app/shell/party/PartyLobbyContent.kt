@@ -131,15 +131,19 @@ internal fun PartyLobbyContent(
         if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
         if (lobby != null && !ended) {
             if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
-            if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
-                PartySeats(lobby, info.hostPlayerId)
-                HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
-                HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
-            } else {
-                PartySeats(lobby, info.hostPlayerId)
-                if (session is ProcessPartySession.Peer && lobby.phase == PartyLobbyPhase.Lobby) {
-                    PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
+            if (lobby.phase == PartyLobbyPhase.Lobby) {
+                when (session) {
+                    is ProcessPartySession.Host -> {
+                        PartyAdmissions(session, connected && !waiting, commands)
+                        HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
+                    }
+                    is ProcessPartySession.Peer ->
+                        PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
                 }
+            }
+            PartySeats(lobby, info.hostPlayerId)
+            if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
+                HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
             }
         } else if (!ended) {
             PartyDetail(stringResource(Res.string.party_waiting))
@@ -236,16 +240,8 @@ private fun HostPartyStart(
 }
 
 @Composable
-private fun HostPartyControls(
-    host: ProcessPartySession.Host,
-    lobby: PublicPartyLobby,
-    titles: Map<PartyGame, String>,
-    selected: PartyGame?,
-    enabled: Boolean,
-    commands: PartyLobbyCommands,
-) {
+private fun PartyAdmissions(host: ProcessPartySession.Host, enabled: Boolean, commands: PartyLobbyCommands) {
     val pending by host.approvals.collectAsState()
-
     if (pending.isNotEmpty()) {
         PartyHeading(stringResource(Res.string.party_pending))
         pending.forEach { request ->
@@ -261,6 +257,19 @@ private fun HostPartyControls(
             }
         }
     }
+}
+
+@Composable
+private fun HostPartyControls(
+    host: ProcessPartySession.Host,
+    lobby: PublicPartyLobby,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    enabled: Boolean,
+    commands: PartyLobbyCommands,
+) {
+    val pending by host.approvals.collectAsState()
+
     val playlist = lobby.playlist
     val next = playlist?.nextGame
     val canChange = enabled && pending.isEmpty()

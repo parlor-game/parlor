@@ -1,6 +1,7 @@
 package com.parlor.app.shell.home
 
 import com.parlor.app.resources.catalog_players_and_genre
+import com.parlor.app.resources.catalog_filtered_games
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -198,7 +199,7 @@ internal fun HomeScreen(
             }
             recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
             item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
-                CatalogHeading(catalogGameCount(filteredGames.size))
+                CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter)
             }
             if (filteredGames.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
@@ -307,14 +308,15 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
 }
 
 @Composable
-private fun CatalogHeading(detail: String) {
+private fun CatalogHeading(detail: String, filter: HomeCatalogFilter) {
+    val title = if (filter == HomeCatalogFilter.All) Res.string.home_all_games else Res.string.catalog_filtered_games
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f).semantics { heading() }) {
-            LibraryText(stringResource(Res.string.home_all_games), ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
+            LibraryText(stringResource(title), ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
         }
         CatalogBadge(detail)
     }

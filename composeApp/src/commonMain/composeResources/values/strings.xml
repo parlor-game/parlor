@@ -392,6 +392,7 @@
     <string name="content_history_exhausted">All items used. The next selection starts a new cycle.</string>
     <string name="content_history_reset">Reset repeat history</string>
     <string name="content_history_failed">Couldn’t save repeat history.</string>
+    <string name="catalog_filtered_games">Matching games</string>
     <string name="home_all_games">All games</string>
     <string name="room_rules_title">Rule presets</string>
     <string name="profile_title">Player profile</string>

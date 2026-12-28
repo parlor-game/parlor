@@ -1,5 +1,11 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import org.jetbrains.skia.Image
+import java.io.File
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -153,11 +159,22 @@ class PartyLobbyRenderingTest {
                 ProvideAppLanguage(AppLanguage.English) {
                     ParlorTheme(reducedMotion = true) {
                         CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
-                            PartyEntry(owner, transport, mapOf(game to "Mafia"), null, 0) {}
+                            Box(Modifier.size(390.dp, 780.dp).testTag("party-preview")) {
+                                PartyEntry(owner, transport, mapOf(game to "Mafia"), null, 0) {}
+                            }
                         }
                     }
                 }
             }
+            fun capture(mode: String) {
+                val directory = System.getenv("PARLOR_UI_SCREENSHOT_DIR") ?: return
+                val output = File(directory, "party-$mode-en-390.png")
+                output.parentFile.mkdirs()
+                Image.makeFromBitmap(onNodeWithTag("party-preview").captureToImage().asSkiaBitmap()).use { image ->
+                    checkNotNull(image.encodeToData()).use { data -> output.writeBytes(data.bytes) }
+                }
+            }
+            capture("join")
             val name = onNode(hasSetTextAction() and hasText("Your player name"))
             name.assertIsDisplayed()
             onNodeWithText("Nour").assertIsDisplayed()
@@ -166,6 +183,7 @@ class PartyLobbyRenderingTest {
             onNodeWithText("Host party").performClick()
             onNodeWithText("Room code").assertDoesNotExist()
             onNodeWithText("Room name (optional)").assertIsDisplayed()
+            capture("host")
             onNodeWithText("Join party").performClick()
             onNodeWithText("ABCDEF").assertIsDisplayed()
             onNodeWithText("Party alias").assertIsDisplayed()

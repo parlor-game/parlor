@@ -117,6 +117,13 @@ jobs:
               --tests '*ProfileScreenTest'
               --tests '*SettingsScreenRenderingTest'
               --tests '*HomeCatalogScrollStateTest'
+              --tests '*HomeCatalogRenderingTest'
+              --tests '*HomeCatalogArtworkTest'
+              --tests '*HomeCatalogRestorationTest'
+              --tests '*HomeCatalogColdRestorationTest'
+              --tests '*HomeCatalogPointerTest'
+              --tests '*HomeCatalogPartialPointerTest'
+              --tests '*PlayModePickerRenderingTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'
