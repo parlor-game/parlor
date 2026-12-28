@@ -1,11 +1,10 @@
 package com.parlor.games.wordimpostor.ui
 
-import com.parlor.designsystem.components.PlayerAvatar
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,7 @@ import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork

@@ -34,7 +34,6 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_resume_open_failed
 import com.parlor.app.resources.local_resume_failure_discard_failed
 import com.parlor.app.shell.game.GameShellBackRequest
-import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.game.GameShellRouter
 import com.parlor.app.shell.game.LocalCatalogArt
@@ -412,8 +411,7 @@ internal fun App(
                             onParty = {
                                 resumeDeletion.invalidate()
                                 localResumeCoordinator.invalidate()
-                                navigator.selectTopLevel(AppTopLevelDestination.Games)
-                                navigator.openParty()
+                                navigator.openPartyFromDock()
                             },
                             onDestinationSelected = { destination ->
                                 localResumeCoordinator.invalidate()

@@ -1,7 +1,5 @@
 package com.parlor.app.shell.home
 
-import com.parlor.app.resources.catalog_players_and_genre
-import com.parlor.app.resources.catalog_filtered_games
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,9 +56,11 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_empty_body
 import com.parlor.app.resources.catalog_empty_title
+import com.parlor.app.resources.catalog_filtered_games
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
+import com.parlor.app.resources.catalog_players_and_genre
 import com.parlor.app.resources.home_all_games
 import com.parlor.app.resources.home_continue_label
 import com.parlor.app.resources.home_games_count

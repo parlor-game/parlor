@@ -1,6 +1,5 @@
 package com.parlor.app.shell.settings
 
-import com.parlor.designsystem.components.ParlorOptionChipRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import com.parlor.designsystem.components.ParlorThemePreview
-import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,6 +60,9 @@ import com.parlor.app.shell.profile.OpenProfileButton
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorSwitch
+import com.parlor.designsystem.components.ParlorThemePreview
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons

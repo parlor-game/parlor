@@ -124,6 +124,7 @@ jobs:
               --tests '*HomeCatalogPointerTest'
               --tests '*HomeCatalogPartialPointerTest'
               --tests '*PlayModePickerRenderingTest'
+              --tests 'com.parlor.app.AppNavigationTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'
@@ -134,6 +135,7 @@ jobs:
               :game-modes:whodunit:desktopTest
               --tests 'com.parlor.games.whodunit.ui.WhodunitShowcaseTest'
               --tests '*PeerPausedCoverContrastTest'
+              --tests '*WhodunitCasePickerScreenTest'
               :game-modes:mafia:desktopTest
               --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
               --tests '*MafiaSetupStepperLayoutTest'

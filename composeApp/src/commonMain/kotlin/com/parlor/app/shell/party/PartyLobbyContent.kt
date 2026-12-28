@@ -74,6 +74,7 @@ import com.parlor.app.shell.game.multiplayer.PartyBanner
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
+import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -81,7 +82,6 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument

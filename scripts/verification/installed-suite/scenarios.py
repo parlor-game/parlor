@@ -16,7 +16,7 @@ PARTY_START = r"Start game|Start Party Night"
 
 PRESETS = {
     "ghamza": ("2 lives", "1 round"),
-    "word-impostor": ("Movies", "1 round"),
+    "word-impostor": ("1 round", "Movies"),
     "egyptian-dominoes": ("Teams",),
 }
 UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")

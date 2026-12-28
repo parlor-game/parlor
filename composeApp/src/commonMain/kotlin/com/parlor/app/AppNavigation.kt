@@ -145,6 +145,13 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
         return route
     }
 
+    /** Party is a shortcut into the Games stack. Never replace an active match or invitation. */
+    fun openPartyFromDock() {
+        if (!currentRoute.isTopLevel) return
+        selectTopLevel(AppTopLevelDestination.Games)
+        openParty()
+    }
+
     fun openParty(invitation: PartyJoinInvitation? = null) {
         if (currentRoute != AppRoute.Home) return
         startupNavigationInteracted = true

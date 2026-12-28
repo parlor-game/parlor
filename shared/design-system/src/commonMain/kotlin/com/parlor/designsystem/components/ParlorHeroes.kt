@@ -54,7 +54,6 @@ fun ParlorPrivacyCover(
     enabled: Boolean = true,
     revealDescription: String = revealLabel,
     eyebrow: String? = null,
-    emblem: ImageVector = ParlorIcons.Lock,
     error: String? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -80,11 +79,7 @@ fun ParlorPrivacyCover(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(emblem, null, Modifier.size(24.dp), tint = coverAccent)
-                    ContextRibbon(label, "", ParlorContextTone.Private, Modifier.weight(1f, fill = false), inverted = true)
-                }
+                ContextRibbon(label, "", ParlorContextTone.Private, inverted = true)
                 CatalogArtworkBadge(artwork, Modifier.size(if (fontScale >= 1.5f) 64.dp else 112.dp))
                 eyebrow?.let {
                     Text(it.uppercase(), color = colors.coverScreenTextSecondary,

@@ -415,19 +415,21 @@ private fun CaseRow(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val caseDirection = when (caseLanguageLabel(summary.language)) {
+                CaseLanguageLabel.Arabic -> TextDirection.Rtl
+                CaseLanguageLabel.English -> TextDirection.Ltr
+                CaseLanguageLabel.Other -> TextDirection.Content
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = languageName,
-                    modifier = Modifier
-                        .clip(tagShape)
-                        .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                    style = ParlorTheme.typography.labelSmall,
-                    color = if (selected) colors.accentEmber else colors.textSecondary,
+                    text = summary.title,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
+                    color = colors.textPrimary,
                 )
                 Box(
                     modifier = Modifier
@@ -446,27 +448,12 @@ private fun CaseRow(
                     }
                 }
             }
-            val caseDirection = when (caseLanguageLabel(summary.language)) {
-                CaseLanguageLabel.Arabic -> TextDirection.Rtl
-                CaseLanguageLabel.English -> TextDirection.Ltr
-                CaseLanguageLabel.Other -> TextDirection.Content
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            summary.subtitle?.let { subtitle ->
                 Text(
-                    text = summary.title,
-                    style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
-                    color = colors.textPrimary,
+                    text = subtitle,
+                    style = ParlorTheme.typography.bodyMedium.copy(textDirection = caseDirection),
+                    color = colors.textSecondary,
                 )
-                summary.subtitle?.let { subtitle ->
-                    Text(
-                        text = subtitle,
-                        style = ParlorTheme.typography.bodyMedium.copy(textDirection = caseDirection),
-                        color = colors.textSecondary,
-                    )
-                }
             }
             SectionDivider()
             val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
@@ -514,21 +501,35 @@ private fun CaseRow(
                         )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(colors.semanticSuccess),
-                    )
                     Text(
-                        text = offlineLabel,
+                        text = languageName,
+                        modifier = Modifier
+                            .clip(tagShape)
+                            .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                         style = ParlorTheme.typography.labelSmall,
-                        color = colors.semanticSuccess,
+                        color = if (selected) colors.accentEmber else colors.textSecondary,
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.semanticSuccess),
+                        )
+                        Text(
+                            text = offlineLabel,
+                            style = ParlorTheme.typography.labelSmall,
+                            color = colors.semanticSuccess,
+                        )
+                    }
                 }
             }
         }

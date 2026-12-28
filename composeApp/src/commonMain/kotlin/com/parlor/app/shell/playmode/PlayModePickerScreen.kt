@@ -1,6 +1,5 @@
 package com.parlor.app.shell.playmode
 
-import com.parlor.designsystem.components.AdaptiveCardGrid
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +67,7 @@ import com.parlor.app.shell.home.CatalogBadge
 import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText

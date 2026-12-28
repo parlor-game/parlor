@@ -1,12 +1,9 @@
 package com.parlor.games.mafia.ui.screens.night
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Icon
-import com.parlor.designsystem.icons.ParlorIcons
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
@@ -32,9 +30,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
+import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorButton
@@ -43,8 +43,8 @@ import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.libraryFocusOutline
-import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card

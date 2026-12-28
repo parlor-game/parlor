@@ -1,7 +1,5 @@
 package com.parlor.app
 
-import com.parlor.app.resources.party_open
-import com.parlor.app.resources.party_library_caption
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +20,8 @@ import com.parlor.app.resources.navigation_profile_description
 import com.parlor.app.resources.navigation_profile_label
 import com.parlor.app.resources.navigation_settings_description
 import com.parlor.app.resources.navigation_settings_label
+import com.parlor.app.resources.party_library_caption
+import com.parlor.app.resources.party_open
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.designsystem.components.ParlorBottomTab
 import com.parlor.designsystem.components.ParlorBottomTabBar

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorRoundOptions
 import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
@@ -57,19 +58,6 @@ fun WordImpostorSettingsContent(
             style = ParlorTheme.typography.headingLarge,
         )
 
-        if (packSelector != null) {
-            packSelector()
-        } else {
-            ParlorSettingSection(stringResource(Res.string.wi_topic)) {
-                val choices = WordTopic.entries
-                ParlorOptionChipRow(
-                    options = choices.map { count -> stringResource(WordContentResources.title(count)) },
-                    selectedIndex = choices.indexOf(settings.topic),
-                    enabled = enabled,
-                    onSelect = { onChange(settings.copy(topic = choices[it]).caseId) },
-                )
-            }
-        }
         ParlorSettingSection(stringResource(Res.string.wi_impostors)) {
             val choices = (1..3).toList()
             ParlorOptionChipRow(
@@ -95,15 +83,27 @@ fun WordImpostorSettingsContent(
                         .padding(10.dp),
                 )
             }
-        }
-        ParlorSettingSection(stringResource(Res.string.wi_rounds)) {
-            val choices = WordImpostorSettings.ROUND_COUNTS
-            ParlorOptionChipRow(
-                options = choices.map { count -> pluralStringResource(Res.plurals.wi_round_option, count, count) },
-                selectedIndex = choices.indexOf(settings.rounds),
+            val rounds = WordImpostorSettings.ROUND_COUNTS
+            ParlorRoundOptions(
+                title = stringResource(Res.string.wi_rounds),
+                options = rounds.map { count -> pluralStringResource(Res.plurals.wi_round_option, count, count) },
+                selectedIndex = rounds.indexOf(settings.rounds),
                 enabled = enabled,
-                onSelect = { onChange(settings.copy(rounds = choices[it]).caseId) },
+                onSelect = { onChange(settings.copy(rounds = rounds[it]).caseId) },
             )
+        }
+        if (packSelector != null) {
+            packSelector()
+        } else {
+            ParlorSettingSection(stringResource(Res.string.wi_topic)) {
+                val choices = WordTopic.entries
+                ParlorOptionChipRow(
+                    options = choices.map { count -> stringResource(WordContentResources.title(count)) },
+                    selectedIndex = choices.indexOf(settings.topic),
+                    enabled = enabled,
+                    onSelect = { onChange(settings.copy(topic = choices[it]).caseId) },
+                )
+            }
         }
         ParlorRulesPreview(
             title = stringResource(Res.string.wi_quick_start),

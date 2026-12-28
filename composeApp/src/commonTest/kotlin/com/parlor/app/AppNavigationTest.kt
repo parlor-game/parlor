@@ -7,18 +7,18 @@ import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PartyId
 import com.parlor.core.ids.RoomId
+import com.parlor.core.ids.SessionId
 import com.parlor.networking.invitation.JoinLinkCodec
 import com.parlor.networking.transport.ResumableSessionSelection
-import com.parlor.core.ids.SessionId
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class AppNavigationTest {
     private val gameId = GameId("fixture-game")
@@ -54,6 +54,7 @@ class AppNavigationTest {
         val invitation = assertNotNull(JoinLinkCodec.decodeParty(raw))
         val navigator = AppNavigator()
         navigator.openParty(invitation)
+        navigator.openPartyFromDock()
 
         assertEquals(AppRoute.Party, navigator.currentRoute)
         assertSame(invitation, navigator.partyInvitation)
@@ -66,6 +67,20 @@ class AppNavigationTest {
         assertEquals(AppNavigationMutation.Applied, navigator.navigateHome(AppRoute.Party))
         assertNull(navigator.partyInvitation)
         assertEquals(AppRoute.Party, AppNavigator(restoreParty = true).currentRoute)
+    }
+
+    @Test
+    fun party_shortcut_opens_from_every_tab_and_returns_to_the_library() {
+        for (tab in AppTopLevelDestination.entries) {
+            val navigator = AppNavigator()
+            navigator.selectTopLevel(tab)
+            navigator.openPartyFromDock()
+            navigator.openPartyFromDock()
+            assertEquals(AppRoute.Party, navigator.currentRoute)
+            assertEquals(listOf(AppRoute.Home, AppRoute.Party), navigator.backStack(AppTopLevelDestination.Games).toList())
+            assertEquals(AppNavigationMutation.Applied, navigator.navigateHome(AppRoute.Party))
+            assertEquals(AppRoute.Home, navigator.currentRoute)
+        }
     }
 
     @Test

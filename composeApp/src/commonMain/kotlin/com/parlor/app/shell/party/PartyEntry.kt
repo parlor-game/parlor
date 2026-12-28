@@ -1,8 +1,5 @@
 package com.parlor.app.shell.party
 
-import com.parlor.app.resources.party_create_mode
-import com.parlor.app.resources.party_join_mode
-import com.parlor.designsystem.components.ParlorOptionChipRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,9 +18,11 @@ import com.parlor.app.resources.party_cancel
 import com.parlor.app.resources.party_code
 import com.parlor.app.resources.party_code_placeholder
 import com.parlor.app.resources.party_create
+import com.parlor.app.resources.party_create_mode
 import com.parlor.app.resources.party_entry_detail
 import com.parlor.app.resources.party_invitation
 import com.parlor.app.resources.party_join
+import com.parlor.app.resources.party_join_mode
 import com.parlor.app.resources.party_joining
 import com.parlor.app.resources.party_name
 import com.parlor.app.resources.party_name_placeholder
@@ -40,6 +39,7 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorTextField
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme

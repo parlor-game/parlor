@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.parlor.core.ids.CaseId
-import com.parlor.designsystem.components.ParlorNumberSegments
 import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorRoundOptions
 import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
@@ -79,10 +79,9 @@ fun DominoSettingsContent(
                 )
                 Text(stringResource(Res.string.dom_teams_hint), color = colors.textSecondary, style = ParlorTheme.typography.bodySmall)
             }
-        }
-        ParlorSettingSection(stringResource(Res.string.dom_target)) {
             val choices = DominoSettings.TARGETS
-            ParlorNumberSegments(
+            ParlorRoundOptions(
+                stringResource(Res.string.dom_target),
                 choices.map { stringResource(Res.string.dom_target_value, it) },
                 choices.indexOf(settings.target),
                 enabled,
