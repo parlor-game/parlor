@@ -1,5 +1,9 @@
 package com.parlor.games.mafia.ui.screens.night
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Icon
+import com.parlor.designsystem.icons.ParlorIcons
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -203,14 +207,16 @@ private fun TargetRow(
             .padding(horizontal = 8.dp, vertical = ParlorTheme.spacing.s)
     if (portrait) {
         Column(tile, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PlayerAvatar(target.name, Modifier.size(42.dp))
-            Text(target.name, style = ParlorTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PlayerAvatar(target.name, Modifier.size(42.dp))
+                if (selected) {
+                    Icon(ParlorIcons.Check, null, Modifier.align(Alignment.TopEnd).size(18.dp),
+                        tint = ParlorTheme.colors.accentEmber)
+                }
+            }
+            Text(target.name, style = ParlorTheme.typography.labelLarge, textAlign = TextAlign.Center,
                 color = if (target.enabled) ParlorTheme.colors.textPrimary else ParlorTheme.colors.textSecondary)
             target.subtitle?.let { Text(it, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary) }
-            if (selected) {
-                androidx.compose.material3.Icon(com.parlor.designsystem.icons.ParlorIcons.Check, null,
-                    Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
-            }
         }
         return
     }

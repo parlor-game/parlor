@@ -37,13 +37,11 @@ import com.parlor.designsystem.theme.ParlorTheme
 
 @Composable
 fun ParlorSettingSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(9.dp, 9.dp).background(ParlorTheme.colors.accentEmber, CircleShape))
+    ParlorCard(modifier.fillMaxWidth(), contentPadding = 0.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EyebrowLabel(title, Modifier.semantics { heading() })
-        }
-        ParlorCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+            SectionDivider()
+            content()
         }
     }
 }

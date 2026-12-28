@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,30 +71,21 @@ fun ParlorPrivacyCover(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                CatalogArtworkBadge(artwork, Modifier.size(44.dp))
-                ContextRibbon(label, "", ParlorContextTone.Private, Modifier.weight(1f, fill = false), inverted = true)
-                if (fontScale < 1.5f) {
-                    Spacer(Modifier.size(44.dp))
-                }
-            }
-            Spacer(Modifier.weight(1f))
             val coverAccent = if (colors.isLight) CozyNoirPalette.accentEmber else colors.accentEmber
             Column(
                 Modifier.fillMaxWidth().clip(shape)
                     .background(Brush.verticalGradient(listOf(Color(0xFF292445), Color(0xFF17152D))))
                     .border(1.dp, coverAccent.copy(alpha = .52f), shape)
-                    .padding(horizontal = 20.dp),
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(Modifier.size(104.dp, 3.dp).background(coverAccent, CircleShape))
-                Spacer(Modifier.height(6.dp))
-                HeroEmblem(emblem, colors.coverScreenTextPrimary, coverAccent)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(emblem, null, Modifier.size(24.dp), tint = coverAccent)
+                    ContextRibbon(label, "", ParlorContextTone.Private, Modifier.weight(1f, fill = false), inverted = true)
+                }
+                CatalogArtworkBadge(artwork, Modifier.size(if (fontScale >= 1.5f) 64.dp else 112.dp))
                 eyebrow?.let {
                     Text(it.uppercase(), color = colors.coverScreenTextSecondary,
                         style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
@@ -108,10 +97,9 @@ fun ParlorPrivacyCover(
                 Text(subtitle, color = colors.coverScreenTextSecondary,
                     style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 error?.let { Text(it, color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
-                Spacer(Modifier.height(16.dp))
+                ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
+                    enabled = enabled, illuminated = true)
             }
-            Spacer(Modifier.weight(1f))
-            ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(), enabled = enabled, illuminated = true)
             if (detail.isNotEmpty()) {
                 Text(detail, Modifier.background(Color(0xFF201F39), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
@@ -139,22 +127,30 @@ fun ParlorResultsHero(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            artwork?.invoke()
-            if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
-            eyebrow?.let {
-                val eyebrowModifier = if (eyebrowHeading) Modifier.semantics { heading() } else Modifier
-                Text(it, eyebrowModifier, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    eyebrow?.let {
+                        val eyebrowModifier = if (eyebrowHeading) Modifier.semantics { heading() } else Modifier
+                        Text(it, eyebrowModifier, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge)
+                    }
+                    Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
+                        style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.headingLarge)
+                }
+                if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
             }
-            Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
-                style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.displayMedium,
-                textAlign = TextAlign.Center)
+            artwork?.invoke()
             if (subtitle.isNotBlank()) {
-                Text(subtitle, color = colors.textSecondary, style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Text(subtitle, Modifier.fillMaxWidth(), color = colors.textSecondary, style = ParlorTheme.typography.bodyLarge)
             }
             if (stats.isNotEmpty()) {
+                SectionDivider()
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     stats.forEach { stat ->

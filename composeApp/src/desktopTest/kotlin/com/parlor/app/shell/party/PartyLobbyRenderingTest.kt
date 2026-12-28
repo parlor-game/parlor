@@ -163,6 +163,12 @@ class PartyLobbyRenderingTest {
             onNodeWithText("Nour").assertIsDisplayed()
             name.performTextReplacement("Party alias")
             onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
+            onNodeWithText("Host party").performClick()
+            onNodeWithText("Room code").assertDoesNotExist()
+            onNodeWithText("Room name (optional)").assertIsDisplayed()
+            onNodeWithText("Join party").performClick()
+            onNodeWithText("ABCDEF").assertIsDisplayed()
+            onNodeWithText("Party alias").assertIsDisplayed()
             onNodeWithText("Request to join").assertIsDisplayed().assertIsEnabled().performClick()
             waitUntil { owner.session.value is ProcessPartySession.Peer }
             runOnIdle { assertEquals("Party alias", transport.joinName) }

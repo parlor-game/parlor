@@ -221,7 +221,6 @@ class HomeCatalogVisualEvidenceTest {
                                         LocalRecoveryEntry(SessionId("synthetic-public-fixture"), games.first().definition.id),
                                     ) else emptyList(),
                                     hasResumableMultiplayer = recovery,
-                                    onParty = if (recovery) ({}) else null,
                                     resumableMultiplayerGameId = games.getOrNull(3)?.definition?.id.takeIf { recovery },
                                 )
                             } else {
