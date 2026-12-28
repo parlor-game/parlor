@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
@@ -29,7 +30,7 @@ internal fun MafiaTable(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ParlorAccentScope(if (night) ParlorAccent.Indigo else ParlorAccent.Crimson) {
-        HeroBackdrop(modifier = modifier) {
+        HeroBackdrop(modifier = modifier, print = TablePrint.Skyline) {
             // Let large-text actions share the scroll viewport instead of squeezing the body.
             val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE
             val body: @Composable () -> Unit = {

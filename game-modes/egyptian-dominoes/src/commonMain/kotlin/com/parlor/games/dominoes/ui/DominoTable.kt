@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
@@ -197,7 +199,7 @@ private fun DominoFullScreenFeltTable(
     val opponents = remember(state.players, self) { orderedOpponents(state, self) }
     val isMyTurn = state.public.turn == self
 
-    Box(Modifier.fillMaxSize().background(feltBrush)) {
+    Box(Modifier.fillMaxSize().background(feltBrush).tableScene(TablePrint.Felt, railColor)) {
         Box(
             Modifier
                 .matchParentSize()

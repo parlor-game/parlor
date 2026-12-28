@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
@@ -89,7 +91,7 @@ internal fun WordFrame(
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Waves, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
         val body: @Composable () -> Unit = {
             Column(
                 Modifier

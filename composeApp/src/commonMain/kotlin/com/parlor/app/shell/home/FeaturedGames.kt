@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -64,20 +65,22 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
     val launch: @Composable (Int) -> Unit = { position ->
         val game = games[position]
         val play = stringResource(Res.string.featured_play, game.catalogPresentation().title)
+        val art = game.catalogPresentation().artwork
+        val ink = Color(0xFF17132D)
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().background(art.pigment)
                 .semantics { contentDescription = play }
-                .clickable(role = Role.Button) { onPlay(game.definition.id) }.padding(vertical = 8.dp),
+                .clickable(role = Role.Button) { onPlay(game.definition.id) },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (LocalDensity.current.fontScale < 1.5f) {
-                CatalogCover(game.catalogPresentation().artwork, Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)))
+            Column(Modifier.weight(1f).padding(start = 18.dp, top = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LibraryText(play, ParlorTheme.typography.headingLarge, ink, preferredLines = 2)
+                Box(Modifier.size(38.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(ParlorIcons.Play, null, tint = art.pigment, modifier = Modifier.size(20.dp))
+                }
             }
-            LibraryText(play, ParlorTheme.typography.headingMedium, colors.textPrimary, Modifier.weight(1f))
-            Box(Modifier.size(36.dp).background(colors.accentEmber, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(ParlorIcons.Play, null, tint = colors.textOnAccent, modifier = Modifier.size(18.dp))
-            }
+            CatalogCover(art, Modifier.fillMaxWidth(0.48f).height(142.dp))
         }
     }
     Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)
@@ -87,28 +90,28 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                 if (distance > threshold) advance(-1)
                 if (distance < -threshold) advance(1)
             })) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), { advance(-1) }, variant = ParlorIconButtonVariant.Ghost)
-            Box(Modifier.weight(1f)) {
-                if (ParlorTheme.reducedMotion) launch(index)
-                else Crossfade(index, label = "featured") { launch(it) }
-            }
-            ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next), { advance(1) }, variant = ParlorIconButtonVariant.Ghost)
-        }
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
-            games.forEachIndexed { position, game ->
-                val option = game.catalogPresentation()
-                val label = stringResource(Res.string.featured_select, option.title)
-                val active = index == position
-                Box(
-                    Modifier.weight(1f).height(48.dp).selectable(active, role = Role.Tab) { selected = position }
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(if (active) 24.dp else 7.dp, 7.dp)
-                        .background(option.artwork.pigment, CircleShape))
+        if (ParlorTheme.reducedMotion) launch(index)
+        else Crossfade(index, label = "featured") { launch(it) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous),
+                { advance(-1) }, variant = ParlorIconButtonVariant.Ghost)
+            Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.Center) {
+                games.forEachIndexed { position, game ->
+                    val option = game.catalogPresentation()
+                    val label = stringResource(Res.string.featured_select, option.title)
+                    val active = index == position
+                    Box(
+                        Modifier.weight(1f).height(48.dp).selectable(active, role = Role.Tab) { selected = position }
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(if (active) 24.dp else 7.dp, 7.dp)
+                            .background(option.artwork.pigment, CircleShape))
+                    }
                 }
             }
+            ParlorIconButton(ParlorIcons.ChevronNext, stringResource(Res.string.featured_next),
+                { advance(1) }, variant = ParlorIconButtonVariant.Ghost)
         }
     }
 }

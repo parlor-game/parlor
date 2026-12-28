@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.tokens.isLight
@@ -60,7 +62,8 @@ internal fun TableBackdrop(modifier: Modifier = Modifier, felt: Boolean = false,
     val backdrop = if (!isRoot) {
         modifier
     } else {
-        (if (felt) modifier.tableFelt() else modifier.background(colors.surfaceCanvas)).testTag("game-table-backdrop")
+        (if (felt) modifier.tableFelt().tableScene(TablePrint.Sparks, colors.accentEmber)
+            else modifier.background(colors.surfaceCanvas).tableScene(TablePrint.Sparks, colors.accentEmber)).testTag("game-table-backdrop")
     }
     Box(backdrop) {
         if (isRoot && felt) {

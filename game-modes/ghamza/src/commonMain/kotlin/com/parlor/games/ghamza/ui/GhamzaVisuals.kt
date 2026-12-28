@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.libraryFocusOutline
@@ -72,7 +74,7 @@ internal fun GhamzaFrame(
     val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Orbit, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = 680.dp)

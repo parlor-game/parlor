@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -145,17 +147,24 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     val players = model.supportedPlayerCounts
     val colors = ParlorTheme.colors
     val large = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ParlorIconButton(
-            ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack,
-            variant = ParlorIconButtonVariant.Ghost, tint = colors.textPrimary,
-        )
-        LibraryText(presentation.title, ParlorTheme.typography.headingLarge, colors.textPrimary,
-            Modifier.weight(1f).semantics { heading() })
-        if (!large) CatalogCover(presentation.artwork, Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)))
+    val ink = Color(0xFF17132D)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(presentation.artwork.pigment),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
+            ParlorIconButton(
+                ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack,
+                variant = ParlorIconButtonVariant.Ghost, tint = ink,
+            )
+            Column(Modifier.padding(start = 16.dp, end = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LibraryText(presentation.title, ParlorTheme.typography.headingLarge, ink,
+                    Modifier.semantics { heading() })
+                LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, ink)
+            }
+        }
+        if (!large) CatalogCover(presentation.artwork, Modifier.fillMaxWidth(0.44f).height(130.dp))
     }
-    LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, colors.accentEmber)
     LibraryText(presentation.tagline, ParlorTheme.typography.bodyMedium, colors.textSecondary, preferredLines = 2)
 }
 

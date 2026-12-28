@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -604,15 +605,13 @@ private fun GameLibraryEntry(
 @Composable
 private fun GameSummary(presentation: GameCatalogPresentation, players: String, mode: String) {
     val colors = ParlorTheme.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        CatalogCover(presentation.artwork, Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            LibraryText(presentation.title, ParlorTheme.typography.headingMedium, colors.textPrimary)
-            LibraryText(players, ParlorTheme.typography.labelLarge, colors.textSecondary)
-            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textTertiary)
+    Column(Modifier.fillMaxWidth().background(colors.surfaceElevated)) {
+        CatalogCover(presentation.artwork, Modifier.fillMaxWidth().height(100.dp))
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(presentation.title, color = colors.textPrimary, style = ParlorTheme.typography.headingMedium)
+            LibraryText(players, ParlorTheme.typography.labelMedium, colors.textSecondary)
+            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textSecondary)
         }
-        Icon(ParlorIcons.ChevronNext, null, Modifier.size(20.dp), tint = colors.textSecondary)
     }
 }
 
@@ -672,7 +671,7 @@ internal fun playerRangeLabel(range: IntRange): String =
     }
 
 private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
-private val TwoColumnWidth = 640.dp
+private val TwoColumnWidth = 308.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp
 private val RecoveryRowWidth = 304.dp

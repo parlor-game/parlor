@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorNumberSegments
@@ -211,7 +212,7 @@ internal fun LastLightHandoffScreen(
 
 @Composable
 private fun LocalPage(modifier: Modifier, actions: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    HeroBackdrop(modifier.fillMaxSize().parlorImePadding()) {
+    HeroBackdrop(modifier.fillMaxSize().parlorImePadding(), print = TablePrint.Sparks) {
         StickyActionLayout(
             actions = actions,
             content = {

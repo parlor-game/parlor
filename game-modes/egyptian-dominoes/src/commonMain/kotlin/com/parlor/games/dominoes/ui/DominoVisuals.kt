@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -57,7 +59,7 @@ internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composa
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Felt, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = 900.dp)

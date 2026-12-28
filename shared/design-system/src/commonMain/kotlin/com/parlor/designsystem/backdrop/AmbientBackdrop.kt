@@ -118,13 +118,17 @@ fun AmbientBackdrop(
 @Composable
 fun HeroBackdrop(
     modifier: Modifier = Modifier,
+    print: TablePrint? = null,
     drawNavigationBarScrim: Boolean = true,
     content: @Composable () -> Unit = {},
 ) {
     AmbientBackdrop(
         modifier = modifier,
         drawNavigationBarScrim = drawNavigationBarScrim,
-    ) { content() }
+    ) {
+        if (print != null) Box(Modifier.fillMaxSize().tableScene(print, ParlorTheme.colors.accentEmber))
+        content()
+    }
 }
 
 private const val TOP_WASH_ALPHA = 0.55f
