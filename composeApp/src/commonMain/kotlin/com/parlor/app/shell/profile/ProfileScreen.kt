@@ -1,5 +1,6 @@
 package com.parlor.app.shell.profile
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -154,7 +155,7 @@ internal fun ProfileScreen(
                 .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.displayMedium,
+            LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.labelLarge,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
             PlayerPassport(saved ?: guest, caption) {
                 if (editing) {
@@ -199,20 +200,15 @@ internal fun ProfileScreen(
 private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
     val colors = ParlorTheme.colors
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
-        Column(Modifier.fillMaxWidth().then(motion).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val stacked = LocalDensity.current.fontScale >= IDENTITY_STACK_SCALE
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                PlayerAvatar(name, Modifier.size(if (stacked) 48.dp else 68.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary)
-                    if (!stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
-                }
-            }
-            if (stacked) LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
-            controls()
-        }
+    Column(
+        Modifier.fillMaxWidth().then(motion),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PlayerAvatar(name, Modifier.size(76.dp))
+        LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary, textAlign = TextAlign.Center)
+        LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary, textAlign = TextAlign.Center)
+        controls()
     }
 }
 

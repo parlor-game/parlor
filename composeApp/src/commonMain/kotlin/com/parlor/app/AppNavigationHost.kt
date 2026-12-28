@@ -1,5 +1,7 @@
 package com.parlor.app
 
+import com.parlor.app.resources.party_open
+import com.parlor.app.resources.party_library_caption
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,8 +152,9 @@ internal fun AppNavigationBar(
     selectedDestination: AppTopLevelDestination,
     onDestinationSelected: (AppTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
+    onParty: () -> Unit = {},
 ) {
-    val destinations = AppTopLevelDestination.entries
+    val destinations = listOf(AppTopLevelDestination.Games, null, AppTopLevelDestination.Profile, AppTopLevelDestination.Settings)
     val tabs = listOf(
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_games_label),
@@ -159,6 +162,13 @@ internal fun AppNavigationBar(
             icon = ParlorIcons.GamesGrid,
             iosSymbol = "square.grid.2x2",
             iosSelectedSymbol = "square.grid.2x2.fill",
+        ),
+        ParlorBottomTab(
+            label = stringResource(Res.string.party_open),
+            contentDescription = stringResource(Res.string.party_open) + ". " + stringResource(Res.string.party_library_caption),
+            icon = ParlorIcons.Lantern,
+            iosSymbol = "person.3",
+            iosSelectedSymbol = "person.3.fill",
         ),
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_profile_label),
@@ -179,7 +189,7 @@ internal fun AppNavigationBar(
     ParlorBottomTabBar(
         tabs = tabs,
         selectedIndex = destinations.indexOf(selectedDestination),
-        onTabSelected = { index -> onDestinationSelected(destinations[index]) },
+        onTabSelected = { index -> destinations[index]?.let(onDestinationSelected) ?: onParty() },
         modifier = modifier,
     )
 }

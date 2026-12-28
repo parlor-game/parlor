@@ -409,6 +409,12 @@ internal fun App(
                     ) {
                         AppNavigationBar(
                             selectedDestination = navigator.selectedDestination,
+                            onParty = {
+                                resumeDeletion.invalidate()
+                                localResumeCoordinator.invalidate()
+                                navigator.selectTopLevel(AppTopLevelDestination.Games)
+                                navigator.openParty()
+                            },
                             onDestinationSelected = { destination ->
                                 localResumeCoordinator.invalidate()
                                 navigator.selectTopLevel(destination)
@@ -466,11 +472,6 @@ private fun AppHomeRoute(
         onOpenProfile = {
             resumeCoordinator.invalidate()
             navigator.selectTopLevel(AppTopLevelDestination.Profile)
-        },
-        onParty = {
-            deletion.invalidate()
-            resumeCoordinator.invalidate()
-            navigator.openParty()
         },
         onGameSelected = { gameId ->
             deletion.invalidate()

@@ -97,7 +97,6 @@ internal fun homeCatalogItemKeys(
     hasResumableMultiplayer: Boolean,
     recoveryLoading: Boolean,
     recoveryUnavailable: Boolean,
-    hasPartyEntry: Boolean = false,
 ): List<String> = buildList {
     add("home-top-bar")
     if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
@@ -106,7 +105,6 @@ internal fun homeCatalogItemKeys(
         if (hasResumableMultiplayer) add("multiplayer-resume")
     }
     add("home-lead")
-    if (hasPartyEntry) add("party-entry")
     when {
         recoveryLoading -> add("recovery-loading")
         recoveryUnavailable -> add("recovery-unavailable")

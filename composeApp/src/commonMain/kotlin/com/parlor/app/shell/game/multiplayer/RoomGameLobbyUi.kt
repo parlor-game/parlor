@@ -131,10 +131,6 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     }
     val scrollState = rememberScrollState()
     val body: @Composable () -> Unit = {
-        LobbyInvitation(
-            info.code, info.hostDisplayName, info.roomTag,
-            createLink = room::createJoinLink, game = presentation,
-        )
         PendingAdmissionsSection(
             pending = pending,
             admitting = admitting,
@@ -152,7 +148,14 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 }
             },
         )
+        LobbyInvitation(
+            info.code, info.hostDisplayName, info.roomTag,
+            createLink = room::createJoinLink, game = presentation,
+        )
         LobbyRoster(info.hostDisplayName, connected)
+        Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
+            style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
+        spec.Settings(state.caseId, count, enabled, setup::select)
         if (spec.supportsRulePresets) {
             ParlorCard(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = ParlorTheme.spacing.rowGap) {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
@@ -162,9 +165,6 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 }
             }
         }
-        Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
-            style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
-        spec.Settings(state.caseId, count, enabled, setup::select)
         if (state.caseId != spec.defaultCaseId) {
             RoomButton(
                 stringResource(Res.string.room_game_restore_defaults),

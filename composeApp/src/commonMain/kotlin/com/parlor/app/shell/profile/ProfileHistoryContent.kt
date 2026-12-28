@@ -111,10 +111,10 @@ internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<Game
         ProfileHistoryStatus.Full -> ProfileStatus(stringResource(Res.string.profile_history_full))
     }
     StatisticsCard(ledger)
-    AchievementsCard(ledger)
     RecentMatchesCard(ledger, titles)
-    StatisticsDetails(ledger, titles)
     LeaderboardCard(ledger)
+    AchievementsCard(ledger)
+    StatisticsDetails(ledger, titles)
 }
 
 private data class ProfileFigure(val value: Int, val label: String, val summary: String)

@@ -105,6 +105,7 @@ fun NameInputScreen(
                         backContentDescription = stringResource(Res.string.name_back_description),
                     )
 
+                    NameSeatPreview(sanitized, name.length)
                     ParlorTextField(
                         value = name,
                         onValueChange = { input ->
@@ -118,7 +119,6 @@ fun NameInputScreen(
                             },
                         ),
                     )
-                    NameSeatPreview(sanitized, name.length)
                 }
             },
             actions = {

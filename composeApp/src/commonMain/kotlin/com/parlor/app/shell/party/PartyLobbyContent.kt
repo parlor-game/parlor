@@ -132,9 +132,9 @@ internal fun PartyLobbyContent(
         if (lobby != null && !ended) {
             if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
             if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
-                HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
                 PartySeats(lobby, info.hostPlayerId)
                 HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
+                HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
             } else {
                 PartySeats(lobby, info.hostPlayerId)
                 if (session is ProcessPartySession.Peer && lobby.phase == PartyLobbyPhase.Lobby) {

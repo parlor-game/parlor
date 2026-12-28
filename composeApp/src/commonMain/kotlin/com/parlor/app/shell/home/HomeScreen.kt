@@ -1,5 +1,6 @@
 package com.parlor.app.shell.home
 
+import com.parlor.app.resources.catalog_players_and_genre
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +49,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +60,6 @@ import com.parlor.app.resources.catalog_empty_title
 import com.parlor.app.resources.catalog_mode_one_phone_wifi
 import com.parlor.app.resources.catalog_mode_wifi_only
 import com.parlor.app.resources.catalog_nearby_only_meta
-import com.parlor.app.resources.catalog_players_and_genre
 import com.parlor.app.resources.home_all_games
 import com.parlor.app.resources.home_continue_label
 import com.parlor.app.resources.home_games_count
@@ -87,8 +84,6 @@ import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
 import com.parlor.app.resources.home_title
-import com.parlor.app.resources.party_library_caption
-import com.parlor.app.resources.party_open
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
@@ -131,13 +126,12 @@ internal fun HomeScreen(
     recoveryActionsEnabled: Boolean = true,
     catalogScrollState: HomeCatalogScrollState = rememberHomeCatalogScrollState(),
     onOpenProfile: (() -> Unit)? = null,
-    onParty: (() -> Unit)? = null,
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(HomeCatalogFilter.All) }
     var returnFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
     val filteredGames = games.filter { selectedFilter.accepts(it.capabilities) }
     val itemKeys = homeCatalogItemKeys(
-        filteredGames, unfinishedSessions, hasResumableMultiplayer, recoveryLoading, recoveryUnavailable, onParty != null,
+        filteredGames, unfinishedSessions, hasResumableMultiplayer, recoveryLoading, recoveryUnavailable,
     )
     LaunchedEffect(catalogScrollState, recoveryLoading, itemKeys) {
         if (!recoveryLoading) catalogScrollState.restoreAfterRecovery(itemKeys)
@@ -192,20 +186,19 @@ internal fun HomeScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
-                if (showFeatured && games.size > 1) FeaturedGames(games, onGameSelected)
-            }
-
-            partyEntry(onParty)
-            recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
-
-            item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    CatalogHeading(catalogGameCount(filteredGames.size))
                     CatalogFilters(selectedFilter, games) {
                         catalogScrollState.cancelPendingRestoration()
                         selectedFilter = it
                     }
+                    if (showFeatured && filteredGames.size > 1) {
+                        androidx.compose.runtime.key(selectedFilter) { FeaturedGames(filteredGames, onGameSelected) }
+                    }
                 }
+            }
+            recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
+            item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
+                CatalogHeading(catalogGameCount(filteredGames.size))
             }
             if (filteredGames.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
@@ -222,7 +215,7 @@ internal fun HomeScreen(
                 val presentation = game.catalogPresentation()
                 GameHeroCard(
                     presentation = presentation,
-                    compact = columns == 1,
+                    compact = LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE,
                     restoreFocus = returnFocusKey == game.definition.id.raw,
                     onFocusRestored = { returnFocusKey = null },
                     supportedPlayerCounts = game.multiplayerContract
@@ -288,32 +281,6 @@ private fun LazyGridScope.recoveryStatus(
     }
 }
 
-private fun LazyGridScope.partyEntry(onParty: (() -> Unit)?) {
-    if (onParty == null) return
-    item(span = { GridItemSpan(maxLineSpan) }, key = "party-entry") {
-        val label = stringResource(Res.string.party_open)
-        val shape = RoundedCornerShape(ParlorTheme.radii.card)
-        ParlorCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .libraryFocusOutline(shape)
-                .clickable(role = Role.Button, onClick = onParty),
-            contentPadding = ParlorTheme.spacing.rowGap,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(ParlorIcons.GamesGrid, null, tint = ParlorTheme.colors.accentEmber)
-                Column(Modifier.weight(1f)) {
-                    LibraryText(label, ParlorTheme.typography.headingMedium, ParlorTheme.colors.textPrimary)
-                    LibraryText(stringResource(Res.string.party_library_caption), ParlorTheme.typography.bodySmall,
-                        ParlorTheme.colors.textSecondary)
-                }
-                Icon(ParlorIcons.ChevronNext, null, tint = ParlorTheme.colors.textSecondary)
-            }
-        }
-    }
-}
-
 @Composable
 private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
     val name = LocalPreferredDisplayName.current ?: stringResource(Res.string.home_guest)
@@ -323,8 +290,8 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            LibraryText(stringResource(Res.string.home_title), ParlorTheme.typography.displayMedium,
-                ParlorTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
+            LibraryText(stringResource(Res.string.home_title), ParlorTheme.typography.labelSmall,
+                ParlorTheme.colors.textSecondary, modifier = Modifier.semantics { heading() })
             ProfileGreeting(name, Modifier.testTag(HOME_BRAND_TEST_TAG))
         }
         if (onOpenProfile != null) {
@@ -554,101 +521,36 @@ private fun GameHeroCard(
             .clickable(role = Role.Button) { onOpen(focused) },
         contentPadding = 0.dp,
     ) {
-        if (compact && LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
-            CompactGameRow(
-                presentation = presentation,
-                details = presentation.genre?.let { stringResource(Res.string.catalog_players_and_genre, it, players) } ?: players,
-                mode = catalogModeLabel(supportsLocal, supportsLan),
-                compatibleLocally = supportsLocal,
-            )
-        } else Column {
-            if (!compact) {
-                CatalogCover(
-                    presentation.artwork,
-                    Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
-                )
+        if (compact) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CatalogGameTitle(presentation.title)
+                CatalogMetadata(players, modes)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LibraryText(presentation.openLabel, ParlorTheme.typography.labelLarge,
+                        ParlorTheme.colors.accentEmber, Modifier.weight(1f))
+                    Icon(imageVector = ParlorIcons.Forward, contentDescription = null, tint = ParlorTheme.colors.accentEmber)
+                }
+                CatalogTagline(presentation.tagline)
             }
-            Column(
-                modifier = Modifier.padding(ParlorTheme.spacing.rowGap),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-            ) {
-                if (compact) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CatalogCover(presentation.artwork, Modifier.size(ParlorTheme.spacing.xxxl))
-                        CatalogGameTitle(presentation.title)
-                    }
-                } else {
-                    CatalogGameTitle(presentation.title)
-                }
-                if (compact) {
-                    CatalogMetadata(players, modes)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
-                        Text(
-                            text = players,
-                            style = ParlorTheme.typography.bodySmall,
-                            color = ParlorTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = catalogModeLabel(supportsLocal, supportsLan),
-                            style = ParlorTheme.typography.bodySmall,
-                            color = ParlorTheme.colors.textTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (compact) Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LibraryText(
-                        text = presentation.openLabel,
-                        modifier = Modifier.weight(1f),
-                        style = ParlorTheme.typography.labelLarge,
-                        color = ParlorTheme.colors.accentEmber,
-                    )
-                    Icon(
-                        imageVector = ParlorIcons.Forward,
-                        contentDescription = null,
-                        tint = ParlorTheme.colors.accentEmber,
-                    )
-                }
-                if (compact) CatalogTagline(presentation.tagline)
-            }
+        } else {
+            GameTicket(presentation, players, catalogModeLabel(supportsLocal, supportsLan))
         }
     }
 }
 
 @Composable
-private fun CompactGameRow(presentation: GameCatalogPresentation, details: String, mode: String, compatibleLocally: Boolean) {
+private fun GameTicket(presentation: GameCatalogPresentation, players: String, mode: String) {
     val colors = ParlorTheme.colors
-    val coverShape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CatalogCover(
-            presentation.artwork,
-            Modifier.size(width = 76.dp, height = 76.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            LibraryText(
-                presentation.title,
-                ParlorTheme.typography.headingMedium.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
-                colors.textPrimary,
-            )
-            LibraryText(details, ParlorTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp), colors.textSecondary)
-            CatalogBadge(mode, if (compatibleLocally) colors.semanticSuccess else colors.accentEmber)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CatalogCover(presentation.artwork, Modifier.size(100.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(presentation.title, ParlorTheme.typography.headingMedium, colors.textPrimary)
+            val details = presentation.genre?.let { stringResource(Res.string.catalog_players_and_genre, it, players) } ?: players
+            LibraryText(details, ParlorTheme.typography.labelMedium, colors.textSecondary)
+            LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textTertiary)
         }
-        Icon(ParlorIcons.ChevronNext, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+        Icon(ParlorIcons.ChevronNext, null, Modifier.padding(end = 12.dp).size(20.dp), tint = colors.textSecondary)
     }
 }
 
@@ -708,10 +610,9 @@ internal fun playerRangeLabel(range: IntRange): String =
     }
 
 private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
-private val TwoCoverWidth = 350.dp
+private val TwoCoverWidth = 640.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp
-private const val COVER_ASPECT_RATIO = 1.90f
 private val RecoveryRowWidth = 304.dp
 private const val HOME_BRAND_TEST_TAG = "parlor-home-brand"
 private val HomeFloatingDockClearance = 96.dp

@@ -156,7 +156,7 @@ internal class VisualReviewFixture(language: AppLanguage, theme: ThemeMode) {
     fun Render(screen: ReviewScreen) {
         when (screen) {
             ReviewScreen.Home -> Box(Modifier.fillMaxSize()) {
-                HomeScreen(games, {}, Modifier.fillMaxSize(), onParty = {}, onOpenProfile = {})
+                HomeScreen(games, {}, Modifier.fillMaxSize(), onOpenProfile = {})
                 AppNavigationBar(AppTopLevelDestination.Games, {}, Modifier.align(Alignment.BottomCenter))
             }
             ReviewScreen.Profile -> Box(Modifier.fillMaxSize()) {

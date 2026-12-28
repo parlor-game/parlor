@@ -77,7 +77,6 @@ internal fun LobbyInvitation(
         hero = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InvitationHeading(game, party, hostName)
             key(code, roomTag, createLink) {
                 val link by produceState<String?>(null) {
                     value = if (roomTag == null) null else createLink?.invoke()
@@ -85,6 +84,7 @@ internal fun LobbyInvitation(
                 InvitationCode(code, link)
             }
             LobbyRoomTag(roomTag)
+            InvitationHeading(game, party, hostName)
             if (party != null) {
                 val label = stringResource(Res.string.party_invite_players)
                 ParlorButton(

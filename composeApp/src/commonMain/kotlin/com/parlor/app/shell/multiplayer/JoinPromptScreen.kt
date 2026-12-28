@@ -125,26 +125,7 @@ internal fun JoinPromptScreen(
                         backContentDescription = stringResource(Res.string.join_cancel_description),
                     )
 
-                    if (seatName != null) {
-                        SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
-                            if (onChangeName != null) {
-                                TextButton(
-                                    onClick = onChangeName,
-                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 0.dp,
-                                        vertical = ParlorTheme.spacing.s,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.join_change_seat),
-                                        color = ParlorTheme.colors.accentEmber,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
+                    ParlorCard(modifier = Modifier.fillMaxWidth(), hero = true, contentPadding = ParlorTheme.spacing.m) {
                         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                             RoomCodeInput(
                                 code = code,
@@ -166,6 +147,25 @@ internal fun JoinPromptScreen(
                                 style = ParlorTheme.typography.bodySmall,
                                 color = ParlorTheme.colors.textSecondary,
                             )
+                        }
+                    }
+                    if (seatName != null) {
+                        SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
+                            if (onChangeName != null) {
+                                TextButton(
+                                    onClick = onChangeName,
+                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 0.dp,
+                                        vertical = ParlorTheme.spacing.s,
+                                    ),
+                                ) {
+                                    Text(
+                                        stringResource(Res.string.join_change_seat),
+                                        color = ParlorTheme.colors.accentEmber,
+                                    )
+                                }
+                            }
                         }
                     }
                     if (transport?.capability?.supportsDiscovery == true && game != null) {

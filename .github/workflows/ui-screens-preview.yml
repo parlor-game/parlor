@@ -114,6 +114,9 @@ jobs:
               --tests '*ProductionUiAccessibilityContractTest'
               --tests '*RoomGameLobbyRenderingTest'
               --tests '*PartyLobbyRenderingTest'
+              --tests '*ProfileScreenTest'
+              --tests '*SettingsScreenRenderingTest'
+              --tests '*HomeCatalogScrollStateTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'
