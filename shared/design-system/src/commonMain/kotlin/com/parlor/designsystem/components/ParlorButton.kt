@@ -39,7 +39,7 @@ internal val ParlorButtonMinimumHeight = 52.dp
  *
  *  - [Primary] — accent-filled, no border. The most important action on
  *    the screen.
- *  - [Secondary] — surfaceElevated body, hairline border, primary text.
+ *  - [Secondary] — tonal fill, no border, primary text.
  *    Companion to a primary on the same screen.
  *  - [CoverSecondary] — opaque tinted body, hairline border,
  *    and light text for black privacy/recovery covers in both themes.
@@ -142,8 +142,11 @@ fun ParlorButton(
                     modifier = Modifier.size(ParlorTheme.iconSize.s),
                 )
             }
-            ParlorActionLabel(label, contentColor,
-                ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+            ParlorActionLabel(
+                label,
+                contentColor,
+                ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            )
         }
     }
 }
@@ -151,7 +154,7 @@ fun ParlorButton(
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
 private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
 private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
-private val ParlorButtonCornerRadius = 28.dp
+private val ParlorButtonCornerRadius = 16.dp
 
 internal data class ParlorButtonVariantStyle(
     val background: Color,
@@ -169,9 +172,9 @@ internal data class ParlorButtonVariantStyle(
                 border = colors.transparent,
             )
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
-                background = colors.surfaceElevated,
+                background = colors.surfaceHigher,
                 foreground = colors.textPrimary,
-                border = colors.borderElevated,
+                border = colors.transparent,
             )
             ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
                 // Pre-composite over coverScreen so iOS AdaptiveButton receives an opaque dark fill.
@@ -215,12 +218,12 @@ internal data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Secondary, ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
                 background = colors.transparent,
                 foreground = colors.textTertiary,
-                border = colors.borderSubtle,
+                border = colors.transparent,
             )
             ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> ParlorButtonVariantStyle(
                 background = colors.surfaceHigher,
                 foreground = colors.textSecondary,
-                border = colors.borderSubtle,
+                border = colors.transparent,
             )
         }
     }

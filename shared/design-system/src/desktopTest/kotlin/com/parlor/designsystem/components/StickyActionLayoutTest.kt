@@ -22,6 +22,24 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class StickyActionLayoutTest {
     @Test
+    fun action_follows_short_content_without_a_viewport_sized_gap() = runComposeUiTest {
+        setContent {
+            ParlorTheme(reducedMotion = true) {
+                StickyActionLayout(
+                    modifier = Modifier.size(320.dp, 640.dp),
+                    content = { Box(Modifier.size(96.dp).testTag(CONTENT_TAG)) },
+                    actions = {
+                        ParlorButton("Start", {}, "Start", Modifier.testTag(FIRST_ACTION_TAG))
+                    },
+                )
+            }
+        }
+        val body = onNodeWithTag(CONTENT_TAG).getUnclippedBoundsInRoot()
+        val action = onNodeWithTag(FIRST_ACTION_TAG).getUnclippedBoundsInRoot()
+        assertTrue(action.top >= body.bottom && action.top - body.bottom <= 24.dp)
+    }
+
+    @Test
     fun measured_two_button_bar_never_overlaps_content_at_large_text_scale() =
         runComposeUiTest {
             setContent {

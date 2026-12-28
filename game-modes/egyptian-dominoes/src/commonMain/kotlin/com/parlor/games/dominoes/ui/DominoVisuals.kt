@@ -45,8 +45,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
@@ -155,7 +155,7 @@ internal fun DominoButton(
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
     val container = when {
         !enabled -> colors.surfaceHigher
         secondary -> colors.surfaceElevated
@@ -168,7 +168,7 @@ internal fun DominoButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
+        secondary -> colors.transparent
         else -> colors.accentEmber
     }
     Box(
@@ -193,12 +193,7 @@ internal fun DominoButton(
         contentAlignment = Alignment.Center,
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = text,
-                color = contentColor,
-                style = ParlorTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-            )
+            ParlorActionLabel(text, contentColor)
             if (tile != null) Text(tile, color = contentColor, style = ParlorTheme.typography.labelLarge)
         }
     }

@@ -1,20 +1,25 @@
 package com.parlor.app.shell.playmode
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -30,7 +35,6 @@ import com.parlor.app.resources.playmode_solo_title
 import com.parlor.app.resources.profile_saved_seat
 import com.parlor.app.resources.setup_back_description
 import com.parlor.app.resources.setup_each_device_label
-import com.parlor.app.resources.setup_eyebrow
 import com.parlor.app.resources.setup_host_body
 import com.parlor.app.resources.setup_host_choose_description
 import com.parlor.app.resources.setup_host_title
@@ -47,7 +51,6 @@ import com.parlor.app.resources.setup_solo_unavailable_title
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameEntryMode
 import com.parlor.app.shell.game.GameShellCapabilities
-import com.parlor.app.shell.home.CatalogBadge
 import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
@@ -56,8 +59,8 @@ import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -143,22 +146,17 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     val colors = ParlorTheme.colors
     val large = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack)
-        LibraryText(stringResource(Res.string.setup_eyebrow), ParlorTheme.typography.labelMedium,
-            colors.textSecondary, Modifier.weight(1f))
-        if (!large) CatalogBadge(playerRangeLabel(players))
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ParlorIconButton(
+            ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack,
+            variant = ParlorIconButtonVariant.Ghost, tint = colors.textPrimary,
+        )
+        LibraryText(presentation.title, ParlorTheme.typography.headingLarge, colors.textPrimary,
+            Modifier.weight(1f).semantics { heading() })
+        if (!large) CatalogCover(presentation.artwork, Modifier.size(54.dp).clip(RoundedCornerShape(15.dp)))
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (!large) CatalogCover(presentation.artwork, Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LibraryText(presentation.title, ParlorTheme.typography.displayMedium, colors.textPrimary,
-                Modifier.semantics { heading() })
-            if (large) LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, colors.textSecondary)
-            LibraryText(presentation.tagline, ParlorTheme.typography.bodySmall, colors.textSecondary, preferredLines = 2)
-        }
-    }
+    LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, colors.accentEmber)
+    LibraryText(presentation.tagline, ParlorTheme.typography.bodyMedium, colors.textSecondary, preferredLines = 2)
 }
 
 @Composable
@@ -173,20 +171,24 @@ private fun NearbyPlayOptions(
     val options = listOfNotNull(SetupIcon.Host.takeIf { availability.host }, SetupIcon.Join.takeIf { availability.join })
     AdaptiveCardGrid(options, columns = options.size) { icon ->
         val host = icon == SetupIcon.Host
-        ParlorButton(
-            label = stringResource(if (host) Res.string.setup_host_title else Res.string.setup_join_title),
-            contentDescription = stringResource(
-                if (host) Res.string.setup_host_choose_description else Res.string.setup_join_choose_description,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            icon = if (host) ParlorIcons.Wifi else ParlorIcons.Phone,
-            variant = ParlorButtonVariant.Secondary,
-            onClick = if (host) onHost else onJoin,
+        val description = stringResource(
+            if (host) Res.string.setup_host_choose_description else Res.string.setup_join_choose_description,
         )
-    }
-    AdaptiveCardGrid(options, columns = options.size) { icon ->
-        LibraryText(stringResource(if (icon == SetupIcon.Host) Res.string.setup_host_body else Res.string.setup_join_body),
-            ParlorTheme.typography.bodySmall, ParlorTheme.colors.textSecondary)
+        val colors = ParlorTheme.colors
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceElevated)
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = if (host) onHost else onJoin)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(if (host) ParlorIcons.Wifi else ParlorIcons.Phone, null, tint = colors.accentEmber,
+                modifier = Modifier.size(24.dp))
+            LibraryText(stringResource(if (host) Res.string.setup_host_title else Res.string.setup_join_title),
+                ParlorTheme.typography.labelLarge, colors.textPrimary)
+            LibraryText(stringResource(if (host) Res.string.setup_host_body else Res.string.setup_join_body),
+                ParlorTheme.typography.bodySmall, colors.textSecondary, preferredLines = 2)
+        }
     }
     LibraryText(stringResource(Res.string.setup_lan_note), ParlorTheme.typography.labelMedium, ParlorTheme.colors.textPrimary)
     if (availability.join) {
@@ -249,8 +251,8 @@ private fun TopologyHeading(
         LibraryText(
             text = text,
             modifier = Modifier.weight(1f).semantics { heading() },
-            style = ParlorTheme.typography.labelSmall,
-            color = ParlorTheme.colors.textTertiary,
+            style = ParlorTheme.typography.headingMedium,
+            color = ParlorTheme.colors.textPrimary,
         )
         trailing()
     }

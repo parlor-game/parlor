@@ -65,7 +65,6 @@ import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.PlayerAvatar
-import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
@@ -84,7 +83,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val LOBBY_REFLOW_FONT_SCALE = 1.5f
 private const val DECLINE_ROTATION = 45f
-private val LobbyStickyMinimumHeight = 480.dp
 
 @Composable
 internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
@@ -154,6 +152,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             createLink = room::createJoinLink, game = presentation,
         )
         LobbyRoster(info.hostDisplayName, connected)
+        actions()
         Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
             style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
         spec.Settings(state.caseId, count, enabled, setup::select)
@@ -176,21 +175,11 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
         }
     }
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
-        val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
-        val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(scrollState)
-            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp)
-        if (keepActionsVisible) {
-            StickyActionLayout(
-                modifier = Modifier.widthIn(max = 560.dp),
-                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) { body() } },
-                actions = actions,
-            )
-        } else {
-            Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) {
-                body()
-                actions()
-            }
-        }
+        Column(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(scrollState)
+                .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+        ) { body() }
     }
 }
 

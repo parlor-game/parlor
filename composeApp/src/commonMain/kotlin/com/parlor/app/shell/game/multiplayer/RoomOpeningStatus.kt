@@ -70,7 +70,7 @@ internal fun RoomOpeningStatus(
             modifier = Modifier.widthIn(max = 560.dp),
             content = {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                         .parlorSafeContentPadding(spacing.m),
                     verticalArrangement = Arrangement.spacedBy(spacing.m),
                 ) {

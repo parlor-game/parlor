@@ -3,7 +3,7 @@ package com.parlor.games.whodunit.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -30,7 +30,7 @@ internal fun WhodunitTable(
         val body: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.s),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),

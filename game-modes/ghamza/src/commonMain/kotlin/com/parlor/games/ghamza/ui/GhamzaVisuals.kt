@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -227,7 +228,7 @@ internal fun GhamzaButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
@@ -244,7 +245,7 @@ internal fun GhamzaButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
+        secondary -> colors.transparent
         report -> Color(0xFFFF91BE)
         else -> colors.transparent
     }
@@ -277,12 +278,7 @@ internal fun GhamzaButton(
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s + ParlorTheme.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = ParlorTheme.typography.labelLarge,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-        )
+        ParlorActionLabel(text, contentColor)
     }
 }
 

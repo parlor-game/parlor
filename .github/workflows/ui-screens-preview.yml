@@ -130,6 +130,7 @@ jobs:
               --tests '*RoomCodeLayoutTest'
               --tests '*CatalogArtworkRenderingTest'
               --tests '*StickyActionLayoutTest'
+              --tests '*ScreenHeaderLayoutTest'
               --tests '*ActiveTextContrastCallSiteTest'
               --tests '*PaletteCoverageTest'
               --tests '*RecoveryActionContrastTest'

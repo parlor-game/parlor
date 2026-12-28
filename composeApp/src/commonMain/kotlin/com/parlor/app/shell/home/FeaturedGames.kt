@@ -2,6 +2,7 @@ package com.parlor.app.shell.home
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,8 +43,10 @@ import com.parlor.app.resources.featured_previous
 import com.parlor.app.resources.featured_select
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.ParlorButton
+import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import org.jetbrains.compose.resources.stringResource
@@ -60,7 +64,21 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
     val launch: @Composable (Int) -> Unit = { position ->
         val game = games[position]
         val play = stringResource(Res.string.featured_play, game.catalogPresentation().title)
-        ParlorButton(play, { onPlay(game.definition.id) }, play, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .semantics { contentDescription = play }
+                .clickable(role = Role.Button) { onPlay(game.definition.id) }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (LocalDensity.current.fontScale < 1.5f) {
+                CatalogCover(game.catalogPresentation().artwork, Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)))
+            }
+            LibraryText(play, ParlorTheme.typography.headingMedium, colors.textPrimary, Modifier.weight(1f))
+            Box(Modifier.size(36.dp).background(colors.accentEmber, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(ParlorIcons.Play, null, tint = colors.textOnAccent, modifier = Modifier.size(18.dp))
+            }
+        }
     }
     Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)
         .draggable(rememberDraggableState { distance += it }, Orientation.Horizontal, reverseDirection = rtl,
@@ -70,12 +88,12 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                 if (distance < -threshold) advance(1)
             })) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), { advance(-1) })
+            ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), { advance(-1) }, variant = ParlorIconButtonVariant.Ghost)
             Box(Modifier.weight(1f)) {
                 if (ParlorTheme.reducedMotion) launch(index)
                 else Crossfade(index, label = "featured") { launch(it) }
             }
-            ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next), { advance(1) })
+            ParlorIconButton(ParlorIcons.Forward, stringResource(Res.string.featured_next), { advance(1) }, variant = ParlorIconButtonVariant.Ghost)
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
             games.forEachIndexed { position, game ->
@@ -87,7 +105,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                         .semantics { contentDescription = label },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(if (active) 34.dp else 12.dp, 12.dp)
+                    Box(Modifier.size(if (active) 24.dp else 7.dp, 7.dp)
                         .background(option.artwork.pigment, CircleShape))
                 }
             }

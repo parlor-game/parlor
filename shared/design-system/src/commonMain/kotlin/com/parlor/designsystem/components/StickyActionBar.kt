@@ -61,10 +61,10 @@ fun StickyActionBar(
                 )
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = ParlorTheme.spacing.l,
-                    end = ParlorTheme.spacing.l,
-                    top = ParlorTheme.spacing.xs,
-                    bottom = ParlorTheme.spacing.s,
+                    start = ParlorTheme.spacing.m,
+                    end = ParlorTheme.spacing.m,
+                    top = ParlorTheme.spacing.s,
+                    bottom = ParlorTheme.spacing.l,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -79,7 +79,7 @@ fun StickyActionBar(
 }
 
 /**
- * Full-height layout for a scrollable body followed by bottom actions. Unlike
+ * Short bodies wrap so actions follow their content. Overflowing bodies scroll above the actions. Unlike
  * an overlay, the measured action region always owns its space in the layout.
  */
 @Composable
@@ -95,7 +95,7 @@ fun StickyActionLayout(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f, fill = false),
                 content = content,
             )
             StickyActionBar(modifier = Modifier.heightIn(max = actionLimit), content = actions)

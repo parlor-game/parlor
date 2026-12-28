@@ -18,8 +18,8 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 
 /**
- * Shared navigation header. Back/eyebrow/trailing occupy a compact navigation row;
- * title and explanation keep the entire width below it, including at large font scales.
+ * Shared navigation header. Compact titles share a row with the back chevron. At large scales,
+ * the title and explanation keep the entire width below it, including at large font scales.
  * Direction-aware back icons and logical layout order follow the active app language.
  * `onBack = null` leaves a root header; interactive back always requires an accessible label.
  */
@@ -33,43 +33,48 @@ fun ScreenHeader(
     backContentDescription: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     compact: Boolean = false,
+    backEnabled: Boolean = true,
 ) {
     val colors = ParlorTheme.colors
+    val inline = onBack != null && LocalDensity.current.fontScale < LARGE_HEADER_STACK_SCALE && trailing == null
+    val titleBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+            if (eyebrow != null) {
+                Text(eyebrow, style = ParlorTheme.typography.labelMedium, color = colors.textSecondary)
+            }
+            Text(
+                text = title,
+                style = if (compact) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayMedium,
+                color = colors.textPrimary,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+            )
+        }
+    }
     Column(
         modifier = modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else ParlorTheme.spacing.m),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else ParlorTheme.spacing.s),
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
-        if (onBack != null || eyebrow != null || trailing != null) {
-            val stackDetails = LocalDensity.current.fontScale >= LARGE_HEADER_STACK_SCALE &&
-                eyebrow != null && trailing != null
+        if (onBack != null || trailing != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {
-                    BackButton(
+                    ParlorIconButton(
+                        icon = ParlorIcons.Back,
+                        contentDescription = requireNotNull(backContentDescription),
                         onClick = onBack,
-                        contentDescription = requireNotNull(backContentDescription) {
-                            "A back content description is required when onBack is provided"
-                        },
+                        enabled = backEnabled,
+                        variant = ParlorIconButtonVariant.Ghost,
+                        tint = colors.textPrimary,
                     )
                 }
-                if (eyebrow != null && !stackDetails) {
-                    EyebrowLabel(text = eyebrow, modifier = Modifier.weight(1f))
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
+                if (inline) titleBlock() else Spacer(Modifier.weight(1f))
                 trailing?.invoke()
             }
-            if (stackDetails) EyebrowLabel(eyebrow)
         }
-        Text(
-            text = title,
-            style = if (compact) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayMedium,
-            color = colors.textPrimary,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
-        )
+        if (!inline) titleBlock()
         if (subtitle != null) {
             Text(
                 text = subtitle,
@@ -78,18 +83,6 @@ fun ScreenHeader(
             )
         }
     }
-}
-
-@Composable
-private fun BackButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-) {
-    ParlorIconButton(
-        icon = ParlorIcons.Back,
-        contentDescription = contentDescription,
-        onClick = onClick,
-    )
 }
 
 private const val LARGE_HEADER_STACK_SCALE = 1.5f

@@ -27,22 +27,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
-import com.parlor.designsystem.components.AdaptiveCardGrid
-import com.parlor.designsystem.components.CatalogArtworkBadge
-import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorNumberSegments
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.components.ParlorSettingSection
+import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
@@ -85,19 +81,16 @@ internal fun LastLightLocalSetupScreen(
     LocalPage(modifier, actions = {
         val ready = actionsEnabled && names.size in minPlayers..maxPlayers &&
             DisplayNamePolicy.areValidDistinctDisplayNames(normalized)
-        AdaptiveCardGrid(listOf(Res.string.local_back, Res.string.local_setup_start)) { action ->
-            if (action == Res.string.local_back) LocalButton(action, onBack, actionsEnabled, secondary = true)
-            else LocalButton(action, onStart, ready)
-        }
+        LocalButton(Res.string.local_setup_start, onStart, ready)
     }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (!largeText) CatalogArtworkBadge(artwork = ParlorArtwork.Cards, modifier = Modifier.size(64.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                EyebrowLabel(stringResource(Res.string.local_setup_eyebrow))
-                LocalHeading(stringResource(Res.string.local_setup_title))
-            }
-        }
+        ScreenHeader(
+            title = stringResource(Res.string.local_setup_title),
+            eyebrow = stringResource(Res.string.local_setup_eyebrow),
+            onBack = onBack,
+            backEnabled = actionsEnabled,
+            backContentDescription = stringResource(Res.string.local_back),
+            compact = true,
+        )
         ParlorSettingSection(stringResource(Res.string.local_seats)) {
             ParlorNumberSegments(
                 options = (minPlayers..maxPlayers).map { it.toString() },
@@ -223,7 +216,7 @@ private fun LocalPage(modifier: Modifier, actions: @Composable () -> Unit, conte
             actions = actions,
             content = {
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                         .parlorSafeContentPadding(horizontal = 20.dp, top = 20.dp, bottom = ParlorTheme.spacing.m),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content,
@@ -231,17 +224,6 @@ private fun LocalPage(modifier: Modifier, actions: @Composable () -> Unit, conte
             },
         )
     }
-}
-
-@Composable
-private fun LocalHeading(text: String) {
-    Text(
-        text,
-        style = ParlorTheme.typography.headingLarge,
-        color = ParlorTheme.colors.textPrimary,
-        textAlign = TextAlign.Start,
-        modifier = Modifier.semantics { heading() },
-    )
 }
 
 @Composable

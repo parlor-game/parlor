@@ -88,7 +88,7 @@ fun NameInputScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .widthIn(max = RoomEntryMaxWidth)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .parlorSafeContentPadding(ParlorTheme.spacing.m),
                     verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),

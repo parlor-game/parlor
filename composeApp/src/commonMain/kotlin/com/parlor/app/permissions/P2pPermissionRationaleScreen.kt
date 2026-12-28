@@ -93,7 +93,7 @@ fun P2pPermissionRationaleScreen(
     LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
         StickyActionLayout(
             content = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
                         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                             .verticalScroll(rememberScrollState())

@@ -94,7 +94,7 @@ internal fun WordFrame(
             Column(
                 Modifier
                     .widthIn(max = 760.dp)
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(scroll)
                     .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
                 verticalArrangement = Arrangement.spacedBy(spacing.s),
@@ -351,7 +351,7 @@ internal fun WordButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
@@ -366,7 +366,7 @@ internal fun WordButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
+        secondary -> colors.transparent
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {

@@ -94,7 +94,7 @@ fun GameScrollFrame(
                 Column(
                     modifier = Modifier
                         .widthIn(max = maxWidth)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(scroll)
                         .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
                     verticalArrangement = Arrangement.spacedBy(spacing.s),
@@ -287,7 +287,7 @@ fun GameActionButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
@@ -303,7 +303,7 @@ fun GameActionButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        tone == GameButtonTone.Secondary -> colors.borderElevated
+        tone == GameButtonTone.Secondary -> colors.transparent
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
