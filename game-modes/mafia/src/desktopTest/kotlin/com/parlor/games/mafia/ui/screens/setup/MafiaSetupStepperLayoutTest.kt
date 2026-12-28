@@ -1,5 +1,7 @@
 package com.parlor.games.mafia.ui.screens.setup
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -62,7 +64,9 @@ class MafiaSetupStepperLayoutTest {
                 }
             }
         }
-        val failures = labels.flatMap { label -> stepperFailures(label, arabic) }
+        val roles = labels.dropLast(1).flatMap { label -> stepperFailures(label, arabic) }
+        onNodeWithText(if (language == AppLanguage.Arabic) "القواعد" else "Rules").performScrollTo().performClick()
+        val failures = roles + stepperFailures(labels.last(), arabic)
         assertTrue(failures.isEmpty(), "$language fontScale=$fontScale:\n${failures.joinToString("\n")}")
     }
 

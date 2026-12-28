@@ -286,7 +286,7 @@ private fun ToggleOption(title: String, description: String, checked: Boolean, o
             val stacked = maxWidth / LocalDensity.current.fontScale < 270.dp
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OptionBadge { Icon(ParlorIcons.Pause, null, Modifier.size(18.dp), tint = colors.accentEmber) }
+                    Icon(ParlorIcons.Pause, null, Modifier.size(24.dp), tint = colors.accentEmber)
                     if (stacked) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SettingsSwitchTrack(checked) }
                     } else {

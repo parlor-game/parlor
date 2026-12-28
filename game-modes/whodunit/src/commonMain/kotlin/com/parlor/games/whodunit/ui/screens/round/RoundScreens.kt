@@ -1,5 +1,6 @@
 package com.parlor.games.whodunit.ui.screens.round
 
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -168,6 +169,14 @@ fun DiscussionScreen(
     WhodunitTable(
         modifier = modifier,
         actions = {
+            if (timer != null) {
+                TimerRibbon(
+                    remainingSeconds = timer.remainingSeconds,
+                    totalSeconds = timer.totalSeconds,
+                    paused = timer.paused,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             ParlorButton(
                 label = stringResource(Res.string.round_move_on),
                 contentDescription = stringResource(Res.string.round_move_on_description),
@@ -184,19 +193,16 @@ fun DiscussionScreen(
                     ParlorTheme.colors.surfaceHigher, ParlorTheme.colors.accentEmber)
             }
         }
-        if (timer != null) {
-            TimerRibbon(
-                remainingSeconds = timer.remainingSeconds,
-                totalSeconds = timer.totalSeconds,
-                paused = timer.paused,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        ContextRibbon(
+            label = stringResource(Res.string.round_context_public),
+            detail = authorityLabel,
+            tone = ParlorContextTone.Public,
+        )
         val newestFirst = revealedClues.asReversed()
         var folder by remember(suspects, newestFirst) { mutableStateOf(DiscussionFolder.Evidence) }
         if (suspects.isNotEmpty()) DiscussionFolders(folder) { folder = it }
         when (folder) {
-            DiscussionFolder.Suspects -> suspects.forEach { name ->
+            DiscussionFolder.Suspects -> AdaptiveCardGrid(suspects) { name ->
                 ParlorCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PlayerAvatar(name, Modifier.size(40.dp))
@@ -220,11 +226,6 @@ fun DiscussionScreen(
                 )
             }
         }
-        ContextRibbon(
-            label = stringResource(Res.string.round_context_public),
-            detail = authorityLabel,
-            tone = ParlorContextTone.Public,
-        )
         if (folder == DiscussionFolder.Evidence && newestFirst.size > 1) {
             EyebrowLabel(stringResource(Res.string.round_known_so_far))
             newestFirst.drop(1).forEach { clue ->
@@ -247,7 +248,7 @@ private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFol
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        DiscussionFolder.entries.forEach { tab ->
+        listOf(DiscussionFolder.Evidence, DiscussionFolder.Suspects, DiscussionFolder.Dossier).forEach { tab ->
             val active = folder == tab
             val title = when (tab) {
                 DiscussionFolder.Suspects -> Res.string.case_suspects

@@ -244,8 +244,61 @@ private fun DominoFullScreenFeltTable(
                             DominoTopAction(text = stringResource(Res.string.dom_help), onFelt = true, onClick = onOpenHelp)
                         }
 
-                        DominoFeltScoreStrip(state)
 
+                        when (opponents.size) {
+                            1 -> DominoFeltSeat(state, opponents[0], motion)
+                            2 -> Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
+                                DominoFeltSeat(state, opponents[1], motion, Modifier.weight(1f))
+                            }
+                            else -> {
+                                DominoFeltSeat(state, opponents[1], motion)
+                                Spacer(Modifier.height(2.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
+                                    DominoFeltSeat(state, opponents[2], motion, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        DominoFeltScoreStrip(state)
+                        val boardHeight = (safeHeight * if (visible) 0.28f else 0.32f).coerceAtLeast(176.dp)
+                        DominoBoard(
+                            state = state,
+                            motion = motion,
+                            drag = drag,
+                            embeddedInFelt = true,
+                            minBoardHeight = boardHeight,
+                        )
+                        if (DominoRules.usesDraw(state.public.settings, state.players.size)) {
+                            DominoStock(state.public.stockCount, motion, onFelt = true)
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
+                            .padding(bottom = 10.dp),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -280,57 +333,6 @@ private fun DominoFullScreenFeltTable(
                             )
                         }
 
-                        when (opponents.size) {
-                            1 -> DominoFeltSeat(state, opponents[0], motion)
-                            2 -> Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
-                                DominoFeltSeat(state, opponents[1], motion, Modifier.weight(1f))
-                            }
-                            else -> {
-                                DominoFeltSeat(state, opponents[1], motion)
-                                Spacer(Modifier.height(2.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    DominoFeltSeat(state, opponents[0], motion, Modifier.weight(1f))
-                                    DominoFeltSeat(state, opponents[2], motion, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val boardHeight = (safeHeight * if (visible) 0.28f else 0.32f).coerceAtLeast(176.dp)
-                        DominoBoard(
-                            state = state,
-                            motion = motion,
-                            drag = drag,
-                            embeddedInFelt = true,
-                            minBoardHeight = boardHeight,
-                        )
-                        if (DominoRules.usesDraw(state.public.settings, state.players.size)) {
-                            DominoStock(state.public.stockCount, motion, onFelt = true)
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp)
-                            .padding(bottom = 10.dp),
-                    ) {
                         DominoHand(
                             state = state,
                             self = self,

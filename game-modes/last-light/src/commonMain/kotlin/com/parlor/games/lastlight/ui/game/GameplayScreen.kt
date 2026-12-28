@@ -225,7 +225,7 @@ private fun PlayingLayout(
     actions: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = maxWidth >= 720.dp && maxHeight in 260.dp..519.dp && !largeText
+        val split = maxWidth >= 720.dp && maxHeight >= 260.dp && !largeText
         val scrollEverything = largeText || maxHeight < 520.dp
         val compact = maxHeight < 660.dp
         when {

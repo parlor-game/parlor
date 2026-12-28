@@ -130,6 +130,10 @@ jobs:
               :game-modes:mafia:desktopTest
               --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
               --tests '*MafiaSetupStepperLayoutTest'
+              --tests '*MafiaSetupReadOnlyCountLayoutTest'
+              --tests '*MafiaSetupToggleLayoutTest'
+              --tests '*MafiaDoctorSettingUiTest'
+              --tests '*TargetPickerInteractionTest'
               --tests '*MafiaCoverContrastTest'
               :game-modes:last-light:desktopTest
               --tests 'com.parlor.games.lastlight.ui.game.LastLightShowcaseTest'
@@ -142,8 +146,10 @@ jobs:
               --tests '*DominoSettingsTest'
               :game-modes:ghamza:desktopTest
               --tests 'com.parlor.games.ghamza.ui.GhamzaShowcaseTest'
+              --tests '*GhamzaTableTest'
               :game-modes:word-impostor:desktopTest
               --tests 'com.parlor.games.wordimpostor.ui.WordImpostorShowcaseTest'
+              --tests '*WordImpostorTableTest'
             )
           fi
           ./gradlew "${ARGS[@]}" verifyGameShellDispatch

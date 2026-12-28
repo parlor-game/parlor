@@ -60,6 +60,7 @@ class MafiaDoctorSettingUiTest {
                 }
             }
         }
+        onNodeWithText(if (language == AppLanguage.Arabic) "القواعد" else "Rules").performScrollTo().performClick()
         val toggle = onNodeWithText(repeatLabel)
         toggle.performScrollTo().assertIsOff().performClick().assertIsOn()
         onNodeWithContentDescription(startDescription).assertIsDisplayed().performClick()

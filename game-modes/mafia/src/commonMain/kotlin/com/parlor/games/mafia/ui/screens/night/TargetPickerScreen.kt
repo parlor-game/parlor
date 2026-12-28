@@ -88,19 +88,15 @@ fun TargetPickerScreen(
         modifier = modifier,
         night = privateSelection,
         actions = {
-            ParlorButton(
-                label = submitLabel,
-                contentDescription = submitLabel,
-                onClick = { onSubmit(validSelection) },
-                enabled = validSelection != null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (allowSkip) {
+            val choices = if (allowSkip) listOf(false, true) else listOf(true)
+            AdaptiveCardGrid(choices, columns = choices.size) { confirm ->
+                val label = if (confirm) submitLabel else skipLabel
                 ParlorButton(
-                    label = skipLabel,
-                    contentDescription = skipLabel,
-                    onClick = { onSubmit(null) },
-                    variant = ParlorButtonVariant.Secondary,
+                    label = label,
+                    contentDescription = label,
+                    onClick = { onSubmit(if (confirm) validSelection else null) },
+                    enabled = !confirm || validSelection != null,
+                    variant = if (confirm) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -131,9 +127,10 @@ fun TargetPickerScreen(
         ) {
             if (!privateSelection) Text(stringResource(Res.string.discussion_alive_card),
                 color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.labelMedium)
-            AdaptiveCardGrid(targets, columns = if (privateSelection) 1 else 2) { target ->
+            AdaptiveCardGrid(targets, columns = if (privateSelection || targets.size < 3) 1 else 3) { target ->
                 TargetRow(
                     target = target,
+                    portrait = !privateSelection && targets.size >= 3 && LocalDensity.current.fontScale < COMPACT_FONT_SCALE_LIMIT,
                     selected = target.id == validSelection,
                     onClick = { selected = target.id },
                 )
@@ -177,6 +174,7 @@ internal fun validTargetSelection(
 @Composable
 private fun TargetRow(
     target: PickableTarget,
+    portrait: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -189,8 +187,7 @@ private fun TargetRow(
     } else {
         ParlorTheme.colors.surfaceElevated
     }
-    Row(
-        modifier = Modifier
+    val tile = Modifier
             .fillMaxWidth()
             .heightIn(min = ParlorTheme.spacing.xxl)
             .clip(shape)
@@ -203,10 +200,21 @@ private fun TargetRow(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = ParlorTheme.spacing.s),
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+            .padding(horizontal = 8.dp, vertical = ParlorTheme.spacing.s)
+    if (portrait) {
+        Column(tile, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerAvatar(target.name, Modifier.size(42.dp))
+            Text(target.name, style = ParlorTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = if (target.enabled) ParlorTheme.colors.textPrimary else ParlorTheme.colors.textSecondary)
+            target.subtitle?.let { Text(it, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary) }
+            if (selected) {
+                androidx.compose.material3.Icon(com.parlor.designsystem.icons.ParlorIcons.Check, null,
+                    Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
+            }
+        }
+        return
+    }
+    Row(tile, horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
         if (!compactTypography) {
             PlayerAvatar(target.name, Modifier.size(30.dp))
         }

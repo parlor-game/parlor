@@ -1,5 +1,6 @@
 package com.parlor.games.mafia.ui.screens.setup
 
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ class MafiaSetupToggleLayoutTest {
                 }
             }
         }
+        onNodeWithText(if (language == AppLanguage.Arabic) "القواعد" else "Rules").performScrollTo().performClick()
         val toggle = onNodeWithText(label).performScrollTo()
         waitForIdle()
         val row = toggle.fetchSemanticsNode().boundsInRoot

@@ -265,6 +265,8 @@
     <string name="invite_busy">ارجع إلى مكتبة الألعاب قبل فتح الدعوة.</string>
     <string name="invite_invalid">دعوة الغرفة هذه غير صالحة.</string>
     <string name="invite_update_required">حدّث بارلور أو اطلب من المضيف استخدام الإصدار نفسه.</string>
+    <string name="party_join_mode">انضم إلى حفلة</string>
+    <string name="party_create_mode">استضف حفلة</string>
     <string name="party_open">غرفة جماعية</string>
     <string name="party_entry_detail">اجتمعوا على نفس شبكة واي فاي والعبوا أكثر من لعبة مع نفس المجموعة.</string>
     <string name="party_settings_game">اختر اللعبة الأولى</string>

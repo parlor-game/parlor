@@ -261,6 +261,11 @@ private fun GhamzaRoleCard(
 ) {
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
     InPlaceBackHandler(revealed) { revealed = false }
+    if (!readiness && !revealed) {
+        GhamzaBody(stringResource(Res.string.gh_reveal_hint))
+        GhamzaButton(stringResource(Res.string.gh_reveal), enabled, secondary = true) { revealed = true }
+        return
+    }
     GhamzaPanel(hero = revealed) {
         Column(
             Modifier.fillMaxWidth(),
@@ -328,10 +333,11 @@ private fun GhamzaSocial(
     val isGuest = state.privatePerPlayer[self]?.role == GhamzaRole.Guest
     val canReport = isGuest && used < state.public.settings.attempts
 
-    GhamzaPanel(hero = canReport) {
-        GhamzaTitle(stringResource(Res.string.gh_social))
-        GhamzaBody(stringResource(Res.string.gh_social_hint))
-        if (isGuest) {
+    GhamzaTitle(stringResource(Res.string.gh_social))
+    GhamzaBody(stringResource(Res.string.gh_social_hint))
+    GhamzaReportFeed(state)
+    if (isGuest) {
+        GhamzaPanel(hero = canReport) {
             if (used < state.public.settings.attempts) {
                 val attempts = state.public.settings.attempts
                 FlowRow(
@@ -350,8 +356,7 @@ private fun GhamzaSocial(
         }
     }
 
-    GhamzaReportFeed(state)
-
+    GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
     AdaptiveCardGrid(state.players) { player ->
         val remaining = GhamzaRules.livesRemaining(state, player.id)
@@ -361,7 +366,6 @@ private fun GhamzaSocial(
         )
     }
 
-    GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
 }
 
 @Composable
@@ -442,7 +446,7 @@ private fun GhamzaFinalGuess(
         } else {
             val target = selected
             GhamzaBody(stringResource(Res.string.gh_final_you), emphasized = true)
-            state.players.filter { it.id != self }.forEach { player ->
+            AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
                 BallotSeat(player.displayName, target == player.id, { selected = player.id }, enabled)
             }
             if (target != null) {

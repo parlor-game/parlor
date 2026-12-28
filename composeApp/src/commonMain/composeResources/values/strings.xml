@@ -257,6 +257,8 @@
     <string name="invite_busy">Return to the library before opening an invitation.</string>
     <string name="invite_invalid">This room invitation is invalid.</string>
     <string name="invite_update_required">Update Parlor or ask the host to use the same version.</string>
+    <string name="party_join_mode">Join party</string>
+    <string name="party_create_mode">Host party</string>
     <string name="party_open">Party room</string>
     <string name="party_entry_detail">Gather on the same Wi-Fi, then play more than one game with the same group.</string>
     <string name="party_settings_game">Choose the first game</string>

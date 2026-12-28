@@ -1,5 +1,7 @@
 package com.parlor.app.shell.profile
 
+import com.parlor.designsystem.components.ParlorOptionChipRow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -111,9 +113,21 @@ internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<Game
         ProfileHistoryStatus.Full -> ProfileStatus(stringResource(Res.string.profile_history_full))
     }
     StatisticsCard(ledger)
-    RecentMatchesCard(ledger, titles)
-    LeaderboardCard(ledger)
-    AchievementsCard(ledger)
+    var selected by rememberSaveable { mutableStateOf(0) }
+    ParlorOptionChipRow(
+        options = listOf(
+            stringResource(Res.string.profile_achievements),
+            stringResource(Res.string.profile_history),
+            stringResource(Res.string.profile_leaderboard),
+        ),
+        selectedIndex = selected,
+        onSelect = { selected = it },
+    )
+    when (selected) {
+        0 -> AchievementsCard(ledger)
+        1 -> RecentMatchesCard(ledger, titles)
+        else -> LeaderboardCard(ledger)
+    }
     StatisticsDetails(ledger, titles)
 }
 
@@ -189,7 +203,7 @@ private fun StatisticsDetails(ledger: PlayerProfileLedger, titles: Map<GameId, S
 
 @Composable
 private fun AchievementsCard(ledger: PlayerProfileLedger) {
-    ProfileSection(stringResource(Res.string.profile_achievements)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns = if (maxWidth / LocalDensity.current.fontScale < 310.dp) 1 else 2
             AdaptiveCardGrid(ledger.achievements.toList(), columns) { AchievementTile(it, columns == 1) }
@@ -231,7 +245,7 @@ private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) 
 
 @Composable
 private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, String>) {
-    ProfileSection(stringResource(Res.string.profile_history)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ledger.recentMatches.isEmpty()) {
             ProfileDetail(stringResource(Res.string.profile_history_empty))
         } else {
@@ -273,7 +287,7 @@ private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
 
 @Composable
 private fun LeaderboardCard(ledger: PlayerProfileLedger) {
-    ProfileSection(stringResource(Res.string.profile_leaderboard)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileDetail(stringResource(Res.string.profile_leaderboard_help))
         val entries = remember(ledger.recentMatches) { ledger.leaderboard.take(LEADERBOARD_LIMIT) }
         if (entries.isEmpty()) ProfileDetail(stringResource(Res.string.profile_leaderboard_empty))

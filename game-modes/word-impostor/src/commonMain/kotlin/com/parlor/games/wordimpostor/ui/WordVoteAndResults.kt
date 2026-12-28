@@ -82,8 +82,9 @@ internal fun WordVoting(
     selected: PlayerId?,
     onSelect: (PlayerId) -> Unit,
 ) {
-    WordPanel(hero = true) {
-        WordTitle(stringResource(Res.string.wi_voting))
+    WordTitle(stringResource(Res.string.wi_voting))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         WordBody(
             text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -93,7 +94,7 @@ internal fun WordVoting(
         WordPanel { WordBody(stringResource(Res.string.wi_vote_recorded), emphasized = true) }
     } else {
         WordBody(stringResource(Res.string.wi_voting_hint))
-        AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
+        AdaptiveCardGrid(state.players.filter { it.id != self }, columns = 1) { player ->
             BallotSeat(player.displayName, player.id == selected, { onSelect(player.id) }, enabled)
         }
     }

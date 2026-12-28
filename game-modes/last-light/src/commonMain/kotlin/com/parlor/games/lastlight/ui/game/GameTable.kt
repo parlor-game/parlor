@@ -81,21 +81,15 @@ internal fun PublicGameTable(
     Column(modifier) {
         TurnHeading(view, Modifier.padding(horizontal = 20.dp), compact, largeText)
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
-        // Keep every hand above the play area on phones. At large text sizes, prioritize
-        // the reveal/action controls before the individually scrollable full-name seats.
+        // Lead with the claim. The private rack remains independently concealed.
+        LatestClaim(view, largeText, Modifier.padding(horizontal = 20.dp), compact)
         if (primaryContent != null) {
-            LatestClaim(view, largeText, Modifier.padding(horizontal = 20.dp), compact)
-            Spacer(Modifier.height(24.dp))
-            primaryContent()
             Spacer(Modifier.height(16.dp))
-            PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
-        } else {
-            PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
-            Spacer(Modifier.weight(1f).height(if (compact) 4.dp else 20.dp))
-            LatestClaim(view, largeText, Modifier.padding(horizontal = 20.dp), compact)
+            primaryContent()
         }
+        Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
+        PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
         ChallengeHelp(Modifier.padding(horizontal = 20.dp))
-        if (!largeText) Spacer(Modifier.weight(1f))
         view.roundOutcome?.takeIf { it.roundNumber < view.roundNumber }?.let { outcome ->
             var showHistory by rememberSaveable(outcome.roundNumber) { mutableStateOf(false) }
             TextButton(
@@ -214,6 +208,8 @@ private fun LatestClaim(
     val roomyArtwork = !compact || view.players.size <= 3
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
+            .background(LastLightColors.SurfaceHero, RoundedCornerShape(22.dp))
+            .padding(horizontal = if (largeText || compact) 0.dp else 12.dp)
             .padding(vertical = if (compact) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact || largeText) 12.dp else 18.dp),

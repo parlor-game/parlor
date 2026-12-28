@@ -261,6 +261,7 @@ def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
     wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
+    host.press("Host party", scroll=4)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game)
     host.press("Create party", scroll=6)

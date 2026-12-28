@@ -262,7 +262,7 @@ def audit_shell_navigation(device, output_dir, report):
     device.font("default")
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
-    device.wait(folded_label("Party room"), scroll=4)
+    device.wait(folded_label("Game library"), scroll=4)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-home.png", report)
 
     device.press(PROFILE, scroll=4)
@@ -277,7 +277,7 @@ def audit_shell_navigation(device, output_dir, report):
     catalog(device, BY_ID["whodunit"], "en")
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-whodunit-setup.png", report)
     device.press(BACK, scroll=5)
-    device.wait(folded_label("Party room"), scroll=4)
+    device.wait(folded_label("Game library"), scroll=4)
     report["journeys"].append({"audit": "shell-navigation", "checks": ["dock-tabs", "setup-back-edge"]})
 
 
@@ -778,6 +778,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
 
     host.press(PARTY_ROOM, scroll=6)
     wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
+    host.press("Host party", scroll=4)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game_one)
     host.press("Create party", scroll=6)
