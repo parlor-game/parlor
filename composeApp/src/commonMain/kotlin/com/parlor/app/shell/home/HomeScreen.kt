@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parlor.app.LocalDockHeight
 import com.parlor.app.resources.Res
-import com.parlor.app.resources.app_name
 import com.parlor.app.resources.catalog_any_size
 import com.parlor.app.resources.catalog_empty_body
 import com.parlor.app.resources.catalog_empty_title
@@ -72,6 +71,7 @@ import com.parlor.app.resources.home_games_count
 import com.parlor.app.resources.home_guest
 import com.parlor.app.resources.home_local_lan_meta
 import com.parlor.app.resources.home_local_meta
+import com.parlor.app.resources.home_play_question
 import com.parlor.app.resources.home_players_exact_format
 import com.parlor.app.resources.home_players_range_format
 import com.parlor.app.resources.home_recovery_checking
@@ -89,7 +89,7 @@ import com.parlor.app.resources.home_resume_tile_position
 import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
-import com.parlor.app.resources.home_title
+import com.parlor.app.resources.party_join_mode
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
@@ -106,6 +106,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorDeleteButton
+import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorArtwork
@@ -136,6 +137,7 @@ internal fun HomeScreen(
     recoveryActionsEnabled: Boolean = true,
     catalogScrollState: HomeCatalogScrollState = rememberHomeCatalogScrollState(),
     onOpenProfile: (() -> Unit)? = null,
+    onJoinParty: (() -> Unit)? = null,
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(HomeCatalogFilter.All) }
     var returnFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -169,7 +171,7 @@ internal fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile) }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile, onJoinParty) }
 
                 if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") { RecoveryHeading() }
@@ -201,12 +203,16 @@ internal fun HomeScreen(
 
                 item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
                     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                        if (LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
+                            LibraryText(stringResource(Res.string.home_play_question), ParlorTheme.typography.displayMedium,
+                                ParlorTheme.colors.textPrimary, Modifier.semantics { heading() }, preferredLines = 2)
+                        }
                         CatalogFilters(selectedFilter, sizedGames) {
                             catalogScrollState.cancelPendingRestoration()
                             selectedFilter = it
                             if (it == HomeCatalogFilter.All) partySize = null
                         }
-                        if (showFeatured) {
+                        if (showFeatured && selectedFilter == HomeCatalogFilter.All && partySize == null) {
                             androidx.compose.runtime.key(selectedFilter, partySize) { FeaturedGames(filteredGames, onGameSelected) }
                         }
                     }
@@ -302,7 +308,7 @@ private fun LazyGridScope.recoveryStatus(
 }
 
 @Composable
-private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
+private fun HomeTopBar(onOpenProfile: (() -> Unit)?, onJoinParty: (() -> Unit)?) {
     val name = LocalPreferredDisplayName.current ?: stringResource(Res.string.home_guest)
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -310,19 +316,17 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            LibraryText(stringResource(Res.string.home_title), ParlorTheme.typography.labelMedium,
-                ParlorTheme.colors.textSecondary, modifier = Modifier.semantics { heading() })
             ProfileGreeting(name, Modifier.testTag(HOME_BRAND_TEST_TAG))
         }
-        if (onOpenProfile != null) {
-            OpenProfileButton(onOpenProfile)
-        } else {
-            LibraryText(
-                text = stringResource(Res.string.app_name),
-                style = ParlorTheme.typography.labelLarge,
-                color = ParlorTheme.colors.accentEmber,
-            )
+        if (onJoinParty != null) {
+            val join = stringResource(Res.string.party_join_mode)
+            if (LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
+                ParlorIconButton(ParlorIcons.Wifi, join, onJoinParty)
+            } else {
+                ParlorButton(join, onJoinParty, join, variant = ParlorButtonVariant.Secondary, icon = ParlorIcons.Wifi)
+            }
         }
+        if (onOpenProfile != null) OpenProfileButton(onOpenProfile)
     }
 }
 

@@ -8,6 +8,7 @@
     <string name="navigation_settings_description">افتح الإعدادات.</string>
 
     <!-- الشاشة الرئيسية. -->
+    <string name="home_play_question">كيف ستلعبون؟</string>
     <string name="home_title">مكتبة الألعاب</string>
 
     <!-- استئناف الجلسات قيد التقدّم. -->

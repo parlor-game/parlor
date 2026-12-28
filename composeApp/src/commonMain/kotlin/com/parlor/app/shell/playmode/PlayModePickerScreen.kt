@@ -127,6 +127,9 @@ internal fun PlayModePickerScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SelectedGameHeader(presentation, model, onBack)
+            if (availability.solo || availability.passAndPlay) {
+                LocalPlayOptions(model, onModeSelected)
+            }
             if (availability.host || availability.join) {
                 NearbyPlayOptions(
                     availability = availability,
@@ -134,9 +137,6 @@ internal fun PlayModePickerScreen(
                     onJoin = onJoin,
                 )
                 LocalPreferredDisplayName.current?.let { SeatIdentityCard(it, stringResource(Res.string.profile_saved_seat)) }
-            }
-            if (availability.solo || availability.passAndPlay) {
-                LocalPlayOptions(model, onModeSelected)
             }
         }
     }

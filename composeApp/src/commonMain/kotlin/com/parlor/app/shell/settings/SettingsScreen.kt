@@ -119,6 +119,15 @@ fun SettingsScreen(
             SettingsHeading(onOpenProfile)
 
             SettingsSection(
+                label = stringResource(Res.string.settings_appearance_label),
+                description = stringResource(Res.string.settings_appearance_help),
+            ) {
+                ThemePicker(currentThemeMode) { mode ->
+                    mutations.submit { settings.setThemeMode(mode.tag) }
+                }
+            }
+
+            SettingsSection(
                 label = stringResource(Res.string.settings_language_label),
                 description = stringResource(Res.string.settings_language_help),
             ) {
@@ -127,15 +136,6 @@ fun SettingsScreen(
                         if (language == null) settings.setLanguageOverride(null)
                         else settings.setLanguageOverride(language.tag)
                     }
-                }
-            }
-
-            SettingsSection(
-                label = stringResource(Res.string.settings_appearance_label),
-                description = stringResource(Res.string.settings_appearance_help),
-            ) {
-                ThemePicker(currentThemeMode) { mode ->
-                    mutations.submit { settings.setThemeMode(mode.tag) }
                 }
             }
 
@@ -171,7 +171,7 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
             Text(
-                text = title, style = ParlorTheme.typography.headingLarge, color = ParlorTheme.colors.textPrimary,
+                text = title, style = ParlorTheme.typography.displayMedium, color = ParlorTheme.colors.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
@@ -244,7 +244,7 @@ private fun ThemeTile(mode: ThemeMode, label: String, selected: Boolean, modifie
     } else {
         Box(tile) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ParlorThemePreview(mode, Modifier.fillMaxWidth().height(52.dp))
+                ParlorThemePreview(mode, Modifier.fillMaxWidth().height(86.dp))
                 Text(label, style = ParlorTheme.typography.labelLarge, color = ink)
             }
             if (selected) SelectionBadge(Modifier.align(Alignment.TopEnd))

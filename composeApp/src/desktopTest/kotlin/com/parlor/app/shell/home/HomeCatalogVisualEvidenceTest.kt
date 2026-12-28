@@ -78,7 +78,7 @@ class HomeCatalogVisualEvidenceTest {
                 ProvideAppLanguage(language) {
                     ParlorTheme(themeMode = theme, reducedMotion = true) {
                         Box(Modifier.size(width.dp, 740.dp).testTag("shell-preview")) {
-                            HomeScreen(games, onGameSelected = {}, modifier = Modifier.fillMaxSize(), onOpenProfile = {})
+                            HomeScreen(games, onGameSelected = {}, modifier = Modifier.fillMaxSize(), onOpenProfile = {}, onJoinParty = {})
                             AppNavigationBar(AppTopLevelDestination.Games, {}, modifier = Modifier.align(Alignment.BottomCenter))
                         }
                     }

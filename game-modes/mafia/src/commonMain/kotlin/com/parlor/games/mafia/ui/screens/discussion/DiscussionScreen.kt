@@ -13,15 +13,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
-import com.parlor.designsystem.components.ParlorSpotlight
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
@@ -69,7 +69,11 @@ fun DiscussionScreen(
             null
         },
     ) {
-        ParlorSpotlight {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             EyebrowLabel(text = stringResource(Res.string.discussion_eyebrow_format, day))
             Text(
                 text = stringResource(Res.string.discussion_headline),
@@ -85,22 +89,23 @@ fun DiscussionScreen(
             ),
             tone = ParlorContextTone.Public,
         )
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
-                if (timerLabel != null) {
-                    Text(
-                        text = timerLabel,
-                        style = ParlorTheme.typography.timerMedium,
-                        color = ParlorTheme.colors.accentEmber,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.discussion_how_to),
-                    style = ParlorTheme.typography.bodyMedium,
-                    color = ParlorTheme.colors.textSecondary,
-                )
-            }
+        if (timerLabel != null) {
+            Text(
+                text = timerLabel,
+                style = if (LocalDensity.current.fontScale < 1.5f) ParlorTheme.typography.timerLarge
+                    else ParlorTheme.typography.timerMedium,
+                color = ParlorTheme.colors.accentEmber,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            )
         }
+        Text(
+            text = stringResource(Res.string.discussion_how_to),
+            style = ParlorTheme.typography.bodyMedium,
+            color = ParlorTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        )
 
         PlayerListCard(title = stringResource(Res.string.discussion_alive_card), names = aliveNames)
         if (deadNames.isNotEmpty()) {

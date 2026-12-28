@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
@@ -98,7 +99,7 @@ private fun MafiaPlayerCountScreen(
     modifier: Modifier = Modifier,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
-    HeroBackdrop(modifier = modifier.fillMaxSize()) {
+    HeroBackdrop(modifier = modifier.fillMaxSize(), print = TablePrint.Skyline) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -165,7 +166,7 @@ private fun MafiaPlayerCountScreen(
 /** Loading screen used during transient local phase handoffs. */
 @Composable
 internal fun MafiaLoadingScreen(modifier: Modifier = Modifier) {
-    HeroBackdrop(modifier = modifier.fillMaxSize()) {
+    HeroBackdrop(modifier = modifier.fillMaxSize(), print = TablePrint.Skyline) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

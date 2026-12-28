@@ -45,6 +45,7 @@ import com.parlor.content.schema.CaseSummary
 import com.parlor.core.result.DataError
 import com.parlor.core.result.Result
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.CandleFlame
 import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.ParlorButton
@@ -141,7 +142,7 @@ fun WhodunitCasePickerScreen(
         )
     }
 
-    HeroBackdrop(modifier = modifier.fillMaxSize()) {
+    HeroBackdrop(modifier = modifier.fillMaxSize(), print = TablePrint.Ledger) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

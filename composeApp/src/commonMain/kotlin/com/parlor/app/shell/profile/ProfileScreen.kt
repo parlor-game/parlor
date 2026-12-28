@@ -46,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,8 @@ import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.settings.SettingsMutationDispatcher
 import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
@@ -212,14 +215,15 @@ internal fun ProfileScreen(
 private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
     val colors = ParlorTheme.colors
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
-    Column(Modifier.fillMaxWidth().then(motion), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            PlayerAvatar(name, Modifier.size(60.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LibraryText(name, ParlorTheme.typography.headingLarge, colors.textPrimary)
-                LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary)
-            }
-        }
+    Column(
+        Modifier.fillMaxWidth().then(motion).clip(RoundedCornerShape(28.dp))
+            .background(colors.surfaceElevated).tableScene(TablePrint.Orbit, colors.accentEmber).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PlayerAvatar(name, Modifier.size(82.dp))
+        LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary, textAlign = TextAlign.Center)
+        LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary, textAlign = TextAlign.Center)
         controls()
     }
 }
@@ -355,8 +359,8 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
     Text(
         text = greeting,
         style = ParlorTheme.typography.headingMedium.copy(
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
+            fontSize = 18.sp,
+            lineHeight = 24.sp,
             fontWeight = FontWeight.Bold,
         ),
         color = colors.textPrimary,

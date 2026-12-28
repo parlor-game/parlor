@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -357,7 +358,7 @@ private fun GhamzaSocial(
     GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
     GhamzaReportFeed(state)
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
-    AdaptiveCardGrid(state.players) { player ->
+    AdaptiveCardGrid(state.players, columns = if (LocalDensity.current.fontScale > 1.1f) 2 else 3) { player ->
         val remaining = GhamzaRules.livesRemaining(state, player.id)
         GhamzaCircleSeat(
             displayName = player.displayName,
@@ -382,7 +383,10 @@ private fun GhamzaCircleSeat(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PlayerAvatar(displayName, Modifier.size(46.dp))
+        val ring = if (remaining > 0) colors.accentEmber else colors.textTertiary
+        Box(Modifier.border(2.dp, ring.copy(alpha = 0.6f), CircleShape).padding(5.dp)) {
+            PlayerAvatar(displayName, Modifier.size(44.dp))
+        }
         Text(displayName, style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
         Text(livesLabel, style = ParlorTheme.typography.bodySmall, color = colors.textSecondary)
         Text(statusLabel, style = ParlorTheme.typography.labelMedium,

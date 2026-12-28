@@ -1,6 +1,14 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,9 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approval_pending
@@ -39,8 +49,11 @@ import com.parlor.core.ids.PartyId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.ParlorTextField
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
@@ -125,7 +138,19 @@ internal fun PartyEntry(
         }
     }
     PartyScaffold {
-        PartyHeading(stringResource(if (invitation == null) Res.string.party_open else Res.string.party_invitation))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ParlorIconButton(
+                ParlorIcons.Back, stringResource(Res.string.party_cancel), leave,
+                variant = ParlorIconButtonVariant.Ghost, tint = ParlorTheme.colors.textPrimary,
+            )
+            Box(Modifier.weight(1f)) {
+                PartyHeading(stringResource(if (invitation == null) Res.string.party_open else Res.string.party_invitation))
+            }
+            Icon(ParlorIcons.Lantern, null, Modifier.size(48.dp)
+                .background(ParlorTheme.colors.accentEmber, CircleShape).padding(10.dp),
+                tint = ParlorTheme.colors.textOnAccent)
+        }
         if (invitation == null) {
             ParlorTabs(
                 listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
@@ -179,7 +204,6 @@ internal fun PartyEntry(
         }
         feedback()
         PartyDetail(stringResource(Res.string.party_entry_detail))
-        PartyButton(Res.string.party_cancel, variant = ParlorButtonVariant.Secondary, modifier = Modifier.fillMaxWidth(), onClick = leave)
     }
 }
 

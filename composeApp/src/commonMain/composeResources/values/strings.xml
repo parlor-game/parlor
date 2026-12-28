@@ -8,6 +8,7 @@
     <string name="navigation_settings_description">Open settings.</string>
 
     <!-- Home screen. -->
+    <string name="home_play_question">How are you playing?</string>
     <string name="home_title">Game library</string>
 
     <!-- Resume in-progress sessions. -->

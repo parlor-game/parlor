@@ -471,6 +471,11 @@ private fun AppHomeRoute(
     val resumable = ready?.resumableMultiplayer
     HomeScreen(
         games = registry.all,
+        onJoinParty = {
+            deletion.invalidate()
+            resumeCoordinator.invalidate()
+            navigator.openPartyFromDock()
+        },
         catalogScrollState = catalogScrollState,
         onOpenProfile = {
             resumeCoordinator.invalidate()
