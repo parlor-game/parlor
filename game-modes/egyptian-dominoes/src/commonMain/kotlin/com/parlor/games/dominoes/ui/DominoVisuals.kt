@@ -215,9 +215,9 @@ private fun dominoTopActionPalette(onFelt: Boolean, enabled: Boolean, accented: 
     val colors = ParlorTheme.colors
     if (onFelt) {
         return when {
-            !enabled -> DominoTopActionPalette(Color(0x66061A15), Color(0x33FFFFFF), Color(0x88E8EFEA))
-            accented -> DominoTopActionPalette(Color(0x33D9B76E), Color(0xFFD9B76E), Color(0xFFF3D58D))
-            else -> DominoTopActionPalette(Color(0x99061A15), Color(0x55D9B76E), Color(0xFFF6F2E7))
+            !enabled -> DominoTopActionPalette(Color(0x66111831), Color(0x33FFFFFF), Color(0x88E8EFEA))
+            accented -> DominoTopActionPalette(Color(0x3362EBC7), Color(0xFF62EBC7), Color(0xFFC7FA75))
+            else -> DominoTopActionPalette(Color(0x99111831), Color(0x5562EBC7), Color(0xFFF6F2E7))
         }
     }
     return when {

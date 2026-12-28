@@ -33,9 +33,9 @@ fun DeckButton(
     val light = colors.isLight
     val shape = RoundedCornerShape(28.dp)
     val borderColor = when {
-        secondary && !light -> Color(0x70D9A066)
+        secondary && !light -> Color(0x70FFA289)
         secondary -> colors.borderElevated
-        !enabled && !light -> Color(0x40D9A066)
+        !enabled && !light -> Color(0x40FFA289)
         else -> null
     }
     val containerColor = when {

@@ -1,6 +1,5 @@
 package com.parlor.games.ghamza.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,10 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -142,13 +136,6 @@ fun GhamzaTable(
             onToggleHelp = { help = !help },
         )
 
-        Canvas(Modifier.fillMaxWidth().height(9.dp).clearAndSetSemantics {}) {
-            val width = size.width / 18
-            repeat(18) { index ->
-                drawRoundRect(if (index % 2 == 0) Color(0xFF942D39) else Color(0xFFF6D6A0),
-                    Offset(index * width, -4.dp.toPx()), Size(width + 1, size.height + 4.dp.toPx()), CornerRadius(3.dp.toPx()))
-            }
-        }
         if (!compact) {
             GhamzaStatusPill(
                 text = stringResource(Res.string.gh_round, state.public.round, state.public.settings.rounds),

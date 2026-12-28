@@ -107,7 +107,7 @@ fun ParlorButton(
             disabledContentColor = contentColor,
         ),
         contentPadding = PaddingValues(
-            horizontal = ParlorTheme.spacing.xl,
+            horizontal = ParlorTheme.spacing.l,
             vertical = ParlorTheme.spacing.m,
         ),
         interactionSource = interaction,
@@ -141,7 +141,7 @@ fun ParlorButton(
             }
             Text(
                 text = label,
-                style = ParlorTheme.typography.labelLarge,
+                style = ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                 color = contentColor,
                 textAlign = TextAlign.Center,
             )
@@ -152,7 +152,7 @@ fun ParlorButton(
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
 private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
 private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
-private val ParlorButtonCornerRadius = 14.dp
+private val ParlorButtonCornerRadius = 28.dp
 
 internal data class ParlorButtonVariantStyle(
     val background: Color,

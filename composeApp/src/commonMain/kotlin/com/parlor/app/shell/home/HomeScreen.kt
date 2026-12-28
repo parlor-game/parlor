@@ -565,11 +565,11 @@ private fun GameHeroCard(
             if (!compact) {
                 CatalogCover(
                     presentation.artwork,
-                    Modifier.fillMaxWidth().padding(5.dp).aspectRatio(COVER_ASPECT_RATIO).clip(RoundedCornerShape(12.dp)),
+                    Modifier.fillMaxWidth().aspectRatio(COVER_ASPECT_RATIO),
                 )
             }
             Column(
-                modifier = Modifier.padding(ParlorTheme.spacing.s),
+                modifier = Modifier.padding(ParlorTheme.spacing.rowGap),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
             ) {
                 if (compact) {
@@ -637,7 +637,7 @@ private fun CompactGameRow(presentation: GameCatalogPresentation, details: Strin
     ) {
         CatalogCover(
             presentation.artwork,
-            Modifier.size(width = 84.dp, height = 54.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
+            Modifier.size(width = 76.dp, height = 76.dp).clip(coverShape).border(1.dp, colors.borderSubtle, coverShape),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryText(
@@ -711,7 +711,7 @@ private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
 private val TwoCoverWidth = 350.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp
-private const val COVER_ASPECT_RATIO = 2.35f
+private const val COVER_ASPECT_RATIO = 1.90f
 private val RecoveryRowWidth = 304.dp
 private const val HOME_BRAND_TEST_TAG = "parlor-home-brand"
 private val HomeFloatingDockClearance = 96.dp

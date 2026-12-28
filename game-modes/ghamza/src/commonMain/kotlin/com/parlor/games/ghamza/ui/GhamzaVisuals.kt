@@ -161,7 +161,7 @@ internal fun GhamzaStatusPill(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (accent) colors.surfaceHero else colors.surfaceHigher)
+            .background(if (accent) colors.accentEmber else colors.surfaceHigher)
             .border(
                 ParlorTheme.borders.hairline,
                 if (accent) colors.borderAccent.copy(alpha = 0.55f) else colors.borderSubtle,
@@ -172,7 +172,7 @@ internal fun GhamzaStatusPill(
         Text(
             text = text,
             style = ParlorTheme.typography.labelSmall,
-            color = if (accent) colors.accentEmber else colors.textSecondary,
+            color = if (accent) colors.textOnAccent else colors.textSecondary,
         )
     }
 }
@@ -233,19 +233,19 @@ internal fun GhamzaButton(
         !enabled && secondary -> colors.surfaceInset
         !enabled -> colors.semanticMuted
         secondary -> colors.surfaceHigher
-        report -> Color(0xFF8E2739)
+        report -> Color(0xFF9A1D58)
         else -> colors.accentEmber
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        report -> Color(0xFFFFE9AB)
+        report -> Color(0xFFFFFFFF)
         else -> colors.textOnAccent
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
         secondary -> colors.borderElevated
-        report -> Color(0xFFD9AB56)
+        report -> Color(0xFFFF91BE)
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {

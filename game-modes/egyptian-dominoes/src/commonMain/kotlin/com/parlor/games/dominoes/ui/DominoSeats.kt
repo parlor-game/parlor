@@ -162,7 +162,7 @@ internal fun DominoFeltSeat(
     val selected = state.public.turn == player.id
     val team = DominoScoring.teamNumber(state, player.id)
     val pillShape = RoundedCornerShape(16.dp)
-    val teamBadgeColor = if (team == 2) Color(0xFF6BE0B8) else Color(0xFFF3D58D)
+    val teamBadgeColor = if (team == 2) Color(0xFF6BE0B8) else Color(0xFFC7FA75)
     val label = stringResource(
         Res.string.dom_seat,
         player.displayName.asBidiArgument(),
@@ -187,10 +187,10 @@ internal fun DominoFeltSeat(
         Row(
             modifier = Modifier
                 .clip(pillShape)
-                .background(if (selected) Color(0xE6183028) else Color(0xB8061B15))
+                .background(if (selected) Color(0xE6183028) else Color(0xB8111831))
                 .border(
                     width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) Color(0xFFF3D58D) else teamBadgeColor.copy(alpha = 0.45f),
+                    color = if (selected) Color(0xFFC7FA75) else teamBadgeColor.copy(alpha = 0.45f),
                     shape = pillShape,
                 )
                 .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -202,7 +202,7 @@ internal fun DominoFeltSeat(
             }
             Text(
                 text = player.displayName,
-                color = if (selected) Color(0xFFF3D58D) else Color(0xFFF6F2E7),
+                color = if (selected) Color(0xFFC7FA75) else Color(0xFFF6F2E7),
                 style = ParlorTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -263,8 +263,8 @@ internal fun DominoStock(count: Int, motion: DominoMotion, onFelt: Boolean = fal
         Modifier
             .then(if (onFelt) Modifier else Modifier.fillMaxWidth())
             .clip(shape)
-            .background(if (onFelt) Color(0xB8061B15) else colors.surfaceElevated)
-            .border(ParlorTheme.borders.hairline, if (onFelt) Color(0x55D9B76E) else colors.borderSubtle, shape)
+            .background(if (onFelt) Color(0xB8111831) else colors.surfaceElevated)
+            .border(ParlorTheme.borders.hairline, if (onFelt) Color(0x5562EBC7) else colors.borderSubtle, shape)
             .padding(horizontal = if (onFelt) 12.dp else ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

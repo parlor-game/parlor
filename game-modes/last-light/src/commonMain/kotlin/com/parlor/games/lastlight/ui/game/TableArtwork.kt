@@ -110,7 +110,7 @@ internal fun TablePanel(
 /** Static lighting, not an infinite animation or a clock-driven composition. */
 private fun Modifier.tableFelt(): Modifier = drawWithCache {
     val felt = Brush.radialGradient(
-        listOf(Color(0xFF2E1814), Color(0xFF1A0D0B), Color(0xFF0C0605)),
+        listOf(Color(0xFF41203F), Color(0xFF221835), Color(0xFF130E24)),
         radius = size.maxDimension.coerceAtLeast(1f) * .62f,
     )
     onDrawBehind { drawRect(felt) }
@@ -122,7 +122,7 @@ private fun Modifier.tableRail(): Modifier = drawWithCache {
     val stroke = Stroke(1.dp.toPx())
     onDrawBehind {
         drawRoundRect(
-            Color(0x47D9A066),
+            Color(0x47FFA289),
             Offset(rail, rail),
             Size((size.width - rail * 2).coerceAtLeast(0f), (size.height - rail * 2).coerceAtLeast(0f)),
             corner,

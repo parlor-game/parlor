@@ -274,7 +274,7 @@ private fun PlayingLayout(
                 }
                 val ledge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                 val dockBrush = Brush.verticalGradient(
-                    listOf(Color(0xFF21130E), Color(0xFF140B08)),
+                    listOf(Color(0xFF30203E), Color(0xFF1A112B)),
                 )
                 Column(
                     Modifier.fillMaxWidth()
@@ -453,7 +453,7 @@ private fun ChallengeButton(
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.dp, if (enabled) Color(0xFFC97858) else LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color(0xFF703321),
+            containerColor = Color(0xFF8A254C),
             contentColor = Color(0xFFFFE7D2),
             disabledContentColor = LastLightColors.Muted,
         ),

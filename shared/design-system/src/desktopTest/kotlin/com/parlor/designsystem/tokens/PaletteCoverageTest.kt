@@ -43,10 +43,10 @@ class PaletteCoverageTest {
 
     @Test
     fun dark_canvas_and_elevations_use_the_neutral_shell_stock() {
-        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF0E0E10))
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF18181C))
-        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF202026))
-        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF2B2B33))
+        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF121125))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF201F39))
+        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF2B2948))
+        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF343252))
     }
 
     @Test

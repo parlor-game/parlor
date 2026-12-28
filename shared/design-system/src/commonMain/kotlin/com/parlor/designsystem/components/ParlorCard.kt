@@ -10,8 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
@@ -27,26 +26,18 @@ fun ParlorCard(
     content: @Composable () -> Unit,
 ) {
     val colors = ParlorTheme.colors
-    val surfaceColor = if (hero) colors.surfaceHero else colors.surfaceElevated
-    val edge = if (hero) colors.borderAccent.copy(alpha = HERO_BORDER_ALPHA) else colors.borderElevated
-    val rim = Brush.linearGradient(listOf(edge, colors.borderSubtle, if (hero) edge else colors.borderSubtle))
-    val stock = Brush.linearGradient(listOf(surfaceColor, colors.surfaceElevated))
     val shape = RoundedCornerShape(cornerRadius)
-
-    val base = modifier
-        .shadow(if (bordered) 2.dp else 0.dp, shape)
-        .clip(shape)
-        .background(stock)
-
-    val withBorder = if (bordered) {
-        base.border(width = ParlorTheme.borders.hairline, brush = rim, shape = shape)
-    } else {
-        base
+    val fill = if (hero) {
+        colors.accentEmber.copy(alpha = HERO_WASH_ALPHA).compositeOver(colors.surfaceElevated)
+    } else colors.surfaceElevated
+    val edge = when {
+        !bordered -> Modifier
+        hero -> Modifier.border(ParlorTheme.borders.regular, colors.accentEmber, shape)
+        else -> Modifier.border(ParlorTheme.borders.hairline, colors.borderSubtle, shape)
     }
-
-    Box(modifier = withBorder) {
-        Box(modifier = Modifier.padding(contentPadding)) { content() }
+    Box(modifier.clip(shape).background(fill).then(edge)) {
+        Box(Modifier.padding(contentPadding)) { content() }
     }
 }
 
-private const val HERO_BORDER_ALPHA = 0.48f
+private const val HERO_WASH_ALPHA = 0.07f

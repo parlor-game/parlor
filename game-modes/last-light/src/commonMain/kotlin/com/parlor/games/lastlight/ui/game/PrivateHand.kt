@@ -151,8 +151,8 @@ internal fun PrivateHand(
                         text = countLabel,
                         modifier = Modifier
                             .clip(countShape)
-                            .background(Color(0xFF2D1B14))
-                            .border(1.dp, Color(0x4DD9A066), countShape)
+                            .background(Color(0xFF371D44))
+                            .border(1.dp, Color(0x4DFFA289), countShape)
                             .padding(horizontal = 9.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFF3CFA6),
@@ -260,8 +260,8 @@ private fun ConcealedHand(
         val sleeveShape = RoundedCornerShape(18.dp)
         val sleeveBrush = Brush.horizontalGradient(
             listOf(
-                if (canReveal) Color(0xFF331D14) else Color(0xFF21130E),
-                if (canReveal) Color(0xFF26150E) else Color(0xFF1B100C),
+                if (canReveal) Color(0xFF45233C) else Color(0xFF30203E),
+                if (canReveal) Color(0xFF331D38) else Color(0xFF291835),
             ),
         )
         Surface(
@@ -271,7 +271,7 @@ private fun ConcealedHand(
             color = Color.Transparent,
             border = BorderStroke(
                 1.dp,
-                if (canReveal) Color(0x88E5AA70) else Color(0x33D9A066),
+                if (canReveal) Color(0x88E5AA70) else Color(0x33FFA289),
             ),
             modifier = modifier
                 .fillMaxWidth()
@@ -314,8 +314,8 @@ private fun ConcealedHand(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF22140F),
-        border = BorderStroke(1.dp, Color(0x4DD9A066)),
+        color = Color(0xFF29183E),
+        border = BorderStroke(1.dp, Color(0x4DFFA289)),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             DeckButton(

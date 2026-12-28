@@ -171,9 +171,9 @@ fun ParlorResultsHero(
 private fun HeroEmblem(icon: ImageVector, ink: Color, accent: Color) {
     val shape = RoundedCornerShape(21.dp)
     Box(Modifier.size(90.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(68.dp).rotate(45f).border(1.dp, accent, shape).padding(6.dp)
-            .border(1.dp, accent.copy(alpha = .45f), shape))
-        Icon(icon, null, Modifier.size(34.dp), tint = ink)
+        Box(Modifier.size(68.dp).rotate(-12f).background(accent.copy(alpha = .14f), shape)
+            .border(2.dp, accent, shape))
+        Icon(icon, null, Modifier.size(38.dp), tint = ink)
     }
 }
 

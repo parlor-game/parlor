@@ -180,7 +180,7 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
         modifier = Modifier.fillMaxWidth().testTag("game-player-nameplate-${player.id}"),
         color = if (active) LastLightColors.Citron else Color(0x99201310),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (active) LastLightColors.Citron else Color(0x55D9A066)),
+        border = BorderStroke(1.dp, if (active) LastLightColors.Citron else Color(0x55FFA289)),
     ) {
         Row(
             // Wrapped Arabic/English labels need space inside the rounded edge,

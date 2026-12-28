@@ -471,18 +471,19 @@ internal fun WordPhaseTrack(step: Int, label: String) {
                     }
                 },
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(6) { index ->
                 val target = when {
                     index == step -> colors.accentEmber
-                    index < step -> colors.accentEmber.copy(alpha = 0.65f)
+                    index < step -> colors.semanticSuccess
                     else -> colors.surfaceHigher
                 }
                 val color by animateColorAsState(target, tween(duration))
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(5.dp)
+                        .height(if (index == step) 10.dp else 6.dp)
                         .clip(RoundedCornerShape(ParlorTheme.radii.pill))
                         .background(color),
                 )

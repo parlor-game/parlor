@@ -8,40 +8,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.featured_next
@@ -55,6 +45,7 @@ import com.parlor.core.ids.GameId
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibraryText
+import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import kotlin.math.roundToInt
@@ -84,15 +75,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
             onPrevious = { selected = (index + games.size - 1) % games.size },
             onNext = { selected = (index + 1) % games.size },
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(colors.surfaceElevated)
-                .background(Brush.radialGradient(listOf(presentation.artwork.pigment.copy(alpha = POSTER_GLOW),
-                    colors.transparent)))
-                .border(ParlorTheme.borders.hairline, colors.borderAccent.copy(alpha = FEATURED_RIM_ALPHA), shape),
-        ) {
+        Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)) {
             FeaturedPoster(
                 presentation = presentation,
                 players = supportedPlayers,
@@ -111,62 +94,14 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
 
 @Composable
 private fun FeaturedHeader(onPrevious: () -> Unit, onNext: () -> Unit) {
-    val colors = ParlorTheme.colors
-    val previousLabel = stringResource(Res.string.featured_previous)
-    val nextLabel = stringResource(Res.string.featured_next)
-    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
     ) {
-        EyebrowLabel(stringResource(Res.string.featured_top))
-        Box(
-            Modifier.weight(1f).padding(start = 14.dp, end = ParlorTheme.spacing.xs)
-                .height(ParlorTheme.borders.hairline).background(colors.borderGlow),
-        )
-        Box(
-            modifier = Modifier
-                .heightIn(min = ParlorTheme.spacing.xxl)
-                .widthIn(min = ParlorTheme.spacing.xxl)
-                .clip(pillShape)
-                .clickable(role = Role.Button, onClick = onPrevious)
-                .semantics { contentDescription = previousLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(colors.surfaceElevated)
-                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
-                    .padding(horizontal = FeaturedPillHorizontalPadding, vertical = FeaturedPillVerticalPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(ParlorTheme.iconSize.m), contentAlignment = Alignment.Center) {
-                    FeaturedChevron(label = null, forward = false)
-                }
-            }
-        }
-        Row(
-            modifier = Modifier
-                .heightIn(min = ParlorTheme.spacing.xxl)
-                .clip(pillShape)
-                .clickable(role = Role.Button, onClick = onNext)
-                .semantics { contentDescription = nextLabel }
-                .padding(horizontal = ParlorTheme.spacing.s),
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(colors.surfaceElevated)
-                    .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
-                    .padding(horizontal = FeaturedPillHorizontalPadding, vertical = FeaturedPillVerticalPadding),
-            ) {
-                Icon(ParlorIcons.Shuffle, null, Modifier.size(ParlorTheme.iconSize.m), tint = colors.accentEmber)
-            }
-        }
+        EyebrowLabel(stringResource(Res.string.featured_top), Modifier.weight(1f))
+        ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous), onPrevious)
+        ParlorIconButton(ParlorIcons.Shuffle, stringResource(Res.string.featured_next), onNext)
     }
 }
 
@@ -179,61 +114,29 @@ private fun FeaturedPoster(
     onPlay: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
-    val frame = RoundedCornerShape(16.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
+    val art = presentation.artwork
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().background(art.pigment)
             .clickable(role = Role.Button, onClick = onPlay),
     ) {
-        CatalogCover(
-            artwork = presentation.artwork,
-            modifier = Modifier.fillMaxWidth().padding(6.dp).height(FeaturedArtworkHeight)
-                .clip(frame).border(1.dp, colors.borderGlow, frame),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(colors.surfaceHero, colors.surfaceElevated)))
-                .padding(horizontal = ParlorTheme.spacing.m, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs),
-                ) {
-                    presentation.genre?.let { genre ->
-                        EyebrowLabel(genre)
-                    }
-                    LibraryText(play, ParlorTheme.typography.headingLarge, colors.textPrimary)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(FeaturedActionOrb)
-                        .clip(CircleShape)
-                        .background(colors.accentEmber),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Icon(
-                            imageVector = ParlorIcons.Play,
-                            contentDescription = null,
-                            tint = colors.textOnAccent,
-                            modifier = Modifier.size(ParlorTheme.iconSize.s),
-                        )
-                    }
-                }
+        val stack = maxWidth < 310.dp || LocalDensity.current.fontScale >= 1.3f
+        val details: @Composable () -> Unit = {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                presentation.genre?.let { LibraryText(it.uppercase(), ParlorTheme.typography.labelSmall, colors.textOnPaper) }
+                LibraryText(play, ParlorTheme.typography.headingLarge, colors.textOnPaper)
+                LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, colors.textOnPaper)
+                LibraryText(mode, ParlorTheme.typography.bodySmall, colors.textOnPaper)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                CatalogBadge(playerRangeLabel(players))
-                CatalogBadge(mode)
+        }
+        if (stack) {
+            Column {
+                CatalogCover(art, Modifier.fillMaxWidth().height(116.dp))
+                details()
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { details() }
+                CatalogCover(art, Modifier.width(minOf(maxWidth * 0.44f, 236.dp)).height(150.dp))
             }
         }
     }
@@ -249,7 +152,7 @@ private fun FeaturedSelectorStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.surfaceInset)
+            .background(colors.surfaceElevated)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -288,7 +191,7 @@ private fun FeaturedSelectorStrip(
                             .size(ThumbWidth)
                             .selectable(selected = active, role = Role.Tab) { onSelect(position) }
                             .semantics { contentDescription = label }
-                            .padding(vertical = 7.dp)
+                            .padding(vertical = 4.dp)
                             .clip(tile),
                     ) {
                         CatalogCover(option.artwork, Modifier.fillMaxSize())
@@ -308,31 +211,8 @@ private fun FeaturedSelectorStrip(
     }
 }
 
-@Composable
-private fun FeaturedChevron(
-    label: String?,
-    forward: Boolean,
-    tint: androidx.compose.ui.graphics.Color = ParlorTheme.colors.textSecondary,
-) {
-    val pointsRight = forward == (LocalLayoutDirection.current == LayoutDirection.Ltr)
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Icon(
-            ParlorIcons.ChevronNext,
-            label,
-            Modifier.size(18.dp).scale(if (pointsRight) 1f else -1f, 1f),
-            tint = tint,
-        )
-    }
-}
-
-private const val POSTER_GLOW = 0.14f
-private const val FEATURED_RIM_ALPHA = 0.38f
-private val FeaturedCardRadius = 22.dp
-private val FeaturedArtworkHeight = 164.dp
-private val FeaturedActionOrb = 44.dp
-private const val INACTIVE_TINT = 0.22f
+private val FeaturedCardRadius = 24.dp
+private const val INACTIVE_TINT = 0.18f
 private val ThumbWidth = 48.dp
 private val ThumbGap = 6.dp
 private val MinThumbGap = 4.dp
-private val FeaturedPillHorizontalPadding = 10.dp
-private val FeaturedPillVerticalPadding = 5.dp

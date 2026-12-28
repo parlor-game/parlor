@@ -1,13 +1,11 @@
 package com.parlor.games.mafia.ui.screens.night
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,12 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,6 +39,8 @@ import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.libraryFocusOutline
+import com.parlor.designsystem.components.CatalogArtworkBadge
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.mafia.resources.Res
 import com.parlor.games.mafia.resources.discussion_alive_card
@@ -152,27 +149,20 @@ fun TargetPickerScreen(
 
 @Composable
 private fun PhaseCard(eyebrow: String, headline: String, instructions: String, night: Boolean) {
-    val paper = if (night) Color(0xFF302D55) else Color(0xFFF1DAB0)
-    val ink = if (night) Color(0xFFFFFAFF) else Color(0xFF372A1E)
-    val accent = if (night) Color(0xFFD1C6FF) else Color(0xFF794909)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(paper)) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(eyebrow, color = accent, style = ParlorTheme.typography.labelLarge)
-            Text(headline, color = ink, style = ParlorTheme.typography.headingLarge, modifier = Modifier.semantics { heading() })
-            Text(instructions, color = ink, style = ParlorTheme.typography.bodyMedium)
-        }
-        Canvas(Modifier.fillMaxWidth().height(28.dp).clearAndSetSemantics {}) {
-            val h = size.height
-            drawCircle(accent, h * .52f, Offset(size.width * .82f, h * .70f))
-            if (night) drawCircle(paper, h * .44f, Offset(size.width * .82f + h * .22f, h * .52f))
-            val skyline = if (night) Color(0xFF201E3C) else Color(0xFFD8B57D)
-            repeat(23) { index ->
-                val w = size.width / 23
-                val top = h * (.40f + (index * 7 % 11) * .05f)
-                drawRect(skyline, Offset(index * w, top), Size(w + 1, h - top))
+    val paper = if (night) Color(0xFF362C70) else ParlorArtwork.Moon.pigment
+    val ink = if (night) Color(0xFFFCFAFF) else ParlorTheme.colors.textOnPaper
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(paper).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(eyebrow, color = ink, style = ParlorTheme.typography.labelMedium)
+                Text(headline, color = ink, style = ParlorTheme.typography.headingLarge, modifier = Modifier.semantics { heading() })
             }
+            CatalogArtworkBadge(ParlorArtwork.Moon, Modifier.size(62.dp))
         }
+        Text(instructions, color = ink, style = ParlorTheme.typography.bodyMedium)
     }
 }
 

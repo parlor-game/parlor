@@ -105,13 +105,13 @@ internal fun DominoHand(
         RoundedCornerShape(ParlorTheme.radii.card)
     }
     val rackBackground = when {
-        dockedOnFelt -> Color(0xCC061C16)
+        dockedOnFelt -> Color(0xCC111831)
         isMyTurn -> colors.surfaceInset
         else -> colors.surfaceElevated
     }
     val rackBorder = when {
-        dockedOnFelt && isMyTurn -> Color(0xFFD9B76E)
-        dockedOnFelt -> Color(0xFFD9B76E).copy(alpha = 0.42f)
+        dockedOnFelt && isMyTurn -> Color(0xFF62EBC7)
+        dockedOnFelt -> Color(0xFF62EBC7).copy(alpha = 0.42f)
         isMyTurn -> colors.accentEmber.copy(alpha = 0.45f)
         else -> colors.borderSubtle
     }
@@ -230,7 +230,7 @@ private fun DominoHandHeader(
                 Text(
                     text = stringResource(Res.string.dom_hand).uppercase(),
                     style = ParlorTheme.typography.labelSmall,
-                    color = Color(0xFFD9B76E),
+                    color = Color(0xFF62EBC7),
                 )
                 if (!visible) {
                     Text(

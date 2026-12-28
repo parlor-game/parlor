@@ -67,7 +67,7 @@ fun TimerRibbon(
         modifier = modifier
             .fillMaxWidth()
             .clip(ribbonShape)
-            .background(if (urgent) colors.accentEmber else colors.surfaceInset)
+            .background(if (urgent) colors.accentEmber else colors.surfaceElevated)
             .border(
                 ParlorTheme.borders.hairline,
                 if (urgent) colors.accentEmber else colors.borderSubtle,
@@ -83,7 +83,7 @@ fun TimerRibbon(
                     liveRegion = LiveRegionMode.Assertive
                 }
             }
-            .padding(horizontal = ParlorTheme.spacing.l, vertical = ParlorTheme.spacing.m),
+            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.rowGap),
     ) {
         if (paused || urgent) {
             Text(
@@ -100,7 +100,7 @@ fun TimerRibbon(
                 modifier = Modifier.align(Alignment.CenterVertically),
                 text = remainingTime,
                 style = ParlorTheme.typography.timerMedium,
-                color = if (urgent) colors.textOnAccent else colors.textPrimary,
+                color = if (urgent) colors.textOnAccent else colors.accentEmber,
             )
             Text(
                 modifier = Modifier.align(Alignment.CenterVertically),

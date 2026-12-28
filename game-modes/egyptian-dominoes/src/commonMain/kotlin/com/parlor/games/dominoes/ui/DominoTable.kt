@@ -192,9 +192,9 @@ private fun DominoFullScreenFeltTable(
     ForceDarkStatusBar()
     val scroll = key("${state.phase.id}:${state.public.token}:felt") { rememberScrollState() }
     val feltBrush = Brush.radialGradient(
-        listOf(Color(0xFF1F6652), Color(0xFF0E3E31), Color(0xFF06211A)),
+        listOf(Color(0xFF105464), Color(0xFF0D354A), Color(0xFF101E37)),
     )
-    val railColor = Color(0xFFD9B76E)
+    val railColor = Color(0xFF62EBC7)
     val opponents = remember(state.players, self) { orderedOpponents(state, self) }
     val isMyTurn = state.public.turn == self
 
@@ -249,10 +249,10 @@ private fun DominoFullScreenFeltTable(
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (isMyTurn) Color(0x33F3D58D) else Color(0x99061B15))
+                                .background(if (isMyTurn) Color(0x33C7FA75) else Color(0x99111831))
                                 .border(
                                     1.dp,
-                                    if (isMyTurn) Color(0xFFF3D58D) else Color(0x44D9B76E),
+                                    if (isMyTurn) Color(0xFFC7FA75) else Color(0x4462EBC7),
                                     CircleShape,
                                 )
                                 .padding(horizontal = 14.dp, vertical = 5.dp),
@@ -263,7 +263,7 @@ private fun DominoFullScreenFeltTable(
                                 Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isMyTurn) Color(0xFFF3D58D) else Color(0xFF6BE0B8)),
+                                    .background(if (isMyTurn) Color(0xFFC7FA75) else Color(0xFF6BE0B8)),
                             )
                             Text(
                                 text = if (isMyTurn) {
@@ -271,7 +271,7 @@ private fun DominoFullScreenFeltTable(
                                 } else {
                                     stringResource(Res.string.dom_turn_other, state.name(checkNotNull(state.public.turn)))
                                 },
-                                color = if (isMyTurn) Color(0xFFF3D58D) else Color(0xFFF6F2E7),
+                                color = if (isMyTurn) Color(0xFFC7FA75) else Color(0xFFF6F2E7),
                                 style = ParlorTheme.typography.labelMedium,
                                 modifier = Modifier.semantics {
                                     heading()
@@ -364,8 +364,8 @@ private fun DominoFeltScoreStrip(state: DominoState) {
     Row(
         modifier = Modifier
             .clip(pill)
-            .background(Color(0xB8061B15))
-            .border(1.dp, Color(0x55D9B76E), pill)
+            .background(Color(0xB8111831))
+            .border(1.dp, Color(0x5562EBC7), pill)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -374,10 +374,10 @@ private fun DominoFeltScoreStrip(state: DominoState) {
             val scoreOne = state.public.scores.getValue(sides[0].key)
             val scoreTwo = state.public.scores.getValue(sides[1].key)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFF3D58D)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC7FA75)))
                 Text(
                     text = scoreOne.toString(),
-                    color = Color(0xFFF3D58D),
+                    color = Color(0xFFC7FA75),
                     style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -400,7 +400,7 @@ private fun DominoFeltScoreStrip(state: DominoState) {
         } else {
             Text(
                 text = stringResource(Res.string.dom_round, state.public.round),
-                color = Color(0xFFF3D58D),
+                color = Color(0xFFC7FA75),
                 style = ParlorTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

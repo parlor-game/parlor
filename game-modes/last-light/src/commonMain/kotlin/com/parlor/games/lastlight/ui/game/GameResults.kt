@@ -207,8 +207,8 @@ internal fun ChallengeResult(
             }
             RevealedCards(outcome, largeText)
             val summaryShape = RoundedCornerShape(14.dp)
-            val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF21130E)
-            val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38D9A066)
+            val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF30203E)
+            val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38FFA289)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -321,7 +321,7 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
     val cardShape = RoundedCornerShape(16.dp)
     val badgeShape = RoundedCornerShape(999.dp)
-    val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF1F120E)
+    val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF2D1D3E)
     val fuseBorder = accent.copy(alpha = if (ParlorTheme.colors.isLight) 0.45f else 0.36f)
     Column(
         modifier = Modifier

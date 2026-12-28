@@ -99,8 +99,8 @@ fun ParlorBottomTabBar(
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(20.dp),
+                            tint = if (selected) colors.textOnAccent else contentColor,
+                            modifier = Modifier.size(24.dp),
                         )
                         if (tab.hasBadge) {
                             Box(
@@ -130,7 +130,7 @@ fun ParlorBottomTabBar(
                     selectedTextColor = colors.accentEmber,
                     unselectedIconColor = colors.textTertiary,
                     unselectedTextColor = colors.textTertiary,
-                    indicatorColor = colors.accentEmber.copy(alpha = SELECTED_WASH_ALPHA),
+                    indicatorColor = colors.accentEmber,
                 ),
                 modifier = Modifier
                     .heightIn(min = ParlorTheme.spacing.xxl)
@@ -141,5 +141,3 @@ fun ParlorBottomTabBar(
         }
     }
 }
-
-private const val SELECTED_WASH_ALPHA = 0.14f
