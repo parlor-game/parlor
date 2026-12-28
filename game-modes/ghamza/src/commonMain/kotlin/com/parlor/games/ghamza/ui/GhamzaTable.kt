@@ -379,7 +379,7 @@ private fun GhamzaCircleSeat(
     val statusLabel = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated)
     Column(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$seatSummary, $statusLabel" }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

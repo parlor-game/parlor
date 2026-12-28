@@ -64,6 +64,7 @@ import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_steps_approval
 import com.parlor.app.resources.join_steps_network
 import com.parlor.app.resources.join_title
+import com.parlor.app.shell.game.multiplayer.RoomPass
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
@@ -119,27 +120,45 @@ internal fun JoinPromptScreen(
                 backContentDescription = stringResource(Res.string.join_cancel_description),
             )
 
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoomCodeInput(
-                    code = code,
-                    onChange = { code = it },
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
+            RoomPass {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RoomCodeInput(
+                        code = code,
+                        onChange = { code = it },
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                        ),
+                    )
+                    ParlorButton(
+                        label = stringResource(Res.string.join_confirm),
+                        contentDescription = stringResource(Res.string.join_confirm_description),
+                        onClick = {
+                            // An enabled callback can outlive the draft it was rendered for.
+                            val currentCode = code
+                            if (RoomInputPolicy.isValidRoomCode(currentCode)) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onConfirm(currentCode, selection)
+                            }
                         },
-                    ),
-                )
-                Text(
-                    text = stringResource(Res.string.join_code_help),
-                    style = ParlorTheme.typography.bodySmall,
-                    color = ParlorTheme.colors.textSecondary,
-                )
-                Text(
-                    text = stringResource(Res.string.join_steps_approval),
-                    style = ParlorTheme.typography.bodySmall,
-                    color = ParlorTheme.colors.textSecondary,
-                )
+                        modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
+                        enabled = RoomInputPolicy.isValidRoomCode(code),
+                        illuminated = true,
+                    )
+                    Text(
+                        text = stringResource(Res.string.join_code_help),
+                        style = ParlorTheme.typography.bodySmall,
+                        color = ParlorTheme.colors.textSecondary,
+                    )
+                    Text(
+                        text = stringResource(Res.string.join_steps_approval),
+                        style = ParlorTheme.typography.bodySmall,
+                        color = ParlorTheme.colors.textSecondary,
+                    )
+                }
             }
             if (seatName != null) {
                 SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
@@ -160,22 +179,6 @@ internal fun JoinPromptScreen(
                     }
                 }
             }
-            ParlorButton(
-                label = stringResource(Res.string.join_confirm),
-                contentDescription = stringResource(Res.string.join_confirm_description),
-                onClick = {
-                    // An enabled callback can outlive the draft it was rendered for.
-                    val currentCode = code
-                    if (RoomInputPolicy.isValidRoomCode(currentCode)) {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        onConfirm(currentCode, selection)
-                    }
-                },
-                modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
-                enabled = RoomInputPolicy.isValidRoomCode(code),
-                illuminated = true,
-            )
             if (transport?.capability?.supportsDiscovery == true && game != null) {
                 NearbyRoomsPanel(transport, game, selection) { selection = it }
             }

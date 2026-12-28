@@ -2,6 +2,7 @@ package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -86,16 +91,35 @@ internal fun LobbyInvitation(
     }
 }
 
+/** Matches the printed room code on the host and guest screens. */
+@Composable
+internal fun RoomPass(content: @Composable () -> Unit) {
+    val colors = ParlorTheme.colors
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceElevated)
+            .drawBehind {
+                val radius = 7.dp.toPx()
+                drawCircle(colors.surfaceCanvas, radius, Offset(0f, center.y))
+                drawCircle(colors.surfaceCanvas, radius, Offset(size.width, center.y))
+                val width = 24.dp.toPx()
+                val stroke = 3.dp.toPx()
+                drawRoundRect(colors.accentEmber, Offset(center.x - width / 2, 5.dp.toPx()),
+                    Size(width, stroke), CornerRadius(stroke))
+            }.padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
 @Composable
 private fun InvitationCode(code: String, link: String?) {
-    val insetShape = RoundedCornerShape(16.dp)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .clip(insetShape)
-            .background(ParlorTheme.colors.surfaceCanvas)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
+    RoomPass {
+        InvitationDetails(code, link)
+    }
+}
+
+@Composable
+private fun InvitationDetails(code: String, link: String?) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val roomCode: @Composable () -> Unit = {
             RoomCodeWithCopy(code, label = stringResource(Res.string.room_game_code), compact = true)
         }

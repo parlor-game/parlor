@@ -19,8 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approval_pending
@@ -43,6 +45,7 @@ import com.parlor.app.resources.party_resume
 import com.parlor.app.resources.party_room_name
 import com.parlor.app.resources.party_room_name_placeholder
 import com.parlor.app.resources.party_settings_game
+import com.parlor.app.shell.game.multiplayer.RoomPass
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.core.ids.PartyId
@@ -168,24 +171,21 @@ internal fun PartyEntry(
         saved?.takeIf { invitation == null }?.let { pending ->
             PartyButton(Res.string.party_resume, enabled = !waiting) { open { owner.resume(pending, catalog) } }
         }
-        ParlorTextField(
-            value = name,
-            onValueChange = { if (!waiting) name = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-            label = stringResource(Res.string.party_name),
-            placeholder = stringResource(Res.string.party_name_placeholder),
-        )
         if (!creating) {
-            ParlorTextField(
-                value = code,
-                onValueChange = { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
-                label = stringResource(Res.string.party_code),
-                capitalization = KeyboardCapitalization.Characters,
-                textStyle = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
-                autoCorrectEnabled = false,
-                placeholder = stringResource(Res.string.party_code_placeholder),
-            )
-            PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
-                open { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
+            RoomPass {
+                ParlorTextField(
+                    value = code,
+                    onValueChange = { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
+                    label = stringResource(Res.string.party_code),
+                    capitalization = KeyboardCapitalization.Characters,
+                    textStyle = ParlorTheme.typography.timerMedium.copy(
+                        textDirection = TextDirection.Ltr,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 2.sp,
+                    ),
+                    autoCorrectEnabled = false,
+                    placeholder = stringResource(Res.string.party_code_placeholder),
+                )
             }
         } else {
             ParlorTextField(
@@ -194,6 +194,18 @@ internal fun PartyEntry(
                 label = stringResource(Res.string.party_room_name),
                 placeholder = stringResource(Res.string.party_room_name_placeholder),
             )
+        }
+        ParlorTextField(
+            value = name,
+            onValueChange = { if (!waiting) name = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+            label = stringResource(Res.string.party_name),
+            placeholder = stringResource(Res.string.party_name_placeholder),
+        )
+        if (!creating) {
+            PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
+                open { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
+            }
+        } else {
             PartyHeading(stringResource(Res.string.party_settings_game))
             PartyGameOptions(titles, selected, !waiting) { selected = it }
             PartyButton(Res.string.party_create, enabled = !waiting && validName && selected != null) {

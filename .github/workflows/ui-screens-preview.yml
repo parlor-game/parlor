@@ -112,6 +112,7 @@ jobs:
             ARGS+=(
               --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
               --tests '*ProductionUiAccessibilityContractTest'
+              --tests '*RoomCodeAccessibilityAcceptanceTest'
               --tests '*RoomGameLobbyRenderingTest'
               --tests '*PartyLobbyRenderingTest'
               --tests '*ProfileScreenTest'

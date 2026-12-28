@@ -130,7 +130,23 @@ internal fun PartyLobbyContent(
     val selected = titles.keys.firstOrNull { it.protocol == lobby?.selectedGame }
     PartyScaffold {
         PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
-        if (!ended && selected != null) PartyDetail(stringResource(Res.string.party_game_selected, titles.getValue(selected)))
+        if (!ended && selected != null) {
+            val artwork = LocalCatalogArt.current[selected.protocol.gameId]
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (artwork != null) CatalogArtworkBadge(artwork, Modifier.size(48.dp))
+                else Icon(ParlorIcons.GamesGrid, null, Modifier.size(26.dp), tint = ParlorTheme.colors.accentEmber)
+                Text(
+                    stringResource(Res.string.party_game_selected, titles.getValue(selected)),
+                    color = ParlorTheme.colors.textPrimary,
+                    style = ParlorTheme.typography.headingMedium,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+            }
+        }
         if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
         if (lobby != null && !ended) {
             if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
@@ -144,10 +160,10 @@ internal fun PartyLobbyContent(
                         PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
                 }
             }
-            PartySeats(lobby, info.hostPlayerId)
             if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
                 HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
             }
+            PartySeats(lobby, info.hostPlayerId)
         } else if (!ended) {
             PartyDetail(stringResource(Res.string.party_waiting))
         }
@@ -156,7 +172,7 @@ internal fun PartyLobbyContent(
         if (showRules) {
             AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
                 val leave = action == Res.string.party_leave
-                PartyButton(action, enabled = !leave || !waiting, variant = ParlorButtonVariant.Secondary,
+                PartyButton(action, enabled = !leave || !waiting, variant = ParlorButtonVariant.Ghost,
                     onClick = if (leave) onLeave else commands.viewRules)
             }
         } else {
@@ -285,7 +301,7 @@ private fun HostPartyControls(
     if (next == null) {
         var choosing by remember(host, selected) { mutableStateOf(false) }
         AdaptiveCardGrid(listOf(Res.string.party_playlist_editor, Res.string.party_change_game)) { action ->
-            PartyButton(action, enabled = canChange, variant = ParlorButtonVariant.Secondary) {
+            PartyButton(action, enabled = canChange, variant = ParlorButtonVariant.Ghost) {
                 if (action == Res.string.party_change_game) choosing = !choosing else commands.editPlaylist()
             }
         }
