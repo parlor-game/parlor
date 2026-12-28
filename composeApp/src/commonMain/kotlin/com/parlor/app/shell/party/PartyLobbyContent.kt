@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -148,11 +151,17 @@ internal fun PartyLobbyContent(
         } else if (!ended) {
             PartyDetail(stringResource(Res.string.party_waiting))
         }
-        if (!ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby) {
-            PartyButton(Res.string.party_rules_view, variant = ParlorButtonVariant.Secondary, onClick = commands.viewRules)
-        }
         error?.let { PartyError(it) }
-        PartyButton(Res.string.party_leave, enabled = !waiting, variant = ParlorButtonVariant.Secondary, onClick = onLeave)
+        val showRules = !ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby
+        if (showRules) {
+            AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
+                val leave = action == Res.string.party_leave
+                PartyButton(action, enabled = !leave || !waiting, variant = ParlorButtonVariant.Secondary,
+                    onClick = if (leave) onLeave else commands.viewRules)
+            }
+        } else {
+            PartyButton(Res.string.party_leave, enabled = !waiting, variant = ParlorButtonVariant.Secondary, onClick = onLeave)
+        }
     }
 }
 
@@ -273,14 +282,22 @@ private fun HostPartyControls(
     val playlist = lobby.playlist
     val next = playlist?.nextGame
     val canChange = enabled && pending.isEmpty()
-    if (next == null || playlist.completedMatchIds.isEmpty()) {
-        val editorLabel = if (next == null) Res.string.party_playlist_editor else Res.string.party_playlist_edit
-        PartyButton(editorLabel, enabled = canChange,
-            variant = ParlorButtonVariant.Secondary, onClick = commands.editPlaylist)
-    }
     if (next == null) {
-        PartyHeading(stringResource(Res.string.party_change_game))
-        PartyGameOptions(titles, selected, canChange, commands.selectGame)
+        var choosing by remember(host, selected) { mutableStateOf(false) }
+        AdaptiveCardGrid(listOf(Res.string.party_playlist_editor, Res.string.party_change_game)) { action ->
+            PartyButton(action, enabled = canChange, variant = ParlorButtonVariant.Secondary) {
+                if (action == Res.string.party_change_game) choosing = !choosing else commands.editPlaylist()
+            }
+        }
+        if (choosing) {
+            PartyGameOptions(titles, selected, canChange) {
+                choosing = false
+                commands.selectGame(it)
+            }
+        }
+    } else if (playlist.completedMatchIds.isEmpty()) {
+        PartyButton(Res.string.party_playlist_edit, enabled = canChange,
+            variant = ParlorButtonVariant.Secondary, onClick = commands.editPlaylist)
     }
 }
 
@@ -413,7 +430,7 @@ internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
             Column(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
                     .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 content = content,
             )
         }

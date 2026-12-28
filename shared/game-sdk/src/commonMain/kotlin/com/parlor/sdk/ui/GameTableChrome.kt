@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -349,12 +350,7 @@ fun GameActionButton(
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                style = ParlorTheme.typography.labelLarge,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-            )
+            ParlorActionLabel(text, contentColor)
             if (trailingBadge != null) {
                 Text(
                     text = trailingBadge,

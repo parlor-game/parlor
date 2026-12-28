@@ -535,6 +535,7 @@
     <string name="wi_open_description">افتح لعبة الإمبوستر</string>
     <string name="wi_need_players">هذا الإعداد يحتاج إلى %1$d لاعبين على الأقل.</string>
     <string name="wi_champions">أبطال الحفلة: %1$s</string>
+    <string name="wi_votes_tab">الأصوات</string>
     <string name="wi_scoreboard">لوحة النقاط</string>
     <plurals name="wi_impostor_option">
         <item quantity="zero">%1$d إمبوستر</item>

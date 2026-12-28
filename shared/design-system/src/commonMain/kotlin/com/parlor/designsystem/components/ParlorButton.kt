@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -141,19 +142,8 @@ fun ParlorButton(
                     modifier = Modifier.size(ParlorTheme.iconSize.s),
                 )
             }
-            val labelStyle = ParlorTheme.typography.labelLarge
-            val ceiling = labelStyle.fontSize.value.toInt()
-            BasicText(
-                text = label,
-                style = labelStyle.copy(
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    color = contentColor,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 1.25.em,
-                ),
-                autoSize = if (LocalDensity.current.fontScale >= 1.3f) null
-                    else LibraryTypeFit(minimum = minOf(12, ceiling), maximum = ceiling, preferredLines = 1),
-            )
+            ParlorActionLabel(label, contentColor,
+                ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
         }
     }
 }
@@ -234,4 +224,16 @@ internal data class ParlorButtonVariantStyle(
             )
         }
     }
+}
+
+/** Fit short action labels to one line when possible. Keep all words at accessibility sizes. */
+@Composable
+fun ParlorActionLabel(text: String, color: Color, style: TextStyle = ParlorTheme.typography.labelLarge) {
+    val ceiling = style.fontSize.value.toInt()
+    BasicText(
+        text = text,
+        style = style.copy(color = color, textAlign = TextAlign.Center, lineHeight = 1.25.em),
+        autoSize = if (LocalDensity.current.fontScale >= 1.3f) null
+            else LibraryTypeFit(minimum = minOf(12, ceiling), maximum = ceiling, preferredLines = 1),
+    )
 }

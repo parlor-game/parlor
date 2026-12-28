@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,6 +70,7 @@ import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.settings.SettingsMutationDispatcher
 import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.LocalParlorToastState
@@ -235,19 +235,7 @@ private fun PassportActions(onEdit: () -> Unit, onClear: () -> Unit) {
 
 @Composable
 private fun ActionPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth / LocalDensity.current.fontScale < 248.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                first()
-                second()
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                first()
-                second()
-            }
-        }
-    }
+    AdaptiveCardGrid(listOf(first, second)) { action -> action() }
 }
 
 @Composable

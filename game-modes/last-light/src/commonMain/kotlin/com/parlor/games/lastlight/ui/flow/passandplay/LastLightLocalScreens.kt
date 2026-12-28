@@ -3,6 +3,7 @@ package com.parlor.games.lastlight.ui.flow.passandplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
@@ -81,14 +83,12 @@ internal fun LastLightLocalSetupScreen(
     val minPlayers = LastLightRules.MIN_PLAYERS
     val maxPlayers = LastLightRules.MAX_PLAYERS
     LocalPage(modifier, actions = {
-        LocalButton(
-            resource = Res.string.local_setup_start,
-            onClick = onStart,
-            enabled = actionsEnabled &&
-                names.size in minPlayers..maxPlayers &&
-                DisplayNamePolicy.areValidDistinctDisplayNames(normalized),
-        )
-        LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
+        val ready = actionsEnabled && names.size in minPlayers..maxPlayers &&
+            DisplayNamePolicy.areValidDistinctDisplayNames(normalized)
+        AdaptiveCardGrid(listOf(Res.string.local_back, Res.string.local_setup_start)) { action ->
+            if (action == Res.string.local_back) LocalButton(action, onBack, actionsEnabled, secondary = true)
+            else LocalButton(action, onStart, ready)
+        }
     }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -115,16 +115,27 @@ internal fun LastLightLocalSetupScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            names.forEachIndexed { index, name ->
-                PlayerNameField(
-                    index = index,
-                    value = name,
-                    isLast = index == names.lastIndex,
-                    enabled = actionsEnabled,
-                    onValueChange = { next ->
-                        onNamesChanged(names.toMutableList().also { it[index] = next })
-                    },
-                )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = if (largeText || maxWidth < 276.dp) 1 else 2
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    names.indices.chunked(columns).forEach { seats ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            seats.forEach { index ->
+                                Box(Modifier.weight(1f)) {
+                                    PlayerNameField(
+                                        index = index,
+                                        value = names[index],
+                                        isLast = index == names.lastIndex,
+                                        enabled = actionsEnabled,
+                                        onValueChange = { next ->
+                                            onNamesChanged(names.toMutableList().also { it[index] = next })
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (duplicate) {
                 Text(

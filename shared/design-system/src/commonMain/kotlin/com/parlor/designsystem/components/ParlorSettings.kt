@@ -170,16 +170,18 @@ fun ParlorRulesPreview(
     showLabel: String,
     hideLabel: String,
 ) {
+    var guide by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickStartSteps(title, steps)
-            ParlorSettingDivider()
-            val label = if (expanded) hideLabel else showLabel
-            ParlorButton(label, { expanded = !expanded }, label, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Ghost)
-            if (expanded) Text(details, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
-        }
+    AdaptiveCardGrid(listOf(true, false)) { quick ->
+        val active = if (quick) guide else expanded
+        val label = if (active) hideLabel else if (quick) title else showLabel
+        ParlorButton(label, {
+            guide = quick && !active
+            expanded = !quick && !active
+        }, label, Modifier.fillMaxWidth(), variant = ParlorButtonVariant.Secondary)
     }
+    if (guide) QuickStartSteps(title, steps)
+    if (expanded) Text(details, color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
 }
 
 /** Equal segments for short numeric choices. The inset is visual only, keeping the entire row interactive. */

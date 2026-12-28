@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.SectionDivider
@@ -397,12 +398,7 @@ internal fun WordButton(
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s + ParlorTheme.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = ParlorTheme.typography.labelLarge,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-        )
+        ParlorActionLabel(text, contentColor)
     }
 }
 

@@ -159,9 +159,9 @@ internal fun ChallengeResult(
     val penalized = playerName(view, outcome.penalizedPlayerId).asBidiArgument()
     val verdict = stringResource(if (outcome.truthful) Res.string.game_truth_title else Res.string.game_bluff_title)
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 6.dp)) {
         Column(
-            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), RoundedCornerShape(20.dp)).padding(16.dp),
+            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), RoundedCornerShape(20.dp)).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
@@ -272,7 +272,7 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = minOf(78.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
+                val cardWidth = minOf(66.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -331,9 +331,9 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
             .fillMaxWidth()
             .background(fuseBg, cardShape)
             .border(1.dp, fuseBorder, cardShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("game-fuse-result"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
