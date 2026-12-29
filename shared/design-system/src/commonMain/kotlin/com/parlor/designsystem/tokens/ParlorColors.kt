@@ -60,7 +60,7 @@ data class ParlorColors(
     val coverScreenTextTertiary: Color,
 )
 
-/** Dark shell and shared game surfaces use black with soft periwinkle highlights. */
+/** Dark shell and shared game surfaces use black with soft aqua highlights. */
 val CozyNoirPalette = ParlorColors(
     surfaceCanvas = Color(0xFF000000),
     surfaceElevated = Color(0xFF19191F),
@@ -71,9 +71,9 @@ val CozyNoirPalette = ParlorColors(
     textOnPaper = Color(0xFF201A37),
     textOnPaperSecondary = Color(0xFF574960),
 
-    accentEmber = Color(0xFFB9B9E5),
-    accentEmberGlow = Color(0xFFD2D1EC),
-    accentEmberDeep = Color(0xFF484863),
+    accentEmber = Color(0xFF8ADCD6),
+    accentEmberGlow = Color(0xFFB1EAE4),
+    accentEmberDeep = Color(0xFF224B50),
     accentBrass = Color(0xFFD6B997),
     accentParchment = Color(0xFFF5F4F8),
 
@@ -89,8 +89,8 @@ val CozyNoirPalette = ParlorColors(
 
     borderSubtle = Color(0xFF363640),
     borderElevated = Color(0xFF535360),
-    borderGlow = Color(0x33B9B9E5),
-    borderAccent = Color(0xFFB9B9E5),
+    borderGlow = Color(0x338ADCD6),
+    borderAccent = Color(0xFF8ADCD6),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0xD9000000),
@@ -111,9 +111,9 @@ val LightCozyNoirPalette = ParlorColors(
     textOnPaper = Color(0xFF201A37),
     textOnPaperSecondary = Color(0xFF574960),
 
-    accentEmber = Color(0xFF535387),
-    accentEmberGlow = Color(0xFF41416E),
-    accentEmberDeep = Color(0xFF303052),
+    accentEmber = Color(0xFF165C62),
+    accentEmberGlow = Color(0xFF10474D),
+    accentEmberDeep = Color(0xFF10363B),
     accentBrass = Color(0xFF685131),
     accentParchment = Color(0xFF20202C),
 
@@ -129,8 +129,8 @@ val LightCozyNoirPalette = ParlorColors(
 
     borderSubtle = Color(0xFFDADAE5),
     borderElevated = Color(0xFFC3C3D2),
-    borderGlow = Color(0x33535387),
-    borderAccent = Color(0xFF535387),
+    borderGlow = Color(0x33165C62),
+    borderAccent = Color(0xFF165C62),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0x99000000),
@@ -145,19 +145,19 @@ val ParlorColors.actionFill: Color
     get() = if (isLight) accentEmber else Color(0xFFFFBA5C)
 
 val ParlorColors.secondaryActionFill: Color
-    get() = if (isLight) surfaceHigher else Color(0xFF422657)
+    get() = if (isLight) surfaceHigher else Color(0xFF20454D)
 
 val ParlorColors.actionEdge: Color
     get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFFFFD087)
 
 val ParlorColors.secondaryActionEdge: Color
-    get() = if (isLight) transparent else Color(0xFF9966B4)
+    get() = if (isLight) transparent else Color(0xFF54868C)
 
 val ParlorColors.secondaryPressTint: Color
     get() = if (isLight) accentEmber else Color.White
 
 val ParlorColors.actionInk: Color
-    get() = if (isLight) textOnAccent else Color(0xFF301730)
+    get() = if (isLight) textOnAccent else Color(0xFF281C15)
 
 val ParlorColors.actionPressTint: Color
     get() = if (isLight) accentEmberGlow.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.12f)

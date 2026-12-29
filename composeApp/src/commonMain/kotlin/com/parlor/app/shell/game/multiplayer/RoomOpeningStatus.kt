@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -74,9 +72,9 @@ internal fun RoomOpeningStatus(
                         .parlorSafeContentPadding(spacing.m),
                     verticalArrangement = Arrangement.spacedBy(spacing.m),
                 ) {
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = spacing.s, hero = true) {
+                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CatalogCover(game.artwork, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)))
+                            CatalogCover(game.artwork, Modifier.fillMaxWidth().height(140.dp))
                             Column(
                                 Modifier.fillMaxWidth().padding(spacing.m),
                                 horizontalAlignment = Alignment.CenterHorizontally,

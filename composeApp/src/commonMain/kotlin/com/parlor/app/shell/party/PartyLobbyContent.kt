@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,7 +78,8 @@ import com.parlor.app.shell.game.multiplayer.PartyBanner
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
-import com.parlor.designsystem.components.CatalogArtworkBadge
+import com.parlor.designsystem.components.CatalogBanner
+import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -132,18 +134,12 @@ internal fun PartyLobbyContent(
         PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
         if (!ended && selected != null) {
             val artwork = LocalCatalogArt.current[selected.protocol.gameId]
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (artwork != null) CatalogArtworkBadge(artwork, Modifier.size(48.dp))
-                else Icon(ParlorIcons.GamesGrid, null, Modifier.size(26.dp), tint = ParlorTheme.colors.accentEmber)
+            CatalogBanner(artwork, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp))) { ink ->
                 Text(
                     stringResource(Res.string.party_game_selected, titles.getValue(selected)),
-                    color = ParlorTheme.colors.textPrimary,
+                    color = ink,
                     style = ParlorTheme.typography.headingMedium,
-                    modifier = Modifier.weight(1f).semantics { heading() },
+                    modifier = Modifier.padding(12.dp).semantics { heading() },
                 )
             }
         }
@@ -365,7 +361,7 @@ private fun PartyGameOptionTile(
         isSelected -> colors.accentEmber
         else -> colors.textPrimary
     }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
@@ -383,31 +379,34 @@ private fun PartyGameOptionTile(
             .semantics {
                 contentDescription = description
                 selected = isSelected
-            }
-            .padding(ParlorTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            },
     ) {
-        if (artwork != null) CatalogArtworkBadge(artwork, Modifier.size(32.dp))
-        if (isSelected) {
-            Icon(
-                imageVector = ParlorIcons.Check,
-                contentDescription = null,
-                modifier = Modifier.size(ParlorTheme.iconSize.s),
-                tint = contentColor,
+        if (artwork != null) CatalogCover(artwork, Modifier.fillMaxWidth().height(72.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = ParlorIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(ParlorTheme.iconSize.s),
+                    tint = contentColor,
+                )
+            }
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                style = if (isSelected) {
+                    ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                } else {
+                    ParlorTheme.typography.labelLarge
+                },
+                color = contentColor,
+                textAlign = TextAlign.Start,
             )
         }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f).clearAndSetSemantics {},
-            style = if (isSelected) {
-                ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-            } else {
-                ParlorTheme.typography.labelLarge
-            },
-            color = contentColor,
-            textAlign = TextAlign.Start,
-        )
     }
 }
 

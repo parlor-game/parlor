@@ -97,6 +97,7 @@ import com.parlor.app.shell.profile.OpenProfileButton
 import com.parlor.app.shell.profile.ProfileGreeting
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.LibrarySurface
@@ -501,27 +502,15 @@ private fun ResumeTile(
         hero = true,
     ) {
         val resume: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier.fillMaxWidth()
+            CatalogBanner(
+                artwork,
+                Modifier.clip(RoundedCornerShape(12.dp))
                     .semantics { this.contentDescription = contentDescription }
                     .clickable(enabled = enabled, role = Role.Button, onClick = onTap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                artwork?.let {
-                    CatalogCover(
-                        it,
-                        Modifier.padding(start = ParlorTheme.spacing.xs)
-                            .size(width = 64.dp, height = 44.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f).heightIn(min = ParlorTheme.spacing.xxl)
-                        .padding(ParlorTheme.spacing.s),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    LibraryText(title, style = ParlorTheme.typography.headingMedium, color = ParlorTheme.colors.textPrimary)
-                    LibraryText(subtitle, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary)
+            ) { ink ->
+                Column(Modifier.padding(ParlorTheme.spacing.s)) {
+                    LibraryText(title, style = ParlorTheme.typography.headingMedium, color = ink)
+                    LibraryText(subtitle, style = ParlorTheme.typography.bodySmall, color = ink)
                 }
             }
         }
@@ -581,18 +570,20 @@ private fun GameLibraryEntry(
             .catalogPress(shape) { onOpen(focused) },
     ) {
         if (compact) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CatalogCover(presentation.artwork, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                    Box(Modifier.weight(1f)) { CatalogGameTitle(presentation.title) }
+            Column(Modifier.fillMaxWidth().background(ParlorTheme.colors.surfaceElevated)) {
+                CatalogBanner(presentation.artwork) { ink ->
+                    LibraryText(presentation.title, ParlorTheme.typography.headingLarge, ink,
+                        Modifier.padding(12.dp).semantics { heading() })
                 }
-                CatalogMetadata(players, modes)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LibraryText(presentation.openLabel, ParlorTheme.typography.labelLarge,
-                        ParlorTheme.colors.accentEmber, Modifier.weight(1f))
-                    Icon(imageVector = ParlorIcons.Forward, contentDescription = null, tint = ParlorTheme.colors.accentEmber)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CatalogMetadata(players, modes)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LibraryText(presentation.openLabel, ParlorTheme.typography.labelLarge,
+                            ParlorTheme.colors.accentEmber, Modifier.weight(1f))
+                        Icon(imageVector = ParlorIcons.Forward, contentDescription = null, tint = ParlorTheme.colors.accentEmber)
+                    }
+                    CatalogTagline(presentation.tagline)
                 }
-                CatalogTagline(presentation.tagline)
             }
         } else {
             GameSummary(presentation, players, catalogModeLabel(supportsLocal, supportsLan))
@@ -635,16 +626,6 @@ internal fun CatalogBadge(text: String, dot: androidx.compose.ui.graphics.Color?
             colors.textSecondary,
         )
     }
-}
-
-@Composable
-private fun CatalogGameTitle(title: String) {
-    LibraryText(
-        text = title,
-        style = ParlorTheme.typography.headingLarge,
-        color = ParlorTheme.colors.textPrimary,
-        modifier = Modifier.fillMaxWidth().semantics { heading() },
-    )
 }
 
 @Composable

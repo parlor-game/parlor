@@ -13,7 +13,7 @@ import parlor.shared.design_system.generated.resources.print_word
 /** Original vector prints. Physical objects retain their orientation in both layout directions. */
 enum class ParlorArtwork(val cover: DrawableResource, val pigment: Color) {
     CaseFile(Res.drawable.print_case_file, Color(0xFFFFC453)),
-    Moon(Res.drawable.print_moon, Color(0xFFA994FF)),
+    Moon(Res.drawable.print_moon, Color(0xFF8BB6FF)),
     Cards(Res.drawable.print_ember, Color(0xFFFF795E)),
     Conversation(Res.drawable.print_word, Color(0xFF69CBFF)),
     Wink(Res.drawable.print_cafe, Color(0xFFFF92BF)),

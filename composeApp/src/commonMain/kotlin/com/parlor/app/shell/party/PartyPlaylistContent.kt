@@ -57,7 +57,7 @@ import com.parlor.app.resources.playlist_move_earlier
 import com.parlor.app.resources.playlist_move_later
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.results.PartySummaryShareCard
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
@@ -123,16 +123,13 @@ internal fun PartyPlaylistEditor(
         if (games.isEmpty()) PartyDetail(stringResource(Res.string.party_playlist_empty))
         games.forEachIndexed { index, game ->
             val label = stringResource(Res.string.party_playlist_remove, index + 1, titles.getValue(game))
-            ParlorCard(Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.s) {
+            ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LocalCatalogArt.current[game.protocol.gameId]?.let {
-                            CatalogCover(it, Modifier.size(78.dp, 50.dp).clip(RoundedCornerShape(12.dp)))
-                        }
-                        Text(titles.getValue(game), style = ParlorTheme.typography.headingMedium,
-                            color = ParlorTheme.colors.textPrimary)
+                    CatalogBanner(LocalCatalogArt.current[game.protocol.gameId]) { ink ->
+                        Text(titles.getValue(game), Modifier.padding(12.dp), style = ParlorTheme.typography.headingMedium,
+                            color = ink)
                     }
-                    Row {
+                    Row(Modifier.padding(horizontal = ParlorTheme.spacing.s)) {
                         listOf(-1, 1).forEach { direction ->
                             val target = index + direction
                             val move = if (direction < 0) Res.string.playlist_move_earlier else Res.string.playlist_move_later
@@ -217,13 +214,12 @@ internal fun PartyPlaylistScoreboard(playlist: PublicPartyPlaylist, titles: Map<
             }
             playlist.games.take(playlist.completedMatchIds.size).forEachIndexed { index, game ->
                 val score = playlist.scores.firstOrNull { it.matchId == playlist.completedMatchIds[index] }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LocalCatalogArt.current[game.gameId]?.let {
-                        CatalogCover(it, Modifier.size(60.dp, 40.dp).clip(RoundedCornerShape(10.dp)))
-                    }
-                    Column {
-                        PartyDetail(stringResource(Res.string.party_playlist_completed_game, index + 1, playlistGameTitle(game, titles)))
-                        PartyDetail(stringResource(if (score?.hasWinner == true) Res.string.party_scored else Res.string.party_unscored))
+                CatalogBanner(LocalCatalogArt.current[game.gameId], Modifier.clip(RoundedCornerShape(12.dp))) { ink ->
+                    Column(Modifier.padding(12.dp)) {
+                        Text(stringResource(Res.string.party_playlist_completed_game, index + 1, playlistGameTitle(game, titles)),
+                            color = ink, style = ParlorTheme.typography.labelLarge)
+                        Text(stringResource(if (score?.hasWinner == true) Res.string.party_scored else Res.string.party_unscored),
+                            color = ink, style = ParlorTheme.typography.bodySmall)
                     }
                 }
             }

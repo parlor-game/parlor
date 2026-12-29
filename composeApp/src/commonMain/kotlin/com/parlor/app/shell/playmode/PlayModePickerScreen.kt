@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -55,7 +54,7 @@ import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.AdaptiveCardGrid
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
@@ -144,13 +143,8 @@ internal fun PlayModePickerScreen(
 private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: PlayModePickerModel, onBack: () -> Unit) {
     val players = model.supportedPlayerCounts
     val colors = ParlorTheme.colors
-    val large = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-    val ink = colors.textPrimary
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surfaceElevated).background(presentation.artwork.pigment.copy(alpha = 0.10f)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
+    CatalogBanner(presentation.artwork, Modifier.clip(RoundedCornerShape(24.dp)), minHeight = 128.dp) { ink ->
+        Column(Modifier.padding(bottom = 14.dp)) {
             ParlorIconButton(
                 ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack,
                 variant = ParlorIconButtonVariant.Ghost, tint = ink,
@@ -161,7 +155,6 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                 LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, ink)
             }
         }
-        if (!large) CatalogCover(presentation.artwork, Modifier.fillMaxWidth(0.44f).padding(12.dp).height(104.dp).clip(RoundedCornerShape(16.dp)))
     }
     LibraryText(presentation.tagline, ParlorTheme.typography.bodyMedium, colors.textSecondary, preferredLines = 2)
 }

@@ -43,14 +43,12 @@ import com.parlor.app.resources.featured_previous
 import com.parlor.app.resources.featured_select
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
-import com.parlor.designsystem.tokens.actionFill
-import com.parlor.designsystem.tokens.actionInk
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -67,21 +65,19 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
         val game = games[position]
         val play = stringResource(Res.string.featured_play, game.catalogPresentation().title)
         val art = game.catalogPresentation().artwork
-        val ink = colors.textPrimary
-        Row(
-            Modifier.fillMaxWidth().background(art.pigment.copy(alpha = 0.10f))
-                .semantics { contentDescription = play }
+        CatalogBanner(
+            art,
+            Modifier.semantics { contentDescription = play }
                 .clickable(role = Role.Button) { onPlay(game.definition.id) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(start = 18.dp, top = 14.dp, bottom = 14.dp),
+            minHeight = 140.dp,
+        ) { ink ->
+            Column(Modifier.padding(start = 18.dp, top = 14.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LibraryText(play, ParlorTheme.typography.headingLarge, ink, preferredLines = 2)
-                Box(Modifier.size(38.dp).background(colors.actionFill, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(ParlorIcons.Play, null, tint = colors.actionInk, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(38.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(ParlorIcons.Play, null, tint = art.pigment, modifier = Modifier.size(20.dp))
                 }
             }
-            CatalogCover(art, Modifier.fillMaxWidth(0.46f).padding(12.dp).height(104.dp).clip(RoundedCornerShape(16.dp)))
         }
     }
     Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceElevated)
@@ -107,7 +103,7 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(Modifier.size(if (active) 24.dp else 7.dp, 7.dp)
-                            .background(if (active) colors.accentEmber else colors.borderElevated, CircleShape))
+                            .background(option.artwork.pigment, CircleShape))
                     }
                 }
             }

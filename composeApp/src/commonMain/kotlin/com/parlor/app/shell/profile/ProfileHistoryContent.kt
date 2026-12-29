@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,7 +83,7 @@ import com.parlor.app.resources.stat_streak
 import com.parlor.app.resources.stat_wins
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
@@ -271,7 +269,6 @@ private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, S
 
 @Composable
 private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
-    val colors = ParlorTheme.colors
     val outcome = stringResource(when (standing) {
         MatchStanding.Win -> Res.string.profile_outcome_win
         MatchStanding.Loss -> Res.string.profile_outcome_loss
@@ -279,15 +276,10 @@ private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
         MatchStanding.Unknown -> Res.string.profile_outcome_unknown
         null -> Res.string.profile_outcome_shared
     })
-    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (LocalDensity.current.fontScale < IDENTITY_STACK_SCALE) {
-            LocalCatalogArt.current[game]?.let { CatalogCover(it, Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp))) }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LibraryText(title, ParlorTheme.typography.labelLarge, colors.textPrimary)
-            LibraryText(outcome, ParlorTheme.typography.bodySmall, colors.accentEmber,
-                Modifier.background(colors.surfaceHigher, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+    CatalogBanner(LocalCatalogArt.current[game]) { ink ->
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(title, ParlorTheme.typography.labelLarge, ink)
+            LibraryText(outcome, ParlorTheme.typography.bodySmall, ink)
         }
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,30 +74,33 @@ fun ParlorPrivacyCover(
             val coverAccent = if (colors.isLight) CozyNoirPalette.accentEmber else colors.accentEmber
             Column(
                 Modifier.fillMaxWidth().clip(shape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF292445), Color(0xFF17152D))))
-                    .border(1.dp, coverAccent.copy(alpha = .52f), shape)
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .background(Brush.verticalGradient(listOf(Color(0xFF203D43), Color(0xFF121D21))))
+                    .border(1.dp, coverAccent.copy(alpha = .52f), shape),
             ) {
-                ContextRibbon(label, "", ParlorContextTone.Private, inverted = true)
-                CatalogArtworkBadge(artwork, Modifier.size(if (fontScale >= 1.5f) 64.dp else 112.dp))
-                eyebrow?.let {
-                    Text(it.uppercase(), color = colors.coverScreenTextSecondary,
-                        style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                CatalogCover(artwork, Modifier.fillMaxWidth().height(if (fontScale >= 1.5f) 64.dp else 112.dp))
+                Column(
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ContextRibbon(label, "", ParlorContextTone.Private, inverted = true)
+                    eyebrow?.let {
+                        Text(it.uppercase(), color = colors.coverScreenTextSecondary,
+                            style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                    Text(title, Modifier.fillMaxWidth().semantics { heading() },
+                        style = if (fontScale >= 1.3f) ParlorTheme.typography.headingLarge
+                            else ParlorTheme.typography.displayMedium,
+                        color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
+                    Text(subtitle, color = colors.coverScreenTextSecondary,
+                        style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                    error?.let { Text(it, color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
+                    ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
+                        enabled = enabled, illuminated = true)
                 }
-                Text(title, Modifier.fillMaxWidth().semantics { heading() },
-                    style = if (fontScale >= 1.3f) ParlorTheme.typography.headingLarge
-                        else ParlorTheme.typography.displayMedium,
-                    color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
-                Text(subtitle, color = colors.coverScreenTextSecondary,
-                    style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                error?.let { Text(it, color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
-                ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
-                    enabled = enabled, illuminated = true)
             }
             if (detail.isNotEmpty()) {
-                Text(detail, Modifier.background(Color(0xFF201F39), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                Text(detail, Modifier.background(Color(0xFF203238), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
             footer?.invoke()
@@ -117,40 +121,42 @@ fun ParlorResultsHero(
     val colors = ParlorTheme.colors
     val largeText = LocalDensity.current.fontScale >= 1.5f
     ParlorCard(modifier.fillMaxWidth(), hero = true, contentPadding = 0.dp) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    eyebrow?.let {
-                        val eyebrowModifier = if (eyebrowHeading) Modifier.semantics { heading() } else Modifier
-                        Text(it, eyebrowModifier, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge)
-                    }
-                    Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
-                        style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.headingLarge)
-                }
-                if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
-            }
+        Column {
             artwork?.invoke()
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, Modifier.fillMaxWidth(), color = colors.textSecondary, style = ParlorTheme.typography.bodyLarge)
-            }
-            if (stats.isNotEmpty()) {
-                SectionDivider()
-                FlowRow(
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    stats.forEach { stat ->
-                        Text(stat, Modifier.background(colors.surfaceInset, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
-                            color = colors.textPrimary, style = ParlorTheme.typography.labelMedium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        eyebrow?.let {
+                            val eyebrowModifier = if (eyebrowHeading) Modifier.semantics { heading() } else Modifier
+                            Text(it, eyebrowModifier, color = colors.accentEmber, style = ParlorTheme.typography.labelLarge)
+                        }
+                        Text(title, Modifier.semantics { heading() }, color = colors.textPrimary,
+                            style = if (largeText) ParlorTheme.typography.headingMedium else ParlorTheme.typography.headingLarge)
+                    }
+                    if (!largeText) HeroEmblem(ParlorIcons.Trophy, colors.accentEmber, colors.accentEmber)
+                }
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, Modifier.fillMaxWidth(), color = colors.textSecondary, style = ParlorTheme.typography.bodyLarge)
+                }
+                if (stats.isNotEmpty()) {
+                    SectionDivider()
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        stats.forEach { stat ->
+                            Text(stat, Modifier.background(colors.surfaceInset, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
+                                color = colors.textPrimary, style = ParlorTheme.typography.labelMedium)
+                        }
                     }
                 }
             }

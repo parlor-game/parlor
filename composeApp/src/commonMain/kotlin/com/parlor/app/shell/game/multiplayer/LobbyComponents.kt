@@ -45,7 +45,7 @@ import com.parlor.app.resources.room_game_players
 import com.parlor.app.resources.room_game_wait
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.designsystem.components.AdaptiveCardGrid
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InvitationQr
 import com.parlor.designsystem.components.InviteToLobbyButton
@@ -168,20 +168,27 @@ internal fun InvitationHeading(game: GameCatalogPresentation?, party: PartyBanne
         else -> Res.string.party_offline
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (party != null) {
-                Icon(ParlorIcons.Lantern, null, Modifier.size(46.dp)
-                    .background(colors.accentEmber, RoundedCornerShape(14.dp)).padding(10.dp), tint = colors.textOnAccent)
-            } else if (game != null) {
-                CatalogCover(game.artwork, Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)))
+        if (game != null && party == null) {
+            CatalogBanner(game.artwork, Modifier.clip(RoundedCornerShape(18.dp))) { ink ->
+                Column(Modifier.padding(12.dp)) {
+                    Text(stringResource(Res.string.lobby_welcome_title), color = ink, style = ParlorTheme.typography.labelSmall)
+                    Text(game.title, Modifier.semantics { heading() }, color = ink, style = ParlorTheme.typography.headingLarge)
+                }
             }
-            Column {
-                EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
-                Text(
-                    party?.name ?: game?.title ?: stringResource(Res.string.room_game_local),
-                    Modifier.semantics { heading() }, color = colors.textPrimary,
-                    style = ParlorTheme.typography.headingLarge,
-                )
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (party != null) {
+                    Icon(ParlorIcons.Lantern, null, Modifier.size(46.dp)
+                        .background(colors.accentEmber, RoundedCornerShape(14.dp)).padding(10.dp), tint = colors.textOnAccent)
+                }
+                Column {
+                    EyebrowLabel(stringResource(Res.string.lobby_welcome_title))
+                    Text(
+                        party?.name ?: stringResource(Res.string.room_game_local),
+                        Modifier.semantics { heading() }, color = colors.textPrimary,
+                        style = ParlorTheme.typography.headingLarge,
+                    )
+                }
             }
         }
         FlowRow(
