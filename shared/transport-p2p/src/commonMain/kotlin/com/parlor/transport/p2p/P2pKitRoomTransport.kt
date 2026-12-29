@@ -434,7 +434,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                     }
                 else -> null
             }
-            if (row != null) current.putIfAbsent(peer.id, row)
+            if (row != null && peer.id !in current) current[peer.id] = row
             if (current.size >= MAX_BROWSER_ROOMS) break
         }
         val retained = previous.mapNotNull { row ->
