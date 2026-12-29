@@ -70,6 +70,8 @@ import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
@@ -317,12 +319,12 @@ private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -
                 val filled = approve && enabled
                 Icon(
                     if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
-                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.accentEmber else colors.surfaceInset, shape)
-                        .border(1.dp, if (filled) colors.accentEmber else colors.borderElevated, shape)
+                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.actionFill else colors.surfaceInset, shape)
+                        .border(1.dp, if (filled) colors.actionFill else colors.borderElevated, shape)
                         .padding(7.dp).rotate(if (approve) 0f else DECLINE_ROTATION),
                     tint = when {
                         !enabled -> colors.textTertiary
-                        filled -> colors.textOnAccent
+                        filled -> colors.actionInk
                         else -> colors.textPrimary
                     },
                 )

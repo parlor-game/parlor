@@ -2,7 +2,6 @@ package com.parlor.designsystem.tokens
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 
 /** Clubhouse surfaces. Private handoffs use the same opaque black cover in both modes. */
 @Immutable
@@ -141,15 +140,24 @@ val LightCozyNoirPalette = ParlorColors(
     coverScreenTextTertiary = Color(0xFF919098),
 )
 
-/** Large actions use less luminous fills than small icons and text on a black canvas. */
+/** Keep dark action surfaces neutral across all game accents. */
 val ParlorColors.actionFill: Color
-    get() = if (isLight) accentEmber else accentEmber.copy(alpha = 0.34f).compositeOver(surfaceElevated)
+    get() = if (isLight) accentEmber else Color(0xFF484848)
+
+val ParlorColors.secondaryActionFill: Color
+    get() = if (isLight) surfaceHigher else Color(0xFF252525)
+
+val ParlorColors.actionEdge: Color
+    get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFF656565)
+
+val ParlorColors.secondaryPressTint: Color
+    get() = if (isLight) accentEmber else Color.White
 
 val ParlorColors.actionInk: Color
     get() = if (isLight) textOnAccent else textPrimary
 
 val ParlorColors.actionPressTint: Color
-    get() = accentEmberGlow.copy(alpha = if (isLight) 0.35f else 0.12f)
+    get() = if (isLight) accentEmberGlow.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f)
 
 /** True iff the palette is the light variant (used by the theme to pick a Material 3 scheme). */
 val ParlorColors.isLight: Boolean

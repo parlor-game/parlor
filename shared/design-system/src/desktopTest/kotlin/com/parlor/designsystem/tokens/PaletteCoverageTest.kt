@@ -210,6 +210,18 @@ class PaletteCoverageTest {
     }
 
     @Test
+    fun dark_buttons_stay_neutral_across_game_accents() {
+        ParlorAccent.entries.forEach { accent ->
+            val colors = dark.withAccent(accent)
+            assertThat(colors.actionFill).isEqualTo(Color(0xFF484848))
+            assertThat(colors.secondaryActionFill).isEqualTo(Color(0xFF252525))
+            assertThat(colors.actionEdge).isEqualTo(Color(0xFF656565))
+            assertThat(colors.actionPressTint).isEqualTo(Color.White.copy(alpha = 0.10f))
+            assertThat(contrastRatio(colors.textPrimary, colors.secondaryActionFill) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+        }
+    }
+
+    @Test
     fun every_game_accent_meets_active_text_contrast_contracts() {
         val violations = mutableListOf<String>()
         listOf("dark" to dark, "light" to light).forEach { (mode, palette) ->

@@ -65,6 +65,8 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.actionFill
 import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 
 @Composable
 internal fun GhamzaFrame(
@@ -237,7 +239,7 @@ internal fun GhamzaButton(
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
         !enabled -> colors.surfaceCanvas
-        secondary -> colors.surfaceHigher
+        secondary -> colors.secondaryActionFill
         report -> Color(0xFF814461)
         else -> colors.actionFill
     }
@@ -254,7 +256,7 @@ internal fun GhamzaButton(
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
-        if (secondary) colors.accentEmber.copy(alpha = 0.12f)
+        if (secondary) colors.secondaryPressTint.copy(alpha = 0.12f)
         else colors.actionPressTint
     } else {
         colors.transparent

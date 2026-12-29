@@ -62,6 +62,8 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.actionFill
 import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 
 /** Visual emphasis for [GameActionButton]. */
 enum class GameButtonTone {
@@ -295,7 +297,7 @@ fun GameActionButton(
     val containerColor = when {
         !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
         !enabled -> colors.surfaceCanvas
-        tone == GameButtonTone.Secondary -> colors.surfaceHigher
+        tone == GameButtonTone.Secondary -> colors.secondaryActionFill
         tone == GameButtonTone.Destructive -> colors.semanticDanger
         else -> colors.actionFill
     }
@@ -312,7 +314,7 @@ fun GameActionButton(
     }
     val pressedTint = if (pressed && enabled) {
         when (tone) {
-            GameButtonTone.Secondary -> colors.accentEmber.copy(alpha = 0.12f)
+            GameButtonTone.Secondary -> colors.secondaryPressTint.copy(alpha = 0.12f)
             GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
             GameButtonTone.Primary -> colors.actionPressTint
         }

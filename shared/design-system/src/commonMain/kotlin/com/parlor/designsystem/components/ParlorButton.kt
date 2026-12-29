@@ -30,9 +30,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionEdge
 import com.parlor.designsystem.tokens.actionFill
 import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 import io.github.nativra.ui.button.AdaptiveButton
 
 internal val ParlorButtonMinimumHeight = 52.dp
@@ -91,9 +94,9 @@ fun ParlorButton(
         when (variant) {
             ParlorButtonVariant.Primary -> colors.actionPressTint
             ParlorButtonVariant.Destructive -> colors.semanticDanger.copy(alpha = 0.35f)
-            ParlorButtonVariant.Secondary -> colors.accentEmber.copy(alpha = 0.10f)
+            ParlorButtonVariant.Secondary -> colors.secondaryPressTint.copy(alpha = 0.10f)
             ParlorButtonVariant.CoverSecondary -> colors.coverScreenTextPrimary.copy(alpha = 0.10f)
-            ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost -> colors.accentEmber.copy(alpha = 0.08f)
+            ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost -> colors.secondaryPressTint.copy(alpha = 0.08f)
         }
     } else {
         colors.transparent
@@ -172,10 +175,10 @@ internal data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Primary -> ParlorButtonVariantStyle(
                 background = colors.actionFill,
                 foreground = colors.actionInk,
-                border = colors.accentEmber.copy(alpha = 0.42f),
+                border = colors.actionEdge,
             )
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
-                background = colors.surfaceHigher,
+                background = colors.secondaryActionFill,
                 foreground = colors.textPrimary,
                 border = colors.transparent,
             )
