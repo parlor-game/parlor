@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,25 +80,47 @@ fun ParlorBottomTabBar(
     val shape = RoundedCornerShape(36.dp)
     val safeEdges = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-    val dock = if (floating) {
-        modifier.drawBehind {
-            // Soften the last visible row as it passes under the floating navigation.
-            val fade = 28.dp.toPx()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to colors.surfaceCanvas.copy(alpha = 0f),
-                    0.52f to colors.surfaceCanvas.copy(alpha = 0.85f),
-                    1f to colors.surfaceCanvas,
-                    startY = -fade,
-                    endY = size.height,
-                ),
-                topLeft = Offset(0f, -fade),
-                size = Size(size.width, size.height + fade),
-            )
-        }.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .shadow(12.dp, shape).clip(shape).background(colors.surfaceElevated)
-    } else modifier.fillMaxWidth().background(colors.surfaceCanvas)
+    val nativeFloating = floating && usesNativeFloatingTabBar
+    val dock = when {
+        nativeFloating -> {
+            // Native UIKit UITabBar on iOS already provides its own floating capsule;
+            // avoid drawing a second Compose rounded pill bar underneath it.
+            modifier.drawBehind {
+                val fade = 24.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to colors.surfaceCanvas.copy(alpha = 0f),
+                        0.6f to colors.surfaceCanvas.copy(alpha = 0.72f),
+                        1f to colors.surfaceCanvas,
+                        startY = -fade,
+                        endY = size.height,
+                    ),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, size.height + fade),
+                )
+            }.windowInsetsPadding(safeEdges).fillMaxWidth()
+        }
+        floating -> {
+            modifier.drawBehind {
+                // Soften the last visible row as it passes under the floating navigation.
+                val fade = 28.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to colors.surfaceCanvas.copy(alpha = 0f),
+                        0.52f to colors.surfaceCanvas.copy(alpha = 0.85f),
+                        1f to colors.surfaceCanvas,
+                        startY = -fade,
+                        endY = size.height,
+                    ),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, size.height + fade),
+                )
+            }.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .shadow(12.dp, shape).clip(shape).background(colors.surfaceElevated)
+        }
+        else -> modifier.fillMaxWidth().background(colors.surfaceCanvas)
+    }
     val iosItems = tabs.map { tab ->
         val normalImage = tab.iosSymbol?.let(UIKitImage::SystemName) ?: UIKitImage.Vector(tab.icon)
         val selectedImage = tab.iosSelectedSymbol?.let(UIKitImage::SystemName)
@@ -110,7 +133,7 @@ fun ParlorBottomTabBar(
 
     AdaptiveNavigationBar(
         modifier = dock,
-        containerColor = colors.surfaceElevated,
+        containerColor = if (nativeFloating) Color.Transparent else colors.surfaceElevated,
         contentColor = colors.textPrimary,
         tonalElevation = 0.dp,
         windowInsets = if (floating) WindowInsets(0, 0, 0, 0) else safeEdges,

@@ -46,32 +46,6 @@ fun PostGameScreen(
 ) {
     WhodunitTable(
         modifier = modifier,
-        actions = {
-            if (!returnToParty) {
-                ParlorButton(
-                    label = stringResource(Res.string.postgame_replay),
-                    contentDescription = stringResource(Res.string.postgame_replay_description),
-                    onClick = onReplaySameCase,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                ParlorButton(
-                    label = stringResource(Res.string.postgame_try_other_mode),
-                    contentDescription = stringResource(Res.string.postgame_try_other_mode_description),
-                    onClick = onTryOtherMode,
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = ParlorButtonVariant.Secondary,
-                )
-            }
-            ParlorButton(
-                label = stringResource(if (returnToParty) Res.string.postgame_party_exit else Res.string.postgame_back_to_library),
-                contentDescription = stringResource(
-                    if (returnToParty) Res.string.postgame_party_exit else Res.string.postgame_back_to_library_description,
-                ),
-                onClick = onBackToLibrary,
-                modifier = Modifier.fillMaxWidth(),
-                variant = if (returnToParty) ParlorButtonVariant.Primary else ParlorButtonVariant.Ghost,
-            )
-        },
     ) {
         ParlorResultsHero(
             title = stringResource(Res.string.postgame_eyebrow),
@@ -88,6 +62,30 @@ fun PostGameScreen(
         }
         PublicMatchSummary(summary)
         Spacer(Modifier.height(ParlorTheme.spacing.s))
+        if (!returnToParty) {
+            ParlorButton(
+                label = stringResource(Res.string.postgame_replay),
+                contentDescription = stringResource(Res.string.postgame_replay_description),
+                onClick = onReplaySameCase,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ParlorButton(
+                label = stringResource(Res.string.postgame_try_other_mode),
+                contentDescription = stringResource(Res.string.postgame_try_other_mode_description),
+                onClick = onTryOtherMode,
+                modifier = Modifier.fillMaxWidth(),
+                variant = ParlorButtonVariant.Secondary,
+            )
+        }
+        ParlorButton(
+            label = stringResource(if (returnToParty) Res.string.postgame_party_exit else Res.string.postgame_back_to_library),
+            contentDescription = stringResource(
+                if (returnToParty) Res.string.postgame_party_exit else Res.string.postgame_back_to_library_description,
+            ),
+            onClick = onBackToLibrary,
+            modifier = Modifier.fillMaxWidth(),
+            variant = if (returnToParty) ParlorButtonVariant.Primary else ParlorButtonVariant.Ghost,
+        )
     }
 }
 

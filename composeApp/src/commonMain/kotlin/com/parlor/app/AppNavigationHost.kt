@@ -57,9 +57,9 @@ internal fun AppNavDisplay(
     val routeProvider = remember {
         entryProvider<AppRoute> {
             entry<AppRoute.Home>(metadata = TopLevelRouteMetadata) { latestHomeContent.value() }
+            entry<AppRoute.Party>(metadata = TopLevelRouteMetadata) { latestPartyContent.value() }
             entry<AppRoute.Profile>(metadata = TopLevelRouteMetadata) { latestProfileContent.value() }
             entry<AppRoute.Settings>(metadata = TopLevelRouteMetadata) { latestSettingsContent.value() }
-            entry<AppRoute.Party> { latestPartyContent.value() }
             entry<AppRoute.LocalResumeFailure> { route ->
                 latestRecoveryContent.value(route)
             }
@@ -68,10 +68,16 @@ internal fun AppNavDisplay(
     }
 
     val gamesDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
+    val partyDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
     val settingsDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
     val gamesEntries = rememberDecoratedNavEntries(
         backStack = navigator.backStack(AppTopLevelDestination.Games),
         entryDecorators = remember(gamesDecorator) { listOf(gamesDecorator) },
+        entryProvider = routeProvider,
+    )
+    val partyEntries = rememberDecoratedNavEntries(
+        backStack = navigator.backStack(AppTopLevelDestination.Party),
+        entryDecorators = remember(partyDecorator) { listOf(partyDecorator) },
         entryProvider = routeProvider,
     )
     val settingsEntries = rememberDecoratedNavEntries(
@@ -88,10 +94,11 @@ internal fun AppNavDisplay(
     val currentRoute = navigator.currentRoute
     val activeEntries = when (navigator.selectedDestination) {
         AppTopLevelDestination.Games -> gamesEntries
+        AppTopLevelDestination.Party -> partyEntries
         AppTopLevelDestination.Profile -> profileEntries
         AppTopLevelDestination.Settings -> settingsEntries
     }
-    val visibleEntries = visibleEntriesForBack(currentRoute, activeEntries)
+    val visibleEntries = visibleEntriesForBack(currentRoute, activeEntries, navigator.isPartyFlowGuarded)
     val layoutDirection = LocalLayoutDirection.current
     val reducedMotion = ParlorTheme.reducedMotion
     val motion = ParlorTheme.motion
@@ -154,7 +161,12 @@ internal fun AppNavigationBar(
     modifier: Modifier = Modifier,
     onParty: () -> Unit = {},
 ) {
-    val destinations = listOf(AppTopLevelDestination.Games, null, AppTopLevelDestination.Profile, AppTopLevelDestination.Settings)
+    val destinations = listOf(
+        AppTopLevelDestination.Games,
+        AppTopLevelDestination.Party,
+        AppTopLevelDestination.Profile,
+        AppTopLevelDestination.Settings,
+    )
     val tabs = listOf(
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_games_label),
@@ -189,7 +201,14 @@ internal fun AppNavigationBar(
     ParlorBottomTabBar(
         tabs = tabs,
         selectedIndex = destinations.indexOf(selectedDestination),
-        onTabSelected = { index -> destinations[index]?.let(onDestinationSelected) ?: onParty() },
+        onTabSelected = { index ->
+            val destination = destinations[index]
+            if (destination == AppTopLevelDestination.Party) {
+                onParty()
+            } else {
+                onDestinationSelected(destination)
+            }
+        },
         modifier = modifier,
     )
 }

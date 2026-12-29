@@ -27,6 +27,7 @@ class AppNavigationTest {
     fun every_route_has_one_explicit_top_level_owner() {
         val routes = listOf(
             AppRoute.Home,
+            AppRoute.Party,
             AppRoute.Game(gameId, entryId = 1L),
             AppRoute.LocalResumeFailure(SessionId("saved-game")),
             AppRoute.Settings,
@@ -36,6 +37,7 @@ class AppNavigationTest {
         assertEquals(
             listOf(
                 AppTopLevelDestination.Games,
+                AppTopLevelDestination.Party,
                 AppTopLevelDestination.Games,
                 AppTopLevelDestination.Games,
                 AppTopLevelDestination.Settings,
@@ -58,8 +60,8 @@ class AppNavigationTest {
 
         assertEquals(AppRoute.Party, navigator.currentRoute)
         assertSame(invitation, navigator.partyInvitation)
-        assertEquals(AppTopLevelDestination.Games, navigator.currentRoute.owner())
-        assertEquals(AppBackAction.DelegateToFlow, appBackAction(navigator.currentRoute))
+        assertEquals(AppTopLevelDestination.Party, navigator.currentRoute.owner())
+        assertEquals(AppBackAction.DelegateToFlow, appBackAction(navigator.currentRoute, guardedParty = navigator.isPartyFlowGuarded))
         assertEquals(AppNavigationMutation.RejectedActiveFlow, navigator.navigateBack(AppRoute.Party))
         assertEquals(AppNavigationMutation.RejectedActiveFlow, navigator.selectTopLevel(AppTopLevelDestination.Settings))
         assertEquals("""{"type":"party"}""", Json.encodeToString<AppRoute>(navigator.currentRoute))
@@ -70,15 +72,17 @@ class AppNavigationTest {
     }
 
     @Test
-    fun party_shortcut_opens_from_every_tab_and_returns_to_the_library() {
+    fun party_tab_opens_as_a_top_level_destination_from_every_tab_and_switches_back() {
         for (tab in AppTopLevelDestination.entries) {
             val navigator = AppNavigator()
             navigator.selectTopLevel(tab)
             navigator.openPartyFromDock()
             navigator.openPartyFromDock()
             assertEquals(AppRoute.Party, navigator.currentRoute)
-            assertEquals(listOf(AppRoute.Home, AppRoute.Party), navigator.backStack(AppTopLevelDestination.Games).toList())
-            assertEquals(AppNavigationMutation.Applied, navigator.navigateHome(AppRoute.Party))
+            assertEquals(AppTopLevelDestination.Party, navigator.selectedDestination)
+            assertEquals(listOf(AppRoute.Party), navigator.backStack(AppTopLevelDestination.Party).toList())
+            assertEquals(AppBackAction.NavigateGames, appBackAction(navigator.currentRoute, guardedParty = navigator.isPartyFlowGuarded))
+            assertEquals(AppNavigationMutation.Applied, navigator.navigateBack(AppRoute.Party))
             assertEquals(AppRoute.Home, navigator.currentRoute)
         }
     }

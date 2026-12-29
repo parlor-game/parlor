@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approve
@@ -439,12 +440,21 @@ internal fun PartyError(text: String) {
 }
 
 @Composable
-internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
-    LibrarySurface(Modifier.fillMaxSize()) {
+internal fun PartyScaffold(
+    bottomClearance: Dp = ParlorTheme.spacing.m,
+    drawNavigationBarScrim: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LibrarySurface(Modifier.fillMaxSize(), drawNavigationBarScrim = drawNavigationBarScrim) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
+                    .verticalScroll(rememberScrollState())
+                    .parlorSafeContentPadding(
+                        horizontal = ParlorTheme.spacing.m,
+                        top = ParlorTheme.spacing.m,
+                        bottom = bottomClearance,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 content = content,
             )

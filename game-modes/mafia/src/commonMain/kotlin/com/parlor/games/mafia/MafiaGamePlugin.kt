@@ -164,6 +164,7 @@ class MafiaGamePlugin(
                 modifier: Modifier,
             ) {
                 SessionExitOverlay(
+                    title = stringResource(Res.string.mafia_title),
                     visible = session.state.phase != MafiaPhase.PostGame,
                     onClick = session.onLeave,
                     modifier = modifier,
@@ -242,6 +243,7 @@ class MafiaGamePlugin(
                 modifier: Modifier,
             ) {
                 SessionExitOverlay(
+                    title = stringResource(Res.string.mafia_title),
                     visible = session.hostState.phase != MafiaPhase.PostGame,
                     onClick = session.onLeave,
                     modifier = modifier,

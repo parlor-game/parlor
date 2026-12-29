@@ -322,6 +322,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         }.catch { failure ->
             if (failure !is Exception) throw failure
             failure.rethrowIfCancellation()
+            recordLocalNetworkFailure(failure)
             emit(Result.Failure(NetError.TransportFailure("Room discovery failed")))
         }
 
@@ -354,6 +355,96 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             if (current.size >= MAX_BROWSER_ROOMS) break
         }
         val retained = previous.mapNotNull { row -> current.remove((row.selection as NearbyLobbySelection).peerId) }
+        return retained + current.values
+    }
+
+    override fun discoverActiveRooms(): Flow<Result<List<DiscoveredRoom>, NetError>> =
+        flow<Result<List<DiscoveredRoom>, NetError>> {
+            val startedAt = nowMillis()
+            val kit = kitFactory.createKit(appId = appId, deviceName = BROWSER_DEVICE_NAME)
+            try {
+                kit.start()
+                kit.startDiscovery()
+                var rows = emptyList<DiscoveredRoom>()
+                combine(kit.peers, kit.networkPathStatus) { peers, path ->
+                    rows = if (path is NetworkPathStatus.Unsatisfied) emptyList() else {
+                        allActiveLobbyRows(kit, peers, startedAt, rows)
+                    }
+                    if (path !is NetworkPathStatus.Unsatisfied && rows.isEmpty() &&
+                        peers.any { it.isIncompatibleNearbyRoom(kit, startedAt) }
+                    ) {
+                        Result.Failure(NetError.IncompatibleProtocol)
+                    } else {
+                        Result.Success(rows)
+                    }
+                }.distinctUntilChanged().collect { emit(it) }
+            } finally {
+                kit.stopAfterFailure(diagnostics)
+            }
+        }.catch { failure ->
+            if (failure !is Exception) throw failure
+            failure.rethrowIfCancellation()
+            recordLocalNetworkFailure(failure)
+            emit(Result.Failure(NetError.TransportFailure("Room discovery failed")))
+        }
+
+    private fun Peer.isIncompatibleNearbyRoom(kit: P2pKit, startedAt: Long): Boolean {
+        if (!hasFreshAdvertisement(kit, startedAt)) return false
+        return when (val entry = LobbyAdvertisement.parse(name)) {
+            LobbyAdvertisement.Entry.Legacy,
+            LobbyAdvertisement.Entry.UnsupportedSchema,
+            -> true
+            is LobbyAdvertisement.Entry.GameRoom -> entry.protocol != ProtocolVersion()
+            is LobbyAdvertisement.Entry.PartyRoom -> entry.protocol != PARTY_WIRE_VERSION
+            LobbyAdvertisement.Entry.Unrecognized -> false
+        }
+    }
+
+    private fun allActiveLobbyRows(
+        kit: P2pKit,
+        peers: List<Peer>,
+        discoveryStartedAt: Long,
+        previous: List<DiscoveredRoom>,
+    ): List<DiscoveredRoom> {
+        val current = LinkedHashMap<PeerId, DiscoveredRoom>()
+        for (peer in peers) {
+            if (!peer.hasFreshAdvertisement(kit, discoveryStartedAt)) continue
+            val row = when (val entry = LobbyAdvertisement.parse(peer.name)) {
+                is LobbyAdvertisement.Entry.PartyRoom -> entry
+                    .takeIf { it.protocol == PARTY_WIRE_VERSION }
+                    ?.let {
+                        DiscoveredRoom(
+                            code = "",
+                            displayName = it.roomTag,
+                            roomTag = it.roomTag,
+                            selection = NearbyPartySelection(this, peer.id, peer.endpointVersion()),
+                            gameId = null,
+                        )
+                    }
+                is LobbyAdvertisement.Entry.GameRoom -> entry
+                    .takeIf { it.protocol == ProtocolVersion() }
+                    ?.let {
+                        DiscoveredRoom(
+                            code = "",
+                            displayName = it.roomTag,
+                            roomTag = it.roomTag,
+                            selection = NearbyLobbySelection(this, it.game, peer.id, peer.endpointVersion()),
+                            gameId = it.game.gameId,
+                        )
+                    }
+                else -> null
+            }
+            if (row != null) current.putIfAbsent(peer.id, row)
+            if (current.size >= MAX_BROWSER_ROOMS) break
+        }
+        val retained = previous.mapNotNull { row ->
+            val peerId = when (val sel = row.selection) {
+                is NearbyLobbySelection -> sel.peerId
+                is NearbyPartySelection -> sel.peerId
+                else -> null
+            }
+            peerId?.let(current::remove)
+        }
         return retained + current.values
     }
 
@@ -1722,6 +1813,14 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         val endpoint: String,
     ) : DiscoveredRoomSelection {
         override fun toString(): String = "NearbyLobbySelection(redacted)"
+    }
+
+    private data class NearbyPartySelection(
+        val owner: P2pKitRoomTransport,
+        val peerId: PeerId,
+        val endpoint: String,
+    ) : DiscoveredRoomSelection {
+        override fun toString(): String = "NearbyPartySelection(redacted)"
     }
 
     private fun NearbyLobbySelection.matches(peer: Peer): Boolean =

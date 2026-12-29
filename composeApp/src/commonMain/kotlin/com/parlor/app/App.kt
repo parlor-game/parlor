@@ -273,7 +273,13 @@ internal fun App(
                     }
                 }
 
-                val backAction = appBackAction(currentRoute)
+                LaunchedEffect(ownedParty) {
+                    navigator.setPartySessionActive(ownedParty != null)
+                }
+
+                val partyGuarded = ownedParty != null || navigator.isPartyFlowGuarded
+                val showBottomDock = currentRoute.isTopLevel && (currentRoute != AppRoute.Party || !partyGuarded)
+                val backAction = appBackAction(currentRoute, guardedParty = partyGuarded)
                 val interceptPlatformBack = backAction == AppBackAction.NavigateGames ||
                     backAction == AppBackAction.DelegateToFlow
                 PlatformBackHandler(enabled = interceptPlatformBack) {
@@ -386,17 +392,27 @@ internal fun App(
                                     privateContentCovered = visibility.privateContentCovered,
                                     backRequest = gameBackRequest.id,
                                     onExit = { backToHome(AppRoute.Party) },
+                                    showAsMainTab = !partyGuarded,
+                                    onJoinGameRoom = { gameId, displayName, code, selection ->
+                                        resumeDeletion.invalidate()
+                                        localResumeCoordinator.invalidate()
+                                        gameShellRouter
+                                            .joinDiscoveredRoom(gameId, displayName, code, selection)
+                                            ?.let(navigator::openGame)
+                                    },
                                 )
                             },
                             onBack = { route ->
                                 localResumeCoordinator.invalidate()
-                                navigateShellBack(navigator, route) { gameBackRequest = gameBackRequest.next() }
+                                navigateShellBack(navigator, route, partyGuarded) {
+                                    gameBackRequest = gameBackRequest.next()
+                                }
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                     AnimatedVisibility(
-                        visible = currentRoute.isTopLevel,
+                        visible = showBottomDock,
                         enter = if (effectiveReducedMotion) {
                             EnterTransition.None
                         } else {
@@ -435,11 +451,16 @@ internal fun App(
                             onCancel = { request?.let(resumeDeletion::cancel) },
                         )
                     }
+                    val toastBottomPadding = if (showBottomDock) {
+                        with(LocalDensity.current) { navBarHeightPx.toDp() }
+                    } else {
+                        0.dp
+                    }
                     ParlorToastHost(
                         state = toastState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (currentRoute.isTopLevel) navBarHeightPx.let { with(LocalDensity.current) { it.toDp() } } else 0.dp),
+                            .padding(bottom = toastBottomPadding),
                     )
                 }
             }
@@ -554,8 +575,13 @@ private fun AppGameRoute(
 private fun noMultiplayerOwner(game: ProcessMultiplayerState, party: ProcessPartySession?): Boolean =
     game is ProcessMultiplayerState.Idle && party == null
 
-private fun navigateShellBack(navigator: AppNavigator, route: AppRoute, onGuardedBack: () -> Unit) {
-    if (appBackAction(route) == AppBackAction.DelegateToFlow) onGuardedBack()
+private fun navigateShellBack(
+    navigator: AppNavigator,
+    route: AppRoute,
+    guardedParty: Boolean,
+    onGuardedBack: () -> Unit,
+) {
+    if (appBackAction(route, guardedParty) == AppBackAction.DelegateToFlow) onGuardedBack()
     else navigator.navigateBack(route)
 }
 

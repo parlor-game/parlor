@@ -8,10 +8,10 @@ internal enum class AppBackAction {
     HandledByNavDisplay,
 }
 
-internal fun appBackAction(route: AppRoute): AppBackAction = when (route) {
+internal fun appBackAction(route: AppRoute, guardedParty: Boolean = false): AppBackAction = when (route) {
     AppRoute.Home -> AppBackAction.AllowPlatformExit
     AppRoute.Profile, AppRoute.Settings -> AppBackAction.NavigateGames
-    AppRoute.Party -> AppBackAction.DelegateToFlow
+    AppRoute.Party -> if (guardedParty) AppBackAction.DelegateToFlow else AppBackAction.NavigateGames
     is AppRoute.LocalResumeFailure -> AppBackAction.HandledByNavDisplay
     is AppRoute.Game -> AppBackAction.DelegateToFlow
 }
@@ -21,4 +21,5 @@ internal fun appBackAction(route: AppRoute): AppBackAction = when (route) {
 internal fun <T> visibleEntriesForBack(
     route: AppRoute,
     entries: List<T>,
-): List<T> = if (route is AppRoute.Game || route == AppRoute.Party) entries.takeLast(1) else entries
+    guardedParty: Boolean = false,
+): List<T> = if (route is AppRoute.Game || (route == AppRoute.Party && guardedParty)) entries.takeLast(1) else entries

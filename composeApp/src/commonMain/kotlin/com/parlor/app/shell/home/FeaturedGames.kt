@@ -89,7 +89,13 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
             })) {
         if (ParlorTheme.reducedMotion) launch(index)
         else Crossfade(index, label = "featured") { launch(it) }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ParlorTheme.spacing.s, vertical = FeaturedControlsVerticalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+        ) {
             ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.featured_previous),
                 { advance(-1) }, variant = ParlorIconButtonVariant.Ghost)
             Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.Center) {
@@ -114,3 +120,4 @@ internal fun FeaturedGames(games: List<GameShellBinding>, onPlay: (GameId) -> Un
 }
 
 private val FeaturedCardRadius = 22.dp
+private val FeaturedControlsVerticalPadding = 6.dp

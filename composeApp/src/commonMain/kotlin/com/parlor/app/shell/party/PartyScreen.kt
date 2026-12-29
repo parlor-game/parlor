@@ -17,8 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.parlor.app.permissions.P2pPermissionGate
-import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_action_error
 import com.parlor.app.resources.party_cancel
@@ -36,10 +34,10 @@ import com.parlor.app.resources.party_rules_back
 import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.game.LocalTableArt
-import com.parlor.app.shell.game.P2pPermissionRoute
 import com.parlor.app.shell.game.PartyGameShell
 import com.parlor.app.shell.game.multiplayer.dispatchGameBack
 import com.parlor.app.shell.game.multiplayer.roomGameError
+import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.InPlaceBackOwner
@@ -55,6 +53,7 @@ import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PublicPartyLobby
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.protocol.SessionProtocol
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.transport.RoomTransport
@@ -78,23 +77,28 @@ internal fun PartyScreen(
     privateContentCovered: Boolean,
     backRequest: Long,
     onExit: () -> Unit,
+    showAsMainTab: Boolean = false,
+    onJoinGameRoom: ((GameId, String, String, DiscoveredRoomSelection?) -> Unit)? = null,
 ) {
     val current by owner.session.collectAsState()
     val session = current
-    val gate = rememberP2pPermissionGate(transport.localNetworkAccess)
-    var permissionAcknowledged by remember { mutableStateOf(false) }
     val titles = linkedMapOf<PartyGame, String>()
+    val gameTitles = linkedMapOf<GameId, String>()
     registry.all.forEach { binding ->
+        val title = binding.catalogPresentation().title
+        gameTitles[binding.definition.id] = title
         val contract = binding.multiplayerContract
         if (binding is PartyGameShell && contract != null) {
             val option = PartyGame(GameProtocolRef(contract.gameId, contract.gameVersion), contract.supportedPlayerCounts)
-            titles[option] = binding.catalogPresentation().title
+            titles[option] = title
         }
     }
-    if (session != null) {
-        ActiveParty(owner, session, registry, settings, titles, privateContentCovered, backRequest, onExit)
-    } else if (permissionAcknowledged) {
-        PartyEntry(
+    when {
+        session != null -> ActiveParty(
+            owner, session, registry, settings, titles, privateContentCovered, backRequest, onExit,
+        )
+        privateContentCovered -> PartyPrivacyCover()
+        else -> PartyEntry(
             owner = owner,
             transport = transport,
             titles = titles,
@@ -102,34 +106,11 @@ internal fun PartyScreen(
             backRequest = backRequest,
             onExit = onExit,
             privateContentCovered = privateContentCovered,
-        )
-    } else if (privateContentCovered) {
-        PartyPrivacyCover()
-    } else {
-        PartyPermissionStep(
-            gate = gate,
-            backRequest = backRequest,
-            onContinue = { permissionAcknowledged = true },
-            onBack = onExit,
+            showAsMainTab = showAsMainTab,
+            gameTitles = gameTitles,
+            onJoinGameRoom = onJoinGameRoom,
         )
     }
-}
-
-@Composable
-private fun PartyPermissionStep(
-    gate: P2pPermissionGate,
-    backRequest: Long,
-    onContinue: () -> Unit,
-    onBack: () -> Unit,
-) {
-    var handledBack by remember { mutableStateOf(backRequest) }
-    LaunchedEffect(backRequest) {
-        if (backRequest > handledBack) {
-            handledBack = backRequest
-            onBack()
-        }
-    }
-    P2pPermissionRoute(gate, onContinue = onContinue, onBack = onBack)
 }
 
 @Composable

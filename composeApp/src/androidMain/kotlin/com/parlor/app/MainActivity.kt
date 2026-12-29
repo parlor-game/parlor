@@ -60,6 +60,9 @@ class MainActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         // Install Compose synchronously. While settings initialize off the UI
         // dispatcher, the Activity owns an explicit first-frame surface.
         setContent {

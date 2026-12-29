@@ -11,6 +11,7 @@ import com.parlor.engine.definition.GameDefinition
 import com.parlor.engine.definition.GameMetadata
 import com.parlor.networking.invitation.JoinInvitation
 import com.parlor.networking.protocol.SessionEndReason
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.transport.ResumableSessionSelection
 import com.parlor.session.PlayMode
 import com.parlor.session.multidevice.MultiplayerSessionRole
@@ -130,6 +131,15 @@ internal sealed interface GameShellLaunch {
 
     data class JoinByInvitation(val invitation: JoinInvitation) : GameShellLaunch {
         override val gameId: GameId get() = invitation.game.gameId
+    }
+
+    data class JoinDiscoveredRoom(
+        override val gameId: GameId,
+        val displayName: String,
+        val code: String,
+        val discoveredRoom: DiscoveredRoomSelection? = null,
+    ) : GameShellLaunch {
+        override fun toString(): String = "JoinDiscoveredRoom(gameId=${gameId.raw})"
     }
 
     data class ResumeLocal(
@@ -262,6 +272,15 @@ internal class GameShellRouter(
     fun joinByInvitation(invitation: JoinInvitation): GameShellLaunch.JoinByInvitation? =
         GameShellLaunch.JoinByInvitation(invitation).takeIf { bindingFor(it) != null }
 
+    fun joinDiscoveredRoom(
+        gameId: GameId,
+        displayName: String,
+        code: String,
+        selection: DiscoveredRoomSelection? = null,
+    ): GameShellLaunch.JoinDiscoveredRoom? =
+        GameShellLaunch.JoinDiscoveredRoom(gameId, displayName, code, selection)
+            .takeIf { bindingFor(it) != null }
+
     fun resumeLocal(gameId: GameId, sessionId: SessionId): GameShellLaunch.ResumeLocal? =
         registry.byId(gameId)
             ?.takeIf { binding ->
@@ -299,6 +318,8 @@ internal class GameShellRouter(
                 is GameShellLaunch.JoinByInvitation ->
                     binding.capabilities.supports(GameEntryMode.Join) &&
                         binding.multiplayerContract?.gameVersion == launch.invitation.game.gameVersion
+                is GameShellLaunch.JoinDiscoveredRoom ->
+                    binding.capabilities.supports(GameEntryMode.Join)
                 is GameShellLaunch.ResumeLocal ->
                     binding.capabilities.supports(GameEntryMode.Solo) ||
                         binding.capabilities.supports(GameEntryMode.PassAndPlay)

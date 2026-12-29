@@ -35,6 +35,7 @@ import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -78,7 +79,7 @@ fun PlayerCountScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(ParlorTheme.spacing.l),
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
         ) {
             Row(
@@ -86,7 +87,13 @@ fun PlayerCountScreen(
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ParlorIconButton(ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack)
+                ParlorIconButton(
+                    icon = ParlorIcons.Back,
+                    contentDescription = stringResource(Res.string.setup_back_description),
+                    onClick = onBack,
+                    variant = ParlorIconButtonVariant.Ghost,
+                    tint = colors.textPrimary,
+                )
                 EyebrowLabel(stringResource(Res.string.setup_player_count_eyebrow))
             }
 

@@ -24,7 +24,11 @@ internal fun WhodunitTable(
     alwaysPinActions: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = ParlorAccentScope(ParlorAccent.Espresso) {
-    HeroBackdrop(modifier = modifier, print = TablePrint.Ledger) {
+    HeroBackdrop(
+        modifier = modifier,
+        print = TablePrint.Ledger,
+        drawNavigationBarScrim = actions == null,
+    ) {
         // Let large-text actions share the scroll viewport instead of squeezing the body,
         // unless the caller pins a single primary continuation CTA.
         val pinActions = alwaysPinActions || LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE
@@ -33,7 +37,7 @@ internal fun WhodunitTable(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.s),
+                    .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.m),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             ) {
                 content()

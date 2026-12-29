@@ -133,6 +133,10 @@ interface RoomTransport {
     fun discoverRooms(game: HostedGameProtocol): Flow<Result<List<DiscoveredRoom>, NetError>> =
         flowOf(Result.Success(emptyList()))
 
+    /** Browse all compatible active party and game rooms visible on the local network. */
+    fun discoverActiveRooms(): Flow<Result<List<DiscoveredRoom>, NetError>> =
+        flowOf(Result.Success(emptyList()))
+
     /** Ordered app lifecycle inputs. Implementations must be idempotent. */
     fun notifyAppBackgrounded() = Unit
 

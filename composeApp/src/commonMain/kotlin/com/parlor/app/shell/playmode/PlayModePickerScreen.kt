@@ -5,8 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -143,13 +145,25 @@ internal fun PlayModePickerScreen(
 private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: PlayModePickerModel, onBack: () -> Unit) {
     val players = model.supportedPlayerCounts
     val colors = ParlorTheme.colors
-    CatalogBanner(presentation.artwork, Modifier.clip(RoundedCornerShape(24.dp)), minHeight = 128.dp) { ink ->
-        Column(Modifier.padding(bottom = 14.dp)) {
+    CatalogBanner(
+        presentation.artwork,
+        Modifier.clip(RoundedCornerShape(HeroBannerCornerRadius)),
+        minHeight = HeroBannerMinHeight,
+    ) { ink ->
+        Column(Modifier.padding(bottom = ParlorTheme.spacing.m)) {
             ParlorIconButton(
-                ParlorIcons.Back, stringResource(Res.string.setup_back_description), onBack,
-                variant = ParlorIconButtonVariant.Ghost, tint = ink,
+                icon = ParlorIcons.Back,
+                contentDescription = stringResource(Res.string.setup_back_description),
+                onClick = onBack,
+                modifier = Modifier.padding(start = ParlorTheme.spacing.s, top = ParlorTheme.spacing.s),
+                variant = ParlorIconButtonVariant.Ghost,
+                tint = ink,
             )
-            Column(Modifier.padding(start = 16.dp, end = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.height(HeroBackTitleSpacing))
+            Column(
+                Modifier.padding(start = ParlorTheme.spacing.m, end = ParlorTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
                 LibraryText(presentation.title, ParlorTheme.typography.headingLarge, ink,
                     Modifier.semantics { heading() })
                 LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, ink)
@@ -284,5 +298,8 @@ private fun soloRequirement(playerCounts: IntRange): String =
 
 private const val PICKER_LARGE_TYPE = 1.5f
 private val PickerWidth = 560.dp
+private val HeroBannerCornerRadius = 24.dp
+private val HeroBannerMinHeight = 176.dp
+private val HeroBackTitleSpacing = 14.dp
 
 private enum class SetupIcon { Host, Join }

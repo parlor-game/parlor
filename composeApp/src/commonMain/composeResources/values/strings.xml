@@ -434,4 +434,10 @@
     <string name="local_recovery_error_back_description">Return to the game library.</string>
     <string name="local_recovery_save_failed">We couldn’t update your recovery save. Try again before leaving.</string>
     <string name="local_recovery_discard_failed">We couldn’t discard this saved game. Try again.</string>
+    <string name="party_active_rooms_heading">Active rooms on Wi-Fi</string>
+    <string name="party_active_rooms_empty">No active rooms found on this Wi-Fi yet.</string>
+    <string name="party_active_rooms_refresh">Scan again</string>
+    <string name="party_active_room_tap_hint">Tap to enter join code</string>
+    <string name="party_active_room_selected">Joining %1$s · %2$s</string>
+    <string name="party_active_room_type_party">Party room</string>
 </resources>

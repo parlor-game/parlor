@@ -30,7 +30,11 @@ internal fun MafiaTable(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ParlorAccentScope(if (night) ParlorAccent.Indigo else ParlorAccent.Crimson) {
-        HeroBackdrop(modifier = modifier, print = TablePrint.Skyline) {
+        HeroBackdrop(
+            modifier = modifier,
+            print = TablePrint.Skyline,
+            drawNavigationBarScrim = actions == null,
+        ) {
             // Let large-text actions share the scroll viewport instead of squeezing the body.
             val pinActions = LocalDensity.current.fontScale < LARGE_TABLE_TEXT_SCALE
             val body: @Composable () -> Unit = {
@@ -40,7 +44,7 @@ internal fun MafiaTable(
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                             .heightIn(min = if (centerContent) maxHeight else 0.dp)
-                            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.s),
+                            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = ParlorTheme.spacing.m),
                         verticalArrangement = if (centerContent) {
                             Arrangement.spacedBy(ParlorTheme.spacing.m, Alignment.CenterVertically)
                         } else {

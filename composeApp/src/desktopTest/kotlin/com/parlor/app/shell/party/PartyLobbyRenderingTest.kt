@@ -40,6 +40,8 @@ import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PeerMessage
 import com.parlor.networking.protocol.PublicPartyLobby
 import com.parlor.networking.protocol.PublicPartySeat
+import com.parlor.networking.room.DiscoveredRoom
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInfo
@@ -297,6 +299,50 @@ class PartyLobbyRenderingTest {
         }
     }
 
+    @Test
+    fun active_rooms_on_lan_can_be_tapped_to_enter_the_join_code_directly() = runTest {
+        val game = PartyGame(GameProtocolRef(GameId("mafia"), 1), 5..16)
+        val partySelection = object : DiscoveredRoomSelection {}
+        val gameSelection = object : DiscoveredRoomSelection {}
+        val rooms = listOf(
+            DiscoveredRoom("", "P7QX", roomTag = "P7QX", selection = partySelection, gameId = null),
+            DiscoveredRoom("", "M4AB", roomTag = "M4AB", selection = gameSelection, gameId = GameId("mafia")),
+        )
+        val transport = LobbyTransport(PlayerId("host"), PlayerId("player"), discoveredRooms = rooms)
+        val owner = ProcessPartySessionOwner(transport, backgroundScope)
+        var joinedGame: Triple<GameId, String, String>? = null
+        runComposeUiTest {
+            setContent {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
+                            Box(Modifier.size(390.dp, 820.dp)) {
+                                PartyEntry(
+                                    owner = owner,
+                                    transport = transport,
+                                    titles = mapOf(game to "Mafia"),
+                                    invitation = null,
+                                    backRequest = 0L,
+                                    onExit = {},
+                                    showAsMainTab = true,
+                                    gameTitles = mapOf(GameId("mafia") to "Mafia"),
+                                    onJoinGameRoom = { id, name, code, _ -> joinedGame = Triple(id, name, code) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            onNodeWithText("Active rooms on Wi-Fi").assertIsDisplayed()
+            onNodeWithText("Room P7QX").assertIsDisplayed()
+            onNodeWithText("Room M4AB").assertIsDisplayed().performClick()
+            onNodeWithText("Joining Room M4AB · Mafia").assertIsDisplayed()
+            onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
+            onNodeWithText("Request to join").performScrollTo().assertIsEnabled().performClick()
+            runOnIdle { assertEquals(Triple(GameId("mafia"), "Nour", "ABCDEF"), joinedGame) }
+        }
+    }
+
     private fun lobby(game: PartyGame, host: PlayerId, peer: PlayerId, ready: Boolean) = PublicPartyLobby(
         PartyLobbyPhase.Lobby, game.protocol,
         listOf(
@@ -311,8 +357,10 @@ class PartyLobbyRenderingTest {
         peer: PlayerId,
         private val joinError: NetError? = null,
         private val joinGate: CompletableDeferred<Unit>? = null,
+        private val discoveredRooms: List<DiscoveredRoom> = emptyList(),
     ) : RoomTransport {
-        override val capability = TransportCapability(false, 0, 16_384)
+        override val capability = TransportCapability(discoveredRooms.isNotEmpty(), 0, 16_384)
+        override fun discoverActiveRooms() = kotlinx.coroutines.flow.flowOf(Result.Success(discoveredRooms))
         val foregroundReady = MutableStateFlow(true)
         var joinName: String? = null
             private set
