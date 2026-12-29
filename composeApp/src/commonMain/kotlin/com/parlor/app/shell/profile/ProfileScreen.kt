@@ -41,13 +41,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,8 +152,8 @@ internal fun ProfileScreen(
         ) {
             LibraryText(stringResource(Res.string.profile_title), ParlorTheme.typography.headingLarge,
                 ParlorTheme.colors.textPrimary, Modifier.semantics { heading() })
-            PlayerPassport(saved ?: guest, caption) {
-                val editor: @Composable () -> Unit = {
+            PlayerPassport(saved ?: guest, caption, editing) {
+                if (editing) {
                     ProfileNameEditor(
                         saved = saved,
                         onSave = { name ->
@@ -174,9 +171,6 @@ internal fun ProfileScreen(
                             editing = false
                         },
                     )
-                }
-                if (editing) {
-                    editor()
                 } else {
                     PassportActions(onEdit = { editing = true }) {
                         mutations.submit {
@@ -196,7 +190,7 @@ internal fun ProfileScreen(
 }
 
 @Composable
-private fun PlayerPassport(name: String, caption: String, controls: @Composable () -> Unit) {
+private fun PlayerPassport(name: String, caption: String, editing: Boolean, controls: @Composable () -> Unit) {
     val colors = ParlorTheme.colors
     val motion = if (ParlorTheme.reducedMotion) Modifier else Modifier.animateContentSize()
     Column(
@@ -205,9 +199,11 @@ private fun PlayerPassport(name: String, caption: String, controls: @Composable 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PlayerAvatar(name, Modifier.size(82.dp))
-        LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary, textAlign = TextAlign.Center)
-        LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary, textAlign = TextAlign.Center)
+        if (!editing) {
+            PlayerAvatar(name, Modifier.size(82.dp))
+            LibraryText(name, ParlorTheme.typography.displayMedium, colors.textPrimary, textAlign = TextAlign.Center)
+            LibraryText(caption, ParlorTheme.typography.bodySmall, colors.textSecondary, textAlign = TextAlign.Center)
+        }
         controls()
     }
 }
@@ -335,13 +331,7 @@ private fun ProfilePillAction(
 
 @Composable
 internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
-    val template = stringResource(Res.string.home_profile_greeting, GREETING_NAME_PLACEHOLDER).trim()
-    val colors = ParlorTheme.colors
-    val greeting = buildAnnotatedString {
-        append(template.substringBefore(GREETING_NAME_PLACEHOLDER))
-        withStyle(SpanStyle(color = colors.accentEmber)) { append(name.asBidiArgument()) }
-        append(template.substringAfter(GREETING_NAME_PLACEHOLDER, missingDelimiterValue = ""))
-    }
+    val greeting = stringResource(Res.string.home_profile_greeting, name.asBidiArgument())
     Text(
         text = greeting,
         style = ParlorTheme.typography.headingMedium.copy(
@@ -349,13 +339,12 @@ internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
             lineHeight = 24.sp,
             fontWeight = FontWeight.Bold,
         ),
-        color = colors.textPrimary,
+        color = ParlorTheme.colors.textPrimary,
         modifier = modifier,
     )
 }
 
 internal const val IDENTITY_STACK_SCALE = 1.35f
-private const val GREETING_NAME_PLACEHOLDER = "\uFFF0"
 
 /** A public display label. The emblem is decorative and independent of room identity. */
 @Composable

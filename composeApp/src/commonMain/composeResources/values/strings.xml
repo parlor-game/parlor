@@ -239,7 +239,7 @@
     <string name="catalog_mode_wifi_only">Wi-Fi only</string>
     <string name="navigation_profile_label">Profile</string>
     <string name="navigation_profile_description">Open profile.</string>
-    <string name="home_profile_greeting">Hello, %1$s</string>
+    <string name="home_profile_greeting">Hello,&#160;%1$s</string>
     <string name="profile_subtitle">Your name is saved on this device.</string>
     <string name="profile_display_name">Display name</string>
     <string name="profile_name_help">Used when you host or join. You can change it for each room.</string>

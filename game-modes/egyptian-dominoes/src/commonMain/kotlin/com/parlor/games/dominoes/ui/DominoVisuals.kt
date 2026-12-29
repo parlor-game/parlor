@@ -215,8 +215,8 @@ private fun dominoTopActionPalette(onFelt: Boolean, enabled: Boolean, accented: 
     if (onFelt) {
         return when {
             !enabled -> DominoTopActionPalette(Color(0x66111831), Color(0x33FFFFFF), Color(0x88E8EFEA))
-            accented -> DominoTopActionPalette(Color(0x3362EBC7), Color(0xFF62EBC7), Color(0xFFC7FA75))
-            else -> DominoTopActionPalette(Color(0x99111831), Color(0x5562EBC7), Color(0xFFF6F2E7))
+            accented -> DominoTopActionPalette(Color(0x33ABC3E8), Color(0xFFABC3E8), Color(0xFFE5C698))
+            else -> DominoTopActionPalette(Color(0x99111831), Color(0x55ABC3E8), Color(0xFFF6F2E7))
         }
     }
     return when {

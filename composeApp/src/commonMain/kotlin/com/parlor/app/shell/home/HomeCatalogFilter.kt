@@ -1,6 +1,7 @@
 package com.parlor.app.shell.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -66,6 +67,7 @@ internal fun CatalogFilters(selected: HomeCatalogFilter, onSelected: (HomeCatalo
             Box(
                 Modifier.then(if (large) Modifier else Modifier.weight(1f)).heightIn(min = 48.dp)
                     .clip(shape).background(if (active) colors.actionFill else colors.surfaceElevated)
+                    .border(1.dp, if (active) colors.accentEmber else colors.transparent, shape)
                     .libraryFocusOutline(shape).selectable(active, role = Role.RadioButton) { onSelected(filter) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,

@@ -63,7 +63,7 @@ internal fun DominoBoard(
 ) {
     val layout = remember(state.public.chain) { dominoChainLayout(state.public.chain) }
     val density = LocalDensity.current
-    val rail = Color(0xFF62EBC7)
+    val rail = Color(0xFFABC3E8)
     val title = stringResource(Res.string.dom_table)
     val duration = if (ParlorTheme.reducedMotion) 0 else 280
     val origin = remember(motion) { BoardOrigin() }
@@ -205,10 +205,10 @@ private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDra
             modifier = Modifier
                 .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
                 .clip(pill)
-                .background(if (hovered) Color(0xFFC7FA75) else Color(0xB8111831))
-                .border(if (end in drag.legal) 2.dp else 1.dp, Color(0xFF62EBC7), pill)
+                .background(if (hovered) Color(0xFFE5C698) else Color(0xB8111831))
+                .border(if (end in drag.legal) 2.dp else 1.dp, Color(0xFFABC3E8), pill)
                 .padding(horizontal = 7.dp, vertical = 4.dp),
-            color = if (hovered) Color(0xFF111831) else Color(0xFFC7FA75),
+            color = if (hovered) Color(0xFF111831) else Color(0xFFE5C698),
             style = ParlorTheme.typography.labelSmall,
         )
     }

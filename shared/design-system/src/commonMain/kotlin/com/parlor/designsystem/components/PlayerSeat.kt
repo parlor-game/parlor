@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
 private val PortraitStock = listOf(
-    Color(0xFFC4FA68), Color(0xFFB6A1FF), Color(0xFFFFBC68), Color(0xFF70DAFF),
-    Color(0xFFFF98CC), Color(0xFF6AE9BF), Color(0xFFFF9685), Color(0xFFFAE56E),
+    Color(0xFFB3BEE7), Color(0xFFBBA9E3), Color(0xFFE9BE8D), Color(0xFF90C5DF),
+    Color(0xFFDAA6C4), Color(0xFF90C6C7), Color(0xFFE5A395), Color(0xFFE2CF91),
 )
 private val PortraitInk = Color(0xFF191633)
 

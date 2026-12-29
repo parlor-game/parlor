@@ -88,12 +88,12 @@ import com.parlor.app.resources.home_resume_tile_position
 import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
-import com.parlor.app.resources.navigation_profile_description
 import com.parlor.app.resources.party_join_mode
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
+import com.parlor.app.shell.profile.OpenProfileButton
 import com.parlor.app.shell.profile.ProfileGreeting
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
@@ -309,10 +309,7 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?, onJoinParty: (() -> Unit)?)
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val label = stringResource(Res.string.navigation_profile_description)
-        val profile = if (onOpenProfile == null) Modifier else Modifier
-            .catalogPress(RoundedCornerShape(12.dp), label, onOpenProfile)
-        Box(Modifier.weight(1f).then(profile).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             ProfileGreeting(name, Modifier.testTag(HOME_BRAND_TEST_TAG))
         }
         if (onJoinParty != null) {
@@ -320,9 +317,10 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?, onJoinParty: (() -> Unit)?)
             if (LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
                 ParlorIconButton(ParlorIcons.Wifi, join, onJoinParty)
             } else {
-                ParlorButton(join, onJoinParty, join, variant = ParlorButtonVariant.Secondary, icon = ParlorIcons.Wifi)
+                ParlorButton(join, onJoinParty, join, variant = ParlorButtonVariant.Secondary)
             }
         }
+        if (onOpenProfile != null) OpenProfileButton(onOpenProfile)
     }
 }
 

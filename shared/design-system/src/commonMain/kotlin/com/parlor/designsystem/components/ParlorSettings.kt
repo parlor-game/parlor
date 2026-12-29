@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.tabs.AdaptiveTabItem
 import io.github.nativra.ui.tabs.AdaptiveTabRow
@@ -200,11 +202,11 @@ fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boo
                 Modifier.weight(1f).libraryFocusOutline(shape)
                     .selectable(selected, enabled, role = Role.RadioButton) { onSelect(index) }
                     .padding(vertical = 6.dp)
-                    .background(if (selected) colors.accentEmber else colors.surfaceInset, RoundedCornerShape(9.dp))
+                    .background(if (selected) colors.actionFill else colors.surfaceInset, RoundedCornerShape(9.dp))
                     .heightIn(min = 36.dp).padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (selected) colors.textOnAccent else colors.textPrimary,
+                Text(label, color = if (selected) colors.actionInk else colors.textPrimary,
                     style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
         }
@@ -234,8 +236,8 @@ fun ParlorTabs(
                 modifier = Modifier.fillMaxWidth().selectableGroup(),
                 equalWidth = true,
                 containerColor = colors.surfaceInset,
-                indicatorColor = colors.accentEmber,
-                selectedContentColor = colors.textOnAccent,
+                indicatorColor = colors.actionFill,
+                selectedContentColor = colors.actionInk,
                 unselectedContentColor = colors.textPrimary,
             )
         }

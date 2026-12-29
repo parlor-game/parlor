@@ -165,6 +165,15 @@ class ProfileScreenTest {
         waitUntil { settings.preferredDisplayName.value == "Nour" }
         captureShellAcceptance("compose-profile-en-dark-390")
 
+        onNodeWithText("Edit").performClick()
+        onNodeWithText("Display name").assertIsDisplayed().performTextReplacement("Draft")
+        onNodeWithText("Save name").assertIsDisplayed()
+        onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        runOnIdle { assertEquals("Nour", settings.preferredDisplayName.value) }
+        onNodeWithText("Edit").performClick()
+        onNodeWithText("Save name").assertIsNotEnabled()
+        onNodeWithText("Cancel").performClick()
+
         runOnIdle { screen.value = Screen.Host }
         onNodeWithText("Nour").assertIsDisplayed()
         onNodeWithContentDescription("Save your name and continue to set up your table.").performClick()

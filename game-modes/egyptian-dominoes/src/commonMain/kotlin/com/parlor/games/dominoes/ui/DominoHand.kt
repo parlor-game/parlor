@@ -110,8 +110,8 @@ internal fun DominoHand(
         else -> colors.surfaceElevated
     }
     val rackBorder = when {
-        dockedOnFelt && isMyTurn -> Color(0xFF62EBC7)
-        dockedOnFelt -> Color(0xFF62EBC7).copy(alpha = 0.42f)
+        dockedOnFelt && isMyTurn -> Color(0xFFABC3E8)
+        dockedOnFelt -> Color(0xFFABC3E8).copy(alpha = 0.42f)
         isMyTurn -> colors.accentEmber.copy(alpha = 0.45f)
         else -> colors.borderSubtle
     }
@@ -230,7 +230,7 @@ private fun DominoHandHeader(
                 Text(
                     text = stringResource(Res.string.dom_hand).uppercase(),
                     style = ParlorTheme.typography.labelSmall,
-                    color = Color(0xFF62EBC7),
+                    color = Color(0xFFABC3E8),
                 )
                 if (!visible) {
                     Text(

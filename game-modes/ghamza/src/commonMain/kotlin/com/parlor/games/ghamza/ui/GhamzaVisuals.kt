@@ -238,7 +238,7 @@ internal fun GhamzaButton(
         !enabled && secondary -> colors.surfaceInset
         !enabled -> colors.surfaceCanvas
         secondary -> colors.surfaceHigher
-        report -> Color(0xFF9A1D58)
+        report -> Color(0xFF814461)
         else -> colors.actionFill
     }
     val contentColor = when {
@@ -250,7 +250,7 @@ internal fun GhamzaButton(
     val borderColor = when {
         !enabled -> colors.borderSubtle
         secondary -> colors.transparent
-        report -> Color(0xFFFF91BE)
+        report -> Color(0xFFD2A5BD)
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {

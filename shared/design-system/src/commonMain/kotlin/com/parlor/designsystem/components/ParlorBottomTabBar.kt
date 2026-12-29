@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.neonShell
 import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.navigation.AdaptiveNavigationBar
@@ -132,7 +134,7 @@ fun ParlorBottomTabBar(
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = null,
-                            tint = if (selected) colors.textOnAccent else contentColor,
+                            tint = if (selected) colors.actionInk else contentColor,
                             modifier = Modifier.size(24.dp),
                         )
                         if (tab.hasBadge) {
@@ -168,7 +170,7 @@ fun ParlorBottomTabBar(
                     selectedTextColor = colors.accentEmber,
                     unselectedIconColor = colors.textTertiary,
                     unselectedTextColor = colors.textTertiary,
-                    indicatorColor = colors.accentEmber,
+                    indicatorColor = colors.actionFill,
                 ),
                 modifier = Modifier
                     .heightIn(min = ParlorTheme.spacing.xxl)

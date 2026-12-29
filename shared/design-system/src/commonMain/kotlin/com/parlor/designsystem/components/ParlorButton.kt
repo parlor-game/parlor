@@ -172,7 +172,7 @@ internal data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Primary -> ParlorButtonVariantStyle(
                 background = colors.actionFill,
                 foreground = colors.actionInk,
-                border = colors.transparent,
+                border = colors.accentEmber.copy(alpha = 0.42f),
             )
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
                 background = colors.surfaceHigher,

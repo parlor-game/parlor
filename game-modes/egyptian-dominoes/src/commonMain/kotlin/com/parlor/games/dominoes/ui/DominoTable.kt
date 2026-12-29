@@ -195,7 +195,7 @@ private fun DominoFullScreenFeltTable(
     val feltBrush = Brush.radialGradient(
         listOf(Color(0xFF105464), Color(0xFF0D354A), Color(0xFF101E37)),
     )
-    val railColor = Color(0xFF62EBC7)
+    val railColor = Color(0xFFABC3E8)
     val opponents = remember(state.players, self) { orderedOpponents(state, self) }
     val isMyTurn = state.public.turn == self
 
@@ -289,10 +289,10 @@ private fun DominoFullScreenFeltTable(
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (isMyTurn) Color(0xFFC7FA75) else Color(0x99111831))
+                                .background(if (isMyTurn) Color(0xFFE5C698) else Color(0x99111831))
                                 .border(
                                     1.dp,
-                                    if (isMyTurn) Color(0xFFC7FA75) else Color(0x4462EBC7),
+                                    if (isMyTurn) Color(0xFFE5C698) else Color(0x44ABC3E8),
                                     CircleShape,
                                 )
                                 .padding(horizontal = 14.dp, vertical = 5.dp),
@@ -303,7 +303,7 @@ private fun DominoFullScreenFeltTable(
                                 Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isMyTurn) Color(0xFF111831) else Color(0xFF6BE0B8)),
+                                    .background(if (isMyTurn) Color(0xFF111831) else Color(0xFFA7BCE4)),
                             )
                             Text(
                                 text = if (isMyTurn) {
@@ -354,7 +354,7 @@ private fun DominoFeltScoreStrip(state: DominoState) {
         modifier = Modifier
             .fillMaxWidth().clip(pill)
             .background(Color(0xB8111831))
-            .border(1.dp, Color(0x5562EBC7), pill)
+            .border(1.dp, Color(0x55ABC3E8), pill)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -363,10 +363,10 @@ private fun DominoFeltScoreStrip(state: DominoState) {
             val scoreOne = state.public.scores.getValue(sides[0].key)
             val scoreTwo = state.public.scores.getValue(sides[1].key)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC7FA75)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5C698)))
                 Text(
                     text = scoreOne.toString(),
-                    color = Color(0xFFC7FA75),
+                    color = Color(0xFFE5C698),
                     style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -381,15 +381,15 @@ private fun DominoFeltScoreStrip(state: DominoState) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = scoreTwo.toString(),
-                    color = Color(0xFF6BE0B8),
+                    color = Color(0xFFA7BCE4),
                     style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF6BE0B8)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFA7BCE4)))
             }
         } else {
             Text(
                 text = stringResource(Res.string.dom_round, state.public.round),
-                color = Color(0xFFC7FA75),
+                color = Color(0xFFE5C698),
                 style = ParlorTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

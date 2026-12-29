@@ -85,6 +85,8 @@ class HomeCatalogVisualEvidenceTest {
                 }
             }
         }
+        val greeting = onNodeWithTag("parlor-home-brand", useUnmergedTree = true).fullTextLayout()
+        assertEquals(1, greeting.lineCount, "Short greeting at ${width}dp in ${language.tag}")
         onNodeWithText(if (english) "Play Last Light" else "العب الضوء الأخير").assertIsDisplayed()
         val outputDir = System.getenv("PARLOR_UI_SCREENSHOT_DIR") ?: "build/reports/tests/public-ux"
         val output = File(outputDir, "library-${language.tag}-${theme.tag}-$width.png")
