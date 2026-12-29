@@ -78,6 +78,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.actionFill
 import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
 import com.parlor.designsystem.tokens.secondaryActionFill
 import com.parlor.designsystem.tokens.secondaryPressTint
 import com.parlor.games.wordimpostor.resources.Res
@@ -373,7 +374,7 @@ internal fun WordButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.transparent
+        secondary -> colors.secondaryActionEdge
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {

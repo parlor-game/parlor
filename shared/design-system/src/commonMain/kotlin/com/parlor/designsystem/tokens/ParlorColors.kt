@@ -140,24 +140,27 @@ val LightCozyNoirPalette = ParlorColors(
     coverScreenTextTertiary = Color(0xFF919098),
 )
 
-/** Keep dark action surfaces neutral across all game accents. */
+/** Ivory separates enabled actions from muted, outlined disabled controls on dark tables. */
 val ParlorColors.actionFill: Color
-    get() = if (isLight) accentEmber else Color(0xFF484848)
+    get() = if (isLight) accentEmber else Color(0xFFEADDC7)
 
 val ParlorColors.secondaryActionFill: Color
-    get() = if (isLight) surfaceHigher else Color(0xFF252525)
+    get() = if (isLight) surfaceHigher else Color(0xFF201F22)
 
 val ParlorColors.actionEdge: Color
-    get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFF656565)
+    get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFFF6ECD9)
+
+val ParlorColors.secondaryActionEdge: Color
+    get() = if (isLight) transparent else Color(0xFF77736E)
 
 val ParlorColors.secondaryPressTint: Color
     get() = if (isLight) accentEmber else Color.White
 
 val ParlorColors.actionInk: Color
-    get() = if (isLight) textOnAccent else textPrimary
+    get() = if (isLight) textOnAccent else Color(0xFF221E19)
 
 val ParlorColors.actionPressTint: Color
-    get() = if (isLight) accentEmberGlow.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.10f)
+    get() = if (isLight) accentEmberGlow.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.12f)
 
 /** True iff the palette is the light variant (used by the theme to pick a Material 3 scheme). */
 val ParlorColors.isLight: Boolean

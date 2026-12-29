@@ -62,6 +62,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.actionFill
 import com.parlor.designsystem.tokens.actionInk
 import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
 import com.parlor.designsystem.tokens.secondaryActionFill
 import com.parlor.designsystem.tokens.secondaryPressTint
 
@@ -309,7 +310,7 @@ fun GameActionButton(
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        tone == GameButtonTone.Secondary -> colors.transparent
+        tone == GameButtonTone.Secondary -> colors.secondaryActionEdge
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
