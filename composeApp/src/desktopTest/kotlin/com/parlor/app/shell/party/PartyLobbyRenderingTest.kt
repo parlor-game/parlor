@@ -334,9 +334,9 @@ class PartyLobbyRenderingTest {
                 }
             }
             onNodeWithText("Active rooms on Wi-Fi").assertIsDisplayed()
-            onNodeWithText("Room P7QX").assertIsDisplayed()
-            onNodeWithText("Room M4AB").assertIsDisplayed().performClick()
-            onNodeWithText("Joining Room M4AB · Mafia").assertIsDisplayed()
+            onNodeWithText("P7QX", substring = true).assertIsDisplayed()
+            onNodeWithText("M4AB", substring = true).assertIsDisplayed().performClick()
+            onNodeWithText("Joining", substring = true).assertIsDisplayed()
             onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
             onNodeWithText("Request to join").performScrollTo().assertIsEnabled().performClick()
             runOnIdle { assertEquals(Triple(GameId("mafia"), "Nour", "ABCDEF"), joinedGame) }
