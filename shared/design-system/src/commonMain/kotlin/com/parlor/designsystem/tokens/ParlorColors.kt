@@ -60,9 +60,9 @@ data class ParlorColors(
     val coverScreenTextTertiary: Color,
 )
 
-/** Dark shell and shared game surfaces use deep teal with mint controls. */
+/** Dark shell and shared game surfaces use black with mint controls. */
 val CozyNoirPalette = ParlorColors(
-    surfaceCanvas = Color(0xFF101C20),
+    surfaceCanvas = Color(0xFF000000),
     surfaceElevated = Color(0xFF1B3034),
     surfaceHigher = Color(0xFF284247),
     surfaceInset = Color(0xFF142629),
@@ -100,9 +100,9 @@ val CozyNoirPalette = ParlorColors(
     coverScreenTextTertiary = Color(0xFF919098),
 )
 
-/** Light shell uses evergreen ink on cream. */
+/** Light shell uses evergreen ink on white. */
 val LightCozyNoirPalette = ParlorColors(
-    surfaceCanvas = Color(0xFFFFF8E9),
+    surfaceCanvas = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFFFFFFF),
     surfaceHigher = Color(0xFFF5EAD5),
     surfaceInset = Color(0xFFF5EDD9),

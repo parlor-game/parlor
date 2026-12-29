@@ -149,7 +149,6 @@ internal fun ProfileScreen(
 
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
-        litHeader = false,
         drawNavigationBarScrim = false,
     ) {
         Column(

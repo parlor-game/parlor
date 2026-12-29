@@ -16,17 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.dismissKeyboardOnTap
 import com.parlor.designsystem.theme.ParlorTheme
 
-/**
- * Quiet atmospheric canvas behind every game and party surface.
- *
- * A restrained top wash gives the obsidian and warm-paper canvases depth while
- * keeping body contrast uniform across the full edge-to-edge viewport.
- */
+/** Solid game canvas with system bar protection. */
 @Composable
 fun AmbientBackdrop(
     modifier: Modifier = Modifier,
@@ -34,18 +28,11 @@ fun AmbientBackdrop(
     content: @Composable () -> Unit = {},
 ) {
     val colors = ParlorTheme.colors
-    val topWash = colors.surfaceHero.copy(alpha = TOP_WASH_ALPHA)
-    val backdrop = Brush.verticalGradient(
-        0f to topWash,
-        TOP_WASH_STOP to colors.surfaceCanvas,
-        1f to colors.surfaceCanvas,
-    )
-    val statusBarColor = topWash.compositeOver(colors.surfaceCanvas)
+    val statusBarColor = colors.surfaceCanvas
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.surfaceCanvas)
-            .background(backdrop)
             .dismissKeyboardOnTap(),
     ) {
         content()
@@ -58,12 +45,7 @@ fun AmbientBackdrop(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to statusBarColor.copy(alpha = STATUS_BAR_SCRIM_TOP_ALPHA),
-                            1f to statusBarColor.copy(alpha = STATUS_BAR_SCRIM_BOTTOM_ALPHA),
-                        ),
-                    ),
+                    .background(statusBarColor),
             )
             Spacer(
                 modifier = Modifier
@@ -131,10 +113,6 @@ fun HeroBackdrop(
     }
 }
 
-private const val TOP_WASH_ALPHA = 0.55f
-private const val TOP_WASH_STOP = 0.34f
-private const val STATUS_BAR_SCRIM_TOP_ALPHA = 1f
-private const val STATUS_BAR_SCRIM_BOTTOM_ALPHA = 1f
 private val TOP_SCRIM_BUFFER_HEIGHT = 4.dp
 private val TOP_SCRIM_FADE_HEIGHT = 14.dp
 private val BOTTOM_SCRIM_FADE_HEIGHT = 12.dp

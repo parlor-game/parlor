@@ -90,7 +90,7 @@ fun P2pPermissionRationaleScreen(
     }
 
     val blocked = status == PermissionStatus.DeniedActionable || status == PermissionStatus.FailureUnclassified
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             content = {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {

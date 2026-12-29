@@ -82,7 +82,7 @@ fun NameInputScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val sanitized = normalizedMultiplayerDisplayName(name)
 
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             modifier = Modifier.fillMaxSize().parlorImePadding(),
             content = {

@@ -106,7 +106,6 @@ fun SettingsScreen(
 
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
-        litHeader = false,
         drawNavigationBarScrim = false,
     ) {
         Column(

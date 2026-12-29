@@ -173,7 +173,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             )
         }
     }
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         val inline = LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxHeight < 560.dp || maxWidth < 350.dp
         val gap = Arrangement.spacedBy(ParlorTheme.spacing.m)
         val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize()

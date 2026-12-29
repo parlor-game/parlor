@@ -65,7 +65,7 @@ internal fun RoomOpeningStatus(
     approval: ApprovalWait? = null,
 ) {
     val spacing = ParlorTheme.spacing
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             modifier = Modifier.widthIn(max = 560.dp),
             content = {

@@ -54,7 +54,7 @@ internal fun RoomGameStatus(
     enabled: Boolean = true,
     approval: ApprovalWait? = null,
 ) {
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())

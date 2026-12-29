@@ -44,13 +44,13 @@ class PaletteCoverageTest {
 
     @Test
     fun canvas_elevations_and_accents_match_both_table_palettes() {
-        assertThat(light.surfaceCanvas).isEqualTo(Color(0xFFFFF8E9))
+        assertThat(light.surfaceCanvas).isEqualTo(Color(0xFFFFFFFF))
         assertThat(light.surfaceElevated).isEqualTo(Color(0xFFFFFFFF))
         assertThat(light.surfaceHigher).isEqualTo(Color(0xFFF5EAD5))
         assertThat(light.borderSubtle).isEqualTo(Color(0xFFE0D8C7))
         assertThat(light.accentEmber).isEqualTo(Color(0xFF006753))
         assertThat(dark.accentEmber).isEqualTo(Color(0xFF7DF3D4))
-        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF101C20))
+        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF000000))
         assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF1B3034))
         assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF284247))
         assertThat(dark.borderSubtle).isEqualTo(Color(0xFF354E50))

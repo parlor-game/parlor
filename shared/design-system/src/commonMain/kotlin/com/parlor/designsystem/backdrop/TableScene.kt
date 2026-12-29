@@ -4,7 +4,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -17,15 +16,9 @@ fun Modifier.tableScene(print: TablePrint, pigment: Color): Modifier = drawWithC
     val w = size.width
     val h = size.height
     val unit = size.minDimension.coerceAtLeast(1f)
-    val light = Brush.radialGradient(
-        listOf(pigment.copy(alpha = 0.17f), pigment.copy(alpha = 0f)),
-        center = Offset(w * .82f, h * .78f),
-        radius = unit * .94f,
-    )
     val ink = pigment.copy(alpha = .09f)
     val line = Stroke(1.dp.toPx())
     onDrawBehind {
-        drawRect(light)
         when (print) {
             TablePrint.Skyline -> {
                 val block = w / 15

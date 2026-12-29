@@ -152,7 +152,6 @@ internal fun HomeScreen(
     }
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
-        litHeader = false,
         drawNavigationBarScrim = false,
     ) {
         val bottomClearance = LocalDockHeight.current

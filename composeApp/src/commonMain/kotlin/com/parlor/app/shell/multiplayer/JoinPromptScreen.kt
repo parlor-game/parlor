@@ -102,7 +102,7 @@ internal fun JoinPromptScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .widthIn(max = RoomEntryMaxWidth)

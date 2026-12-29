@@ -748,7 +748,7 @@ private suspend fun <S : GameState, A : GameAction, E : GameEvent> loadAndValida
 
 @Composable
 private fun LocalRecoveryLoadingScreen(modifier: Modifier) {
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 modifier = Modifier
