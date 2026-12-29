@@ -213,10 +213,10 @@ class PaletteCoverageTest {
     fun dark_primary_actions_stand_out_across_game_accents() {
         ParlorAccent.entries.forEach { accent ->
             val colors = dark.withAccent(accent)
-            assertThat(colors.actionFill).isEqualTo(Color(0xFFEADDC7))
-            assertThat(colors.secondaryActionFill).isEqualTo(Color(0xFF201F22))
+            assertThat(colors.actionFill).isEqualTo(Color(0xFFFFBA5C))
+            assertThat(colors.secondaryActionFill).isEqualTo(Color(0xFF422657))
             assertThat(contrastRatio(colors.actionFill, colors.surfaceElevated) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
-            assertThat(colors.actionEdge).isEqualTo(Color(0xFFF6ECD9))
+            assertThat(colors.actionEdge).isEqualTo(Color(0xFFFFD087))
             assertThat(colors.actionPressTint).isEqualTo(Color.Black.copy(alpha = 0.12f))
             assertThat(contrastRatio(colors.textPrimary, colors.secondaryActionFill) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
         }

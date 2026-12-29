@@ -140,24 +140,24 @@ val LightCozyNoirPalette = ParlorColors(
     coverScreenTextTertiary = Color(0xFF919098),
 )
 
-/** Ivory separates enabled actions from muted, outlined disabled controls on dark tables. */
+/** Mango gold separates enabled actions from muted, outlined disabled controls on dark tables. */
 val ParlorColors.actionFill: Color
-    get() = if (isLight) accentEmber else Color(0xFFEADDC7)
+    get() = if (isLight) accentEmber else Color(0xFFFFBA5C)
 
 val ParlorColors.secondaryActionFill: Color
-    get() = if (isLight) surfaceHigher else Color(0xFF201F22)
+    get() = if (isLight) surfaceHigher else Color(0xFF422657)
 
 val ParlorColors.actionEdge: Color
-    get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFFF6ECD9)
+    get() = if (isLight) accentEmber.copy(alpha = 0.42f) else Color(0xFFFFD087)
 
 val ParlorColors.secondaryActionEdge: Color
-    get() = if (isLight) transparent else Color(0xFF77736E)
+    get() = if (isLight) transparent else Color(0xFF9966B4)
 
 val ParlorColors.secondaryPressTint: Color
     get() = if (isLight) accentEmber else Color.White
 
 val ParlorColors.actionInk: Color
-    get() = if (isLight) textOnAccent else Color(0xFF221E19)
+    get() = if (isLight) textOnAccent else Color(0xFF301730)
 
 val ParlorColors.actionPressTint: Color
     get() = if (isLight) accentEmberGlow.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.12f)
