@@ -76,9 +76,9 @@ internal fun PartyScreen(
     invitation: PartyJoinInvitation?,
     privateContentCovered: Boolean,
     backRequest: Long,
-    onExit: () -> Unit,
     showAsMainTab: Boolean = false,
     onJoinGameRoom: ((GameId, String, String, DiscoveredRoomSelection?) -> Unit)? = null,
+    onExit: () -> Unit,
 ) {
     val current by owner.session.collectAsState()
     val session = current

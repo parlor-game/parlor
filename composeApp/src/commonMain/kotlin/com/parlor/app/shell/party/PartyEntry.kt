@@ -116,10 +116,10 @@ internal fun PartyEntry(
     invitation: PartyJoinInvitation?,
     backRequest: Long,
     privateContentCovered: Boolean = false,
-    onExit: () -> Unit,
     showAsMainTab: Boolean = false,
     gameTitles: Map<GameId, String> = emptyMap(),
     onJoinGameRoom: ((GameId, String, String, DiscoveredRoomSelection?) -> Unit)? = null,
+    onExit: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val gate = rememberP2pPermissionGate(transport.localNetworkAccess)
