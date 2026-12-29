@@ -103,7 +103,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
     private var selectedState by mutableStateOf(AppTopLevelDestination.Games)
     private var nextGameEntryId = 0L
     private var startupNavigationInteracted = false
-    private var partySessionActive by mutableStateOf(restoreParty)
+    private var partySessionActiveState by mutableStateOf(restoreParty)
 
     /** Returning to Games never makes a delayed startup lookup eligible again. */
     val permitsStartupRecovery: Boolean
@@ -114,7 +114,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
         private set
 
     val isPartyFlowGuarded: Boolean
-        get() = partySessionActive || partyInvitation != null
+        get() = partySessionActiveState || partyInvitation != null
 
     init {
         if (initialGameLaunch != null) openGame(initialGameLaunch)
@@ -128,7 +128,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
         get() = backStack(selectedState).last()
 
     fun setPartySessionActive(active: Boolean) {
-        partySessionActive = active
+        partySessionActiveState = active
     }
 
     fun backStack(destination: AppTopLevelDestination): List<AppRoute> = when (destination) {
@@ -171,7 +171,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
         startupNavigationInteracted = true
         resetGamesStack()
         partyInvitation = invitation
-        if (invitation != null) partySessionActive = true
+        if (invitation != null) partySessionActiveState = true
         selectedState = AppTopLevelDestination.Party
     }
 
@@ -188,7 +188,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
         if (currentRoute == AppRoute.Home) return AppNavigationMutation.NoChange
         resetGamesStack()
         partyInvitation = null
-        partySessionActive = false
+        partySessionActiveState = false
         selectedState = AppTopLevelDestination.Games
         return AppNavigationMutation.Applied
     }
