@@ -52,6 +52,8 @@ import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 
 @Composable
 internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composable ColumnScope.() -> Unit) {
@@ -159,19 +161,19 @@ internal fun DominoButton(
     val colors = ParlorTheme.colors
     val shape = RoundedCornerShape(16.dp)
     val container = when {
-        !enabled -> colors.surfaceHigher
+        !enabled -> colors.surfaceCanvas
         secondary -> colors.surfaceElevated
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
         secondary -> colors.transparent
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     Box(
         modifier = Modifier

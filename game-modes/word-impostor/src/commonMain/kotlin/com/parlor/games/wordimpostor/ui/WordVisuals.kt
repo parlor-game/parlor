@@ -75,6 +75,9 @@ import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_ordinary
 import com.parlor.games.wordimpostor.resources.wi_word_holder
@@ -357,14 +360,14 @@ internal fun WordButton(
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
+        !enabled -> colors.surfaceCanvas
         secondary -> colors.surfaceHigher
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
@@ -373,7 +376,7 @@ internal fun WordButton(
     }
     val pressedTint = if (pressed && enabled) {
         if (secondary) colors.accentEmber.copy(alpha = 0.12f)
-        else colors.accentEmberGlow.copy(alpha = 0.28f)
+        else colors.actionPressTint
     } else {
         colors.transparent
     }

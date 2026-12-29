@@ -30,6 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
 import io.github.nativra.ui.button.AdaptiveButton
 
 internal val ParlorButtonMinimumHeight = 52.dp
@@ -86,7 +89,7 @@ fun ParlorButton(
     // no glow.
     val pressedTint = if (isPressed && interactive) {
         when (variant) {
-            ParlorButtonVariant.Primary -> colors.accentEmberGlow.copy(alpha = 0.35f)
+            ParlorButtonVariant.Primary -> colors.actionPressTint
             ParlorButtonVariant.Destructive -> colors.semanticDanger.copy(alpha = 0.35f)
             ParlorButtonVariant.Secondary -> colors.accentEmber.copy(alpha = 0.10f)
             ParlorButtonVariant.CoverSecondary -> colors.coverScreenTextPrimary.copy(alpha = 0.10f)
@@ -167,8 +170,8 @@ internal data class ParlorButtonVariantStyle(
             colors: com.parlor.designsystem.tokens.ParlorColors,
         ): ParlorButtonVariantStyle = when (variant) {
             ParlorButtonVariant.Primary -> ParlorButtonVariantStyle(
-                background = colors.accentEmber,
-                foreground = colors.textOnAccent,
+                background = colors.actionFill,
+                foreground = colors.actionInk,
                 border = colors.transparent,
             )
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
@@ -221,9 +224,9 @@ internal data class ParlorButtonVariantStyle(
                 border = colors.transparent,
             )
             ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> ParlorButtonVariantStyle(
-                background = colors.surfaceHigher,
-                foreground = colors.textSecondary,
-                border = colors.transparent,
+                background = colors.surfaceCanvas,
+                foreground = colors.textTertiary,
+                border = colors.borderSubtle,
             )
         }
     }

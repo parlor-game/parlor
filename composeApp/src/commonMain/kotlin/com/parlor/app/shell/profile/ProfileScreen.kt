@@ -94,8 +94,6 @@ import com.parlor.storage.profile.InMemoryProfileStatsStore
 import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.storage.profile.ProfileStatsStore
 import com.parlor.storage.settings.SettingsStore
-import io.github.nativra.ui.sheet.AdaptiveBottomSheet
-import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
@@ -123,7 +121,6 @@ internal fun ProfileRoute(settings: SettingsStore, scope: CoroutineScope, games:
 }
 
 @Composable
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun ProfileScreen(
     settings: SettingsStore,
     scope: CoroutineScope,
@@ -178,21 +175,9 @@ internal fun ProfileScreen(
                         },
                     )
                 }
-                if (editing && saved == null) {
+                if (editing) {
                     editor()
                 } else {
-                    if (editing) {
-                        AdaptiveBottomSheet(
-                            onDismissRequest = { editing = false },
-                            adaptiveSheetState = rememberAdaptiveSheetState(skipPartiallyExpanded = true),
-                            containerColor = ParlorTheme.colors.surfaceCanvas,
-                            contentColor = ParlorTheme.colors.textPrimary,
-                        ) {
-                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                                editor()
-                            }
-                        }
-                    }
                     PassportActions(onEdit = { editing = true }) {
                         mutations.submit {
                             settings.setPreferredDisplayName(null)
@@ -313,6 +298,10 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
         )
     }
     val save = stringResource(Res.string.profile_save)
+    if (saved == null) {
+        ProfilePillAction(save, enabled = canSave, primary = true, onClick = { onSave(normalized) })
+        return
+    }
     ActionPair(
         first = {
             ProfilePillAction(
@@ -323,14 +312,12 @@ private fun ProfileNameEditor(saved: String?, onSave: (String) -> Unit, onCancel
             )
         },
         second = {
-            if (saved != null) {
-                ProfilePillAction(
-                    label = stringResource(Res.string.profile_cancel),
-                    enabled = true,
-                    primary = false,
-                    onClick = onCancel,
-                )
-            }
+            ProfilePillAction(
+                label = stringResource(Res.string.profile_cancel),
+                enabled = true,
+                primary = false,
+                onClick = onCancel,
+            )
         },
     )
 }
@@ -348,7 +335,7 @@ private fun ProfilePillAction(
 
 @Composable
 internal fun ProfileGreeting(name: String, modifier: Modifier = Modifier) {
-    val template = stringResource(Res.string.home_profile_greeting, GREETING_NAME_PLACEHOLDER)
+    val template = stringResource(Res.string.home_profile_greeting, GREETING_NAME_PLACEHOLDER).trim()
     val colors = ParlorTheme.colors
     val greeting = buildAnnotatedString {
         append(template.substringBefore(GREETING_NAME_PLACEHOLDER))

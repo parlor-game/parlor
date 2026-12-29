@@ -59,6 +59,9 @@ import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
 
 /** Visual emphasis for [GameActionButton]. */
 enum class GameButtonTone {
@@ -291,15 +294,16 @@ fun GameActionButton(
 
     val containerColor = when {
         !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
+        !enabled -> colors.surfaceCanvas
         tone == GameButtonTone.Secondary -> colors.surfaceHigher
         tone == GameButtonTone.Destructive -> colors.semanticDanger
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         tone == GameButtonTone.Secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        tone == GameButtonTone.Destructive -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
@@ -310,7 +314,7 @@ fun GameActionButton(
         when (tone) {
             GameButtonTone.Secondary -> colors.accentEmber.copy(alpha = 0.12f)
             GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
-            GameButtonTone.Primary -> colors.accentEmberGlow.copy(alpha = 0.28f)
+            GameButtonTone.Primary -> colors.actionPressTint
         }
     } else {
         colors.transparent

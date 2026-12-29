@@ -45,15 +45,15 @@ class PaletteCoverageTest {
     @Test
     fun canvas_elevations_and_accents_match_both_table_palettes() {
         assertThat(light.surfaceCanvas).isEqualTo(Color(0xFFFFFFFF))
-        assertThat(light.surfaceElevated).isEqualTo(Color(0xFFFFFFFF))
-        assertThat(light.surfaceHigher).isEqualTo(Color(0xFFF5EAD5))
-        assertThat(light.borderSubtle).isEqualTo(Color(0xFFE0D8C7))
-        assertThat(light.accentEmber).isEqualTo(Color(0xFF006753))
-        assertThat(dark.accentEmber).isEqualTo(Color(0xFF7DF3D4))
+        assertThat(light.surfaceElevated).isEqualTo(Color(0xFFF5F5F9))
+        assertThat(light.surfaceHigher).isEqualTo(Color(0xFFE8E8F1))
+        assertThat(light.borderSubtle).isEqualTo(Color(0xFFDADAE5))
+        assertThat(light.accentEmber).isEqualTo(Color(0xFF535387))
+        assertThat(dark.accentEmber).isEqualTo(Color(0xFFB9B9E5))
         assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF000000))
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF1B3034))
-        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF284247))
-        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF354E50))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF19191F))
+        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF292932))
+        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF363640))
     }
 
     @Test
@@ -177,6 +177,9 @@ class PaletteCoverageTest {
         val violations = mutableListOf<String>()
         listOf("dark" to dark, "light" to light).forEach { (name, palette) ->
             val activePairs = listOf(
+                "disabled outline" to (palette.textTertiary to palette.surfaceCanvas),
+                "tonal action" to (palette.actionInk to palette.actionFill),
+                "pressed tonal action" to (palette.actionInk to palette.actionPressTint.compositedOver(palette.actionFill)),
                 "primary button" to (palette.textOnAccent to palette.accentEmber),
                 "pressed primary button" to (
                     palette.textOnAccent to palette.accentEmberGlow
@@ -218,6 +221,8 @@ class PaletteCoverageTest {
                         colors.accentEmber to colors.surfaceElevated
                     ),
                     "accent on hero surface" to (colors.accentEmber to colors.surfaceHero),
+                    "tonal action" to (colors.actionInk to colors.actionFill),
+                    "pressed tonal action" to (colors.actionInk to colors.actionPressTint.compositedOver(colors.actionFill)),
                     "button text" to (colors.textOnAccent to colors.accentEmber),
                     "pressed button text" to (
                         colors.textOnAccent to colors.accentEmberGlow

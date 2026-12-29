@@ -18,10 +18,11 @@ class ActiveTextContrastCallSiteTest {
         val button = read(
             "src/commonMain/kotlin/com/parlor/designsystem/components/ParlorButton.kt",
         )
-        assertContains(button, "background = colors.accentEmber")
+        assertContains(button, "background = colors.actionFill")
+        assertContains(button, "foreground = colors.actionInk")
         assertContains(button, "background = colors.semanticDanger")
         assertContains(button, "foreground = colors.textOnAccent")
-        assertContains(button, "colors.accentEmberGlow.copy(alpha = 0.35f)")
+        assertContains(button, "colors.actionPressTint")
 
         val offlineBanner = read(
             "src/commonMain/kotlin/com/parlor/designsystem/components/OfflineBanner.kt",

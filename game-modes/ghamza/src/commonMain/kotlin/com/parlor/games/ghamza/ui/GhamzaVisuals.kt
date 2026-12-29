@@ -62,6 +62,9 @@ import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
 
 @Composable
 internal fun GhamzaFrame(
@@ -233,16 +236,16 @@ internal fun GhamzaButton(
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
+        !enabled -> colors.surfaceCanvas
         secondary -> colors.surfaceHigher
         report -> Color(0xFF9A1D58)
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
         report -> Color(0xFFFFFFFF)
-        else -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
@@ -252,7 +255,7 @@ internal fun GhamzaButton(
     }
     val pressedTint = if (pressed && enabled) {
         if (secondary) colors.accentEmber.copy(alpha = 0.12f)
-        else colors.accentEmberGlow.copy(alpha = 0.28f)
+        else colors.actionPressTint
     } else {
         colors.transparent
     }

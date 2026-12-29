@@ -6,10 +6,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -28,6 +31,7 @@ fun CatalogArtworkBadge(artwork: ParlorArtwork, modifier: Modifier = Modifier) {
 /** Minimalist cover used by the shell catalog and Setup. */
 @Composable
 fun CatalogCover(artwork: ParlorArtwork, modifier: Modifier = Modifier) {
+    val filter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.76f) }) }
     Image(
         painter = painterResource(artwork.cover),
         contentDescription = null,
@@ -52,6 +56,7 @@ fun CatalogCover(artwork: ParlorArtwork, modifier: Modifier = Modifier) {
                 }
             },
         contentScale = ContentScale.FillHeight,
+        colorFilter = filter,
     )
 }
 

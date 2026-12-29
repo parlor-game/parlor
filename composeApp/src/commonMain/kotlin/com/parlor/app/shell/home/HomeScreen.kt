@@ -71,7 +71,6 @@ import com.parlor.app.resources.home_games_count
 import com.parlor.app.resources.home_guest
 import com.parlor.app.resources.home_local_lan_meta
 import com.parlor.app.resources.home_local_meta
-import com.parlor.app.resources.home_play_question
 import com.parlor.app.resources.home_players_exact_format
 import com.parlor.app.resources.home_players_range_format
 import com.parlor.app.resources.home_recovery_checking
@@ -89,12 +88,12 @@ import com.parlor.app.resources.home_resume_tile_position
 import com.parlor.app.resources.home_resume_tile_subtitle
 import com.parlor.app.resources.home_resume_tile_title
 import com.parlor.app.resources.home_resume_tile_unknown_description
+import com.parlor.app.resources.navigation_profile_description
 import com.parlor.app.resources.party_join_mode
 import com.parlor.app.resources.resume_delete_description
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
-import com.parlor.app.shell.profile.OpenProfileButton
 import com.parlor.app.shell.profile.ProfileGreeting
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.SessionId
@@ -202,11 +201,7 @@ internal fun HomeScreen(
 
                 item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
                     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                        if (LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
-                            LibraryText(stringResource(Res.string.home_play_question), ParlorTheme.typography.displayMedium,
-                                ParlorTheme.colors.textPrimary, Modifier.semantics { heading() }, preferredLines = 2)
-                        }
-                        CatalogFilters(selectedFilter, sizedGames) {
+                        CatalogFilters(selectedFilter) {
                             catalogScrollState.cancelPendingRestoration()
                             selectedFilter = it
                             if (it == HomeCatalogFilter.All) partySize = null
@@ -314,7 +309,10 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?, onJoinParty: (() -> Unit)?)
         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        val label = stringResource(Res.string.navigation_profile_description)
+        val profile = if (onOpenProfile == null) Modifier else Modifier
+            .catalogPress(RoundedCornerShape(12.dp), label, onOpenProfile)
+        Box(Modifier.weight(1f).then(profile).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             ProfileGreeting(name, Modifier.testTag(HOME_BRAND_TEST_TAG))
         }
         if (onJoinParty != null) {
@@ -325,7 +323,6 @@ private fun HomeTopBar(onOpenProfile: (() -> Unit)?, onJoinParty: (() -> Unit)?)
                 ParlorButton(join, onJoinParty, join, variant = ParlorButtonVariant.Secondary, icon = ParlorIcons.Wifi)
             }
         }
-        if (onOpenProfile != null) OpenProfileButton(onOpenProfile)
     }
 }
 

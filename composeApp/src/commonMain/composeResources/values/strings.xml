@@ -8,7 +8,6 @@
     <string name="navigation_settings_description">Open settings.</string>
 
     <!-- Home screen. -->
-    <string name="home_play_question">How are you playing?</string>
     <string name="home_title">Game library</string>
 
     <!-- Resume in-progress sessions. -->
@@ -38,7 +37,7 @@
     <string name="name_eyebrow_peer">JOIN SETUP</string>
     <string name="name_title_host">What should the table call you?</string>
     <string name="name_title_peer">What should the host see?</string>
-    <string name="name_help">Your name is the label shown for your seat in this room. It does not create an account, and you can change it next session.</string>
+    <string name="name_help">This name is just for this room. No account needed.</string>
     <string name="name_field">Your name</string>
     <string name="name_confirm_host">Continue to Table</string>
     <string name="name_confirm_host_description">Save your name and continue to set up your table.</string>
@@ -49,7 +48,7 @@
 
     <!-- Join prompt. -->
     <string name="join_title">Join with a code</string>
-    <string name="join_code_help">Get the six characters from the host.</string>
+    <string name="join_code_help">Ask the host for the six-character code.</string>
     <string name="join_paste">Paste code</string>
     <string name="join_pasted">Code pasted</string>
     <string name="join_paste_empty">No usable code on the clipboard</string>
@@ -111,7 +110,7 @@
     <string name="setup_solo_requires_exact">This game needs a full table of %1$d players.</string>
     <string name="setup_solo_requires_range">This game needs %1$d–%2$d players.</string>
     <string name="setup_solo_unavailable_description_format">Solo is not available. %1$s</string>
-    <string name="setup_lan_note">Connect everyone’s phone to the same Wi-Fi.</string>
+    <string name="setup_lan_note">Use the same Wi-Fi network.</string>
     <string name="setup_back_description">Return to the home screen.</string>
     <string name="setup_host_title">Host a room</string>
     <string name="setup_host_body">Create the code and lead the game.</string>
@@ -202,7 +201,7 @@
     <string name="catalog_empty_title">No games for this setup</string>
     <string name="catalog_empty_body">Choose All games to see another way to play.</string>
     <string name="join_steps_network">Use the same Wi-Fi as the host.</string>
-    <string name="join_steps_approval">Wait for the host to approve your request.</string>
+    <string name="join_steps_approval">The host approves your request.</string>
     <string name="nearby_search">Find nearby rooms</string>
     <string name="nearby_stop">Stop searching</string>
     <string name="nearby_searching">Searching on this Wi-Fi…</string>
@@ -235,7 +234,6 @@
     <string name="home_guest">Guest</string>
     <string name="name_character_count">%1$d of %2$d characters</string>
     <string name="name_seat_preview">Seat label in room: %1$s</string>
-    <string name="setup_lan_join_steps">Same Wi-Fi · Enter your name and the room code · Wait for host&#160;approval</string>
     <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">1 phone · Wi-Fi</string>
     <string name="catalog_mode_wifi_only">Wi-Fi only</string>
@@ -261,7 +259,7 @@
     <string name="party_join_mode">Join party</string>
     <string name="party_create_mode">Host party</string>
     <string name="party_open">Party room</string>
-    <string name="party_entry_detail">Gather on the same Wi-Fi, then play more than one game with the same group.</string>
+    <string name="party_entry_detail">Stay on the same Wi-Fi to play together.</string>
     <string name="party_settings_game">Choose the first game</string>
     <string name="party_game_selected">Selected · %1$s</string>
     <string name="party_name">Your player name</string>

@@ -2,6 +2,7 @@ package com.parlor.designsystem.tokens
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 
 /** Clubhouse surfaces. Private handoffs use the same opaque black cover in both modes. */
 @Immutable
@@ -60,85 +61,95 @@ data class ParlorColors(
     val coverScreenTextTertiary: Color,
 )
 
-/** Dark shell and shared game surfaces use black with mint controls. */
+/** Dark shell and shared game surfaces use black with soft periwinkle highlights. */
 val CozyNoirPalette = ParlorColors(
     surfaceCanvas = Color(0xFF000000),
-    surfaceElevated = Color(0xFF1B3034),
-    surfaceHigher = Color(0xFF284247),
-    surfaceInset = Color(0xFF142629),
-    surfaceHero = Color(0xFF214649),
+    surfaceElevated = Color(0xFF19191F),
+    surfaceHigher = Color(0xFF292932),
+    surfaceInset = Color(0xFF121216),
+    surfaceHero = Color(0xFF292939),
     surfacePaper = Color(0xFFFFF3BC),
     textOnPaper = Color(0xFF201A37),
     textOnPaperSecondary = Color(0xFF574960),
 
-    accentEmber = Color(0xFF7DF3D4),
-    accentEmberGlow = Color(0xFFBEFFEC),
-    accentEmberDeep = Color(0xFF215B52),
-    accentBrass = Color(0xFFFFBC84),
-    accentParchment = Color(0xFFFFFAF0),
+    accentEmber = Color(0xFFB9B9E5),
+    accentEmberGlow = Color(0xFFD2D1EC),
+    accentEmberDeep = Color(0xFF484863),
+    accentBrass = Color(0xFFD6B997),
+    accentParchment = Color(0xFFF5F4F8),
 
-    textPrimary = Color(0xFFFFFAF0),
-    textSecondary = Color(0xFFD4E5E1),
-    textTertiary = Color(0xFFA7C3BF),
-    textOnAccent = Color(0xFF102622),
-    textNarration = Color(0xFFE1F7EE),
+    textPrimary = Color(0xFFF5F4F8),
+    textSecondary = Color(0xFFC9C8D2),
+    textTertiary = Color(0xFFA7A6B4),
+    textOnAccent = Color(0xFF171721),
+    textNarration = Color(0xFFDFDEEB),
 
-    semanticSuccess = Color(0xFF65E6BD),
-    semanticDanger = Color(0xFFFF8C9B),
-    semanticMuted = Color(0xFF3A5256),
+    semanticSuccess = Color(0xFF98C9B6),
+    semanticDanger = Color(0xFFEDA1AD),
+    semanticMuted = Color(0xFF202026),
 
-    borderSubtle = Color(0xFF354E50),
-    borderElevated = Color(0xFF557677),
-    borderGlow = Color(0x337DF3D4),
-    borderAccent = Color(0xFF7DF3D4),
+    borderSubtle = Color(0xFF363640),
+    borderElevated = Color(0xFF535360),
+    borderGlow = Color(0x33B9B9E5),
+    borderAccent = Color(0xFFB9B9E5),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0xD9000000),
     coverScreen = Color(0xFF000000),
-    coverScreenTextPrimary = Color(0xFFFFFAF0),
-    coverScreenTextSecondary = Color(0xFFD4E5E1),
+    coverScreenTextPrimary = Color(0xFFF5F4F8),
+    coverScreenTextSecondary = Color(0xFFC9C8D2),
     coverScreenTextTertiary = Color(0xFF919098),
 )
 
-/** Light shell uses evergreen ink on white. */
+/** Light shell uses slate ink on white. */
 val LightCozyNoirPalette = ParlorColors(
     surfaceCanvas = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFFFFFFF),
-    surfaceHigher = Color(0xFFF5EAD5),
-    surfaceInset = Color(0xFFF5EDD9),
-    surfaceHero = Color(0xFFFFEAC9),
+    surfaceElevated = Color(0xFFF5F5F9),
+    surfaceHigher = Color(0xFFE8E8F1),
+    surfaceInset = Color(0xFFEFEFF5),
+    surfaceHero = Color(0xFFE8E8F4),
     surfacePaper = Color(0xFFFFF3BC),
     textOnPaper = Color(0xFF201A37),
     textOnPaperSecondary = Color(0xFF574960),
 
-    accentEmber = Color(0xFF006753),
-    accentEmberGlow = Color(0xFF005345),
-    accentEmberDeep = Color(0xFF003E36),
-    accentBrass = Color(0xFF674126),
-    accentParchment = Color(0xFF182623),
+    accentEmber = Color(0xFF535387),
+    accentEmberGlow = Color(0xFF41416E),
+    accentEmberDeep = Color(0xFF303052),
+    accentBrass = Color(0xFF685131),
+    accentParchment = Color(0xFF20202C),
 
-    textPrimary = Color(0xFF182623),
-    textSecondary = Color(0xFF3C504C),
-    textTertiary = Color(0xFF53625B),
+    textPrimary = Color(0xFF20202C),
+    textSecondary = Color(0xFF464653),
+    textTertiary = Color(0xFF585866),
     textOnAccent = Color(0xFFFFFFFF),
-    textNarration = Color(0xFF3C504C),
+    textNarration = Color(0xFF464653),
 
-    semanticSuccess = Color(0xFF09654D),
-    semanticDanger = Color(0xFFA92047),
-    semanticMuted = Color(0xFFB9B7D2),
+    semanticSuccess = Color(0xFF316953),
+    semanticDanger = Color(0xFF9A304D),
+    semanticMuted = Color(0xFFE4E4EB),
 
-    borderSubtle = Color(0xFFE0D8C7),
-    borderElevated = Color(0xFFCCBFA9),
-    borderGlow = Color(0x33006753),
-    borderAccent = Color(0xFF006753),
+    borderSubtle = Color(0xFFDADAE5),
+    borderElevated = Color(0xFFC3C3D2),
+    borderGlow = Color(0x33535387),
+    borderAccent = Color(0xFF535387),
 
     transparent = Color(0x00000000),
     overlayScrim = Color(0x99000000),
     coverScreen = Color(0xFF000000),
-    coverScreenTextPrimary = Color(0xFFFFFAF0),
-    coverScreenTextSecondary = Color(0xFFD4E5E1),
+    coverScreenTextPrimary = Color(0xFFF5F4F8),
+    coverScreenTextSecondary = Color(0xFFC9C8D2),
     coverScreenTextTertiary = Color(0xFF919098),
 )
+
+/** Large actions use less luminous fills than small icons and text on a black canvas. */
+val ParlorColors.actionFill: Color
+    get() = if (isLight) accentEmber else accentEmber.copy(alpha = 0.34f).compositeOver(surfaceElevated)
+
+val ParlorColors.actionInk: Color
+    get() = if (isLight) textOnAccent else textPrimary
+
+val ParlorColors.actionPressTint: Color
+    get() = accentEmberGlow.copy(alpha = if (isLight) 0.35f else 0.12f)
 
 /** True iff the palette is the light variant (used by the theme to pick a Material 3 scheme). */
 val ParlorColors.isLight: Boolean

@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,7 +42,6 @@ import com.parlor.app.resources.setup_host_title
 import com.parlor.app.resources.setup_join_body
 import com.parlor.app.resources.setup_join_choose_description
 import com.parlor.app.resources.setup_join_title
-import com.parlor.app.resources.setup_lan_join_steps
 import com.parlor.app.resources.setup_lan_note
 import com.parlor.app.resources.setup_one_device_label
 import com.parlor.app.resources.setup_solo_requires_exact
@@ -147,9 +145,9 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
     val players = model.supportedPlayerCounts
     val colors = ParlorTheme.colors
     val large = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-    val ink = Color(0xFF17132D)
+    val ink = colors.textPrimary
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(presentation.artwork.pigment),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surfaceElevated).background(presentation.artwork.pigment.copy(alpha = 0.10f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
@@ -163,7 +161,7 @@ private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: Pla
                 LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, ink)
             }
         }
-        if (!large) CatalogCover(presentation.artwork, Modifier.fillMaxWidth(0.44f).height(130.dp))
+        if (!large) CatalogCover(presentation.artwork, Modifier.fillMaxWidth(0.44f).padding(12.dp).height(104.dp).clip(RoundedCornerShape(16.dp)))
     }
     LibraryText(presentation.tagline, ParlorTheme.typography.bodyMedium, colors.textSecondary, preferredLines = 2)
 }
@@ -200,10 +198,7 @@ private fun NearbyPlayOptions(
         }
     }
     LibraryText(stringResource(Res.string.setup_lan_note), ParlorTheme.typography.labelMedium, ParlorTheme.colors.textPrimary)
-    if (availability.join) {
-        LibraryText(stringResource(Res.string.setup_lan_join_steps), ParlorTheme.typography.bodySmall,
-            ParlorTheme.colors.textSecondary, preferredLines = 2)
-    }
+
 }
 
 @Composable

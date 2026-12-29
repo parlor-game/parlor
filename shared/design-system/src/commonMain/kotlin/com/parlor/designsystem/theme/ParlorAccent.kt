@@ -70,33 +70,33 @@ private data class AccentValues(
 )
 
 private val LightAmberAccent = AccentValues(Color(0xFF773D03), Color(0xFF754006), Color(0xFF603904))
-private val DarkAmberAccent = AccentValues(Color(0xFFFFCC52), Color(0xFFF4D79E), Color(0xFF6E460D))
+private val DarkAmberAccent = AccentValues(Color(0xFFE1C18C), Color(0xFFF4D79E), Color(0xFF6E460D))
 
 private val DarkCrimsonAccent = AccentValues(
-    primary = Color(0xFFFF94BB),
-    glow = Color(0xFFFFB1AD),
+    primary = Color(0xFFDBA5B9),
+    glow = Color(0xFFE5C2CC),
     deep = Color(0xFF7D2728),
 )
 
 private val LightCrimsonAccent = AccentValues(
-    primary = Color(0xFFA11958),
+    primary = Color(0xFF903C5F),
     glow = Color(0xFF7E1D20),
     deep = Color(0xFF701719),
 )
 
-private val LightIndigo = AccentValues(Color(0xFF5131B5), Color(0xFF39346D), Color(0xFF312B58))
+private val LightIndigo = AccentValues(Color(0xFF5E508B), Color(0xFF39346D), Color(0xFF312B58))
 
-private val DarkIndigo = AccentValues(Color(0xFFC9AEFF), Color(0xFFD8D2FF), Color(0xFF514A76))
+private val DarkIndigo = AccentValues(Color(0xFFBDB1DE), Color(0xFFD8D2FF), Color(0xFF514A76))
 
-private val LightCobalt = AccentValues(Color(0xFF124EB8), Color(0xFF133985), Color(0xFF19346E))
+private val LightCobalt = AccentValues(Color(0xFF395D89), Color(0xFF133985), Color(0xFF19346E))
 
-private val DarkCobalt = AccentValues(Color(0xFF76D9FF), Color(0xFFD0DDFF), Color(0xFF2F4B90))
+private val DarkCobalt = AccentValues(Color(0xFF9EBFD8), Color(0xFFD0DDFF), Color(0xFF2F4B90))
 
-private val LightCopper = AccentValues(Color(0xFF9B301F), Color(0xFF6E2910), Color(0xFF5B2816))
+private val LightCopper = AccentValues(Color(0xFF824531), Color(0xFF6E2910), Color(0xFF5B2816))
 
-private val DarkCopper = AccentValues(Color(0xFFFFA285), Color(0xFFFFD1AB), Color(0xFF68341F))
+private val DarkCopper = AccentValues(Color(0xFFE1B09D), Color(0xFFFFD1AB), Color(0xFF68341F))
 
-private val LightEspresso = AccentValues(Color(0xFF66329B), Color(0xFF573224), Color(0xFF43261C))
-private val DarkEspresso = AccentValues(Color(0xFFFFD264), Color(0xFFF2D8BB), Color(0xFF66329B))
+private val LightEspresso = AccentValues(Color(0xFF654C85), Color(0xFF573224), Color(0xFF43261C))
+private val DarkEspresso = AccentValues(Color(0xFFDDC49B), Color(0xFFF2D8BB), Color(0xFF654C85))
 
 private const val ACCENT_GLOW_ALPHA = 0.20f
