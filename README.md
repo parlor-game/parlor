@@ -28,6 +28,7 @@ Start with the [documentation index](docs/README.md) and
 release contracts are documented in:
 
 - [`docs/PRODUCTION_ARCHITECTURE.md`](docs/PRODUCTION_ARCHITECTURE.md)
+- [`docs/GAME_SDK_ARCHITECTURE.md`](docs/GAME_SDK_ARCHITECTURE.md)
 - [`docs/adr/0001-game-module-registration.md`](docs/adr/0001-game-module-registration.md)
 - [`docs/adr/0002-manual-endpoint-connection.md`](docs/adr/0002-manual-endpoint-connection.md)
 - [`docs/HOW_TO_ADD_A_GAME.md`](docs/HOW_TO_ADD_A_GAME.md)
@@ -43,11 +44,11 @@ Historical plans, audits, and handoff checkpoints are indexed under
 ## Requirements
 
 - JDK 21
-- Android SDK 36 (`minSdk = 26`, `targetSdk = 36`)
+- Android SDK 37 (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`)
 - Apple builds run on Linux (`ubuntu-24.04`) with the pinned [`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) toolchain (`xtool`, `x86sim`, `kotlin-linux-apple`) against policy-pinned Xcode 27.2 (`27B52`) SDK inputs; minimum deployment target iOS 16. A local Mac with Xcode remains a supported development host
-- P2pKit 0.7.0-rc3 from Maven Central
+- P2pKit 0.9.2 from Maven Central
 
-The checked-in Gradle 8.13 wrapper is the build entry point.
+The checked-in Gradle 9.7.1 wrapper is the build entry point.
 
 ## Dependency provenance
 
@@ -55,8 +56,8 @@ Production and local builds resolve the pinned P2pKit modules directly from
 Maven Central:
 
 ```kotlin
-io.github.apdelrahman1911:p2p-core:0.7.0-rc3
-io.github.apdelrahman1911:p2p-transport-lan:0.7.0-rc3
+io.github.p2pkit:p2p-core:0.9.2
+io.github.p2pkit:p2p-transport-lan:0.9.2
 ```
 
 The build does not use `mavenLocal()`, a sibling checkout, or a repository
@@ -83,7 +84,7 @@ run the app from Xcode.
 # All common/desktop tests plus unsigned Android release bundle and lint
 ./gradlew productionCheck
 
-# Release Kotlin frameworks for physical iOS and both simulator architectures
+# Release Kotlin frameworks for physical iOS and Apple-silicon simulator
 ./gradlew productionAppleCheck
 ```
 
@@ -111,11 +112,14 @@ parlor/
 │   ├── design-system/            # Tokens, components, localization, motion
 │   ├── engine/                   # Generic game contracts and registry
 │   ├── engine-testing/           # Non-shipping extensibility fixture
+│   ├── game-sdk/                 # Shared plugin, wire/replay codec, and UI contracts
+│   ├── game-sdk-testing/         # Non-shipping SDK verifier and UI test harness
 │   ├── session/                  # Local and host-authoritative session logic
 │   ├── networking/               # Versioned transport-independent protocol
 │   ├── networking-testing/       # Non-shipping in-memory transport fixture
 │   ├── transport-p2p/            # The only P2pKit adapter
 │   ├── content/                  # Bundled offline content and validation
+│   ├── content-testing/          # Non-shipping Ktor remote case test adapter
 │   └── storage/                  # Settings and protected snapshots
 └── docs/                         # Rules, ADRs, test matrices, release runbooks
 ```

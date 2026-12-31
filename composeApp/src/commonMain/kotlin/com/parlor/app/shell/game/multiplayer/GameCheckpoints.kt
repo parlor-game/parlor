@@ -41,10 +41,6 @@ internal class GameHostSetupCheckpoint(
         _state.update { if (it.starting || it.frozen) it else it.copy(caseId = caseId, error = null) }
     }
 
-    fun selectMode(modeId: ModeId) {
-        _state.update { if (it.starting || it.frozen) it else it.copy(modeId = modeId, error = null) }
-    }
-
     fun freeze(session: ProcessMultiplayerSession) {
         val current = _state.value
         val updated = current.copy(starting = true, error = null)

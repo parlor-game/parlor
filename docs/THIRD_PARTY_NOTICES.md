@@ -40,10 +40,11 @@ builds). The index identifies each component and the platform of the **inspected
 dependency input**; it does not imply that every component ships on every platform.
 No new Settings screen or navigation flow is introduced.
 
-The supplement covers inspected Skiko 0.9.37.4 / Skia native inputs, Kotlin/Native
-2.4.10 runtime/stdlib inputs, modern and legacy Unicode terms, and exact Android
-Bouncy Castle 1.85 and SLF4J 2.0.16 input-license copies. The Apache text is shared
-where appropriate, not applied to unrelated licenses. In particular:
+The supplement covers inspected Skiko 0.150.1 / Skia native inputs, Kotlin/Native
+2.4.20 runtime/stdlib inputs, modern and legacy Unicode terms, QRCode-Kotlin
+4.5.0, Nativra 1.0.0, P2pKit 0.9.2, and exact Android Bouncy Castle 1.85.2 and
+SLF4J 2.0.16 input-license copies. The Apache text is shared where appropriate,
+not applied to unrelated licenses. In particular:
 
 - DNG SDK has custom Adobe terms; its full notice and patent grant are retained.
 - The IJG and DNG acknowledgement sentences appear explicitly in the index.

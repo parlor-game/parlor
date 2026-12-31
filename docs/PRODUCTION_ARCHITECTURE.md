@@ -16,7 +16,7 @@ flowchart TD
     Session[Host-authoritative session coordinator]
     Protocol[Versioned transport-independent protocol]
     Adapter[P2pKit room adapter]
-    Kit[P2pKit 0.7.0-rc3 LAN discovery and authenticated encrypted TCP]
+    Kit[P2pKit 0.9.2 LAN discovery and authenticated encrypted TCP]
 
     App --> Games
     App --> GameSdk

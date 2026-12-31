@@ -244,9 +244,10 @@ restarting devices. A single success is evidence for that run, not a claim of
    battery restrictions, and all relevant permissions/settings.
 4. Start with cleanly closed Parlor rooms, but do not reboot between repeated-
    session rows.
-5. Play every registered game (Whodunit, Mafia, and Last Light) where the row
-   says "all registered games". For gameplay steps, add devices as needed to
-   satisfy each game's supported roster size.
+5. Play every registered game (Whodunit, Mafia, Last Light, Egyptian Dominoes,
+   Ghamza, and Word Impostor) where the row says "all registered games". For
+   gameplay steps, add devices as needed to satisfy each game's supported
+   roster size.
 
 ## Required physical matrix
 

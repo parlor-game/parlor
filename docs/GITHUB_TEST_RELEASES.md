@@ -22,7 +22,7 @@ results. Attestations prove build provenance, **not trusted publisher signing**.
 
 ### Installation and limits
 
-1. Download from the repository's [Releases page](https://github.com/Apdelrahman1911/parlor/releases).
+1. Download from the repository's [Releases page](https://github.com/parlor-game/parlor/releases).
    Check `SHA256SUMS` before installation: `shasum -a 256 <file>` on macOS,
    `sha256sum <file>` on Linux, or `Get-FileHash <file> -Algorithm SHA256` in
    PowerShell. Compare the exact filename and hash, not merely the version label.

@@ -1,6 +1,6 @@
 # GitHub distribution: Android and Desktop
 
-This channel targets <https://github.com/Apdelrahman1911/parlor/releases>.
+This channel targets <https://github.com/parlor-game/parlor/releases>.
 It is separate from Play/App Store delivery. **All three Store workflows stay
 disabled.** A successful unsigned rehearsal is not a production release.
 
@@ -68,7 +68,7 @@ Non-native vendor resources are preserved; unused embedded architectures are
 omitted. The candidate signer updates the hash only after independently verifying
 the new signature. Gradle's cache and original vendor signatures remain untouched.
 
-Compose 1.10.3 also extracts Windows `icudtl.dat` beside Skiko; its bytes are
+Compose Multiplatform also extracts Windows `icudtl.dat` beside Skiko; its bytes are
 checked against that same pinned JAR and retained in the verified image. All
 other non-native JAR resources must remain identical. On Intel macOS,
 Compose's `NoCertificateSigner` deliberately leaves a fresh app unsigned (only

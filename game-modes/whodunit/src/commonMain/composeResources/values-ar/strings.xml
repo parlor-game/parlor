@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Whodunit case library and same-LAN lobby UI. -->
-    <string name="case_picker_back">رجوع</string>
     <string name="case_picker_back_description">العودة إلى الشاشة السابقة.</string>
     <string name="case_picker_empty">لا توجد قصص متاحة.</string>
     <string name="case_picker_eyebrow">مكتبة القصص</string>
@@ -29,7 +28,6 @@
     <string name="data_error_permission_denied">رُفض الوصول إلى التخزين.</string>
     <string name="data_error_unknown">حدث خطأ غير متوقع.</string>
     <string name="library_load_error_format">تعذّر تحميل القضايا: %1$s</string>
-    <string name="peer_leave">مغادرة الغرفة</string>
 
     <!-- الإعداد: اختيار النمط -->
     <string name="setup_choose_mode_eyebrow">اختر نمط اللعب</string>
@@ -203,7 +201,6 @@
     <string name="postgame_back_to_library_description">العودة إلى مكتبة الألعاب.</string>
 
     <!-- شريط الإيقاف المؤقت داخل اللعبة -->
-    <string name="pause_open">إيقاف مؤقت</string>
     <string name="pause_open_description">إيقاف اللعبة مؤقتًا.</string>
 
     <!-- الإيقاف المؤقت -->

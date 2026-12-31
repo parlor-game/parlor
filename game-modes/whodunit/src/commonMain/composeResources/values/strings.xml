@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Whodunit case library and same-LAN lobby UI. -->
-    <string name="case_picker_back">Back</string>
     <string name="case_picker_back_description">Return to the previous screen.</string>
     <string name="case_picker_empty">No stories available.</string>
     <string name="case_picker_eyebrow">STORY LIBRARY</string>
@@ -29,7 +28,6 @@
     <string name="data_error_permission_denied">Storage access was denied.</string>
     <string name="data_error_unknown">Something unexpected happened.</string>
     <string name="library_load_error_format">Couldn't load cases: %1$s</string>
-    <string name="peer_leave">Leave Room</string>
 
     <!-- Setup: mode selection -->
     <string name="setup_choose_mode_eyebrow">CHOOSE GAME MODE</string>
@@ -203,7 +201,6 @@
     <string name="postgame_back_to_library_description">Return to the games library.</string>
 
     <!-- In-game pause chrome -->
-    <string name="pause_open">Pause</string>
     <string name="pause_open_description">Pause the game.</string>
 
     <!-- Overlays: pause -->

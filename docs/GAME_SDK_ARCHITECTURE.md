@@ -37,7 +37,7 @@ flowchart TD
     Networking[":shared:networking"]
     Storage[":shared:storage"]
     Transport[":shared:transport-p2p"]
-    P2pKit["P2pKit 0.7.0-rc3"]
+    P2pKit["P2pKit 0.9.2"]
 
     App --> Games
     App --> Sdk

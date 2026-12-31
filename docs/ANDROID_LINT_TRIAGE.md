@@ -5,8 +5,10 @@ The executable source of truth is `:composeApp:verifyReleaseLintWarnings` plus
 the generated XML report, and requires an exact multiset match on canonical
 issue kind, repository-relative location, dependency/current-version message,
 and count. Volatile latest-available-version suffixes are ignored, including
-the alternate `Newer version of lint available: <latest>` wording. Lint 9.1.1
-can emit the same version-catalog update as either `GradleDependency` or
+the alternate `Newer version of lint available: <latest>` wording. Android Lint
+(currently pinned at `9.4.0` alongside AGP `9.4.0`, R8 `9.4.38`, Gradle `9.7.1`,
+Kotlin `2.4.20`, Compose Multiplatform `1.12.0`, `compileSdk = 37`, and P2pKit
+`0.9.2`) can emit the same version-catalog update as either `GradleDependency` or
 `NewerVersionAvailable` across identical forced runs, so only that pair is
 canonicalized to `DependencyUpdate`; every other ID remains exact. This
 document records why the current advisories remain; it does not override the
@@ -38,10 +40,10 @@ explicitly reviewed advisory classes below:
 
 | Lint ID | Count | Disposition |
 |---|---:|---|
-| `OldTargetApi` | 1 | Target/compile SDK 36 is deliberately pinned for the current compatibility baseline. Store target-level compliance must be rechecked at release and can require a reviewed SDK migration. |
-| `AndroidGradlePluginVersion` | 4 | Gradle 8.13 and AGP 8.13.2 are a verified pair. Moving to Gradle 8.14.5 or AGP 9.3.1 is a separate compatibility migration, not a lint-only edit. |
-| `GradleDependency` | 1 | Lint 9.1.1 is the reviewed stable analyzer compatible with Kotlin 2.4 metadata; lint reports a moving, unrelated alpha preview whose latest version is normalized by the gate. |
-| `DependencyUpdate` | 29 | These are update notifications for pinned Activity Compose, datetime, Kotlin, Compose, Navigation 3, Koin, Ktor, Konsist, Detekt, Turbine, and Serialization coordinates. AndroidX Navigation 3 runtime 1.0.0 stays aligned with the reviewed Compose Multiplatform UI port; that UI port stays at alpha06 because newer publications omit the project's `iosX64` target. They do not report a demonstrated correctness defect. Kotlin 2.4.10 remains the compatibility pin; the three Kotlin plugin updates are reviewed below. The Serialization 1.11.0 updates are reviewed below; P2pKit 0.7.0-rc3 did not produce an update advisory in this reviewed run, not a claim it will always be latest. |
+| `OldTargetApi` | 1 | `targetSdk = 36` (`compileSdk = 37`) is deliberately pinned for the current compatibility baseline. Store target-level compliance must be rechecked at release and can require a reviewed target-SDK bump. |
+| `AndroidGradlePluginVersion` | 4 | Gradle 9.7.1 and AGP 9.4.0 are the verified release pair; moving to newer preview/patch releases is a separate compatibility migration, not a lint-only edit. |
+| `GradleDependency` | 1 | Lint 9.4.0 is the reviewed stable analyzer compatible with Kotlin 2.4.20 metadata; lint reports a moving preview whose latest version is normalized by the gate. |
+| `DependencyUpdate` | 29 | Update notifications for pinned Activity Compose, datetime, Kotlin 2.4.20, Compose Multiplatform 1.12.0, Navigation 3, Koin, Ktor, Konsist, Detekt, Turbine, and Serialization 1.11.0 coordinates. They do not report a demonstrated correctness defect. P2pKit 0.9.2 is current and produces no update advisory. |
 
 The remaining advisories are not permanent waivers. Dependency/security review
 and store policy can make a specific upgrade mandatory. Such an upgrade must

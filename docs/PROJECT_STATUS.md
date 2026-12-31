@@ -1,4 +1,58 @@
-# Project status — December 26, 2026
+# Project status — December 31, 2026
+
+## December 31, 2026 — P2pKit `0.9.2`, Nativra Clubhouse UI redesign, pre-release cleanup & release readiness
+
+- **P2pKit upgraded to `io.github.p2pkit:p2p-{core,transport-lan}:0.9.2` (PR #431):**
+  Migrated from `io.github.apdelrahman1911:*:0.7.0-rc3` to Maven Central
+  `io.github.p2pkit:*:0.9.2` with independently SHA-256 verified dependency
+  metadata (`gradle/verification-metadata.xml`), Bouncy Castle `1.85.2` notice
+  provenance (`config/third-party-notices.json`), and Android AAB native
+  library allowlisting for `libp2pkit_lan_sockets.so` across all four ABIs
+  (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`). `0.9.2` preserves the public
+  Kotlin API and requires a coordinated upgrade across peers (`secure-v2` wire
+  format). All 18 CI checks in `Production verification` and `UI screens preview`
+  passed on PR #431 before merge to `main` (`9aaecd987`).
+- **Nativra Clubhouse UI redesign & mobile edge-to-edge fixes (PR #430):**
+  Merged the full UI redesign across the app shell and all six games onto
+  `main` (`f1433db1f`), including pure `#000000` dark / `#FFFFFF` light
+  canvases, mango-gold primary and deep-teal secondary controls, full-bleed
+  game cover cards, unified edge-to-edge safe-area chrome across iOS and
+  Android, bottom-navigation Party Room discovery with direct room join,
+  rounded text fields, and clean Whodunit story/case-picker layouts.
+- **Repository, dead-code, duplication & branch cleanup:**
+  Removed orphaned drawable assets (`~265.5 KB`), unused design-system/shell/
+  game declarations and unused EN/AR strings, and obsolete
+  `scripts/apple-linux/process-inventory.py`; deduplicated
+  `CaseEnvelope.toSummary()`, `SystemBarScrims`, iOS secure random generation,
+  and Android Keystore/atomic-write helpers; pruned 17 merged/obsolete remote
+  branches (retaining only `main`, `testing`, `release`, and `archive`).
+- **Documentation & release preparation:**
+  Consolidated operational docs (`README.md`, `docs/README.md`, architecture,
+  runbook, iOS setup, dependency review/inventory, lint triage, third-party
+  notices, store/GitHub guides, and `CHANGELOG.md`) to reflect the current
+  toolchain (Gradle `9.7.1`, AGP `9.4.0`, Kotlin `2.4.20`, CMP `1.12.0`,
+  `compileSdk = 37`, `targetSdk = 36`, P2pKit `0.9.2`, `darwinkit v1.2.5`,
+  `ui-test-actions v5.9.0`, `Xcode 27.2 / 27B52`).
+- **Exact status of all 11 open GitHub issues (none bypassed or faked):**
+  - **Store release prerequisites (`#230`):** `me.parlor.android` /
+    `me.parlor.ios` remain `store_identity_ownership: blocked` in
+    `config/release-policy.json` with all Store candidate/promotion workflows
+    disabled (`if: ${{ always() && false }}`) until Store ownership, signing
+    credentials, privacy/support URLs, and `ITSAppUsesNonExemptEncryption`
+    export-compliance review are completed.
+  - **Physical iPhone file-protection gate (`#258`):** Requires physical
+    passcode-locked iPhone verification of iOS `Complete` Data Protection
+    keybag enforcement (`A37`).
+  - **Physical-device sign-offs for implemented fixes & features (`#182`,
+    `#251`, `#252`, `#253`, `#259`, `#260`, `#350`, `#357`):** Code and
+    automated CI / emulator / `x86sim` verification are merged on `main`;
+    remaining closure criterion is real multi-device LAN/hotspot and
+    TalkBack/VoiceOver verification per `docs/P2P_MANUAL_TEST.md` and
+    `docs/ACCESSIBILITY_AUDIT.md`.
+  - **Umbrella execution tracker (`#342`):** Tracks overall pre-release
+    coordination and remains open until external physical/Store gates close.
+
+---
 
 ## December 26, 2026 — `darwinkit v1.2.5`, `:shared:game-sdk`, `me.parlor.*`, and mixed Android+iOS hosted LAN rosters
 

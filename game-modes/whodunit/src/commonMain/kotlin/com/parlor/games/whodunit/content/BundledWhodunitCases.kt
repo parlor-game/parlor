@@ -3,6 +3,7 @@ package com.parlor.games.whodunit.content
 import com.parlor.content.datasource.BundledFallbackCaseDataSource
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
+import com.parlor.content.schema.toSummary
 import com.parlor.core.ids.CaseId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,18 +65,3 @@ class BundledWhodunitCases(
         loaded
     }
 }
-
-private fun CaseEnvelope.toSummary() = CaseSummary(
-    caseId = caseId,
-    title = title,
-    subtitle = subtitle,
-    version = version,
-    gameId = gameId,
-    supportedPlayerCounts = supportedPlayerCounts,
-    supportedModes = supportedModes,
-    language = language,
-    theme = theme,
-    estimatedDuration = estimatedDuration,
-    minimumAppVersion = minimumAppVersion,
-    coverArtUrl = null,
-)

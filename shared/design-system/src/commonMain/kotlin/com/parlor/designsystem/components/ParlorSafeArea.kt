@@ -16,7 +16,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /**
  * Shares inset consumption with [parlorSafeContentPadding] and [StickyActionBar].
@@ -38,12 +37,9 @@ fun Modifier.parlorSafeContentPadding(
     horizontal: Dp,
     top: Dp = horizontal,
     bottom: Dp = horizontal,
-): Modifier {
-    val minimumTop = LocalParlorSafeContentMinimumTop.current
-    return windowInsetsPadding(
-        parlorSafeContentInsets(horizontal, maxOf(top, minimumTop), bottom),
-    )
-}
+): Modifier = windowInsetsPadding(
+    parlorSafeContentInsets(horizontal, top, bottom),
+)
 
 /** Safe content padding for lazy containers without constraining their viewport. */
 @Composable
@@ -51,31 +47,14 @@ fun parlorSafeContentPaddingValues(
     horizontal: Dp,
     top: Dp = horizontal,
     bottom: Dp = horizontal,
-): PaddingValues {
-    val minimumTop = LocalParlorSafeContentMinimumTop.current
-    return parlorSafeContentInsets(
-        horizontal = horizontal,
-        top = maxOf(top, minimumTop),
-        bottom = bottom,
-    ).asPaddingValues()
-}
+): PaddingValues = parlorSafeContentInsets(
+    horizontal = horizontal,
+    top = top,
+    bottom = bottom,
+).asPaddingValues()
 
-private val LocalParlorSafeContentMinimumTop = staticCompositionLocalOf { 0.dp }
 internal val LocalParlorTopInsetConsumed = staticCompositionLocalOf { false }
 internal val LocalParlorBottomInsetConsumed = staticCompositionLocalOf { false }
-
-/** Keeps safe-area-aware content below floating chrome without shrinking its backdrop. */
-@Composable
-internal fun ProvideParlorSafeContentMinimumTop(
-    minimumTop: Dp,
-    content: @Composable () -> Unit,
-) {
-    val inheritedMinimum = LocalParlorSafeContentMinimumTop.current
-    CompositionLocalProvider(
-        LocalParlorSafeContentMinimumTop provides maxOf(inheritedMinimum, minimumTop),
-        content = content,
-    )
-}
 
 /** Marks the top system-bar inset as already owned by outer chrome (e.g., [SessionExitOverlay]). */
 @Composable

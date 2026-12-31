@@ -3,7 +3,8 @@
 Parlor targets Android/iOS and separately gated Desktop GitHub distribution. Dependency
 catalog entries are requested versions, not a complete resolved dependency list.
 Use the opt-in exporter to record the actual Android release runtime graph and
-the `main` Kotlin/Native compilation graphs for all three Apple targets:
+the `main` Kotlin/Native compilation graphs for both Apple targets (`iosArm64`
+and `iosSimulatorArm64`):
 
 ```sh
 ./gradlew writeResolvedDependencyInventory \
