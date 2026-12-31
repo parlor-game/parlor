@@ -74,7 +74,10 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
 
     def test_each_native_abi_has_the_right_elf_identity(self):
         for abi in artifacts.NATIVE:
-            self.assertEqual(abi, artifacts.inspect_elf(elf(abi), f"base/lib/{abi}/libandroidx.graphics.path.so")["abi"])
+            for library in sorted(artifacts.NATIVE_LIBRARIES):
+                result = artifacts.inspect_elf(elf(abi), f"base/lib/{abi}/{library}")
+                self.assertEqual(abi, result["abi"])
+                self.assertEqual(library, result["library"])
 
     def test_native_rejects_wrong_cpu_type_location_and_extra_library(self):
         for path in ("base/lib/x86/libandroidx.graphics.path.so", "base/assets/native.so",
@@ -169,8 +172,9 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
         self._integrated()
 
     def test_integrated_fixture_rejects_changed_story_and_unsigned_policy(self):
-        for mutation in ("story", "signature", "mapping", "native", "font", "missing_font", "extra_font", "font_license",
-                         "shared_font_source", "shared_font_license", "missing_shared_font_license"):
+        for mutation in ("story", "signature", "mapping", "native", "missing_native", "font", "missing_font",
+                         "extra_font", "font_license", "shared_font_source", "shared_font_license",
+                         "missing_shared_font_license"):
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 self._integrated(mutation)
 
@@ -206,9 +210,12 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
             struct.pack_into("<I", header, 96, 1)
             entries["base/dex/classes.dex"] = bytes(header)
             for abi in artifacts.NATIVE:
-                entries[f"base/lib/{abi}/libandroidx.graphics.path.so"] = elf(abi)
+                for library in sorted(artifacts.NATIVE_LIBRARIES):
+                    entries[f"base/lib/{abi}/{library}"] = elf(abi)
             if mutation == "native":
                 entries["base/lib/arm64-v8a/libextra.so"] = elf("arm64-v8a")
+            if mutation == "missing_native":
+                del entries["base/lib/arm64-v8a/libp2pkit_lan_sockets.so"]
             for source_dir, prefix in (("game-modes/whodunit/src/commonMain/composeResources/files/cases",
                                        "base/assets/composeResources/com.parlor.games.whodunit.resources/files/cases"),
                                       (artifacts.SHARED_RESOURCES + "/font", artifacts.SHARED_PREFIX + "/font"),
@@ -260,7 +267,7 @@ class AndroidReleaseArtifactsTest(unittest.TestCase):
                 value = artifacts.inspect(root, aab, bundletool, dexdump)
             self.assertEqual("PASS", value["status"])
             self.assertEqual(27, value["notices"]["package"]["resource_count"])
-            self.assertEqual(4, len(value["native_images"]))
+            self.assertEqual(len(artifacts.NATIVE) * len(artifacts.NATIVE_LIBRARIES), len(value["native_images"]))
             self.assertEqual(25, len(value["raw_resources"]))
             self.assertEqual(3, len(calls))
             self.assertNotIn("-i", calls[-1])  # Never ignore a DEX checksum failure.

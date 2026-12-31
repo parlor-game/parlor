@@ -30,6 +30,7 @@ MAX_TOTAL = 1024 * 1024 * 1024
 MAX_TOOL_OUTPUT = 128 * 1024 * 1024
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 NATIVE = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86": (1, 3), "x86_64": (2, 62)}
+NATIVE_LIBRARIES = frozenset({"libandroidx.graphics.path.so", "libp2pkit_lan_sockets.so"})
 FORBIDDEN = ("com.parlor.app.debug.", "com.parlor.engine.testing.", "com.parlor.networking.testing.",
              "org.junit.", "junit.", "org.opentest4j.", "io.ktor.client.engine.mock.",
              "kotlinx.coroutines.test.", "app.cash.turbine.", "com.lemonappdev.konsist.")
@@ -159,12 +160,12 @@ def inspect_manifest(raw, version_name, version_code, *, application_id="me.parl
 def inspect_elf(header, path):
     parts = path.split("/")
     require(len(parts) == 4 and parts[:2] == ["base", "lib"] and parts[2] in NATIVE
-            and parts[3] == "libandroidx.graphics.path.so", "Unreviewed native artifact")
+            and parts[3] in NATIVE_LIBRARIES, "Unreviewed native artifact")
     require(len(header) >= 64 and header[:4] == b"\x7fELF" and header[5:7] == b"\x01\x01",
             "Malformed native ELF header")
     kind, machine = struct.unpack_from("<HH", header, 16)
     require(kind == 3 and (header[4], machine) == NATIVE[parts[2]], "Native ABI mismatch")
-    return {"abi": parts[2], "elf_class": header[4], "machine": machine}
+    return {"abi": parts[2], "library": parts[3], "elf_class": header[4], "machine": machine}
 
 
 def bounded_lines(stream):
@@ -328,7 +329,10 @@ def inspect(root, aab, bundletool, dexdump):
         for name in by_path:
             if "/files/cases/" in name or "/font/" in name or name.startswith(SHARED_PREFIX + "/files/licenses/"):
                 require(name in expected, "Unexpected shipped story/font resource")
-        require(len(natives) == 4 and {item["abi"] for item in natives} == set(NATIVE), "Missing native ABI")
+        expected_natives = {(abi, library) for abi in NATIVE for library in NATIVE_LIBRARIES}
+        require(len(natives) == len(expected_natives)
+                and {(item["abi"], item["library"]) for item in natives} == expected_natives,
+                "Missing native ABI")
         require(dex and any(item["contains_main_activity"] for item in dex), "DEX lacks application entry point")
     require(sha256(aab) == before, "Artifact changed during inspection")
     return {"status": "PASS", "scope": "unsigned AAB verification; not runtime, Store signing or publication",
