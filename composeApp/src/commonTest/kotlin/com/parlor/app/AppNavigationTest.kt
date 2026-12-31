@@ -7,18 +7,18 @@ import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PartyId
 import com.parlor.core.ids.RoomId
+import com.parlor.core.ids.SessionId
 import com.parlor.networking.invitation.JoinLinkCodec
 import com.parlor.networking.transport.ResumableSessionSelection
-import com.parlor.core.ids.SessionId
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class AppNavigationTest {
     private val gameId = GameId("fixture-game")
@@ -27,6 +27,7 @@ class AppNavigationTest {
     fun every_route_has_one_explicit_top_level_owner() {
         val routes = listOf(
             AppRoute.Home,
+            AppRoute.Party,
             AppRoute.Game(gameId, entryId = 1L),
             AppRoute.LocalResumeFailure(SessionId("saved-game")),
             AppRoute.Settings,
@@ -36,6 +37,7 @@ class AppNavigationTest {
         assertEquals(
             listOf(
                 AppTopLevelDestination.Games,
+                AppTopLevelDestination.Party,
                 AppTopLevelDestination.Games,
                 AppTopLevelDestination.Games,
                 AppTopLevelDestination.Settings,
@@ -54,11 +56,12 @@ class AppNavigationTest {
         val invitation = assertNotNull(JoinLinkCodec.decodeParty(raw))
         val navigator = AppNavigator()
         navigator.openParty(invitation)
+        navigator.openPartyFromDock()
 
         assertEquals(AppRoute.Party, navigator.currentRoute)
         assertSame(invitation, navigator.partyInvitation)
-        assertEquals(AppTopLevelDestination.Games, navigator.currentRoute.owner())
-        assertEquals(AppBackAction.DelegateToFlow, appBackAction(navigator.currentRoute))
+        assertEquals(AppTopLevelDestination.Party, navigator.currentRoute.owner())
+        assertEquals(AppBackAction.DelegateToFlow, appBackAction(navigator.currentRoute, guardedParty = navigator.isPartyFlowGuarded))
         assertEquals(AppNavigationMutation.RejectedActiveFlow, navigator.navigateBack(AppRoute.Party))
         assertEquals(AppNavigationMutation.RejectedActiveFlow, navigator.selectTopLevel(AppTopLevelDestination.Settings))
         assertEquals("""{"type":"party"}""", Json.encodeToString<AppRoute>(navigator.currentRoute))
@@ -66,6 +69,22 @@ class AppNavigationTest {
         assertEquals(AppNavigationMutation.Applied, navigator.navigateHome(AppRoute.Party))
         assertNull(navigator.partyInvitation)
         assertEquals(AppRoute.Party, AppNavigator(restoreParty = true).currentRoute)
+    }
+
+    @Test
+    fun party_tab_opens_as_a_top_level_destination_from_every_tab_and_switches_back() {
+        for (tab in AppTopLevelDestination.entries) {
+            val navigator = AppNavigator()
+            navigator.selectTopLevel(tab)
+            navigator.openPartyFromDock()
+            navigator.openPartyFromDock()
+            assertEquals(AppRoute.Party, navigator.currentRoute)
+            assertEquals(AppTopLevelDestination.Party, navigator.selectedDestination)
+            assertEquals(listOf(AppRoute.Party), navigator.backStack(AppTopLevelDestination.Party).toList())
+            assertEquals(AppBackAction.NavigateGames, appBackAction(navigator.currentRoute, guardedParty = navigator.isPartyFlowGuarded))
+            assertEquals(AppNavigationMutation.Applied, navigator.navigateBack(AppRoute.Party))
+            assertEquals(AppRoute.Home, navigator.currentRoute)
+        }
     }
 
     @Test

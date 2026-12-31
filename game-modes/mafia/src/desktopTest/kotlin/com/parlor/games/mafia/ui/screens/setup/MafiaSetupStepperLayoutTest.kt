@@ -14,6 +14,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -62,7 +64,9 @@ class MafiaSetupStepperLayoutTest {
                 }
             }
         }
-        val failures = labels.flatMap { label -> stepperFailures(label, arabic) }
+        val roles = labels.dropLast(1).flatMap { label -> stepperFailures(label, arabic) }
+        onNodeWithText(if (language == AppLanguage.Arabic) "القواعد" else "Rules").performScrollTo().performClick()
+        val failures = roles + stepperFailures(labels.last(), arabic)
         assertTrue(failures.isEmpty(), "$language fontScale=$fontScale:\n${failures.joinToString("\n")}")
     }
 

@@ -57,7 +57,7 @@ fun EliminationInnocentOutcomeScreen(
         val body: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .parlorSafeContentPadding(ParlorTheme.spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),

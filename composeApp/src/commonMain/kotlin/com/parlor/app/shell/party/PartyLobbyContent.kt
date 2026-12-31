@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.party_approve
@@ -68,11 +73,14 @@ import com.parlor.app.resources.party_rules_view
 import com.parlor.app.resources.party_start
 import com.parlor.app.resources.party_view_match
 import com.parlor.app.resources.party_waiting
+import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.app.shell.game.multiplayer.LobbyInvitation
 import com.parlor.app.shell.game.multiplayer.PartyBanner
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
+import com.parlor.designsystem.components.CatalogBanner
+import com.parlor.designsystem.components.CatalogCover
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -80,6 +88,7 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerSeat
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -124,28 +133,89 @@ internal fun PartyLobbyContent(
     val selected = titles.keys.firstOrNull { it.protocol == lobby?.selectedGame }
     PartyScaffold {
         PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
-        if (!ended && selected != null) PartyDetail(stringResource(Res.string.party_game_selected, titles.getValue(selected)))
-        if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
-        if (lobby != null && !ended) {
-            if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
-            if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
-                HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
-                PartySeats(lobby, info.hostPlayerId)
-                HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
-            } else {
-                PartySeats(lobby, info.hostPlayerId)
-                if (session is ProcessPartySession.Peer && lobby.phase == PartyLobbyPhase.Lobby) {
-                    PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
-                }
-            }
-        } else if (!ended) {
-            PartyDetail(stringResource(Res.string.party_waiting))
+        if (!ended && selected != null) {
+            PartySelectedGameBanner(selected, titles)
         }
-        if (!ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby) {
-            PartyButton(Res.string.party_rules_view, variant = ParlorButtonVariant.Secondary, onClick = commands.viewRules)
+        if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
+        if (!ended) {
+            PartyActiveLobbyBody(session, lobby, info, titles, selected, connected && !waiting, commands)
         }
         error?.let { PartyError(it) }
-        PartyButton(Res.string.party_leave, enabled = !waiting, variant = ParlorButtonVariant.Secondary, onClick = onLeave)
+        PartyLobbyFooterActions(
+            showRules = !ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby,
+            waiting = waiting,
+            onLeave = onLeave,
+            onViewRules = commands.viewRules,
+        )
+    }
+}
+
+@Composable
+private fun PartySelectedGameBanner(selected: PartyGame, titles: Map<PartyGame, String>) {
+    val artwork = LocalCatalogArt.current[selected.protocol.gameId]
+    CatalogBanner(artwork, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp))) { ink ->
+        Text(
+            stringResource(Res.string.party_game_selected, titles.getValue(selected)),
+            color = ink,
+            style = ParlorTheme.typography.headingMedium,
+            modifier = Modifier.padding(12.dp).semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun PartyActiveLobbyBody(
+    session: ProcessPartySession,
+    lobby: PublicPartyLobby?,
+    info: RoomInfo,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    controlsEnabled: Boolean,
+    commands: PartyLobbyCommands,
+) {
+    if (lobby == null) {
+        PartyDetail(stringResource(Res.string.party_waiting))
+        return
+    }
+    if (lobby.phase == PartyLobbyPhase.Lobby) {
+        lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
+        when (session) {
+            is ProcessPartySession.Host -> {
+                PartyAdmissions(session, controlsEnabled, commands)
+                HostPartyStart(session, lobby, titles, selected, controlsEnabled, commands)
+                HostPartyControls(session, lobby, titles, selected, controlsEnabled, commands)
+            }
+            is ProcessPartySession.Peer ->
+                PartyReadyButton(lobby, session.selfPlayerId, controlsEnabled, commands.setReady)
+        }
+    }
+    PartySeats(lobby, info.hostPlayerId)
+}
+
+@Composable
+private fun PartyLobbyFooterActions(
+    showRules: Boolean,
+    waiting: Boolean,
+    onLeave: () -> Unit,
+    onViewRules: () -> Unit,
+) {
+    if (showRules) {
+        AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
+            val leave = action == Res.string.party_leave
+            PartyButton(
+                action,
+                enabled = !leave || !waiting,
+                variant = ParlorButtonVariant.Ghost,
+                onClick = if (leave) onLeave else onViewRules,
+            )
+        }
+    } else {
+        PartyButton(
+            Res.string.party_leave,
+            enabled = !waiting,
+            variant = ParlorButtonVariant.Secondary,
+            onClick = onLeave,
+        )
     }
 }
 
@@ -233,16 +303,8 @@ private fun HostPartyStart(
 }
 
 @Composable
-private fun HostPartyControls(
-    host: ProcessPartySession.Host,
-    lobby: PublicPartyLobby,
-    titles: Map<PartyGame, String>,
-    selected: PartyGame?,
-    enabled: Boolean,
-    commands: PartyLobbyCommands,
-) {
+private fun PartyAdmissions(host: ProcessPartySession.Host, enabled: Boolean, commands: PartyLobbyCommands) {
     val pending by host.approvals.collectAsState()
-
     if (pending.isNotEmpty()) {
         PartyHeading(stringResource(Res.string.party_pending))
         pending.forEach { request ->
@@ -258,17 +320,38 @@ private fun HostPartyControls(
             }
         }
     }
+}
+
+@Composable
+private fun HostPartyControls(
+    host: ProcessPartySession.Host,
+    lobby: PublicPartyLobby,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    enabled: Boolean,
+    commands: PartyLobbyCommands,
+) {
+    val pending by host.approvals.collectAsState()
+
     val playlist = lobby.playlist
     val next = playlist?.nextGame
     val canChange = enabled && pending.isEmpty()
-    if (next == null || playlist.completedMatchIds.isEmpty()) {
-        val editorLabel = if (next == null) Res.string.party_playlist_editor else Res.string.party_playlist_edit
-        PartyButton(editorLabel, enabled = canChange,
-            variant = ParlorButtonVariant.Secondary, onClick = commands.editPlaylist)
-    }
     if (next == null) {
-        PartyHeading(stringResource(Res.string.party_change_game))
-        PartyGameOptions(titles, selected, canChange, commands.selectGame)
+        var choosing by remember(host, selected) { mutableStateOf(false) }
+        AdaptiveCardGrid(listOf(Res.string.party_playlist_editor, Res.string.party_change_game)) { action ->
+            PartyButton(action, enabled = canChange, variant = ParlorButtonVariant.Ghost) {
+                if (action == Res.string.party_change_game) choosing = !choosing else commands.editPlaylist()
+            }
+        }
+        if (choosing) {
+            PartyGameOptions(titles, selected, canChange) {
+                choosing = false
+                commands.selectGame(it)
+            }
+        }
+    } else if (playlist.completedMatchIds.isEmpty()) {
+        PartyButton(Res.string.party_playlist_edit, enabled = canChange,
+            variant = ParlorButtonVariant.Secondary, onClick = commands.editPlaylist)
     }
 }
 
@@ -283,6 +366,7 @@ internal fun PartyGameOptions(
         AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
             val isSelected = selected == game
             PartyGameOptionTile(
+                artwork = LocalCatalogArt.current[game.protocol.gameId],
                 title = title,
                 isSelected = isSelected,
                 enabled = enabled,
@@ -294,6 +378,7 @@ internal fun PartyGameOptions(
 
 @Composable
 private fun PartyGameOptionTile(
+    artwork: ParlorArtwork?,
     title: String,
     isSelected: Boolean,
     enabled: Boolean,
@@ -318,7 +403,7 @@ private fun PartyGameOptionTile(
         isSelected -> colors.accentEmber
         else -> colors.textPrimary
     }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
@@ -336,30 +421,34 @@ private fun PartyGameOptionTile(
             .semantics {
                 contentDescription = description
                 selected = isSelected
-            }
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
+            },
     ) {
-        if (isSelected) {
-            Icon(
-                imageVector = ParlorIcons.Check,
-                contentDescription = null,
-                modifier = Modifier.size(ParlorTheme.iconSize.s),
-                tint = contentColor,
+        if (artwork != null) CatalogCover(artwork, Modifier.fillMaxWidth().height(72.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = ParlorIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(ParlorTheme.iconSize.s),
+                    tint = contentColor,
+                )
+            }
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                style = if (isSelected) {
+                    ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                } else {
+                    ParlorTheme.typography.labelLarge
+                },
+                color = contentColor,
+                textAlign = TextAlign.Start,
             )
         }
-        Text(
-            text = title,
-            modifier = Modifier.clearAndSetSemantics {},
-            style = if (isSelected) {
-                ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-            } else {
-                ParlorTheme.typography.labelLarge
-            },
-            color = contentColor,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -392,13 +481,22 @@ internal fun PartyError(text: String) {
 }
 
 @Composable
-internal fun PartyScaffold(content: @Composable ColumnScope.() -> Unit) {
-    LibrarySurface(Modifier.fillMaxSize()) {
+internal fun PartyScaffold(
+    bottomClearance: Dp = ParlorTheme.spacing.m,
+    drawNavigationBarScrim: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LibrarySurface(Modifier.fillMaxSize(), drawNavigationBarScrim = drawNavigationBarScrim) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).parlorSafeContentPadding(ParlorTheme.spacing.m),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap),
+                    .verticalScroll(rememberScrollState())
+                    .parlorSafeContentPadding(
+                        horizontal = ParlorTheme.spacing.m,
+                        top = ParlorTheme.spacing.m,
+                        bottom = bottomClearance,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 content = content,
             )
         }

@@ -1,19 +1,12 @@
 package com.parlor.games.whodunit.ui.screens.round
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
@@ -37,7 +29,9 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorContextTone
 import com.parlor.designsystem.components.ParlorSpotlight
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
@@ -165,9 +159,18 @@ fun DiscussionScreen(
     modifier: Modifier = Modifier,
     suspects: List<String> = emptyList(),
 ) {
+    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
         modifier = modifier,
         actions = {
+            if (timer != null && !compactTypography) {
+                TimerRibbon(
+                    remainingSeconds = timer.remainingSeconds,
+                    totalSeconds = timer.totalSeconds,
+                    paused = timer.paused,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             ParlorButton(
                 label = stringResource(Res.string.round_move_on),
                 contentDescription = stringResource(Res.string.round_move_on_description),
@@ -184,7 +187,7 @@ fun DiscussionScreen(
                     ParlorTheme.colors.surfaceHigher, ParlorTheme.colors.accentEmber)
             }
         }
-        if (timer != null) {
+        if (timer != null && compactTypography) {
             TimerRibbon(
                 remainingSeconds = timer.remainingSeconds,
                 totalSeconds = timer.totalSeconds,
@@ -192,12 +195,19 @@ fun DiscussionScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        if (!compactTypography) {
+            ContextRibbon(
+                label = stringResource(Res.string.round_context_public),
+                detail = authorityLabel,
+                tone = ParlorContextTone.Public,
+            )
+        }
         val newestFirst = revealedClues.asReversed()
         var folder by remember(suspects, newestFirst) { mutableStateOf(DiscussionFolder.Evidence) }
         if (suspects.isNotEmpty()) DiscussionFolders(folder) { folder = it }
         when (folder) {
-            DiscussionFolder.Suspects -> suspects.forEach { name ->
-                ParlorCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            DiscussionFolder.Suspects -> AdaptiveCardGrid(suspects) { name ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PlayerAvatar(name, Modifier.size(40.dp))
                         Text(name, color = ParlorTheme.colors.textPrimary, style = ParlorTheme.typography.headingMedium)
@@ -220,18 +230,18 @@ fun DiscussionScreen(
                 )
             }
         }
-        ContextRibbon(
-            label = stringResource(Res.string.round_context_public),
-            detail = authorityLabel,
-            tone = ParlorContextTone.Public,
-        )
+        if (compactTypography) {
+            ContextRibbon(
+                label = stringResource(Res.string.round_context_public),
+                detail = authorityLabel,
+                tone = ParlorContextTone.Public,
+            )
+        }
         if (folder == DiscussionFolder.Evidence && newestFirst.size > 1) {
             EyebrowLabel(stringResource(Res.string.round_known_so_far))
             newestFirst.drop(1).forEach { clue ->
-                ClueCard(
-                    text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
-                    showTab = suspects.isEmpty(),
-                )
+                SectionDivider(label = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
+                Text(clue.text, style = ParlorTheme.typography.bodyLarge, color = ParlorTheme.colors.textPrimary)
             }
         }
     }
@@ -239,40 +249,16 @@ fun DiscussionScreen(
 
 @Composable
 private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFolder) -> Unit) {
-    val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(14.dp)
-    FlowRow(
-        Modifier.fillMaxWidth().background(colors.surfaceInset, shape)
-            .border(1.dp, colors.borderSubtle, shape).padding(4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        DiscussionFolder.entries.forEach { tab ->
-            val active = folder == tab
-            val title = when (tab) {
-                DiscussionFolder.Suspects -> Res.string.case_suspects
-                DiscussionFolder.Dossier -> Res.string.case_dossier
-                DiscussionFolder.Evidence -> Res.string.case_public_evidence
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) colors.accentEmber else colors.surfaceInset)
-                    .selectable(active, role = Role.Tab) { onSelect(tab) }
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(title),
-                    color = if (active) colors.textOnAccent else colors.textPrimary,
-                    style = ParlorTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
+    val folders = listOf(DiscussionFolder.Evidence, DiscussionFolder.Suspects, DiscussionFolder.Dossier)
+    ParlorTabs(
+        options = listOf(
+            stringResource(Res.string.case_public_evidence),
+            stringResource(Res.string.case_suspects),
+            stringResource(Res.string.case_dossier),
+        ),
+        selectedIndex = folders.indexOf(folder),
+        onSelect = { onSelect(folders[it]) },
+    )
 }
 
 private enum class DiscussionFolder { Suspects, Dossier, Evidence }

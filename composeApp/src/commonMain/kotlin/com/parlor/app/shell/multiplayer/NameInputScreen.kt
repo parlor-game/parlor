@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.name_back_description
@@ -37,11 +39,11 @@ import com.parlor.app.resources.name_seat_preview
 import com.parlor.app.resources.name_title_host
 import com.parlor.app.resources.name_title_peer
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
-import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorTextField
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorImePadding
@@ -80,15 +82,16 @@ fun NameInputScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val sanitized = normalizedMultiplayerDisplayName(name)
 
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             modifier = Modifier.fillMaxSize().parlorImePadding(),
+            pinActionsToBottom = true,
             content = {
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .widthIn(max = RoomEntryMaxWidth)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .parlorSafeContentPadding(ParlorTheme.spacing.m),
                     verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
@@ -105,6 +108,7 @@ fun NameInputScreen(
                         backContentDescription = stringResource(Res.string.name_back_description),
                     )
 
+                    NameSeatPreview(sanitized, name.length)
                     ParlorTextField(
                         value = name,
                         onValueChange = { input ->
@@ -118,7 +122,6 @@ fun NameInputScreen(
                             },
                         ),
                     )
-                    NameSeatPreview(sanitized, name.length)
                 }
             },
             actions = {
@@ -154,6 +157,18 @@ fun NameInputScreen(
 @Composable
 private fun NameSeatPreview(displayName: String, characterCount: Int) {
     val colors = ParlorTheme.colors
+    if (displayName.isNotEmpty()) {
+        val label = stringResource(Res.string.name_seat_preview, displayName)
+        Column(
+            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PlayerAvatar(displayName, Modifier.size(80.dp))
+            LibraryText(displayName, ParlorTheme.typography.headingLarge, colors.textPrimary, textAlign = TextAlign.Center)
+            LibraryText(stringResource(Res.string.name_seat_label), ParlorTheme.typography.bodySmall, colors.textSecondary)
+        }
+    }
     LibraryText(
         text = stringResource(
             Res.string.name_character_count,
@@ -163,13 +178,4 @@ private fun NameSeatPreview(displayName: String, characterCount: Int) {
         style = ParlorTheme.typography.labelSmall,
         color = colors.textSecondary,
     )
-    if (displayName.isNotEmpty()) {
-        val label = stringResource(Res.string.name_seat_preview, displayName)
-        SeatIdentityCard(
-            name = displayName,
-            caption = stringResource(Res.string.name_seat_label),
-            emblemSize = 52.dp,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-        )
-    }
 }

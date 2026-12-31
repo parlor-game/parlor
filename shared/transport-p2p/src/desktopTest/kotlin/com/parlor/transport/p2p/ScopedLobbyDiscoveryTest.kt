@@ -274,6 +274,28 @@ class ScopedLobbyDiscoveryTest {
         assertEquals(1, session.closeCalls)
     }
 
+    @Test
+    fun active_room_browser_discovers_both_party_rooms_and_game_rooms_on_lan() = runTest {
+        val kit = FakeP2pKit(PeerId("browser-all"))
+        val transport = transport { kit }
+        val partyRoom = Peer(
+            id = PeerId("party-host"),
+            name = assertNotNull(LobbyAdvertisement.encodeParty("P7QX", PARTY_WIRE_VERSION)),
+            platform = Platform.UNKNOWN,
+            supportedTransports = setOf(TransportKind.LAN),
+        )
+        val gameRoom = room("mafia-host", "M4AB", mafia)
+        kit.peersFlow.value = listOf(partyRoom, gameRoom)
+
+        val result = assertIs<Result.Success<List<DiscoveredRoom>>>(transport.discoverActiveRooms().first())
+        assertEquals(2, result.data.size)
+        assertEquals("P7QX", result.data[0].roomTag)
+        assertNull(result.data[0].gameId)
+        assertEquals("M4AB", result.data[1].roomTag)
+        assertEquals(mafia.gameId, result.data[1].gameId)
+        assertEquals(1, kit.stopCalls)
+    }
+
     private fun TestScope.transport(kit: () -> P2pKit) = P2pKitRoomTransport(
         appId = AppId("com.parlor.test"),
         deviceName = "fixture",

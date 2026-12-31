@@ -1,7 +1,5 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.semantics.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -18,31 +17,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,10 +99,10 @@ fun SessionExitAffordance(
 }
 
 /**
- * Draws the session exit action over an edge-to-edge surface while reserving
- * its measured height in every descendant [parlorSafeContentPadding] call.
- * This keeps backgrounds full-screen without allowing scrollable content to
- * begin underneath the floating action, including at large font scales.
+ * Renders a unified, non-overlapping session header bar above an active game
+ * surface while extending its background cleanly into the status-bar safe area.
+ * Scrollable game content owns the full remaining height below the bar so text
+ * and cards can never bleed behind or be cut off by the navigation controls.
  */
 @Composable
 fun SessionExitOverlay(
@@ -117,128 +110,82 @@ fun SessionExitOverlay(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val edgeSpacing = ParlorTheme.spacing.m
-    val density = LocalDensity.current
-    var measuredHeightPx by remember { mutableIntStateOf(0) }
-    val measuredHeight = with(density) { measuredHeightPx.toDp() }
-    val contentTop = sessionExitContentTop(
-        edgeSpacing = edgeSpacing,
-        affordanceHeight = maxOf(measuredHeight, ParlorButtonMinimumHeight),
-    )
-
-    Box(modifier = modifier.fillMaxSize()) {
-        if (visible) {
-            ProvideParlorSafeContentMinimumTop(contentTop, content)
-        } else {
+    if (!visible) {
+        Box(modifier = modifier.fillMaxSize()) {
             content()
         }
-        if (visible) {
-            val darkSurface = LocalDarkStatusBarController.current?.isForcedDark == true
-            val colors = ParlorTheme.colors
-            val barBg = if (darkSurface) {
-                colors.coverScreen
-            } else {
-                colors.surfaceCanvas.copy(alpha = SESSION_EXIT_BAR_ALPHA)
-            }
-            val barDivider = if (darkSurface) {
-                colors.coverScreenTextTertiary.copy(alpha = DARK_BAR_DIVIDER_ALPHA)
-            } else {
-                colors.borderSubtle
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(barBg)
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars
-                            .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                    ),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = edgeSpacing, vertical = ParlorTheme.spacing.s),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    val measure = Modifier.onSizeChanged { measuredHeightPx = it.height }
-                    if (title == null) {
-                        if (darkSurface) {
-                            DarkSessionLeaveButton(onClick = onClick, modifier = measure)
-                        } else {
-                            SessionExitAffordance(onClick = onClick, modifier = measure)
-                        }
-                    } else {
-                        Row(
-                            measure.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
-                            val desc = stringResource(Res.string.session_exit_affordance_description)
-                            if (darkSurface) {
-                                DarkSessionBackButton(
-                                    onClick = onClick,
-                                    contentDescription = desc,
-                                    leaveText = leave,
-                                )
-                            } else {
-                                ParlorIconButton(
-                                    icon = ParlorIcons.Back,
-                                    contentDescription = desc,
-                                    onClick = onClick,
-                                    modifier = Modifier.semantics { text = leave },
-                                )
-                            }
-                            Text(
-                                title,
-                                Modifier.weight(1f),
-                                color = if (darkSurface) colors.coverScreenTextPrimary else colors.textPrimary,
-                                style = ParlorTheme.typography.headingMedium,
-                            )
-                        }
-                    }
+        return
+    }
+
+    val darkSurface = LocalDarkStatusBarController.current?.isForcedDark == true
+    val colors = ParlorTheme.colors
+    val barBg = if (darkSurface) colors.coverScreen else colors.surfaceCanvas
+    val headerInk = if (darkSurface) colors.coverScreenTextPrimary else colors.textPrimary
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(barBg),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.systemBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                )
+                .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        ) {
+            if (title == null) {
+                if (darkSurface) {
+                    DarkSessionLeaveButton(onClick = onClick)
+                } else {
+                    SessionExitAffordance(onClick = onClick)
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(barDivider))
+                Spacer(Modifier.weight(1f))
+            } else {
+                val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
+                val desc = stringResource(Res.string.session_exit_affordance_description)
+                ParlorIconButton(
+                    icon = ParlorIcons.Back,
+                    contentDescription = desc,
+                    onClick = onClick,
+                    variant = ParlorIconButtonVariant.Ghost,
+                    tint = headerInk,
+                    modifier = Modifier.semantics { text = leave },
+                )
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f),
+                    color = headerInk,
+                    style = ParlorTheme.typography.headingMedium,
+                )
+            }
+            trailing?.invoke()
+        }
+        ProvideParlorTopInsetConsumed {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                content()
+                Spacer(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(HEADER_BOTTOM_FADE_HEIGHT)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to barBg,
+                                1f to barBg.copy(alpha = 0f),
+                            ),
+                        ),
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun DarkSessionBackButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    leaveText: AnnotatedString,
-) {
-    val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
-    Box(
-        modifier = Modifier
-            .size(ParlorTheme.spacing.xxl)
-            .clip(shape)
-            .background(colors.coverScreenTextPrimary.copy(alpha = DARK_BUTTON_FILL_ALPHA))
-            .border(
-                ParlorTheme.borders.hairline,
-                colors.coverScreenTextTertiary.copy(alpha = DARK_BUTTON_BORDER_ALPHA),
-                shape,
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                this.contentDescription = contentDescription
-                this.text = leaveText
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = ParlorIcons.Back,
-            contentDescription = null,
-            tint = colors.coverScreenTextPrimary,
-            modifier = Modifier.size(ParlorTheme.iconSize.l),
-        )
     }
 }
 
@@ -280,11 +227,10 @@ internal fun sessionExitContentTop(
     affordanceHeight: Dp,
 ): Dp = edgeSpacing + affordanceHeight + edgeSpacing
 
-private const val SESSION_EXIT_BAR_ALPHA = 0.96f
-private const val DARK_BAR_DIVIDER_ALPHA = 0.25f
 private const val DARK_BUTTON_FILL_ALPHA = 0.14f
 private const val DARK_BUTTON_BORDER_ALPHA = 0.35f
 private val DarkLeaveButtonCornerRadius = 14.dp
+private val HEADER_BOTTOM_FADE_HEIGHT = 16.dp
 
 /**
  * Opaque session-exit confirmation. Callers render this *instead of* the game

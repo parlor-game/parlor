@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.tokens.isLight
@@ -60,7 +62,8 @@ internal fun TableBackdrop(modifier: Modifier = Modifier, felt: Boolean = false,
     val backdrop = if (!isRoot) {
         modifier
     } else {
-        (if (felt) modifier.tableFelt() else modifier.background(colors.surfaceCanvas)).testTag("game-table-backdrop")
+        (if (felt) modifier.tableFelt().tableScene(TablePrint.Sparks, colors.accentEmber)
+            else modifier.background(colors.surfaceCanvas).tableScene(TablePrint.Sparks, colors.accentEmber)).testTag("game-table-backdrop")
     }
     Box(backdrop) {
         if (isRoot && felt) {
@@ -110,7 +113,7 @@ internal fun TablePanel(
 /** Static lighting, not an infinite animation or a clock-driven composition. */
 private fun Modifier.tableFelt(): Modifier = drawWithCache {
     val felt = Brush.radialGradient(
-        listOf(Color(0xFF2E1814), Color(0xFF1A0D0B), Color(0xFF0C0605)),
+        listOf(Color(0xFF41203F), Color(0xFF221835), Color(0xFF130E24)),
         radius = size.maxDimension.coerceAtLeast(1f) * .62f,
     )
     onDrawBehind { drawRect(felt) }
@@ -122,7 +125,7 @@ private fun Modifier.tableRail(): Modifier = drawWithCache {
     val stroke = Stroke(1.dp.toPx())
     onDrawBehind {
         drawRoundRect(
-            Color(0x47D9A066),
+            Color(0x47FFA289),
             Offset(rail, rail),
             Size((size.width - rail * 2).coerceAtLeast(0f), (size.height - rail * 2).coerceAtLeast(0f)),
             corner,

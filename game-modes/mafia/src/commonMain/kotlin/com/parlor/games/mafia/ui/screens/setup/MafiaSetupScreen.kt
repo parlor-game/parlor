@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,8 @@ import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorSettingDivider
 import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.components.ParlorStepperRow
+import com.parlor.designsystem.components.ParlorSwitch
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
@@ -187,45 +188,55 @@ fun MafiaSetupScreen(
             }
         }
 
-        val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
-        val presets = listOf(standard, standard.copy(doctor = 0, detective = 0))
-        val presetLabels = listOf(
-            stringResource(Res.string.setup_standard),
-            stringResource(Res.string.setup_classic),
+        var rules by remember { mutableStateOf(false) }
+        ParlorTabs(
+            options = listOf(stringResource(Res.string.settings_roles_card), stringResource(Res.string.settings_rules_card)),
+            selectedIndex = if (rules) 1 else 0,
+            onSelect = { rules = it == 1 },
         )
-        if (compactTypography) {
-            ParlorOptionChipRow(
-                options = presetLabels,
-                selectedIndex = presets.indexOf(draft.roleCounts),
-                onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+        if (!rules) {
+            val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
+            val presets = listOf(standard, standard.copy(doctor = 0, detective = 0))
+            val presetLabels = listOf(
+                stringResource(Res.string.setup_standard),
+                stringResource(Res.string.setup_classic),
             )
-        } else {
-            ParlorNumberSegments(
-                options = presetLabels,
-                selectedIndex = presets.indexOf(draft.roleCounts),
-                enabled = true,
-                onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+            if (compactTypography) {
+                ParlorOptionChipRow(
+                    options = presetLabels,
+                    selectedIndex = presets.indexOf(draft.roleCounts),
+                    onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+                )
+            } else {
+                ParlorNumberSegments(
+                    options = presetLabels,
+                    selectedIndex = presets.indexOf(draft.roleCounts),
+                    enabled = true,
+                    onSelect = { draft = draft.copy(roleCounts = presets[it]) },
+                )
+            }
+            RoleCountsEditorCard(
+                playerCount = playerCount,
+                roleCounts = draft.roleCounts,
+                compactTypography = compactTypography,
+                onMafiaChange = { count ->
+                    draft = draft.copy(roleCounts = draft.roleCounts.copy(mafia = count))
+                },
+                onDetectiveChange = { count ->
+                    draft = draft.copy(roleCounts = draft.roleCounts.copy(detective = count))
+                },
+                onDoctorChange = { count ->
+                    draft = draft.copy(roleCounts = draft.roleCounts.copy(doctor = count))
+                },
             )
-        }
-        RoleCountsEditorCard(
-            playerCount = playerCount,
-            roleCounts = draft.roleCounts,
-            compactTypography = compactTypography,
-            onMafiaChange = { count ->
-                draft = draft.copy(roleCounts = draft.roleCounts.copy(mafia = count))
-            },
-            onDetectiveChange = { count ->
-                draft = draft.copy(roleCounts = draft.roleCounts.copy(detective = count))
-            },
-            onDoctorChange = { count ->
-                draft = draft.copy(roleCounts = draft.roleCounts.copy(doctor = count))
-            },
-        )
 
-        if (validation is MafiaSettingsValidation.Invalid) {
-            ValidationMessagesCard(errors = validation.errors)
-        }
+            if (validation is MafiaSettingsValidation.Invalid) {
+                ValidationMessagesCard(errors = validation.errors)
+            }
 
+            return@MafiaTable
+        }
+        if (validation is MafiaSettingsValidation.Invalid) ValidationMessagesCard(validation.errors)
         RuleTogglesCard(
             draft = draft,
             onDraftChange = { draft = it },

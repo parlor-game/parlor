@@ -2,10 +2,12 @@ package com.parlor.designsystem.components
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -59,6 +61,8 @@ fun parlorSafeContentPaddingValues(
 }
 
 private val LocalParlorSafeContentMinimumTop = staticCompositionLocalOf { 0.dp }
+internal val LocalParlorTopInsetConsumed = staticCompositionLocalOf { false }
+internal val LocalParlorBottomInsetConsumed = staticCompositionLocalOf { false }
 
 /** Keeps safe-area-aware content below floating chrome without shrinking its backdrop. */
 @Composable
@@ -73,17 +77,51 @@ internal fun ProvideParlorSafeContentMinimumTop(
     )
 }
 
+/** Marks the top system-bar inset as already owned by outer chrome (e.g., [SessionExitOverlay]). */
+@Composable
+internal fun ProvideParlorTopInsetConsumed(
+    consumed: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val inherited = LocalParlorTopInsetConsumed.current
+    CompositionLocalProvider(
+        LocalParlorTopInsetConsumed provides (inherited || consumed),
+        content = content,
+    )
+}
+
+/** Marks the bottom navigation-bar inset as already owned by outer chrome (e.g., [StickyActionBar]). */
+@Composable
+internal fun ProvideParlorBottomInsetConsumed(
+    consumed: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val inherited = LocalParlorBottomInsetConsumed.current
+    CompositionLocalProvider(
+        LocalParlorBottomInsetConsumed provides (inherited || consumed),
+        content = content,
+    )
+}
+
 @Composable
 private fun parlorSafeContentInsets(
     horizontal: Dp,
     top: Dp,
     bottom: Dp,
-): WindowInsets = addVisualSpacing(
-    safeArea = WindowInsets.systemBars.union(WindowInsets.displayCutout),
-    horizontal = horizontal,
-    top = top,
-    bottom = bottom,
-)
+): WindowInsets {
+    val topConsumed = LocalParlorTopInsetConsumed.current
+    val bottomConsumed = LocalParlorBottomInsetConsumed.current
+    var sides = WindowInsetsSides.Horizontal
+    if (!topConsumed) sides += WindowInsetsSides.Top
+    if (!bottomConsumed) sides += WindowInsetsSides.Bottom
+    val safeArea = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(sides)
+    return addVisualSpacing(
+        safeArea = safeArea,
+        horizontal = horizontal,
+        top = top,
+        bottom = bottom,
+    )
+}
 
 internal fun addVisualSpacing(
     safeArea: WindowInsets,

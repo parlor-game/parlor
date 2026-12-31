@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,9 +35,11 @@ import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.QuickStartSteps
 import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
@@ -266,6 +269,11 @@ private fun WordSecretCard(
     // Deliberately not saveable: recovery, backgrounding and phase changes re-cover the secret.
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
     InPlaceBackHandler(revealed) { revealed = false }
+    if (!readiness && !revealed) {
+        WordBody(stringResource(Res.string.wi_reveal_hint))
+        WordButton(stringResource(Res.string.wi_reveal), enabled, secondary = true) { revealed = true }
+        return
+    }
     val own = state.privatePerPlayer.getValue(self)
     val shape = RoundedCornerShape(20.dp)
     Column(
@@ -341,10 +349,21 @@ private fun WordQuestions(
 ) {
     val pair = state.public.interactions[state.public.questionIndex]
     val isAsker = self == pair.asker
-    WordTitle(stringResource(Res.string.wi_pair, state.name(pair.asker), state.name(pair.answerer)))
+    val question = stringResource(Res.string.wi_pair, state.name(pair.asker), state.name(pair.answerer))
+    Row(
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlayerAvatar(state.name(pair.asker), Modifier.size(64.dp))
+        Icon(ParlorIcons.Forward, null, tint = ParlorTheme.colors.accentEmber, modifier = Modifier.size(28.dp))
+        PlayerAvatar(state.name(pair.answerer), Modifier.size(64.dp))
+    }
+    WordTitle(question, textAlign = TextAlign.Center)
     WordBody(
         text = stringResource(Res.string.wi_question_progress, state.public.questionIndex + 1, state.players.size),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     )
     WordPanel(hero = isAsker) {
         if (isAsker) {

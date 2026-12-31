@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -23,6 +22,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -33,32 +36,38 @@ import com.parlor.designsystem.theme.ParlorTheme
  *
  * The actions slot is typically one or two [ParlorButton] calls. The bar
  * pads itself for the system navigation bar insets so the CTA stays
- * reachable above the gesture pill on Android 12+.
- *
- * Prefer [StickyActionLayout] instead of overlaying this bar on a [Box]:
- * ```
- * StickyActionLayout(
- *     content = { Column(Modifier.fillMaxSize().verticalScroll(...)) { /* content */ } },
- *     actions = { ParlorButton(...) },
- * )
- * ```
+ * reachable above the gesture pill on Android 12+ and iOS home indicator.
  */
 @Composable
 fun StickyActionBar(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val colors = ParlorTheme.colors
+    val canvas = ParlorTheme.colors.surfaceCanvas
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
+                // Soften scrollable content above the pinned bar instead of hard-slicing it.
+                val fadeHeight = STICKY_ACTION_FADE_HEIGHT.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to canvas.copy(alpha = 0f),
+                        1f to canvas,
+                        startY = -fadeHeight,
+                        endY = 0f,
+                    ),
+                    topLeft = Offset(0f, -fadeHeight),
+                    size = Size(size.width, fadeHeight),
+                )
+            }
+            .background(canvas),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.borderSubtle))
         // Keep the action above gesture/navigation areas without shrinking
         // the full-screen backdrop or its scroll viewport.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceCanvas)
                 .windowInsetsPadding(
                     WindowInsets.navigationBars
                         .union(WindowInsets.displayCutout)
@@ -66,10 +75,10 @@ fun StickyActionBar(
                 )
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = ParlorTheme.spacing.l,
-                    end = ParlorTheme.spacing.l,
-                    top = ParlorTheme.spacing.rowGap,
-                    bottom = ParlorTheme.spacing.rowGap,
+                    start = ParlorTheme.spacing.m,
+                    end = ParlorTheme.spacing.m,
+                    top = ParlorTheme.spacing.s,
+                    bottom = ParlorTheme.spacing.m,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -84,7 +93,7 @@ fun StickyActionBar(
 }
 
 /**
- * Full-height layout for a scrollable body followed by bottom actions. Unlike
+ * Short bodies wrap so actions follow their content. Overflowing bodies scroll above the actions. Unlike
  * an overlay, the measured action region always owns its space in the layout.
  */
 @Composable
@@ -92,18 +101,23 @@ fun StickyActionLayout(
     content: @Composable BoxScope.() -> Unit,
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    pinActionsToBottom: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // Keep at least half the viewport for the input or ballot, even above the keyboard.
         val actionLimit = maxHeight / 2
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                content = content,
-            )
+            ProvideParlorBottomInsetConsumed {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = pinActionsToBottom),
+                    content = content,
+                )
+            }
             StickyActionBar(modifier = Modifier.heightIn(max = actionLimit), content = actions)
         }
     }
 }
+
+private val STICKY_ACTION_FADE_HEIGHT = 16.dp

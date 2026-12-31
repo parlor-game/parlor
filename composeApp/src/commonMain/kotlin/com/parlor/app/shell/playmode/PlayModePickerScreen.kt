@@ -1,15 +1,11 @@
 package com.parlor.app.shell.playmode
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,25 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.playmode_passandplay_body
 import com.parlor.app.resources.playmode_passandplay_choose_description
@@ -53,14 +38,12 @@ import com.parlor.app.resources.playmode_solo_title
 import com.parlor.app.resources.profile_saved_seat
 import com.parlor.app.resources.setup_back_description
 import com.parlor.app.resources.setup_each_device_label
-import com.parlor.app.resources.setup_eyebrow
 import com.parlor.app.resources.setup_host_body
 import com.parlor.app.resources.setup_host_choose_description
 import com.parlor.app.resources.setup_host_title
 import com.parlor.app.resources.setup_join_body
 import com.parlor.app.resources.setup_join_choose_description
 import com.parlor.app.resources.setup_join_title
-import com.parlor.app.resources.setup_lan_join_steps
 import com.parlor.app.resources.setup_lan_note
 import com.parlor.app.resources.setup_one_device_label
 import com.parlor.app.resources.setup_solo_requires_exact
@@ -70,17 +53,16 @@ import com.parlor.app.resources.setup_solo_unavailable_title
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameEntryMode
 import com.parlor.app.shell.game.GameShellCapabilities
-import com.parlor.app.shell.home.CatalogBadge
-import com.parlor.app.shell.home.catalogModeLabel
 import com.parlor.app.shell.home.playerRangeLabel
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.app.shell.profile.SeatIdentityCard
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.AdaptiveCardGrid
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
-import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorIconButton
-import com.parlor.designsystem.components.libraryFocusOutline
+import com.parlor.designsystem.components.ParlorIconButtonVariant
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -145,20 +127,16 @@ internal fun PlayModePickerScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SelectedGameHeader(presentation, model, onBack)
-            val savedName = LocalPreferredDisplayName.current
-            if (savedName != null && (availability.host || availability.join)) {
-                SeatIdentityCard(savedName, stringResource(Res.string.profile_saved_seat))
-            }
             if (availability.solo || availability.passAndPlay) {
                 LocalPlayOptions(model, onModeSelected)
             }
             if (availability.host || availability.join) {
                 NearbyPlayOptions(
                     availability = availability,
-                    showTopSpacing = availability.solo || availability.passAndPlay,
                     onHost = onHost,
                     onJoin = onJoin,
                 )
+                LocalPreferredDisplayName.current?.let { SeatIdentityCard(it, stringResource(Res.string.profile_saved_seat)) }
             }
         }
     }
@@ -167,140 +145,75 @@ internal fun PlayModePickerScreen(
 @Composable
 private fun SelectedGameHeader(presentation: GameCatalogPresentation, model: PlayModePickerModel, onBack: () -> Unit) {
     val players = model.supportedPlayerCounts
-    val availability = model.availability
-    val coverShape = RoundedCornerShape(16.dp)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
-        ParlorIconButton(
-            icon = ParlorIcons.Back,
-            contentDescription = stringResource(Res.string.setup_back_description),
-            onClick = onBack,
-            modifier = Modifier.libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.pill)),
-        )
-        LibraryText(
-            text = stringResource(Res.string.setup_eyebrow),
-            style = ParlorTheme.typography.labelSmall,
-            color = ParlorTheme.colors.textSecondary,
-            modifier = Modifier.weight(1f),
-        )
-        if (LocalDensity.current.fontScale < PICKER_LARGE_TYPE) CatalogBadge(playerRangeLabel(players))
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val largeText = LocalDensity.current.fontScale >= PICKER_LARGE_TYPE
-        val caption: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
-                LibraryText(
-                    text = presentation.title,
-                    modifier = Modifier.semantics { heading() },
-                    style = ParlorTheme.typography.headingLarge.copy(fontSize = 24.sp, lineHeight = 29.sp),
-                    color = ParlorTheme.colors.textPrimary,
-                )
-                if (largeText) {
-                    LibraryText(
-                        playerRangeLabel(players),
-                        ParlorTheme.typography.bodyMedium,
-                        ParlorTheme.colors.textSecondary,
-                    )
-                }
-            }
-        }
-        if (largeText && maxWidth < NarrowPickerWidth) {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                CatalogCover(
-                    presentation.artwork,
-                    Modifier.size(width = 88.dp, height = 56.dp).clip(coverShape),
-                )
-                caption()
-            }
-        } else {
-            ParlorCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, hero = true, contentPadding = 0.dp) {
-                Column(Modifier.fillMaxWidth()) {
-                    if (!largeText) {
-                        CatalogCover(
-                            presentation.artwork,
-                            Modifier.fillMaxWidth().padding(6.dp).height(100.dp).clip(coverShape)
-                                .border(1.dp, ParlorTheme.colors.borderGlow, coverShape),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        caption()
-                        if (!largeText) {
-                            LibraryText(
-                                text = presentation.tagline,
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                                preferredLines = 2,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                CatalogBadge(presentation.genre ?: playerRangeLabel(players))
-                                val mode = catalogModeLabel(
-                                    local = availability.solo || availability.passAndPlay,
-                                    nearby = availability.host || availability.join,
-                                )
-                                CatalogBadge(mode)
-                            }
-                        }
-                    }
-                }
+    val colors = ParlorTheme.colors
+    CatalogBanner(
+        presentation.artwork,
+        Modifier.clip(RoundedCornerShape(HeroBannerCornerRadius)),
+        minHeight = HeroBannerMinHeight,
+    ) { ink ->
+        Column(Modifier.padding(bottom = ParlorTheme.spacing.m)) {
+            ParlorIconButton(
+                icon = ParlorIcons.Back,
+                contentDescription = stringResource(Res.string.setup_back_description),
+                onClick = onBack,
+                modifier = Modifier.padding(start = ParlorTheme.spacing.s, top = ParlorTheme.spacing.s),
+                variant = ParlorIconButtonVariant.Ghost,
+                tint = ink,
+            )
+            Spacer(Modifier.height(HeroBackTitleSpacing))
+            Column(
+                Modifier.padding(start = ParlorTheme.spacing.m, end = ParlorTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
+                LibraryText(presentation.title, ParlorTheme.typography.headingLarge, ink,
+                    Modifier.semantics { heading() })
+                LibraryText(playerRangeLabel(players), ParlorTheme.typography.labelMedium, ink)
             }
         }
     }
+    LibraryText(presentation.tagline, ParlorTheme.typography.bodyMedium, colors.textSecondary, preferredLines = 2)
 }
 
 @Composable
 private fun NearbyPlayOptions(
     availability: PlayModePickerAvailability,
-    showTopSpacing: Boolean,
     onHost: () -> Unit,
     onJoin: () -> Unit,
 ) {
     TopologyHeading(
         text = stringResource(Res.string.setup_each_device_label),
-        modifier = if (showTopSpacing) Modifier.padding(top = ParlorTheme.spacing.s) else Modifier,
     )
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(ParlorIcons.Wifi, null, Modifier.size(16.dp), tint = ParlorTheme.colors.accentEmber)
-        LibraryText(
-            text = stringResource(Res.string.setup_lan_note),
-            style = ParlorTheme.typography.bodySmall,
-            color = ParlorTheme.colors.textSecondary,
-        )
+    val options = buildList {
+        if (availability.host) add(SetupIcon.Host)
+        if (availability.join) add(SetupIcon.Join)
     }
-    if (availability.host) {
-        SetupOptionCard(
-            icon = SetupIcon.Host,
-            title = stringResource(Res.string.setup_host_title),
-            body = stringResource(Res.string.setup_host_body),
-            contentDescription = stringResource(Res.string.setup_host_choose_description),
-            onClick = onHost,
+    AdaptiveCardGrid(options, columns = options.size) { icon ->
+        val host = icon == SetupIcon.Host
+        val description = stringResource(
+            if (host) Res.string.setup_host_choose_description else Res.string.setup_join_choose_description,
         )
+        val colors = ParlorTheme.colors
+        val action = if (host) onHost else onJoin
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceElevated)
+                .semantics {
+                    contentDescription = description
+                    onClick { action(); true }
+                }
+                .clickable(role = Role.Button, onClick = action)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(if (host) ParlorIcons.Wifi else ParlorIcons.Phone, null, tint = colors.accentEmber,
+                modifier = Modifier.size(24.dp))
+            LibraryText(stringResource(if (host) Res.string.setup_host_title else Res.string.setup_join_title),
+                ParlorTheme.typography.labelLarge, colors.textPrimary)
+            LibraryText(stringResource(if (host) Res.string.setup_host_body else Res.string.setup_join_body),
+                ParlorTheme.typography.bodySmall, colors.textSecondary, preferredLines = 2)
+        }
     }
-    if (availability.join) {
-        SetupOptionCard(
-            icon = SetupIcon.Join,
-            title = stringResource(Res.string.setup_join_title),
-            body = stringResource(Res.string.setup_join_body),
-            contentDescription = stringResource(Res.string.setup_join_choose_description),
-            onClick = onJoin,
-        )
-        LibraryText(
-            text = stringResource(Res.string.setup_lan_join_steps),
-            modifier = Modifier.fillMaxWidth(),
-            style = ParlorTheme.typography.bodySmall,
-            color = ParlorTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-            preferredLines = 2,
-        )
-    }
+    LibraryText(stringResource(Res.string.setup_lan_note), ParlorTheme.typography.labelMedium, ParlorTheme.colors.textPrimary)
+
 }
 
 @Composable
@@ -313,7 +226,6 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
     if (!availability.solo && !inlineHint) SoloUnavailable(model.supportedPlayerCounts)
     if (availability.solo) {
         SetupOptionCard(
-            icon = SetupIcon.Solo,
             title = stringResource(Res.string.playmode_solo_title),
             body = stringResource(Res.string.playmode_solo_body),
             contentDescription = stringResource(Res.string.playmode_solo_choose_description),
@@ -322,7 +234,6 @@ private fun LocalPlayOptions(model: PlayModePickerModel, onModeSelected: (PlayMo
     }
     if (availability.passAndPlay) {
         SetupOptionCard(
-            icon = SetupIcon.PassAndPlay,
             title = stringResource(Res.string.playmode_passandplay_title),
             body = stringResource(Res.string.playmode_passandplay_body),
             contentDescription = stringResource(Res.string.playmode_passandplay_choose_description),
@@ -359,8 +270,8 @@ private fun TopologyHeading(
         LibraryText(
             text = text,
             modifier = Modifier.weight(1f).semantics { heading() },
-            style = ParlorTheme.typography.labelSmall,
-            color = ParlorTheme.colors.textTertiary,
+            style = ParlorTheme.typography.headingMedium,
+            color = ParlorTheme.colors.textPrimary,
         )
         trailing()
     }
@@ -368,157 +279,14 @@ private fun TopologyHeading(
 
 @Composable
 private fun SetupOptionCard(
-    icon: SetupIcon,
     title: String,
     body: String,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
     val colors = ParlorTheme.colors
-    val emphasized = icon == SetupIcon.PassAndPlay
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    ParlorCard(
-        modifier = Modifier.fillMaxWidth().clip(shape).libraryFocusOutline(shape)
-            .semantics {
-                this.contentDescription = contentDescription
-                onClick {
-                    onClick()
-                    true
-                }
-            }
-            .clickable(role = Role.Button, onClick = onClick),
-        cornerRadius = 17.dp,
-        bordered = !emphasized,
-        contentPadding = 0.dp,
-    ) {
-        val cardContent = if (emphasized) {
-            Modifier.background(Brush.horizontalGradient(listOf(colors.surfaceHero, colors.surfaceElevated)))
-                .border(1.dp, colors.borderAccent.copy(alpha = EMPHASIZED_BORDER_ALPHA), shape)
-        } else {
-            Modifier
-        }
-        Box(cardContent.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-            val label: @Composable () -> Unit = {
-                LibraryText(
-                    title,
-                    style = ParlorTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = ParlorTheme.colors.textPrimary,
-                )
-            }
-            val caption: @Composable () -> Unit = {
-                LibraryText(body, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary, preferredLines = 2)
-            }
-            if (LocalDensity.current.fontScale >= PICKER_LARGE_TYPE) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ModeGlyph(icon, Modifier.size(ParlorTheme.spacing.xl))
-                        label()
-                    }
-                    caption()
-                }
-            } else {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ModeGlyph(icon, Modifier.size(42.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        label()
-                        caption()
-                    }
-                    Icon(
-                        ParlorIcons.ChevronNext,
-                        contentDescription = null,
-                        tint = colors.textTertiary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModeGlyph(icon: SetupIcon, modifier: Modifier) {
-    val emphasized = icon == SetupIcon.PassAndPlay
-    val colors = ParlorTheme.colors
-    val iconColor = if (emphasized) colors.textOnAccent else colors.accentEmber
-    val shape = RoundedCornerShape(13.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .then(
-                if (emphasized) Modifier.background(colors.accentEmber)
-                else Modifier.background(colors.surfaceHigher).border(1.dp, colors.borderSubtle, shape),
-            )
-            .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon == SetupIcon.Host) {
-            Icon(ParlorIcons.Wifi, null, Modifier.size(ParlorTheme.iconSize.l), tint = iconColor)
-            return@Box
-        }
-        Canvas(modifier = Modifier.size(ParlorTheme.iconSize.l)) {
-            val stroke = Stroke(width = size.minDimension * ICON_STROKE_RATIO)
-            when (icon) {
-                SetupIcon.Solo -> drawSoloGlyph(iconColor, stroke)
-                SetupIcon.PassAndPlay -> drawPassAndPlayGlyph(iconColor, stroke)
-                SetupIcon.Host -> Unit
-                SetupIcon.Join -> drawJoinGlyph(iconColor, stroke)
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawSoloGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * SOLO_PHONE_LEFT, size.height * PHONE_TOP),
-        size = Size(size.width * SOLO_PHONE_WIDTH, size.height * PHONE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * PHONE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawCircle(color, radius = size.width * PHONE_HOME_RADIUS)
-}
-
-private fun DrawScope.drawPassAndPlayGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * PASS_PHONE_LEFT, size.height * PHONE_TOP),
-        size = Size(size.width * PASS_PHONE_WIDTH, size.height * PHONE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * PHONE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawCircle(
-        color = color,
-        radius = size.width * PRIMARY_PERSON_RADIUS,
-        center = Offset(size.width * PRIMARY_PERSON_X, size.height * PRIMARY_PERSON_Y),
-    )
-    drawCircle(
-        color = color,
-        radius = size.width * SECONDARY_PERSON_RADIUS,
-        center = Offset(size.width * SECONDARY_PERSON_X, size.height * SECONDARY_PERSON_Y),
-    )
-}
-
-private fun DrawScope.drawJoinGlyph(color: Color, stroke: Stroke) {
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * JOIN_LARGE_DEVICE_LEFT, size.height * JOIN_LARGE_DEVICE_TOP),
-        size = Size(size.width * JOIN_LARGE_DEVICE_WIDTH, size.height * JOIN_LARGE_DEVICE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * JOIN_LARGE_DEVICE_CORNER_RADIUS),
-        style = stroke,
-    )
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(size.width * JOIN_SMALL_DEVICE_LEFT, size.height * JOIN_SMALL_DEVICE_TOP),
-        size = Size(size.width * JOIN_SMALL_DEVICE_WIDTH, size.height * JOIN_SMALL_DEVICE_HEIGHT),
-        cornerRadius = CornerRadius(size.width * JOIN_SMALL_DEVICE_CORNER_RADIUS),
-        style = stroke,
-    )
+    ParlorButton(title, onClick, contentDescription, Modifier.fillMaxWidth(), icon = ParlorIcons.Play)
+    LibraryText(body, ParlorTheme.typography.bodySmall, colors.textSecondary)
 }
 
 @Composable
@@ -537,34 +305,9 @@ private fun soloRequirement(playerCounts: IntRange): String =
     }
 
 private const val PICKER_LARGE_TYPE = 1.5f
-private const val EMPHASIZED_BORDER_ALPHA = 0.55f
-private val NarrowPickerWidth = 420.dp
 private val PickerWidth = 560.dp
+private val HeroBannerCornerRadius = 24.dp
+private val HeroBannerMinHeight = 176.dp
+private val HeroBackTitleSpacing = 14.dp
 
-private const val ICON_STROKE_RATIO = 0.07f
-private const val PHONE_TOP = 0.08f
-private const val PHONE_HEIGHT = 0.84f
-private const val PHONE_CORNER_RADIUS = 0.10f
-private const val PHONE_HOME_RADIUS = 0.05f
-private const val SOLO_PHONE_LEFT = 0.22f
-private const val SOLO_PHONE_WIDTH = 0.56f
-private const val PASS_PHONE_LEFT = 0.30f
-private const val PASS_PHONE_WIDTH = 0.48f
-private const val PRIMARY_PERSON_RADIUS = 0.10f
-private const val PRIMARY_PERSON_X = 0.23f
-private const val PRIMARY_PERSON_Y = 0.42f
-private const val SECONDARY_PERSON_RADIUS = 0.08f
-private const val SECONDARY_PERSON_X = 0.18f
-private const val SECONDARY_PERSON_Y = 0.66f
-private const val JOIN_LARGE_DEVICE_LEFT = 0.08f
-private const val JOIN_LARGE_DEVICE_TOP = 0.18f
-private const val JOIN_LARGE_DEVICE_WIDTH = 0.52f
-private const val JOIN_LARGE_DEVICE_HEIGHT = 0.68f
-private const val JOIN_LARGE_DEVICE_CORNER_RADIUS = 0.09f
-private const val JOIN_SMALL_DEVICE_LEFT = 0.62f
-private const val JOIN_SMALL_DEVICE_TOP = 0.30f
-private const val JOIN_SMALL_DEVICE_WIDTH = 0.30f
-private const val JOIN_SMALL_DEVICE_HEIGHT = 0.48f
-private const val JOIN_SMALL_DEVICE_CORNER_RADIUS = 0.07f
-
-private enum class SetupIcon { Solo, PassAndPlay, Host, Join }
+private enum class SetupIcon { Host, Join }

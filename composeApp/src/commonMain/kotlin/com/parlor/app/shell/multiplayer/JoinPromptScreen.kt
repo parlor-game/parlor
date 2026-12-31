@@ -64,10 +64,10 @@ import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_steps_approval
 import com.parlor.app.resources.join_steps_network
 import com.parlor.app.resources.join_title
+import com.parlor.app.shell.game.multiplayer.RoomPass
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
-import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorIconButton
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
@@ -103,15 +103,16 @@ internal fun JoinPromptScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             modifier = Modifier.fillMaxSize().parlorImePadding(),
+            pinActionsToBottom = true,
             content = {
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .widthIn(max = RoomEntryMaxWidth)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .parlorSafeContentPadding(ParlorTheme.spacing.m),
                     verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
@@ -125,27 +126,8 @@ internal fun JoinPromptScreen(
                         backContentDescription = stringResource(Res.string.join_cancel_description),
                     )
 
-                    if (seatName != null) {
-                        SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
-                            if (onChangeName != null) {
-                                TextButton(
-                                    onClick = onChangeName,
-                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 0.dp,
-                                        vertical = ParlorTheme.spacing.s,
-                                    ),
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.join_change_seat),
-                                        color = ParlorTheme.colors.accentEmber,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.rowGap) {
-                        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                    RoomPass {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             RoomCodeInput(
                                 code = code,
                                 onChange = { code = it },
@@ -166,6 +148,25 @@ internal fun JoinPromptScreen(
                                 style = ParlorTheme.typography.bodySmall,
                                 color = ParlorTheme.colors.textSecondary,
                             )
+                        }
+                    }
+                    if (seatName != null) {
+                        SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
+                            if (onChangeName != null) {
+                                TextButton(
+                                    onClick = onChangeName,
+                                    modifier = Modifier.heightIn(min = ParlorTheme.spacing.xxl),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 0.dp,
+                                        vertical = ParlorTheme.spacing.s,
+                                    ),
+                                ) {
+                                    Text(
+                                        stringResource(Res.string.join_change_seat),
+                                        color = ParlorTheme.colors.accentEmber,
+                                    )
+                                }
+                            }
                         }
                     }
                     if (transport?.capability?.supportsDiscovery == true && game != null) {

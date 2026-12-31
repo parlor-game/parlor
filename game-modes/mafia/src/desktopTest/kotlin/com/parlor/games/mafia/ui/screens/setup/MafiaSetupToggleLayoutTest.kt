@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -52,6 +53,7 @@ class MafiaSetupToggleLayoutTest {
                 }
             }
         }
+        onNodeWithText(if (language == AppLanguage.Arabic) "القواعد" else "Rules").performScrollTo().performClick()
         val toggle = onNodeWithText(label).performScrollTo()
         waitForIdle()
         val row = toggle.fetchSemanticsNode().boundsInRoot

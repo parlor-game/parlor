@@ -159,8 +159,11 @@ internal fun ChallengeResult(
     val penalized = playerName(view, outcome.penalizedPlayerId).asBidiArgument()
     val verdict = stringResource(if (outcome.truthful) Res.string.game_truth_title else Res.string.game_bluff_title)
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 10.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 6.dp)) {
+        Column(
+            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), RoundedCornerShape(20.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
             Text(
                 verdict,
@@ -207,8 +210,8 @@ internal fun ChallengeResult(
             }
             RevealedCards(outcome, largeText)
             val summaryShape = RoundedCornerShape(14.dp)
-            val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF21130E)
-            val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38D9A066)
+            val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF30203E)
+            val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38FFA289)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -269,7 +272,7 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = minOf(78.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
+                val cardWidth = minOf(66.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -321,16 +324,16 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
     val cardShape = RoundedCornerShape(16.dp)
     val badgeShape = RoundedCornerShape(999.dp)
-    val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF1F120E)
+    val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF2D1D3E)
     val fuseBorder = accent.copy(alpha = if (ParlorTheme.colors.isLight) 0.45f else 0.36f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(fuseBg, cardShape)
             .border(1.dp, fuseBorder, cardShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("game-fuse-result"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

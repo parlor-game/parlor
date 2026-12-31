@@ -44,9 +44,8 @@ class PublicReadingLayoutTest {
                 }
             }
         }
-        onNodeWithText(action).assertIsDisplayed()
         onNodeWithText(clue, substring = true).performScrollTo().assertIsDisplayed()
-        onNodeWithText(action).assertIsDisplayed().performClick()
+        onNodeWithText(action).performScrollTo().assertIsDisplayed().performClick()
         runOnIdle { assertEquals(1, advances) }
     }
 }

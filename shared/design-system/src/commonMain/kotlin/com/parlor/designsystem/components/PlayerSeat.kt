@@ -2,7 +2,6 @@ package com.parlor.designsystem.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,30 +28,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
-private val PortraitStock = listOf(Color(0xFFC8DEAB), Color(0xFFD9C9F2), Color(0xFFF5CE94), Color(0xFFBBD9DF))
-private val PortraitInk = Color(0xFF352B29)
-private val Complexions = listOf(Color(0xFFB77E57), Color(0xFFE3B994), Color(0xFFB68A6B), Color(0xFFDA9C70))
+private val PortraitStock = listOf(
+    Color(0xFFB3BEE7), Color(0xFFBBA9E3), Color(0xFFE9BE8D), Color(0xFF90C5DF),
+    Color(0xFFDAA6C4), Color(0xFF90C6C7), Color(0xFFE5A395), Color(0xFFE2CF91),
+)
+private val PortraitInk = Color(0xFF191633)
 
-/** Decorative print selected from a public display label. */
+/** A decorative face derived solely from the public display label. */
 @Composable
 fun PlayerAvatar(name: String, modifier: Modifier = Modifier) {
-    val index = name.hashCode().mod(PortraitStock.size)
-    val frame = RoundedCornerShape(14.dp)
-    Canvas(modifier.size(40.dp).border(1.dp, ParlorTheme.colors.borderAccent, frame)
-        .padding(3.dp).clip(RoundedCornerShape(11.dp)).background(PortraitStock[index])) {
-        val unit = size.minDimension / PORTRAIT_VIEWPORT
-        fun point(x: Int, y: Int) = Offset(x * unit, y * unit)
-        drawCircle(PortraitInk, 17 * unit, point(20, 45))
-        drawCircle(PortraitInk, 12 * unit, point(20, 17))
-        drawCircle(Complexions[index], 10 * unit, point(20, 21))
-        drawCircle(PortraitInk, 5 * unit, point(15 + index, 11))
-        drawCircle(PortraitInk, unit, point(16, 20))
-        drawCircle(PortraitInk, unit, point(24, 20))
-        drawLine(PortraitInk, point(18, 26), point(22, 25), unit)
+    val seed = name.hashCode()
+    val color = PortraitStock[seed.mod(PortraitStock.size)]
+    val wink = seed.mod(3) == 0
+    val round = seed.mod(5) < 2
+    val frame = RoundedCornerShape(percent = if (round) 50 else 34)
+    Canvas(modifier.size(40.dp).clip(frame).background(color)) {
+        val u = size.minDimension / 40f
+        fun point(x: Int, y: Int) = Offset(x * u, y * u)
+        drawCircle(PortraitInk, 2.5f * u, point(13, 16))
+        if (wink) {
+            drawLine(PortraitInk, point(23, 17), point(29, 15), 2.5f * u)
+        } else {
+            drawCircle(PortraitInk, 2.5f * u, point(27, 16))
+        }
+        drawArc(
+            PortraitInk, 15f, 150f, false, point(12, 17),
+            androidx.compose.ui.geometry.Size(16 * u, 12 * u),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * u),
+        )
     }
 }
-
-private const val PORTRAIT_VIEWPORT = 40f
 
 @Composable
 fun <T> AdaptiveCardGrid(items: List<T>, columns: Int = 2, content: @Composable (T) -> Unit) {

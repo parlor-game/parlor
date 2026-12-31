@@ -78,13 +78,15 @@ class HomeCatalogVisualEvidenceTest {
                 ProvideAppLanguage(language) {
                     ParlorTheme(themeMode = theme, reducedMotion = true) {
                         Box(Modifier.size(width.dp, 740.dp).testTag("shell-preview")) {
-                            HomeScreen(games, onGameSelected = {}, modifier = Modifier.fillMaxSize(), onOpenProfile = {})
+                            HomeScreen(games, onGameSelected = {}, modifier = Modifier.fillMaxSize(), onOpenProfile = {}, onJoinParty = {})
                             AppNavigationBar(AppTopLevelDestination.Games, {}, modifier = Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
             }
         }
+        val greeting = onNodeWithTag("parlor-home-brand", useUnmergedTree = true).fullTextLayout()
+        assertEquals(1, greeting.lineCount, "Short greeting at ${width}dp in ${language.tag}")
         onNodeWithText(if (english) "Play Last Light" else "العب الضوء الأخير").assertIsDisplayed()
         val outputDir = System.getenv("PARLOR_UI_SCREENSHOT_DIR") ?: "build/reports/tests/public-ux"
         val output = File(outputDir, "library-${language.tag}-${theme.tag}-$width.png")
@@ -221,7 +223,6 @@ class HomeCatalogVisualEvidenceTest {
                                         LocalRecoveryEntry(SessionId("synthetic-public-fixture"), games.first().definition.id),
                                     ) else emptyList(),
                                     hasResumableMultiplayer = recovery,
-                                    onParty = if (recovery) ({}) else null,
                                     resumableMultiplayerGameId = games.getOrNull(3)?.definition?.id.takeIf { recovery },
                                 )
                             } else {

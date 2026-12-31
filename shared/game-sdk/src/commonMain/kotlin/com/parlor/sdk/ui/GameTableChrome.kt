@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -52,12 +52,19 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 
 /** Visual emphasis for [GameActionButton]. */
 enum class GameButtonTone {
@@ -83,7 +90,6 @@ fun GameScrollFrame(
 ) {
     val renderFrame: @Composable () -> Unit = {
         val scroll = key(resetKey) { rememberScrollState() }
-        val compact = LocalDensity.current.fontScale >= 1.5f
         val colors = ParlorTheme.colors
         val spacing = ParlorTheme.spacing
         Box(
@@ -94,10 +100,10 @@ fun GameScrollFrame(
                 Column(
                     modifier = Modifier
                         .widthIn(max = maxWidth)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                        .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
                     content = content,
                 )
             }
@@ -119,65 +125,42 @@ fun GameScrollFrame(
 @Composable
 private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
     val colors = ParlorTheme.colors
-    Column(
+    Spacer(
         modifier = Modifier
             .align(Alignment.TopCenter)
-            .fillMaxWidth(),
-    ) {
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = TOP_SCRIM_FADE_HEIGHT)))
+            .background(
+                Brush.verticalGradient(
+                    0f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_ALPHA),
+                    0.65f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_MID_ALPHA),
+                    1f to colors.surfaceCanvas.copy(alpha = 0f),
+                ),
+            ),
+    )
+    if (drawBottomScrim) {
         Spacer(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(colors.surfaceCanvas),
-        )
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(TOP_SCRIM_BUFFER_HEIGHT)
-                .background(colors.surfaceCanvas),
-        )
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(TOP_SCRIM_FADE_HEIGHT)
+                .windowInsetsBottomHeight(
+                    WindowInsets.navigationBars.add(WindowInsets(bottom = BOTTOM_SCRIM_FADE_HEIGHT)),
+                )
                 .background(
                     Brush.verticalGradient(
-                        0f to colors.surfaceCanvas,
-                        1f to colors.surfaceCanvas.copy(alpha = 0f),
+                        0f to colors.surfaceCanvas.copy(alpha = 0f),
+                        0.45f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_MID_ALPHA),
+                        1f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_ALPHA),
                     ),
                 ),
         )
     }
-    if (drawBottomScrim) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-        ) {
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(BOTTOM_SCRIM_FADE_HEIGHT)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to colors.surfaceCanvas.copy(alpha = 0f),
-                            1f to colors.surfaceCanvas,
-                        ),
-                    ),
-            )
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                    .background(colors.surfaceCanvas),
-            )
-        }
-    }
 }
 
-private val TOP_SCRIM_BUFFER_HEIGHT = 4.dp
-private val TOP_SCRIM_FADE_HEIGHT = 14.dp
-private val BOTTOM_SCRIM_FADE_HEIGHT = 12.dp
+private val TOP_SCRIM_FADE_HEIGHT = 10.dp
+private val BOTTOM_SCRIM_FADE_HEIGHT = 10.dp
+private const val EDGE_SCRIM_ALPHA = 0.78f
+private const val EDGE_SCRIM_MID_ALPHA = 0.42f
 
 /** Elevated card panel with responsive padding and vertical spacing for table beats. */
 @Composable
@@ -287,30 +270,31 @@ fun GameActionButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
-        tone == GameButtonTone.Secondary -> colors.surfaceHigher
+        !enabled -> colors.surfaceCanvas
+        tone == GameButtonTone.Secondary -> colors.secondaryActionFill
         tone == GameButtonTone.Destructive -> colors.semanticDanger
-        else -> colors.accentEmber
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         tone == GameButtonTone.Secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        tone == GameButtonTone.Destructive -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        tone == GameButtonTone.Secondary -> colors.borderElevated
+        tone == GameButtonTone.Secondary -> colors.secondaryActionEdge
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
         when (tone) {
-            GameButtonTone.Secondary -> colors.accentEmber.copy(alpha = 0.12f)
+            GameButtonTone.Secondary -> colors.secondaryPressTint.copy(alpha = 0.12f)
             GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
-            GameButtonTone.Primary -> colors.accentEmberGlow.copy(alpha = 0.28f)
+            GameButtonTone.Primary -> colors.actionPressTint
         }
     } else {
         colors.transparent
@@ -350,12 +334,7 @@ fun GameActionButton(
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                style = ParlorTheme.typography.labelLarge,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-            )
+            ParlorActionLabel(text, contentColor)
             if (trailingBadge != null) {
                 Text(
                     text = trailingBadge,

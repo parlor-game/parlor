@@ -135,8 +135,8 @@ internal fun CardBack(modifier: Modifier = Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) {
         val u = size.width / 32
         val h = size.height
-        val etching = Color(0xFFF3C589)
-        drawRoundRect(Color(0xFF653725), cornerRadius = CornerRadius(2 * u))
+        val etching = Color(0xFFFFF0C5)
+        drawRoundRect(Color(0xFFB83755), cornerRadius = CornerRadius(2 * u))
         drawRoundRect(etching, Offset(u, u), Size(size.width - 2 * u, h - 2 * u),
             CornerRadius(2 * u), style = Stroke(.7f * u))
         val diamond = Path().apply {
@@ -147,7 +147,7 @@ internal fun CardBack(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(diamond, etching, style = Stroke(.7f * u))
-        drawCircle(Color(0xFF402723), 7 * u)
+        drawCircle(Color(0xFF281938), 7 * u)
         drawRoundRect(etching, center - Offset(3.5f * u, 4 * u), Size(7 * u, 9 * u),
             CornerRadius(u), style = Stroke(1.1f * u))
         drawLine(etching, center - Offset(2 * u, 6 * u), center + Offset(2 * u, -6 * u), u)

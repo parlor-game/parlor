@@ -61,7 +61,10 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerAvatar
 import com.parlor.designsystem.components.SectionDivider
@@ -72,6 +75,12 @@ import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_ordinary
 import com.parlor.games.wordimpostor.resources.wi_word_holder
@@ -86,18 +95,23 @@ internal fun WordFrame(
 ) = ParlorAccentScope(ParlorAccent.Cobalt) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
     val scroll = key(resetKey) { rememberScrollState() }
-    val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Waves, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val body: @Composable () -> Unit = {
             Column(
                 Modifier
                     .widthIn(max = 760.dp)
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(scroll)
-                    .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-                verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                    .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                verticalArrangement = Arrangement.spacedBy(spacing.s),
                 content = content,
             )
         }
@@ -351,27 +365,27 @@ internal fun WordButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
-        secondary -> colors.surfaceHigher
-        else -> colors.accentEmber
+        !enabled -> colors.surfaceCanvas
+        secondary -> colors.secondaryActionFill
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
+        secondary -> colors.secondaryActionEdge
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
-        if (secondary) colors.accentEmber.copy(alpha = 0.12f)
-        else colors.accentEmberGlow.copy(alpha = 0.28f)
+        if (secondary) colors.secondaryPressTint.copy(alpha = 0.12f)
+        else colors.actionPressTint
     } else {
         colors.transparent
     }
@@ -398,12 +412,7 @@ internal fun WordButton(
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s + ParlorTheme.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = ParlorTheme.typography.labelLarge,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-        )
+        ParlorActionLabel(text, contentColor)
     }
 }
 
@@ -422,22 +431,17 @@ internal fun WordHeaderAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
+            .background(if (accent) colors.surfaceHero else colors.transparent)
             .libraryFocusOutline(shape)
-            .border(
-                width = ParlorTheme.borders.hairline,
-                color = if (accent) colors.borderAccent.copy(alpha = 0.6f) else colors.borderSubtle,
-                shape = shape,
-            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+            .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = ParlorTheme.typography.labelMedium,
-            color = if (accent) colors.accentEmber else colors.textPrimary,
+        ParlorActionLabel(
+            label,
+            if (accent) colors.accentEmber else colors.textPrimary,
+            ParlorTheme.typography.labelLarge,
         )
     }
 }
@@ -471,18 +475,19 @@ internal fun WordPhaseTrack(step: Int, label: String) {
                     }
                 },
             horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(6) { index ->
                 val target = when {
                     index == step -> colors.accentEmber
-                    index < step -> colors.accentEmber.copy(alpha = 0.65f)
+                    index < step -> colors.semanticSuccess
                     else -> colors.surfaceHigher
                 }
                 val color by animateColorAsState(target, tween(duration))
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(5.dp)
+                        .height(if (index == step) 10.dp else 6.dp)
                         .clip(RoundedCornerShape(ParlorTheme.radii.pill))
                         .background(color),
                 )

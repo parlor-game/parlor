@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,7 +40,8 @@ class PlayModePickerRenderingTest {
         )
         for (binding in bindings) {
             for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
-                verifyMultiplayerOnly(binding, language)
+                verifyMultiplayerOnly(binding, language, 1f)
+                verifyMultiplayerOnly(binding, language, 2f)
             }
         }
     }
@@ -47,12 +49,13 @@ class PlayModePickerRenderingTest {
     private fun verifyMultiplayerOnly(
         binding: GameShellBinding,
         language: AppLanguage,
+        scale: Float,
     ) = runComposeUiTest {
         var localSelections = 0
         var hostSelections = 0
         var joinSelections = 0
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
                 ProvideAppLanguage(language) {
                     ParlorTheme(reducedMotion = true) {
                         Box(Modifier.size(320.dp, 740.dp)) {
@@ -79,12 +82,21 @@ class PlayModePickerRenderingTest {
         onNodeWithContentDescription(
             if (arabic) "ابدأ جلسة منفردة على هذا الجهاز بدون تمرير." else "Start a solo run on this device with no hand-off.",
         ).assertDoesNotExist()
-        onNodeWithContentDescription(
+        val host = onNodeWithContentDescription(
             if (arabic) "افتح غرفة وأظهر الرمز لأصدقائك للانضمام." else "Open a room and show a code your friends can join.",
-        ).performScrollTo().assertIsEnabled().performClick()
-        onNodeWithContentDescription(
+        )
+        val join = onNodeWithContentDescription(
             if (arabic) "أدخل رمز المضيف للدخول إلى طاولته." else "Enter the host's room code to join their table.",
-        ).performScrollTo().assertIsEnabled().performClick()
+        )
+        if (scale == 1f) {
+            val first = host.getUnclippedBoundsInRoot()
+            val second = join.getUnclippedBoundsInRoot()
+            assertEquals(first.top, second.top)
+            assertEquals(first.bottom, second.bottom)
+            assertEquals(first.right - first.left, second.right - second.left)
+        }
+        host.performScrollTo().assertIsEnabled().performClick()
+        join.performScrollTo().assertIsEnabled().performClick()
         runOnIdle {
             assertEquals(0, localSelections)
             assertEquals(1, hostSelections)

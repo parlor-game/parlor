@@ -16,7 +16,7 @@ PARTY_START = r"Start game|Start Party Night"
 
 PRESETS = {
     "ghamza": ("2 lives", "1 round"),
-    "word-impostor": ("Movies", "1 round"),
+    "word-impostor": ("1 round", "Movies"),
     "egyptian-dominoes": ("Teams",),
 }
 UNSUPPORTED_PRESETS = ("whodunit", "mafia", "last-light")
@@ -261,6 +261,7 @@ def party_match(devices, game, root, report):
     host = devices[0]
     host.press(PARTY_ROOM, scroll=6)
     wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
+    host.press("Host party", scroll=4)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game)
     host.press("Create party", scroll=6)
@@ -427,7 +428,10 @@ def set_visual(device, language, theme, *, return_to_games=True):
         device.press(GAMES_TAB, scroll=0)
 
 
-PUBLIC_HEADING = {"en": "GAME SETUP", "ar": "إعداد اللعبة"}
+PUBLIC_HEADING = {
+    "en": r"GAME SETUP|Nearby phones|Return to the home screen\.",
+    "ar": r"إعداد اللعبة|هواتف قريبة|العودة إلى الشاشة الرئيسية\.",
+}
 FORBIDDEN_CAPTURE = rf"{PRIVATE}|ROOM CODE|رمز الغرفة|Room QR code|parlor://.*"
 
 

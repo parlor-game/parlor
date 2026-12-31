@@ -20,6 +20,8 @@ import com.parlor.app.resources.navigation_profile_description
 import com.parlor.app.resources.navigation_profile_label
 import com.parlor.app.resources.navigation_settings_description
 import com.parlor.app.resources.navigation_settings_label
+import com.parlor.app.resources.party_library_caption
+import com.parlor.app.resources.party_open
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.designsystem.components.ParlorBottomTab
 import com.parlor.designsystem.components.ParlorBottomTabBar
@@ -55,9 +57,9 @@ internal fun AppNavDisplay(
     val routeProvider = remember {
         entryProvider<AppRoute> {
             entry<AppRoute.Home>(metadata = TopLevelRouteMetadata) { latestHomeContent.value() }
+            entry<AppRoute.Party>(metadata = TopLevelRouteMetadata) { latestPartyContent.value() }
             entry<AppRoute.Profile>(metadata = TopLevelRouteMetadata) { latestProfileContent.value() }
             entry<AppRoute.Settings>(metadata = TopLevelRouteMetadata) { latestSettingsContent.value() }
-            entry<AppRoute.Party> { latestPartyContent.value() }
             entry<AppRoute.LocalResumeFailure> { route ->
                 latestRecoveryContent.value(route)
             }
@@ -66,10 +68,16 @@ internal fun AppNavDisplay(
     }
 
     val gamesDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
+    val partyDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
     val settingsDecorator = rememberSaveableStateHolderNavEntryDecorator<AppRoute>()
     val gamesEntries = rememberDecoratedNavEntries(
         backStack = navigator.backStack(AppTopLevelDestination.Games),
         entryDecorators = remember(gamesDecorator) { listOf(gamesDecorator) },
+        entryProvider = routeProvider,
+    )
+    val partyEntries = rememberDecoratedNavEntries(
+        backStack = navigator.backStack(AppTopLevelDestination.Party),
+        entryDecorators = remember(partyDecorator) { listOf(partyDecorator) },
         entryProvider = routeProvider,
     )
     val settingsEntries = rememberDecoratedNavEntries(
@@ -86,10 +94,11 @@ internal fun AppNavDisplay(
     val currentRoute = navigator.currentRoute
     val activeEntries = when (navigator.selectedDestination) {
         AppTopLevelDestination.Games -> gamesEntries
+        AppTopLevelDestination.Party -> partyEntries
         AppTopLevelDestination.Profile -> profileEntries
         AppTopLevelDestination.Settings -> settingsEntries
     }
-    val visibleEntries = visibleEntriesForBack(currentRoute, activeEntries)
+    val visibleEntries = visibleEntriesForBack(currentRoute, activeEntries, navigator.isPartyFlowGuarded)
     val layoutDirection = LocalLayoutDirection.current
     val reducedMotion = ParlorTheme.reducedMotion
     val motion = ParlorTheme.motion
@@ -150,8 +159,14 @@ internal fun AppNavigationBar(
     selectedDestination: AppTopLevelDestination,
     onDestinationSelected: (AppTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
+    onParty: () -> Unit = {},
 ) {
-    val destinations = AppTopLevelDestination.entries
+    val destinations = listOf(
+        AppTopLevelDestination.Games,
+        AppTopLevelDestination.Party,
+        AppTopLevelDestination.Profile,
+        AppTopLevelDestination.Settings,
+    )
     val tabs = listOf(
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_games_label),
@@ -159,6 +174,13 @@ internal fun AppNavigationBar(
             icon = ParlorIcons.GamesGrid,
             iosSymbol = "square.grid.2x2",
             iosSelectedSymbol = "square.grid.2x2.fill",
+        ),
+        ParlorBottomTab(
+            label = stringResource(Res.string.party_open),
+            contentDescription = stringResource(Res.string.party_open) + ". " + stringResource(Res.string.party_library_caption),
+            icon = ParlorIcons.Lantern,
+            iosSymbol = "person.3",
+            iosSelectedSymbol = "person.3.fill",
         ),
         ParlorBottomTab(
             label = stringResource(Res.string.navigation_profile_label),
@@ -179,7 +201,14 @@ internal fun AppNavigationBar(
     ParlorBottomTabBar(
         tabs = tabs,
         selectedIndex = destinations.indexOf(selectedDestination),
-        onTabSelected = { index -> onDestinationSelected(destinations[index]) },
+        onTabSelected = { index ->
+            val destination = destinations[index]
+            if (destination == AppTopLevelDestination.Party) {
+                onParty()
+            } else {
+                onDestinationSelected(destination)
+            }
+        },
         modifier = modifier,
     )
 }

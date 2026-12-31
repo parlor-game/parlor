@@ -10,7 +10,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,7 +36,6 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_resume_open_failed
 import com.parlor.app.resources.local_resume_failure_discard_failed
 import com.parlor.app.shell.game.GameShellBackRequest
-import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellRegistry
 import com.parlor.app.shell.game.GameShellRouter
 import com.parlor.app.shell.game.LocalCatalogArt
@@ -72,6 +73,7 @@ import com.parlor.designsystem.tokens.isLight
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
+import com.parlor.session.multidevice.MultiplayerSessionRoute
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.session.multidevice.routeOrNull
@@ -87,6 +89,47 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun App() = App(koinInject<SettingsStore>())
+
+@Composable
+private fun ApplySystemBarsEffect(
+    onSystemBarsApplied: ((isLight: Boolean, isForcedDark: Boolean) -> Unit)?,
+    darkStatusBar: DarkStatusBarController,
+) {
+    if (onSystemBarsApplied != null) {
+        val forcedDark = darkStatusBar.isForcedDark
+        val useLightStatusBars = ParlorTheme.colors.isLight && !forcedDark
+        SideEffect { onSystemBarsApplied(useLightStatusBars, forcedDark) }
+    }
+}
+
+@Composable
+private fun SyncOwnedMultiplayerRoute(
+    ownedMultiplayerRoute: MultiplayerSessionRoute?,
+    navigator: AppNavigator,
+    gameShellRouter: GameShellRouter,
+    backToHome: (AppRoute) -> Unit,
+) {
+    var hadOwnedMultiplayerRoute by remember {
+        mutableStateOf(ownedMultiplayerRoute != null)
+    }
+    LaunchedEffect(ownedMultiplayerRoute) {
+        if (ownedMultiplayerRoute == null) {
+            val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
+            hadOwnedMultiplayerRoute = false
+            if (shouldReturnHome) {
+                backToHome(navigator.currentRoute)
+            }
+        } else {
+            hadOwnedMultiplayerRoute = true
+            val currentGameId = (navigator.currentRoute as? AppRoute.Game)?.gameId
+            if (currentGameId != ownedMultiplayerRoute.gameId) {
+                gameShellRouter.restoreOwned(ownedMultiplayerRoute)?.let { launch ->
+                    navigator.openGame(launch)
+                }
+            }
+        }
+    }
+}
 
 @Suppress("LongMethod") // Declarative root composition; stateful effects are separately tested.
 @Composable
@@ -131,11 +174,7 @@ internal fun App(
             reducedMotion = effectiveReducedMotion,
         ) {
             val darkStatusBar = remember { DarkStatusBarController() }
-            if (onSystemBarsApplied != null) {
-                val forcedDark = darkStatusBar.isForcedDark
-                val useLightStatusBars = ParlorTheme.colors.isLight && !forcedDark
-                SideEffect { onSystemBarsApplied(useLightStatusBars, forcedDark) }
-            }
+            ApplySystemBarsEffect(onSystemBarsApplied, darkStatusBar)
             val shareAction = rememberResultShareAction(toast = toastState)
             CompositionLocalProvider(
                 LocalDarkStatusBarController provides darkStatusBar,
@@ -179,9 +218,6 @@ internal fun App(
                 val deletionState by resumeDeletion.state.collectAsState()
                 LaunchedEffect(currentRoute) {
                     if (currentRoute != AppRoute.Home) resumeDeletion.invalidate()
-                }
-                var hadOwnedMultiplayerRoute by remember {
-                    mutableStateOf(ownedMultiplayerRoute != null)
                 }
                 var gameBackRequest by remember(currentRoute) {
                     mutableStateOf(GameShellBackRequest.Initial)
@@ -253,26 +289,20 @@ internal fun App(
                     )
                 }
 
-                LaunchedEffect(ownedMultiplayerRoute) {
-                    val route = ownedMultiplayerRoute
-                    if (route == null) {
-                        val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
-                        hadOwnedMultiplayerRoute = false
-                        if (shouldReturnHome) {
-                            backToHome(navigator.currentRoute)
-                        }
-                    } else {
-                        hadOwnedMultiplayerRoute = true
-                        val currentGameId = (navigator.currentRoute as? AppRoute.Game)?.gameId
-                        if (currentGameId != route.gameId) {
-                            gameShellRouter.restoreOwned(route)?.let { launch ->
-                                navigator.openGame(launch)
-                            }
-                        }
-                    }
+                SyncOwnedMultiplayerRoute(
+                    ownedMultiplayerRoute = ownedMultiplayerRoute,
+                    navigator = navigator,
+                    gameShellRouter = gameShellRouter,
+                    backToHome = backToHome,
+                )
+
+                LaunchedEffect(ownedParty) {
+                    navigator.setPartySessionActive(ownedParty != null)
                 }
 
-                val backAction = appBackAction(currentRoute)
+                val partyGuarded = ownedParty != null || navigator.isPartyFlowGuarded
+                val showBottomDock = currentRoute.isTopLevel && (currentRoute != AppRoute.Party || !partyGuarded)
+                val backAction = appBackAction(currentRoute, guardedParty = partyGuarded)
                 val interceptPlatformBack = backAction == AppBackAction.NavigateGames ||
                     backAction == AppBackAction.DelegateToFlow
                 PlatformBackHandler(enabled = interceptPlatformBack) {
@@ -290,18 +320,21 @@ internal fun App(
                 }
 
                 var navBarHeightPx by remember { mutableIntStateOf(0) }
-                val navBarHeight = with(LocalDensity.current) { navBarHeightPx.toDp() }
+                val navBarHeight = with(LocalDensity.current) {
+                    if (navBarHeightPx == 0) 100.dp
+                    else (navBarHeightPx - WindowInsets.navigationBars.getBottom(this)).coerceAtLeast(0).toDp()
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(ParlorTheme.colors.surfaceCanvas)
                         .dismissKeyboardOnTap(),
                 ) {
-                    CompositionLocalProvider(LocalShellOwnsBottomBarSpace provides true) {
+                    CompositionLocalProvider(LocalDockHeight provides navBarHeight) {
                         AppNavDisplay(
                             navigator = navigator,
                             homeContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     AppHomeRoute(
                                         registry = gameShellRegistry,
                                         router = gameShellRouter,
@@ -359,7 +392,7 @@ internal fun App(
                                 )
                             },
                             settingsContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     SettingsScreen(
                                         mutationScope = appScope,
                                         modifier = Modifier.fillMaxSize(),
@@ -368,7 +401,7 @@ internal fun App(
                                 }
                             },
                             profileContent = {
-                                Box(Modifier.fillMaxSize().padding(bottom = navBarHeight)) {
+                                Box(Modifier.fillMaxSize()) {
                                     ProfileRoute(settings, appScope, gameShellRegistry, Modifier.fillMaxSize())
                                 }
                             },
@@ -382,17 +415,27 @@ internal fun App(
                                     privateContentCovered = visibility.privateContentCovered,
                                     backRequest = gameBackRequest.id,
                                     onExit = { backToHome(AppRoute.Party) },
+                                    showAsMainTab = !partyGuarded,
+                                    onJoinGameRoom = { gameId, displayName, code, selection ->
+                                        resumeDeletion.invalidate()
+                                        localResumeCoordinator.invalidate()
+                                        gameShellRouter
+                                            .joinDiscoveredRoom(gameId, displayName, code, selection)
+                                            ?.let(navigator::openGame)
+                                    },
                                 )
                             },
                             onBack = { route ->
                                 localResumeCoordinator.invalidate()
-                                navigateShellBack(navigator, route) { gameBackRequest = gameBackRequest.next() }
+                                navigateShellBack(navigator, route, partyGuarded) {
+                                    gameBackRequest = gameBackRequest.next()
+                                }
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                     AnimatedVisibility(
-                        visible = currentRoute.isTopLevel,
+                        visible = showBottomDock,
                         enter = if (effectiveReducedMotion) {
                             EnterTransition.None
                         } else {
@@ -409,6 +452,11 @@ internal fun App(
                     ) {
                         AppNavigationBar(
                             selectedDestination = navigator.selectedDestination,
+                            onParty = {
+                                resumeDeletion.invalidate()
+                                localResumeCoordinator.invalidate()
+                                navigator.openPartyFromDock()
+                            },
                             onDestinationSelected = { destination ->
                                 localResumeCoordinator.invalidate()
                                 navigator.selectTopLevel(destination)
@@ -426,11 +474,16 @@ internal fun App(
                             onCancel = { request?.let(resumeDeletion::cancel) },
                         )
                     }
+                    val toastBottomPadding = if (showBottomDock) {
+                        with(LocalDensity.current) { navBarHeightPx.toDp() }
+                    } else {
+                        0.dp
+                    }
                     ParlorToastHost(
                         state = toastState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (currentRoute.isTopLevel) 84.dp else 0.dp),
+                            .padding(bottom = toastBottomPadding),
                     )
                 }
             }
@@ -462,15 +515,15 @@ private fun AppHomeRoute(
     val resumable = ready?.resumableMultiplayer
     HomeScreen(
         games = registry.all,
+        onJoinParty = {
+            deletion.invalidate()
+            resumeCoordinator.invalidate()
+            navigator.openPartyFromDock()
+        },
         catalogScrollState = catalogScrollState,
         onOpenProfile = {
             resumeCoordinator.invalidate()
             navigator.selectTopLevel(AppTopLevelDestination.Profile)
-        },
-        onParty = {
-            deletion.invalidate()
-            resumeCoordinator.invalidate()
-            navigator.openParty()
         },
         onGameSelected = { gameId ->
             deletion.invalidate()
@@ -545,13 +598,18 @@ private fun AppGameRoute(
 private fun noMultiplayerOwner(game: ProcessMultiplayerState, party: ProcessPartySession?): Boolean =
     game is ProcessMultiplayerState.Idle && party == null
 
-private fun navigateShellBack(navigator: AppNavigator, route: AppRoute, onGuardedBack: () -> Unit) {
-    if (appBackAction(route) == AppBackAction.DelegateToFlow) onGuardedBack()
+private fun navigateShellBack(
+    navigator: AppNavigator,
+    route: AppRoute,
+    guardedParty: Boolean,
+    onGuardedBack: () -> Unit,
+) {
+    if (appBackAction(route, guardedParty) == AppBackAction.DelegateToFlow) onGuardedBack()
     else navigator.navigateBack(route)
 }
 
 private const val NAV_BAR_ENTER_MILLIS = 180
 private const val NAV_BAR_EXIT_MILLIS = 140
 
-/** True when [App] already reserves the measured bottom bar height around top-level routes. */
-internal val LocalShellOwnsBottomBarSpace = staticCompositionLocalOf { false }
+/** Extra scroll clearance for the overlay, excluding the system inset handled by each route. */
+internal val LocalDockHeight = staticCompositionLocalOf { 100.dp }

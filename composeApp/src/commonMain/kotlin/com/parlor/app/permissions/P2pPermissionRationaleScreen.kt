@@ -90,10 +90,10 @@ fun P2pPermissionRationaleScreen(
     }
 
     val blocked = status == PermissionStatus.DeniedActionable || status == PermissionStatus.FailureUnclassified
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
+    LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             content = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
                         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                             .verticalScroll(rememberScrollState())
@@ -153,7 +153,7 @@ fun P2pPermissionRationaleScreen(
                         variant = if (primaryContinue) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary,
                         illuminated = primaryContinue,
                     )
-                    ParlorButton(
+                    if (roomAction == null) ParlorButton(
                         label = stringResource(Res.string.permission_back),
                         contentDescription = stringResource(Res.string.permission_back_description),
                         onClick = onBack,

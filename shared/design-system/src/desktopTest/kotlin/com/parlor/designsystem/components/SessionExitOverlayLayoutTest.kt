@@ -47,7 +47,42 @@ class SessionExitOverlayLayoutTest {
         assertTrue(contentTop >= exitBottom)
     }
 
+    @Test
+    fun title_bar_places_trailing_action_on_the_same_row_above_content() = runComposeUiTest {
+        setContent {
+            ParlorTheme(reducedMotion = true) {
+                SessionExitOverlay(
+                    title = "Whodunit",
+                    visible = true,
+                    onClick = {},
+                    trailing = {
+                        Box(modifier = Modifier.size(48.dp).testTag(TRAILING_TAG))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .parlorSafeContentPadding(0.dp),
+                    ) {
+                        Box(modifier = Modifier.size(8.dp).testTag(CONTENT_TAG))
+                    }
+                }
+            }
+        }
+
+        val backBounds = onNode(hasClickAction()).getUnclippedBoundsInRoot()
+        val trailingBounds = onNodeWithTag(TRAILING_TAG).getUnclippedBoundsInRoot()
+        val contentTop = onNodeWithTag(CONTENT_TAG).getUnclippedBoundsInRoot().top
+
+        assertTrue(trailingBounds.top == backBounds.top)
+        assertTrue(trailingBounds.bottom == backBounds.bottom)
+        assertTrue(contentTop >= trailingBounds.bottom)
+    }
+
     private companion object {
         const val CONTENT_TAG = "safe-content"
+        const val TRAILING_TAG = "trailing-action"
     }
 }

@@ -3,8 +3,10 @@ package com.parlor.games.lastlight.ui.flow.passandplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -25,21 +27,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
-import com.parlor.designsystem.components.CatalogArtworkBadge
-import com.parlor.designsystem.components.EyebrowLabel
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorNumberSegments
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.components.ParlorSettingSection
+import com.parlor.designsystem.components.ScreenHeader
+import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.bringIntoViewOnFocus
 import com.parlor.designsystem.components.parlorImePadding
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -78,17 +79,18 @@ internal fun LastLightLocalSetupScreen(
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val minPlayers = LastLightRules.MIN_PLAYERS
     val maxPlayers = LastLightRules.MAX_PLAYERS
-    LocalPage(modifier) {
-        if (!largeText) {
-            CatalogArtworkBadge(artwork = ParlorArtwork.Cards, modifier = Modifier.size(56.dp))
-        }
-        EyebrowLabel(stringResource(Res.string.local_setup_eyebrow))
-        LocalHeading(stringResource(Res.string.local_setup_title))
-        Text(
-            text = stringResource(Res.string.local_setup_body),
-            style = ParlorTheme.typography.bodyMedium,
-            color = ParlorTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
+    LocalPage(modifier, actions = {
+        val ready = actionsEnabled && names.size in minPlayers..maxPlayers &&
+            DisplayNamePolicy.areValidDistinctDisplayNames(normalized)
+        LocalButton(Res.string.local_setup_start, onStart, ready)
+    }) {
+        ScreenHeader(
+            title = stringResource(Res.string.local_setup_title),
+            eyebrow = stringResource(Res.string.local_setup_eyebrow),
+            onBack = onBack,
+            backEnabled = actionsEnabled,
+            backContentDescription = stringResource(Res.string.local_back),
+            compact = true,
         )
         ParlorSettingSection(stringResource(Res.string.local_seats)) {
             ParlorNumberSegments(
@@ -99,16 +101,35 @@ internal fun LastLightLocalSetupScreen(
                     onNamesChanged(List(index + minPlayers) { names.getOrNull(it).orEmpty() })
                 },
             )
-            names.forEachIndexed { index, name ->
-                PlayerNameField(
-                    index = index,
-                    value = name,
-                    isLast = index == names.lastIndex,
-                    enabled = actionsEnabled,
-                    onValueChange = { next ->
-                        onNamesChanged(names.toMutableList().also { it[index] = next })
-                    },
-                )
+        }
+        Text(
+            text = stringResource(Res.string.local_setup_body),
+            style = ParlorTheme.typography.bodyMedium,
+            color = ParlorTheme.colors.textSecondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = if (largeText || maxWidth < 276.dp) 1 else 2
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    names.indices.chunked(columns).forEach { seats ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            seats.forEach { index ->
+                                Box(Modifier.weight(1f)) {
+                                    PlayerNameField(
+                                        index = index,
+                                        value = names[index],
+                                        isLast = index == names.lastIndex,
+                                        enabled = actionsEnabled,
+                                        onValueChange = { next ->
+                                            onNamesChanged(names.toMutableList().also { it[index] = next })
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (duplicate) {
                 Text(
@@ -118,14 +139,6 @@ internal fun LastLightLocalSetupScreen(
                 )
             }
         }
-        LocalButton(
-            resource = Res.string.local_setup_start,
-            onClick = onStart,
-            enabled = actionsEnabled &&
-                names.size in minPlayers..maxPlayers &&
-                DisplayNamePolicy.areValidDistinctDisplayNames(normalized),
-        )
-        LocalButton(Res.string.local_back, onBack, actionsEnabled, secondary = true)
     }
 }
 
@@ -198,34 +211,20 @@ internal fun LastLightHandoffScreen(
 }
 
 @Composable
-private fun LocalPage(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    HeroBackdrop(modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .parlorImePadding()
-                .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(
-                    horizontal = 20.dp,
-                    top = 20.dp,
-                    bottom = ParlorTheme.spacing.xl,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
+private fun LocalPage(modifier: Modifier, actions: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    HeroBackdrop(modifier.fillMaxSize().parlorImePadding(), print = TablePrint.Sparks) {
+        StickyActionLayout(
+            actions = actions,
+            content = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        .parlorSafeContentPadding(horizontal = 20.dp, top = 20.dp, bottom = ParlorTheme.spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content,
+                )
+            },
         )
     }
-}
-
-@Composable
-private fun LocalHeading(text: String) {
-    Text(
-        text,
-        style = ParlorTheme.typography.displayMedium,
-        color = ParlorTheme.colors.textPrimary,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.semantics { heading() },
-    )
 }
 
 @Composable

@@ -53,12 +53,21 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 
 @Composable
 internal fun GhamzaFrame(
@@ -68,17 +77,22 @@ internal fun GhamzaFrame(
 ) = ParlorAccentScope(ParlorAccent.Crimson) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
     val scroll = key(resetKey) { rememberScrollState() }
-    val compact = LocalDensity.current.fontScale >= 1.5f
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Orbit, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .parlorSafeContentPadding(if (compact) spacing.m else spacing.l),
-            verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
+                .parlorSafeContentPadding(spacing.m),
+            verticalArrangement = Arrangement.spacedBy(spacing.s),
             content = content,
         )
         GhamzaEdgeScrims()
@@ -161,7 +175,7 @@ internal fun GhamzaStatusPill(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (accent) colors.surfaceHero else colors.surfaceHigher)
+            .background(if (accent) colors.accentEmber else colors.surfaceHigher)
             .border(
                 ParlorTheme.borders.hairline,
                 if (accent) colors.borderAccent.copy(alpha = 0.55f) else colors.borderSubtle,
@@ -172,7 +186,7 @@ internal fun GhamzaStatusPill(
         Text(
             text = text,
             style = ParlorTheme.typography.labelSmall,
-            color = if (accent) colors.accentEmber else colors.textSecondary,
+            color = if (accent) colors.textOnAccent else colors.textSecondary,
         )
     }
 }
@@ -227,30 +241,30 @@ internal fun GhamzaButton(
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
-        !enabled -> colors.semanticMuted
-        secondary -> colors.surfaceHigher
-        report -> Color(0xFF8E2739)
-        else -> colors.accentEmber
+        !enabled -> colors.surfaceCanvas
+        secondary -> colors.secondaryActionFill
+        report -> Color(0xFF814461)
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        report -> Color(0xFFFFE9AB)
-        else -> colors.textOnAccent
+        report -> Color(0xFFFFFFFF)
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
-        report -> Color(0xFFD9AB56)
+        secondary -> colors.secondaryActionEdge
+        report -> Color(0xFFD2A5BD)
         else -> colors.transparent
     }
     val pressedTint = if (pressed && enabled) {
-        if (secondary) colors.accentEmber.copy(alpha = 0.12f)
-        else colors.accentEmberGlow.copy(alpha = 0.28f)
+        if (secondary) colors.secondaryPressTint.copy(alpha = 0.12f)
+        else colors.actionPressTint
     } else {
         colors.transparent
     }
@@ -277,12 +291,7 @@ internal fun GhamzaButton(
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s + ParlorTheme.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = ParlorTheme.typography.labelLarge,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-        )
+        ParlorActionLabel(text, contentColor)
     }
 }
 
@@ -301,22 +310,17 @@ internal fun GhamzaHeaderAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(if (accent) colors.surfaceHero else colors.surfaceElevated)
+            .background(if (accent) colors.surfaceHero else colors.transparent)
             .libraryFocusOutline(shape)
-            .border(
-                width = ParlorTheme.borders.hairline,
-                color = if (accent) colors.borderAccent.copy(alpha = 0.6f) else colors.borderSubtle,
-                shape = shape,
-            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
-            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+            .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = ParlorTheme.typography.labelMedium,
-            color = if (accent) colors.accentEmber else colors.textPrimary,
+        ParlorActionLabel(
+            label,
+            if (accent) colors.accentEmber else colors.textPrimary,
+            ParlorTheme.typography.labelLarge,
         )
     }
 }

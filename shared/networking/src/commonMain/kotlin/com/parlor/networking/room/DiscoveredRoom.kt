@@ -1,5 +1,6 @@
 package com.parlor.networking.room
 
+import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PlayerId
 
 /**
@@ -7,8 +8,8 @@ import com.parlor.core.ids.PlayerId
  * test bus). The fields are deliberately minimal — anything richer needs
  * to come from a join handshake, not advertisement.
  *
- * Emitted by [com.parlor.networking.transport.RoomTransport.discoverRooms];
- * consumed by `JoinRoomController` and the eventual Join UI in 9H-8.
+ * Emitted by [com.parlor.networking.transport.RoomTransport.discoverRooms] and
+ * [com.parlor.networking.transport.RoomTransport.discoverActiveRooms].
  */
 data class DiscoveredRoom(
     /** The room code players type / scan / pick — same string a host shows on screen. */
@@ -21,6 +22,8 @@ data class DiscoveredRoom(
     val roomTag: String? = null,
     /** Opaque transport-owned candidate for a subsequent code-based join. */
     val selection: DiscoveredRoomSelection? = null,
+    /** Canonical game id when this is a single-game room, or null for a Party room. */
+    val gameId: GameId? = null,
 ) {
     override fun toString(): String = "DiscoveredRoom(redacted)"
 }

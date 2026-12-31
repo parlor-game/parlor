@@ -169,10 +169,11 @@ def capture_variant(device, language, theme, capture):
         # bounce scroll so CAMetalLayer + UITabBar commit a fresh Settings frame.
         device.scroll("up")
         time.sleep(0.8)
-    capture("settings", settings_marker, forbidden=party)
+    library = rf"{folded_label(localized('Game library', 'مكتبة الألعاب'))}|{folded_label(localized('All games', 'كل الألعاب'))}"
+    capture("settings", settings_marker, forbidden=library)
     device.press(GAMES_TAB)
-    device.wait(party, scroll=4)
-    capture("home-catalog", party)
+    device.wait(library, scroll=4)
+    capture("home-catalog", library)
     profile = localized(r"Play as a guest or save a name for nearby rooms\.|Your name is saved on this device\.",
                         r"العب كضيف أو احفظ اسمًا للغرف القريبة\.|يُحفظ اسمك على هذا الجهاز\.")
     device.press(localized(r"^Profile$|Open profile\.", r"^الملف الشخصي$|افتح الملف الشخصي\."))
@@ -240,6 +241,7 @@ def capture_variant(device, language, theme, capture):
     device.press(localized("Leave", "خروج"), scroll=24)
 
     device.press(party, scroll=6)
+    device.press(localized("Host party", "استضف حفلة"), scroll=4)
     create_party = localized("Create party", "أنشئ غرفة")
     device.field(localized("Your player name", "اسمك في اللعب"), device.name, clear=True)
     device.wait(create_party, scroll=18)

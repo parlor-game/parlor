@@ -1,6 +1,5 @@
 package com.parlor.games.ghamza.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,9 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,15 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.components.AdaptiveCardGrid
@@ -142,13 +136,6 @@ fun GhamzaTable(
             onToggleHelp = { help = !help },
         )
 
-        Canvas(Modifier.fillMaxWidth().height(9.dp).clearAndSetSemantics {}) {
-            val width = size.width / 18
-            repeat(18) { index ->
-                drawRoundRect(if (index % 2 == 0) Color(0xFF942D39) else Color(0xFFF6D6A0),
-                    Offset(index * width, -4.dp.toPx()), Size(width + 1, size.height + 4.dp.toPx()), CornerRadius(3.dp.toPx()))
-            }
-        }
         if (!compact) {
             GhamzaStatusPill(
                 text = stringResource(Res.string.gh_round, state.public.round, state.public.settings.rounds),
@@ -274,6 +261,11 @@ private fun GhamzaRoleCard(
 ) {
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
     InPlaceBackHandler(revealed) { revealed = false }
+    if (!readiness && !revealed) {
+        GhamzaBody(stringResource(Res.string.gh_reveal_hint))
+        GhamzaButton(stringResource(Res.string.gh_reveal), enabled, secondary = true) { revealed = true }
+        return
+    }
     GhamzaPanel(hero = revealed) {
         Column(
             Modifier.fillMaxWidth(),
@@ -341,16 +333,21 @@ private fun GhamzaSocial(
     val isGuest = state.privatePerPlayer[self]?.role == GhamzaRole.Guest
     val canReport = isGuest && used < state.public.settings.attempts
 
-    GhamzaPanel(hero = canReport) {
-        GhamzaTitle(stringResource(Res.string.gh_social))
-        GhamzaBody(stringResource(Res.string.gh_social_hint))
-        if (isGuest) {
+    GhamzaTitle(stringResource(Res.string.gh_social))
+    GhamzaBody(stringResource(Res.string.gh_social_hint))
+    if (isGuest) {
+        GhamzaPanel(hero = canReport) {
             if (used < state.public.settings.attempts) {
-                GhamzaAttemptMarks(state.public.settings.attempts - used, state.public.settings.attempts)
-                GhamzaStatusPill(
-                    text = stringResource(Res.string.gh_attempts_left, state.public.settings.attempts - used),
-                    accent = true,
-                )
+                val attempts = state.public.settings.attempts
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts - used))
+                    GhamzaAttemptMarks(attempts - used, attempts)
+                }
                 GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
             } else {
                 GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
@@ -358,10 +355,10 @@ private fun GhamzaSocial(
         }
     }
 
+    GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
     GhamzaReportFeed(state)
-
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
-    AdaptiveCardGrid(state.players) { player ->
+    AdaptiveCardGrid(state.players, columns = if (LocalDensity.current.fontScale > 1.1f) 2 else 3) { player ->
         val remaining = GhamzaRules.livesRemaining(state, player.id)
         GhamzaCircleSeat(
             displayName = player.displayName,
@@ -369,7 +366,6 @@ private fun GhamzaSocial(
         )
     }
 
-    GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
 }
 
 @Composable
@@ -381,50 +377,20 @@ private fun GhamzaCircleSeat(
     val seatSummary = stringResource(Res.string.gh_status, displayName.asBidiArgument(), remaining)
     val livesLabel = stringResource(Res.string.gh_attempts_left, remaining)
     val statusLabel = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated)
-    ParlorCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = "$seatSummary, $statusLabel"
-            },
-        contentPadding = ParlorTheme.spacing.s,
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$seatSummary, $statusLabel" }
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            PlayerAvatar(displayName, Modifier.size(34.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = displayName,
-                    color = colors.textPrimary,
-                    style = ParlorTheme.typography.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = livesLabel,
-                    color = colors.textSecondary,
-                    style = ParlorTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = statusLabel,
-                    color = colors.textSecondary,
-                    style = ParlorTheme.typography.bodySmall,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .background(colors.surfaceHigher, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
+        val ring = if (remaining > 0) colors.accentEmber else colors.textTertiary
+        Box(Modifier.border(2.dp, ring.copy(alpha = 0.6f), CircleShape).padding(5.dp)) {
+            PlayerAvatar(displayName, Modifier.size(44.dp))
         }
+        Text(displayName, style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
+        Text(livesLabel, style = ParlorTheme.typography.bodySmall, color = colors.textSecondary)
+        Text(statusLabel, style = ParlorTheme.typography.labelMedium,
+            color = if (remaining > 0) colors.accentEmber else colors.textSecondary)
     }
 }
 
@@ -450,7 +416,7 @@ private fun GhamzaFinalGuess(
         } else {
             val target = selected
             GhamzaBody(stringResource(Res.string.gh_final_you), emphasized = true)
-            state.players.filter { it.id != self }.forEach { player ->
+            AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
                 BallotSeat(player.displayName, target == player.id, { selected = player.id }, enabled)
             }
             if (target != null) {

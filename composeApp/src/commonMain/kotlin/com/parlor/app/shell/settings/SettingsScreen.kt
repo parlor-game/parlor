@@ -1,6 +1,5 @@
 package com.parlor.app.shell.settings
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import com.parlor.designsystem.components.ParlorSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,22 +31,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.parlor.app.LocalShellOwnsBottomBarSpace
+import com.parlor.app.LocalDockHeight
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.settings_accessibility_help
 import com.parlor.app.resources.settings_appearance_dark
@@ -69,19 +56,17 @@ import com.parlor.app.resources.settings_save_failed
 import com.parlor.app.resources.settings_subtitle
 import com.parlor.app.resources.settings_title
 import com.parlor.app.shell.profile.OpenProfileButton
-import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
-import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorSwitch
+import com.parlor.designsystem.components.ParlorThemePreview
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
-import com.parlor.designsystem.tokens.CozyNoirPalette
-import com.parlor.designsystem.tokens.LightCozyNoirPalette
-import com.parlor.designsystem.tokens.ParlorColors
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
@@ -121,15 +106,14 @@ fun SettingsScreen(
 
     LibrarySurface(
         modifier = modifier.fillMaxSize(),
-        litHeader = false,
-        drawNavigationBarScrim = !LocalShellOwnsBottomBarSpace.current,
+        drawNavigationBarScrim = false,
     ) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.m),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             SettingsHeading(onOpenProfile)
 
@@ -170,9 +154,7 @@ fun SettingsScreen(
                 )
             }
 
-            if (!LocalShellOwnsBottomBarSpace.current) {
-                Spacer(Modifier.height(SettingsFloatingDockClearance))
-            }
+            Spacer(Modifier.height(LocalDockHeight.current))
         }
     }
 }
@@ -193,7 +175,7 @@ private fun SettingsHeading(onOpenProfile: (() -> Unit)?) {
             )
             Text(
                 text = summary,
-                style = ParlorTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                style = ParlorTheme.typography.bodySmall,
                 color = ParlorTheme.colors.textSecondary,
             )
         }
@@ -209,7 +191,8 @@ private fun SettingsSection(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            EyebrowLabel(label, Modifier.semantics { heading() })
+            Text(label, Modifier.semantics { heading() }, color = ParlorTheme.colors.textPrimary,
+                style = ParlorTheme.typography.headingMedium)
             if (description != null) {
                 Text(description, style = ParlorTheme.typography.bodySmall, color = ParlorTheme.colors.textSecondary)
             }
@@ -253,14 +236,14 @@ private fun ThemeTile(mode: ThemeMode, label: String, selected: Boolean, modifie
     val ink = if (selected) colors.accentEmber else colors.textPrimary
     if (compact) {
         Row(tile, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Miniature(mode, Modifier.size(68.dp, 54.dp))
+            ParlorThemePreview(mode, Modifier.size(68.dp, 54.dp))
             Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelMedium, color = ink)
             if (selected) SelectionBadge()
         }
     } else {
         Box(tile) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Miniature(mode, Modifier.fillMaxWidth().height(52.dp))
+                ParlorThemePreview(mode, Modifier.fillMaxWidth().height(86.dp))
                 Text(label, style = ParlorTheme.typography.labelLarge, color = ink)
             }
             if (selected) SelectionBadge(Modifier.align(Alignment.TopEnd))
@@ -276,86 +259,29 @@ private fun SelectionBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Miniature(mode: ThemeMode, modifier: Modifier) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier.clip(RoundedCornerShape(9.dp)).graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
-        drawPreview(if (mode == ThemeMode.Light) LightCozyNoirPalette else CozyNoirPalette)
-        if (mode == ThemeMode.System) {
-            clipRect(right = size.width / 2) { drawPreview(LightCozyNoirPalette) }
-        }
-    }
-}
-
-private fun DrawScope.drawPreview(palette: ParlorColors) {
-    val inset = 8.dp.toPx()
-    val radius = CornerRadius(4.dp.toPx())
-    drawRect(palette.surfaceCanvas)
-    drawCircle(palette.accentEmber, 3.dp.toPx(), Offset(11.dp.toPx(), 11.dp.toPx()))
-    drawRoundRect(palette.textPrimary, Offset(18.dp.toPx(), 9.dp.toPx()), Size(24.dp.toPx(), 4.dp.toPx()), radius)
-    drawRoundRect(palette.surfaceHigher, Offset(inset, 20.dp.toPx()), Size(size.width - 2 * inset, size.height - 26.dp.toPx()), radius)
-    drawRoundRect(palette.textSecondary, Offset(14.dp.toPx(), 26.dp.toPx()), Size(size.width - 28.dp.toPx(), 3.dp.toPx()), radius)
-    drawRoundRect(palette.accentEmber, Offset(14.dp.toPx(), size.height - 18.dp.toPx()), Size(28.dp.toPx(), 7.dp.toPx()), radius)
-}
-
-@Composable
 private fun LanguagePicker(current: AppLanguage?, select: (AppLanguage?) -> Unit) {
     val options = listOf(
         null to stringResource(Res.string.settings_language_system),
         AppLanguage.English to stringResource(Res.string.settings_language_english),
         AppLanguage.Arabic to stringResource(Res.string.settings_language_arabic),
     )
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-        Column(Modifier.selectableGroup()) {
-            options.forEachIndexed { index, (language, label) ->
-                if (index > 0) HorizontalDivider(Modifier.padding(start = 58.dp), 1.dp, ParlorTheme.colors.borderSubtle)
-                LanguageRow(language, label, current == language) { select(language) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LanguageRow(language: AppLanguage?, label: String, selected: Boolean, select: () -> Unit) {
-    val colors = ParlorTheme.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .background(if (selected) colors.accentEmber.copy(alpha = SELECTED_SURFACE_ALPHA) else colors.transparent)
-            .selectable(selected, role = Role.RadioButton, onClick = select).padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        OptionBadge {
-            if (language == null) {
-                Icon(ParlorIcons.Phone, null, Modifier.size(18.dp), tint = colors.accentEmber)
-            } else {
-                Text(if (language == AppLanguage.English) "EN" else "ع", color = colors.accentEmber,
-                    style = ParlorTheme.typography.labelMedium.copy(
-                        fontSize = with(LocalDensity.current) { 12.dp.toSp() },
-                        lineHeight = with(LocalDensity.current) { 16.dp.toSp() },
-                    ))
-            }
-        }
-        Text(label, Modifier.weight(1f), style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
-        if (selected) Icon(ParlorIcons.Check, null, tint = colors.accentEmber)
-    }
-}
-
-@Composable
-private fun OptionBadge(content: @Composable () -> Unit) {
-    Box(Modifier.size(32.dp).background(ParlorTheme.colors.surfaceHigher, CircleShape).clearAndSetSemantics {},
-        contentAlignment = Alignment.Center) { content() }
+    ParlorOptionChipRow(
+        options = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == current },
+        onSelect = { select(options[it].first) },
+    )
 }
 
 @Composable
 private fun ToggleOption(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val colors = ParlorTheme.colors
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+    Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(14.dp)) {
+            .padding(vertical = 8.dp)) {
             val stacked = maxWidth / LocalDensity.current.fontScale < 270.dp
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OptionBadge { Icon(ParlorIcons.Pause, null, Modifier.size(18.dp), tint = colors.accentEmber) }
+                    Icon(ParlorIcons.Pause, null, Modifier.size(24.dp), tint = colors.accentEmber)
                     if (stacked) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SettingsSwitchTrack(checked) }
                     } else {
@@ -391,6 +317,4 @@ private fun ToggleText(title: String, description: String, modifier: Modifier) {
     }
 }
 
-private const val SELECTED_SURFACE_ALPHA = 0.08f
-private val SettingsFloatingDockClearance = 76.dp
 private const val SETTINGS_STACKED_FONT_SCALE = 1.4f

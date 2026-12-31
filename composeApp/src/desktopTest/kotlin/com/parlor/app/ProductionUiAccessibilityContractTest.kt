@@ -118,7 +118,9 @@ class ProductionUiAccessibilityContractTest {
         val english = read("composeApp/src/commonMain/composeResources/values/strings.xml")
         val arabic = read("composeApp/src/commonMain/composeResources/values-ar/strings.xml")
 
-        assertContains(home, "val filteredGames = games.filter { selectedFilter.accepts(it.capabilities) }")
+        assertContains(home, "val sizedGames = games.filter { game -> partySize?.let { it in game.groupSizes() } ?: true }")
+        assertContains(home, "val filteredGames = sizedGames.filter { selectedFilter.accepts(it.capabilities) }")
+        assertContains(home, "FeaturedGames(filteredGames, onGameSelected)")
         assertContains(home, "items = filteredGames")
         assertContains(home, "game.definition.id")
         assertFalse(home.contains("WhodunitIds"))
@@ -140,6 +142,11 @@ class ProductionUiAccessibilityContractTest {
         assertContains(app, "shouldReduceMotion(")
         assertContains(settings, "settings.setLanguageOverride(null)")
         assertContains(settings, ".selectableGroup()")
+        assertContains(settings, "ParlorThemePreview(mode")
+        assertContains(settings, "ParlorOptionChipRow(")
+        val controls = read("shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ParlorSettings.kt")
+        assertContains(controls, "modifier.fillMaxWidth().selectableGroup()")
+        assertContains(controls, "modifier = Modifier.fillMaxWidth().selectableGroup()")
     }
 
     @Test

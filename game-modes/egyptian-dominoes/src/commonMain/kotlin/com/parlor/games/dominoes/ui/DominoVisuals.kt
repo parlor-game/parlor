@@ -45,11 +45,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.parlor.designsystem.backdrop.TablePrint
+import com.parlor.designsystem.backdrop.tableScene
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.secondaryActionEdge
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.isLight
 
 @Composable
 internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composable ColumnScope.() -> Unit) {
@@ -57,7 +64,13 @@ internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composa
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Felt, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             Modifier
                 .widthIn(max = 900.dp)
@@ -155,21 +168,21 @@ internal fun DominoButton(
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val shape = RoundedCornerShape(16.dp)
     val container = when {
-        !enabled -> colors.surfaceHigher
-        secondary -> colors.surfaceElevated
-        else -> colors.accentEmber
+        !enabled -> colors.surfaceCanvas
+        secondary -> if (colors.isLight) colors.surfaceElevated else colors.secondaryActionFill
+        else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        else -> colors.textOnAccent
+        else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
-        secondary -> colors.borderElevated
-        else -> colors.accentEmber
+        secondary -> colors.secondaryActionEdge
+        else -> colors.actionFill
     }
     Box(
         modifier = Modifier
@@ -193,12 +206,7 @@ internal fun DominoButton(
         contentAlignment = Alignment.Center,
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = text,
-                color = contentColor,
-                style = ParlorTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-            )
+            ParlorActionLabel(text, contentColor)
             if (tile != null) Text(tile, color = contentColor, style = ParlorTheme.typography.labelLarge)
         }
     }
@@ -215,9 +223,9 @@ private fun dominoTopActionPalette(onFelt: Boolean, enabled: Boolean, accented: 
     val colors = ParlorTheme.colors
     if (onFelt) {
         return when {
-            !enabled -> DominoTopActionPalette(Color(0x66061A15), Color(0x33FFFFFF), Color(0x88E8EFEA))
-            accented -> DominoTopActionPalette(Color(0x33D9B76E), Color(0xFFD9B76E), Color(0xFFF3D58D))
-            else -> DominoTopActionPalette(Color(0x99061A15), Color(0x55D9B76E), Color(0xFFF6F2E7))
+            !enabled -> DominoTopActionPalette(Color(0x66111831), Color(0x33FFFFFF), Color(0x88E8EFEA))
+            accented -> DominoTopActionPalette(Color(0x33ABC3E8), Color(0xFFABC3E8), Color(0xFFE5C698))
+            else -> DominoTopActionPalette(Color(0x99111831), Color(0x55ABC3E8), Color(0xFFF6F2E7))
         }
     }
     return when {
@@ -247,20 +255,16 @@ internal fun DominoTopAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(palette.container)
+            .background(if (accented) palette.container else Color.Transparent)
             .libraryFocusOutline(shape)
-            .border(ParlorTheme.borders.hairline, palette.border, shape)
+            .border(ParlorTheme.borders.hairline, if (accented) palette.border else Color.Transparent, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, Modifier.size(18.dp), palette.content)
-            Text(
-                text = text,
-                color = palette.content,
-                style = ParlorTheme.typography.labelLarge,
-            )
+            ParlorActionLabel(text, palette.content)
         }
     }
 }

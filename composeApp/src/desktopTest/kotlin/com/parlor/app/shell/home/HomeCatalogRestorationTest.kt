@@ -53,8 +53,9 @@ class HomeCatalogRestorationTest {
                 }
             }
         }
-        // Three filter stops precede the first game.
+        // Three play modes and the player count selector precede the first game.
         repeat(4) { onRoot().performKeyInput { pressKey(Key.Tab) } }
+        onNodeWithContentDescription("Players").assertIsFocused().performKeyInput { pressKey(Key.Tab) }
         val card = onNodeWithContentDescription("Open Egyptian Dominoes", substring = true)
         card.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
         card.assertDoesNotExist()

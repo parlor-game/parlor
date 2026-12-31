@@ -1,27 +1,68 @@
 package com.parlor.app.shell.party
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.parlor.app.LocalDockHeight
+import com.parlor.app.permissions.P2pPermissionGate
 import com.parlor.app.permissions.rememberP2pPermissionGate
 import com.parlor.app.resources.Res
+import com.parlor.app.resources.nearby_clear
+import com.parlor.app.resources.nearby_error
+import com.parlor.app.resources.nearby_room
+import com.parlor.app.resources.nearby_searching
+import com.parlor.app.resources.nearby_update_required
+import com.parlor.app.resources.party_active_room_selected
+import com.parlor.app.resources.party_active_room_tap_hint
+import com.parlor.app.resources.party_active_room_type_party
+import com.parlor.app.resources.party_active_rooms_empty
+import com.parlor.app.resources.party_active_rooms_heading
+import com.parlor.app.resources.party_active_rooms_refresh
 import com.parlor.app.resources.party_approval_pending
 import com.parlor.app.resources.party_cancel
 import com.parlor.app.resources.party_code
 import com.parlor.app.resources.party_code_placeholder
 import com.parlor.app.resources.party_create
+import com.parlor.app.resources.party_create_mode
 import com.parlor.app.resources.party_entry_detail
 import com.parlor.app.resources.party_invitation
 import com.parlor.app.resources.party_join
+import com.parlor.app.resources.party_join_mode
 import com.parlor.app.resources.party_joining
 import com.parlor.app.resources.party_name
 import com.parlor.app.resources.party_name_placeholder
@@ -32,17 +73,26 @@ import com.parlor.app.resources.party_resume
 import com.parlor.app.resources.party_room_name
 import com.parlor.app.resources.party_room_name_placeholder
 import com.parlor.app.resources.party_settings_game
+import com.parlor.app.shell.game.multiplayer.RoomPass
 import com.parlor.app.shell.game.multiplayer.roomGameError
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
+import com.parlor.core.ids.GameId
 import com.parlor.core.ids.PartyId
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.AdmissionCountdown
+import com.parlor.designsystem.components.ParlorActivityIndicator
+import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
+import com.parlor.designsystem.components.ParlorIconButton
+import com.parlor.designsystem.components.ParlorIconButtonVariant
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.components.ParlorTextField
-import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.invitation.PartyJoinInvitation
+import com.parlor.networking.room.DiscoveredRoom
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInputPolicy
 import com.parlor.networking.transport.ApprovalWait
@@ -54,8 +104,10 @@ import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
+@Suppress("LongMethod")
 @Composable
 internal fun PartyEntry(
     owner: ProcessPartySessionOwner,
@@ -64,17 +116,22 @@ internal fun PartyEntry(
     invitation: PartyJoinInvitation?,
     backRequest: Long,
     privateContentCovered: Boolean = false,
+    showAsMainTab: Boolean = false,
+    gameTitles: Map<GameId, String> = emptyMap(),
+    onJoinGameRoom: ((GameId, String, String, DiscoveredRoomSelection?) -> Unit)? = null,
     onExit: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val gate = rememberP2pPermissionGate(transport.localNetworkAccess)
+    val networkAccess by transport.localNetworkAccess.collectAsState()
     var job by remember { mutableStateOf<Job?>(null) }
     var waiting by remember { mutableStateOf(false) }
-    var showJoinFeedback by remember { mutableStateOf(false) }
+    var creating by remember(invitation) { mutableStateOf(false) }
     var problem by remember { mutableStateOf<NetError?>(null) }
     var approval by remember { mutableStateOf<ApprovalWait?>(null) }
     var saved by remember { mutableStateOf<ResumablePartySessionInfo?>(null) }
     var hosted by remember { mutableStateOf<PartyId?>(null) }
+    var selectedRoom by remember(invitation) { mutableStateOf<DiscoveredRoom?>(null) }
     val preferredName = LocalPreferredDisplayName.current
     var name by remember { mutableStateOf(preferredName.orEmpty()) }
     var roomName by remember { mutableStateOf("") }
@@ -84,10 +141,10 @@ internal fun PartyEntry(
     val catalog = titles.keys.toSet()
     val displayName = RoomInputPolicy.normalizeDisplayName(name)
     val validName = RoomInputPolicy.isValidDisplayName(displayName)
+    val codeFocusRequester = remember { FocusRequester() }
     val leave = { job?.cancel(); onExit() }
-    val open: (Boolean, suspend () -> Result<ProcessPartySession, NetError>) -> Unit = { joining, operation ->
+    val open: (suspend () -> Result<ProcessPartySession, NetError>) -> Unit = { operation ->
         if (!waiting) {
-            showJoinFeedback = joining
             waiting = true
             problem = null
             job = scope.launch {
@@ -117,21 +174,60 @@ internal fun PartyEntry(
         return
     }
 
-    val feedback: @Composable () -> Unit = {
-        if (waiting) PartyJoinProgress(approval)
-        problem?.let { PartyError(roomGameError(it)) }
-        if (problem != null && gate.canOpenNetworkSettings && transport.localNetworkAccess.value.needsRecoveryGuidance) {
-            PartyButton(Res.string.party_network_settings, variant = ParlorButtonVariant.Secondary, onClick = gate::openAppSettings)
+    val isMainTab = showAsMainTab && invitation == null
+    val bottomClearance = if (isMainTab) LocalDockHeight.current else ParlorTheme.spacing.m
+    PartyScaffold(bottomClearance = bottomClearance, drawNavigationBarScrim = !isMainTab) {
+        PartyEntryHeader(
+            showBack = !isMainTab,
+            title = stringResource(if (invitation == null) Res.string.party_open else Res.string.party_invitation),
+            onBack = leave,
+        )
+        if (invitation == null && transport.capability.supportsDiscovery) {
+            ActiveLocalRoomsSection(
+                transport = transport,
+                gameTitles = gameTitles,
+                selectedRoom = selectedRoom,
+                enabled = !waiting,
+                gate = gate,
+                needsNetworkRecovery = networkAccess.needsRecoveryGuidance,
+                onSelectRoom = { room ->
+                    selectedRoom = room
+                    creating = false
+                    problem = null
+                    codeFocusRequester.requestFocus()
+                },
+            )
         }
-    }
-    PartyScaffold {
-        PartyHeading(stringResource(if (invitation == null) Res.string.party_open else Res.string.party_invitation))
-        PartyDetail(stringResource(Res.string.party_entry_detail))
-        hosted?.takeIf { invitation == null }?.let { pending ->
-            PartyButton(Res.string.party_restore_host, enabled = !waiting) { open(false) { owner.restoreHostedParty(pending, catalog) } }
+        if (invitation == null) {
+            PartyModeTabs(creating = creating, waiting = waiting) { isCreating ->
+                creating = isCreating
+                problem = null
+            }
+            PartyResumableActions(
+                hosted = hosted,
+                saved = saved,
+                waiting = waiting,
+                onRestoreHost = { pending -> open { owner.restoreHostedParty(pending, catalog) } },
+                onResumeSaved = { pending -> open { owner.resume(pending, catalog) } },
+            )
         }
-        saved?.takeIf { invitation == null }?.let { pending ->
-            PartyButton(Res.string.party_resume, enabled = !waiting) { open(false) { owner.resume(pending, catalog) } }
+        if (!creating) {
+            PartyJoinCodeCard(
+                code = code,
+                editable = !waiting && invitation == null,
+                selectedRoom = selectedRoom,
+                gameTitles = gameTitles,
+                focusRequester = codeFocusRequester,
+                onCodeChange = { code = RoomInputPolicy.normalizeRoomCode(it) },
+                onClearSelection = { selectedRoom = null },
+            )
+        } else {
+            ParlorTextField(
+                value = roomName,
+                onValueChange = { if (!waiting) roomName = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+                label = stringResource(Res.string.party_room_name),
+                placeholder = stringResource(Res.string.party_room_name_placeholder),
+            )
         }
         ParlorTextField(
             value = name,
@@ -139,40 +235,397 @@ internal fun PartyEntry(
             label = stringResource(Res.string.party_name),
             placeholder = stringResource(Res.string.party_name_placeholder),
         )
-        ParlorTextField(
-            value = code,
-            onValueChange = { if (!waiting && invitation == null) code = RoomInputPolicy.normalizeRoomCode(it) },
-            label = stringResource(Res.string.party_code),
-            capitalization = KeyboardCapitalization.Characters,
-            textStyle = ParlorTheme.typography.timerMedium.copy(textDirection = TextDirection.Ltr),
-            autoCorrectEnabled = false,
-            placeholder = stringResource(Res.string.party_code_placeholder),
-        )
-        PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
-            open(true) { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
-        }
-        if (showJoinFeedback) feedback()
-        if (invitation == null) {
-            SectionDivider(modifier = Modifier.padding(vertical = ParlorTheme.spacing.s))
-            ParlorTextField(
-                value = roomName,
-                onValueChange = { if (!waiting) roomName = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-                label = stringResource(Res.string.party_room_name),
-                placeholder = stringResource(Res.string.party_room_name_placeholder),
-            )
-            PartyHeading(stringResource(Res.string.party_settings_game))
-            PartyGameOptions(titles, selected, !waiting) { selected = it }
-            PartyButton(Res.string.party_create, enabled = !waiting && validName && selected != null) {
+        PartyPrimaryEntryAction(
+            creating = creating,
+            waiting = waiting,
+            validName = validName,
+            code = code,
+            titles = titles,
+            selected = selected,
+            onSelectGame = { selected = it },
+            onJoin = {
+                val targetGameId = selectedRoom?.gameId
+                if (targetGameId != null && onJoinGameRoom != null) {
+                    onJoinGameRoom(targetGameId, displayName, code, selectedRoom?.selection)
+                } else {
+                    open { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
+                }
+            },
+            onCreate = {
                 val initial = checkNotNull(selected)
                 val label = RoomInputPolicy.normalizeDisplayName(roomName).ifBlank { null }
-                open(false) { owner.host(displayName, catalog, initial, label) }
-            }
-        }
-        if (!showJoinFeedback) feedback()
-        PartyButton(Res.string.party_cancel, variant = ParlorButtonVariant.Secondary, modifier = Modifier.fillMaxWidth(), onClick = leave)
+                open { owner.host(displayName, catalog, initial, label) }
+            },
+        )
+        PartyEntryFeedback(
+            waiting = waiting,
+            approval = approval,
+            problem = problem,
+            canOpenNetworkSettings = gate.canOpenNetworkSettings && networkAccess.needsRecoveryGuidance,
+            onOpenNetworkSettings = gate::openAppSettings,
+        )
+        PartyDetail(stringResource(Res.string.party_entry_detail))
     }
 }
 
+@Composable
+private fun PartyModeTabs(
+    creating: Boolean,
+    waiting: Boolean,
+    onSelectCreating: (Boolean) -> Unit,
+) {
+    ParlorTabs(
+        listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
+        selectedIndex = if (creating) 1 else 0,
+        enabled = !waiting,
+        onSelect = { onSelectCreating(it == 1) },
+    )
+}
+
+@Composable
+private fun PartyResumableActions(
+    hosted: PartyId?,
+    saved: ResumablePartySessionInfo?,
+    waiting: Boolean,
+    onRestoreHost: (PartyId) -> Unit,
+    onResumeSaved: (ResumablePartySessionInfo) -> Unit,
+) {
+    hosted?.let { pending ->
+        PartyButton(Res.string.party_restore_host, enabled = !waiting) { onRestoreHost(pending) }
+    }
+    saved?.let { pending ->
+        PartyButton(Res.string.party_resume, enabled = !waiting) { onResumeSaved(pending) }
+    }
+}
+
+@Composable
+private fun PartyPrimaryEntryAction(
+    creating: Boolean,
+    waiting: Boolean,
+    validName: Boolean,
+    code: String,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    onSelectGame: (PartyGame) -> Unit,
+    onJoin: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    if (!creating) {
+        PartyButton(
+            Res.string.party_join,
+            enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code),
+            onClick = onJoin,
+        )
+    } else {
+        PartyHeading(stringResource(Res.string.party_settings_game))
+        PartyGameOptions(titles, selected, !waiting, onSelectGame)
+        PartyButton(
+            Res.string.party_create,
+            enabled = !waiting && validName && selected != null,
+            onClick = onCreate,
+        )
+    }
+}
+
+@Composable
+private fun PartyEntryHeader(
+    showBack: Boolean,
+    title: String,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+    ) {
+        if (showBack) {
+            ParlorIconButton(
+                icon = ParlorIcons.Back,
+                contentDescription = stringResource(Res.string.party_cancel),
+                onClick = onBack,
+                variant = ParlorIconButtonVariant.Ghost,
+                tint = ParlorTheme.colors.textPrimary,
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            PartyHeading(title)
+        }
+        Icon(
+            imageVector = ParlorIcons.Lantern,
+            contentDescription = null,
+            modifier = Modifier
+                .size(ParlorTheme.spacing.xxl)
+                .background(ParlorTheme.colors.accentEmber, CircleShape)
+                .padding(PartyBadgePadding),
+            tint = ParlorTheme.colors.textOnAccent,
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun ActiveLocalRoomsSection(
+    transport: RoomTransport,
+    gameTitles: Map<GameId, String>,
+    selectedRoom: DiscoveredRoom?,
+    enabled: Boolean,
+    gate: P2pPermissionGate,
+    needsNetworkRecovery: Boolean,
+    onSelectRoom: (DiscoveredRoom) -> Unit,
+) {
+    var scanAttempt by remember(transport) { mutableIntStateOf(0) }
+    var scanning by remember(transport) { mutableStateOf(true) }
+    var observed by remember(transport) { mutableStateOf<Result<List<DiscoveredRoom>, NetError>?>(null) }
+
+    LaunchedEffect(transport, scanAttempt) {
+        scanning = true
+        observed = null
+        withTimeoutOrNull(ACTIVE_ROOMS_SCAN_LIMIT_MS) {
+            transport.discoverActiveRooms().collect { result ->
+                observed = result
+            }
+        }
+        scanning = false
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(Res.string.party_active_rooms_heading),
+                style = ParlorTheme.typography.headingMedium,
+                color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (scanning) {
+                ParlorActivityIndicator(Modifier.size(ParlorTheme.iconSize.m))
+            } else {
+                val refreshLabel = stringResource(Res.string.party_active_rooms_refresh)
+                ParlorButton(
+                    label = refreshLabel,
+                    onClick = { scanAttempt++ },
+                    contentDescription = refreshLabel,
+                    enabled = enabled,
+                    variant = ParlorButtonVariant.Ghost,
+                )
+            }
+        }
+
+        when (val result = observed) {
+            null -> ActiveRoomsStatusRow(stringResource(Res.string.nearby_searching), busy = true)
+            is Result.Failure -> {
+                val message = stringResource(
+                    if (result.error == NetError.IncompatibleProtocol) {
+                        Res.string.nearby_update_required
+                    } else {
+                        Res.string.nearby_error
+                    },
+                )
+                ActiveRoomsStatusRow(message)
+            }
+            is Result.Success -> {
+                val rooms = result.data.filter { !it.roomTag.isNullOrBlank() }
+                if (rooms.isEmpty()) {
+                    ActiveRoomsStatusRow(
+                        if (scanning) {
+                            stringResource(Res.string.nearby_searching)
+                        } else {
+                            stringResource(Res.string.party_active_rooms_empty)
+                        },
+                        busy = scanning,
+                    )
+                } else {
+                    rooms.forEach { room ->
+                        ActiveRoomRow(
+                            room = room,
+                            roomType = activeRoomTypeLabel(room, gameTitles),
+                            selected = room.selection != null && room.selection == selectedRoom?.selection,
+                            enabled = enabled,
+                            onClick = { onSelectRoom(room) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (needsNetworkRecovery && gate.canOpenNetworkSettings) {
+            PartyButton(
+                Res.string.party_network_settings,
+                variant = ParlorButtonVariant.Secondary,
+                onClick = gate::openAppSettings,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveRoomRow(
+    room: DiscoveredRoom,
+    roomType: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val tag = room.roomTag.orEmpty()
+    val roomLabel = stringResource(Res.string.nearby_room, tag.asBidiArgument())
+    val hint = stringResource(Res.string.party_active_room_tap_hint)
+    val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) colors.surfaceHero else colors.surfaceElevated)
+            .border(
+                width = if (selected) ParlorTheme.borders.regular else ParlorTheme.borders.hairline,
+                color = if (selected) colors.accentEmber else colors.borderSubtle,
+                shape = shape,
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$roomLabel · $roomType · $hint" }
+            .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.rowGap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ActiveRoomBadgeSize)
+                .clip(CircleShape)
+                .background(if (selected) colors.accentEmber else colors.surfaceHigher),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (room.gameId == null) ParlorIcons.Lantern else ParlorIcons.Wifi,
+                contentDescription = null,
+                tint = if (selected) colors.textOnAccent else colors.accentEmber,
+                modifier = Modifier.size(ParlorTheme.iconSize.m),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs),
+        ) {
+            Text(
+                text = roomLabel,
+                style = ParlorTheme.typography.labelLarge,
+                color = colors.textPrimary,
+            )
+            Text(
+                text = "$roomType · $hint",
+                style = ParlorTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+        Icon(
+            imageVector = if (selected) ParlorIcons.Check else ParlorIcons.ChevronNext,
+            contentDescription = null,
+            tint = if (selected) colors.accentEmber else colors.textTertiary,
+            modifier = Modifier.size(ParlorTheme.iconSize.m),
+        )
+    }
+}
+
+@Composable
+private fun ActiveRoomsStatusRow(message: String, busy: Boolean = false) {
+    val colors = ParlorTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceInset, RoundedCornerShape(ParlorTheme.radii.card))
+            .padding(ParlorTheme.spacing.rowGap)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (busy) ParlorActivityIndicator(Modifier.size(ParlorTheme.iconSize.m))
+        Text(message, color = colors.textSecondary, style = ParlorTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun PartyJoinCodeCard(
+    code: String,
+    editable: Boolean,
+    selectedRoom: DiscoveredRoom?,
+    gameTitles: Map<GameId, String>,
+    focusRequester: FocusRequester,
+    onCodeChange: (String) -> Unit,
+    onClearSelection: () -> Unit,
+) {
+    RoomPass {
+        if (selectedRoom != null) {
+            val tag = selectedRoom.roomTag.orEmpty()
+            val roomLabel = stringResource(Res.string.nearby_room, tag.asBidiArgument())
+            val typeLabel = activeRoomTypeLabel(selectedRoom, gameTitles)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            ) {
+                Text(
+                    text = stringResource(
+                        Res.string.party_active_room_selected,
+                        roomLabel.asBidiArgument(),
+                        typeLabel.asBidiArgument(),
+                    ),
+                    style = ParlorTheme.typography.labelMedium,
+                    color = ParlorTheme.colors.accentEmber,
+                    modifier = Modifier.weight(1f),
+                )
+                val clearLabel = stringResource(Res.string.nearby_clear)
+                ParlorButton(
+                    label = clearLabel,
+                    onClick = onClearSelection,
+                    contentDescription = clearLabel,
+                    variant = ParlorButtonVariant.Ghost,
+                )
+            }
+        }
+        ParlorTextField(
+            value = code,
+            onValueChange = { if (editable) onCodeChange(it) },
+            label = stringResource(Res.string.party_code),
+            modifier = Modifier.focusRequester(focusRequester),
+            capitalization = KeyboardCapitalization.Characters,
+            textStyle = ParlorTheme.typography.timerMedium.copy(
+                textDirection = TextDirection.Ltr,
+                textAlign = TextAlign.Center,
+                letterSpacing = PartyCodeLetterSpacing,
+            ),
+            autoCorrectEnabled = false,
+            placeholder = stringResource(Res.string.party_code_placeholder),
+        )
+    }
+}
+
+@Composable
+private fun activeRoomTypeLabel(room: DiscoveredRoom, gameTitles: Map<GameId, String>): String =
+    room.gameId?.let { gameTitles[it] } ?: stringResource(Res.string.party_active_room_type_party)
+
+@Composable
+private fun PartyEntryFeedback(
+    waiting: Boolean,
+    approval: ApprovalWait?,
+    problem: NetError?,
+    canOpenNetworkSettings: Boolean,
+    onOpenNetworkSettings: () -> Unit,
+) {
+    if (waiting) PartyJoinProgress(approval)
+    problem?.let { PartyError(roomGameError(it)) }
+    if (problem != null && canOpenNetworkSettings) {
+        PartyButton(
+            Res.string.party_network_settings,
+            variant = ParlorButtonVariant.Secondary,
+            onClick = onOpenNetworkSettings,
+        )
+    }
+}
 
 @Composable
 private fun PartyJoinProgress(approval: ApprovalWait?) {
@@ -183,3 +636,8 @@ private fun PartyJoinProgress(approval: ApprovalWait?) {
         AdmissionCountdown(approval.deadline)
     }
 }
+
+private const val ACTIVE_ROOMS_SCAN_LIMIT_MS = 120_000L
+private val PartyBadgePadding = 10.dp
+private val ActiveRoomBadgeSize = 40.dp
+private val PartyCodeLetterSpacing = 2.sp

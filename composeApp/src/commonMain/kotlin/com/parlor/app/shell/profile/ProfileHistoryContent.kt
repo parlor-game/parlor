@@ -14,11 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.window.DialogProperties
-import io.github.nativra.ui.dialog.AdaptiveAlertDialog
-import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,10 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.profile_achievement_complete
 import com.parlor.app.resources.profile_achievement_first_match
@@ -76,6 +73,9 @@ import com.parlor.app.resources.profile_reset_failed
 import com.parlor.app.resources.profile_reset_title
 import com.parlor.app.resources.profile_stats
 import com.parlor.app.resources.profile_stats_help
+import com.parlor.app.resources.profile_tab_awards
+import com.parlor.app.resources.profile_tab_friends
+import com.parlor.app.resources.profile_tab_matches
 import com.parlor.app.resources.profile_unknown_game
 import com.parlor.app.resources.stat_details
 import com.parlor.app.resources.stat_played
@@ -83,13 +83,13 @@ import com.parlor.app.resources.stat_streak
 import com.parlor.app.resources.stat_wins
 import com.parlor.app.shell.game.LocalCatalogArt
 import com.parlor.core.ids.GameId
-import com.parlor.designsystem.components.AdaptiveCardGrid
-import com.parlor.designsystem.components.CatalogCover
+import com.parlor.designsystem.components.CatalogBanner
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.LibraryText
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
@@ -99,9 +99,13 @@ import com.parlor.storage.profile.MatchStanding
 import com.parlor.storage.profile.PlayerProfileLedger
 import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.storage.profile.ProfileStatsStore
+import io.github.nativra.ui.dialog.AdaptiveAlertDialog
+import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private const val ENLARGED_PROFILE_FONT_SCALE = 1.5f
 
 @Composable
 internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<GameId, String>) {
@@ -111,10 +115,29 @@ internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<Game
         ProfileHistoryStatus.Full -> ProfileStatus(stringResource(Res.string.profile_history_full))
     }
     StatisticsCard(ledger)
-    AchievementsCard(ledger)
-    RecentMatchesCard(ledger, titles)
+    var selected by rememberSaveable { mutableStateOf(0) }
+    val fullLabels = listOf(
+        stringResource(Res.string.profile_achievements),
+        stringResource(Res.string.profile_history),
+        stringResource(Res.string.profile_leaderboard),
+    )
+    val enlarged = LocalDensity.current.fontScale >= ENLARGED_PROFILE_FONT_SCALE
+    ParlorTabs(
+        options = if (enlarged) fullLabels else listOf(
+            stringResource(Res.string.profile_tab_awards),
+            stringResource(Res.string.profile_tab_matches),
+            stringResource(Res.string.profile_tab_friends),
+        ),
+        selectedIndex = selected,
+        onSelect = { selected = it },
+    )
+    if (!enlarged) ProfileHeading(fullLabels[selected])
+    when (selected) {
+        0 -> AchievementsCard(ledger)
+        1 -> RecentMatchesCard(ledger, titles)
+        else -> LeaderboardCard(ledger)
+    }
     StatisticsDetails(ledger, titles)
-    LeaderboardCard(ledger)
 }
 
 private data class ProfileFigure(val value: Int, val label: String, val summary: String)
@@ -189,16 +212,13 @@ private fun StatisticsDetails(ledger: PlayerProfileLedger, titles: Map<GameId, S
 
 @Composable
 private fun AchievementsCard(ledger: PlayerProfileLedger) {
-    ProfileSection(stringResource(Res.string.profile_achievements)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if (maxWidth / LocalDensity.current.fontScale < 310.dp) 1 else 2
-            AdaptiveCardGrid(ledger.achievements.toList(), columns) { AchievementTile(it, columns == 1) }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ledger.achievements.forEach { AchievementTile(it) }
     }
 }
 
 @Composable
-private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) {
+private fun AchievementTile(achievement: AchievementProgress) {
     val colors = ParlorTheme.colors
     val criterion = stringResource(when (achievement.id) {
         AchievementId.FirstMatch -> Res.string.profile_achievement_first_match
@@ -208,14 +228,15 @@ private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) 
     })
     val unlocked = achievement.unlocked
     val fraction = (achievement.current.toFloat() / achievement.id.target).coerceIn(0f, 1f)
-    ParlorCard(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        val badge = if (unlocked) Modifier.background(colors.accentEmber, CircleShape)
             else Modifier.border(1.dp, colors.borderElevated, CircleShape)
-            Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
-                tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
-                modifier = Modifier.size(28.dp).then(badge).padding(6.dp))
-            LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary, minLines = if (stacked) 1 else 2)
+        Icon(if (unlocked) ParlorIcons.Award else ParlorIcons.Lock, null,
+            tint = if (unlocked) colors.textOnAccent else colors.textSecondary,
+            modifier = Modifier.size(40.dp).then(badge).padding(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LibraryText(criterion, ParlorTheme.typography.labelLarge, colors.textPrimary)
             Box(Modifier.fillMaxWidth().height(5.dp).background(colors.surfaceHigher, CircleShape)) {
                 Spacer(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.accentEmber, CircleShape))
             }
@@ -231,7 +252,7 @@ private fun AchievementTile(achievement: AchievementProgress, stacked: Boolean) 
 
 @Composable
 private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, String>) {
-    ProfileSection(stringResource(Res.string.profile_history)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ledger.recentMatches.isEmpty()) {
             ProfileDetail(stringResource(Res.string.profile_history_empty))
         } else {
@@ -250,7 +271,6 @@ private fun RecentMatchesCard(ledger: PlayerProfileLedger, titles: Map<GameId, S
 
 @Composable
 private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
-    val colors = ParlorTheme.colors
     val outcome = stringResource(when (standing) {
         MatchStanding.Win -> Res.string.profile_outcome_win
         MatchStanding.Loss -> Res.string.profile_outcome_loss
@@ -258,22 +278,17 @@ private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
         MatchStanding.Unknown -> Res.string.profile_outcome_unknown
         null -> Res.string.profile_outcome_shared
     })
-    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (LocalDensity.current.fontScale < IDENTITY_STACK_SCALE) {
-            LocalCatalogArt.current[game]?.let { CatalogCover(it, Modifier.size(64.dp, 42.dp).clip(RoundedCornerShape(10.dp))) }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LibraryText(title, ParlorTheme.typography.labelLarge, colors.textPrimary)
-            LibraryText(outcome, ParlorTheme.typography.bodySmall, colors.accentEmber,
-                Modifier.background(colors.surfaceHigher, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+    CatalogBanner(LocalCatalogArt.current[game]) { ink ->
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LibraryText(title, ParlorTheme.typography.labelLarge, ink)
+            LibraryText(outcome, ParlorTheme.typography.bodySmall, ink)
         }
     }
 }
 
 @Composable
 private fun LeaderboardCard(ledger: PlayerProfileLedger) {
-    ProfileSection(stringResource(Res.string.profile_leaderboard)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileDetail(stringResource(Res.string.profile_leaderboard_help))
         val entries = remember(ledger.recentMatches) { ledger.leaderboard.take(LEADERBOARD_LIMIT) }
         if (entries.isEmpty()) ProfileDetail(stringResource(Res.string.profile_leaderboard_empty))

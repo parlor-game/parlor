@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
+import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.withAccent
 import kotlin.math.pow
@@ -42,11 +43,17 @@ class PaletteCoverageTest {
     )
 
     @Test
-    fun dark_canvas_and_elevations_use_the_neutral_shell_stock() {
-        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF0E0E10))
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF18181C))
-        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF202026))
-        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF2B2B33))
+    fun canvas_elevations_and_accents_match_both_table_palettes() {
+        assertThat(light.surfaceCanvas).isEqualTo(Color(0xFFFFFFFF))
+        assertThat(light.surfaceElevated).isEqualTo(Color(0xFFF5F5F9))
+        assertThat(light.surfaceHigher).isEqualTo(Color(0xFFE8E8F1))
+        assertThat(light.borderSubtle).isEqualTo(Color(0xFFDADAE5))
+        assertThat(light.accentEmber).isEqualTo(Color(0xFF165C62))
+        assertThat(dark.accentEmber).isEqualTo(Color(0xFF8ADCD6))
+        assertThat(dark.surfaceCanvas).isEqualTo(Color(0xFF000000))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF19191F))
+        assertThat(dark.surfaceHigher).isEqualTo(Color(0xFF292932))
+        assertThat(dark.borderSubtle).isEqualTo(Color(0xFF363640))
     }
 
     @Test
@@ -124,6 +131,15 @@ class PaletteCoverageTest {
     }
 
     @Test
+    fun featured_game_labels_are_readable_on_each_cover() {
+        ParlorArtwork.entries.forEach { artwork ->
+            listOf(dark, light).forEach { palette ->
+                assertThat(contrastRatio(palette.textOnPaper, artwork.pigment) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+            }
+        }
+    }
+
+    @Test
     fun evidence_paper_text_pairs_meet_AA() {
         listOf(dark, light).forEach { palette ->
             assertThat(contrastRatio(palette.textOnPaper, palette.surfacePaper) >= 7f).isTrue()
@@ -161,6 +177,9 @@ class PaletteCoverageTest {
         val violations = mutableListOf<String>()
         listOf("dark" to dark, "light" to light).forEach { (name, palette) ->
             val activePairs = listOf(
+                "disabled outline" to (palette.textTertiary to palette.surfaceCanvas),
+                "tonal action" to (palette.actionInk to palette.actionFill),
+                "pressed tonal action" to (palette.actionInk to palette.actionPressTint.compositedOver(palette.actionFill)),
                 "primary button" to (palette.textOnAccent to palette.accentEmber),
                 "pressed primary button" to (
                     palette.textOnAccent to palette.accentEmberGlow
@@ -191,6 +210,19 @@ class PaletteCoverageTest {
     }
 
     @Test
+    fun dark_primary_actions_stand_out_across_game_accents() {
+        ParlorAccent.entries.forEach { accent ->
+            val colors = dark.withAccent(accent)
+            assertThat(colors.actionFill).isEqualTo(Color(0xFFFFBA5C))
+            assertThat(colors.secondaryActionFill).isEqualTo(Color(0xFF20454D))
+            assertThat(contrastRatio(colors.actionFill, colors.surfaceElevated) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+            assertThat(colors.actionEdge).isEqualTo(Color(0xFFFFD087))
+            assertThat(colors.actionPressTint).isEqualTo(Color.Black.copy(alpha = 0.12f))
+            assertThat(contrastRatio(colors.textPrimary, colors.secondaryActionFill) >= AA_NORMAL_TEXT_MINIMUM).isTrue()
+        }
+    }
+
+    @Test
     fun every_game_accent_meets_active_text_contrast_contracts() {
         val violations = mutableListOf<String>()
         listOf("dark" to dark, "light" to light).forEach { (mode, palette) ->
@@ -202,6 +234,8 @@ class PaletteCoverageTest {
                         colors.accentEmber to colors.surfaceElevated
                     ),
                     "accent on hero surface" to (colors.accentEmber to colors.surfaceHero),
+                    "tonal action" to (colors.actionInk to colors.actionFill),
+                    "pressed tonal action" to (colors.actionInk to colors.actionPressTint.compositedOver(colors.actionFill)),
                     "button text" to (colors.textOnAccent to colors.accentEmber),
                     "pressed button text" to (
                         colors.textOnAccent to colors.accentEmberGlow

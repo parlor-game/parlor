@@ -6,13 +6,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -36,26 +40,30 @@ import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PeerMessage
 import com.parlor.networking.protocol.PublicPartyLobby
 import com.parlor.networking.protocol.PublicPartySeat
+import com.parlor.networking.room.DiscoveredRoom
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.room.RoomMember
 import com.parlor.networking.room.SendTarget
-import com.parlor.networking.transport.JoinConfig
 import com.parlor.networking.transport.HostConfig
+import com.parlor.networking.transport.JoinConfig
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.networking.transport.TransportCapability
 import com.parlor.session.lobby.PartyGame
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.storage.settings.InMemorySettingsStore
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import org.jetbrains.skia.Image
 
 @OptIn(ExperimentalTestApi::class)
 class PartyLobbyRenderingTest {
@@ -151,18 +159,36 @@ class PartyLobbyRenderingTest {
         runComposeUiTest {
             setContent {
                 ProvideAppLanguage(AppLanguage.English) {
-                    ParlorTheme(reducedMotion = true) {
+                    ParlorTheme(reducedMotion = false) {
                         CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
-                            PartyEntry(owner, transport, mapOf(game to "Mafia"), null, 0) {}
+                            Box(Modifier.size(390.dp, 780.dp).testTag("party-preview")) {
+                                PartyEntry(owner, transport, mapOf(game to "Mafia"), null, 0) {}
+                            }
                         }
                     }
                 }
             }
+            fun capture(mode: String) {
+                val directory = System.getenv("PARLOR_UI_SCREENSHOT_DIR") ?: return
+                val output = File(directory, "party-$mode-en-390.png")
+                output.parentFile.mkdirs()
+                Image.makeFromBitmap(onNodeWithTag("party-preview").captureToImage().asSkiaBitmap()).use { image ->
+                    checkNotNull(image.encodeToData()).use { data -> output.writeBytes(data.bytes) }
+                }
+            }
+            capture("join")
             val name = onNode(hasSetTextAction() and hasText("Your player name"))
             name.assertIsDisplayed()
             onNodeWithText("Nour").assertIsDisplayed()
             name.performTextReplacement("Party alias")
             onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
+            onNodeWithText("Host party").performClick()
+            onNodeWithText("Room code").assertDoesNotExist()
+            onNodeWithText("Room name (optional)").assertIsDisplayed()
+            capture("host")
+            onNodeWithText("Join party").performClick()
+            onNodeWithText("ABCDEF").assertIsDisplayed()
+            onNodeWithText("Party alias").assertIsDisplayed()
             onNodeWithText("Request to join").assertIsDisplayed().assertIsEnabled().performClick()
             waitUntil { owner.session.value is ProcessPartySession.Peer }
             runOnIdle { assertEquals("Party alias", transport.joinName) }
@@ -273,6 +299,50 @@ class PartyLobbyRenderingTest {
         }
     }
 
+    @Test
+    fun active_rooms_on_lan_can_be_tapped_to_enter_the_join_code_directly() = runTest {
+        val game = PartyGame(GameProtocolRef(GameId("mafia"), 1), 5..16)
+        val partySelection = object : DiscoveredRoomSelection {}
+        val gameSelection = object : DiscoveredRoomSelection {}
+        val rooms = listOf(
+            DiscoveredRoom("", "P7QX", roomTag = "P7QX", selection = partySelection, gameId = null),
+            DiscoveredRoom("", "M4AB", roomTag = "M4AB", selection = gameSelection, gameId = GameId("mafia")),
+        )
+        val transport = LobbyTransport(PlayerId("host"), PlayerId("player"), discoveredRooms = rooms)
+        val owner = ProcessPartySessionOwner(transport, backgroundScope)
+        var joinedGame: Triple<GameId, String, String>? = null
+        runComposeUiTest {
+            setContent {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
+                            Box(Modifier.size(390.dp, 820.dp)) {
+                                PartyEntry(
+                                    owner = owner,
+                                    transport = transport,
+                                    titles = mapOf(game to "Mafia"),
+                                    invitation = null,
+                                    backRequest = 0L,
+                                    onExit = {},
+                                    showAsMainTab = true,
+                                    gameTitles = mapOf(GameId("mafia") to "Mafia"),
+                                    onJoinGameRoom = { id, name, code, _ -> joinedGame = Triple(id, name, code) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            onNodeWithText("Active rooms on Wi-Fi").assertIsDisplayed()
+            onNodeWithText("P7QX", substring = true).assertIsDisplayed()
+            onNodeWithText("M4AB", substring = true).assertIsDisplayed().performClick()
+            onNodeWithText("Joining", substring = true).assertIsDisplayed()
+            onNode(hasSetTextAction() and hasText("Room code")).performTextInput("ABCDEF")
+            onNodeWithText("Request to join").performScrollTo().assertIsEnabled().performClick()
+            runOnIdle { assertEquals(Triple(GameId("mafia"), "Nour", "ABCDEF"), joinedGame) }
+        }
+    }
+
     private fun lobby(game: PartyGame, host: PlayerId, peer: PlayerId, ready: Boolean) = PublicPartyLobby(
         PartyLobbyPhase.Lobby, game.protocol,
         listOf(
@@ -287,8 +357,10 @@ class PartyLobbyRenderingTest {
         peer: PlayerId,
         private val joinError: NetError? = null,
         private val joinGate: CompletableDeferred<Unit>? = null,
+        private val discoveredRooms: List<DiscoveredRoom> = emptyList(),
     ) : RoomTransport {
-        override val capability = TransportCapability(false, 0, 16_384)
+        override val capability = TransportCapability(discoveredRooms.isNotEmpty(), 0, 16_384)
+        override fun discoverActiveRooms() = kotlinx.coroutines.flow.flowOf(Result.Success(discoveredRooms))
         val foregroundReady = MutableStateFlow(true)
         var joinName: String? = null
             private set

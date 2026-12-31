@@ -29,7 +29,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorResultsHero
 import com.parlor.designsystem.components.ParlorSpotlight
-import com.parlor.designsystem.components.SectionDivider
+import com.parlor.designsystem.components.ParlorTabs
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
@@ -56,6 +56,7 @@ import com.parlor.games.wordimpostor.resources.wi_lock_vote
 import com.parlor.games.wordimpostor.resources.wi_next
 import com.parlor.games.wordimpostor.resources.wi_no_correct_voters
 import com.parlor.games.wordimpostor.resources.wi_party_exit
+import com.parlor.games.wordimpostor.resources.wi_phase_results
 import com.parlor.games.wordimpostor.resources.wi_rematch
 import com.parlor.games.wordimpostor.resources.wi_result
 import com.parlor.games.wordimpostor.resources.wi_reveal
@@ -68,6 +69,7 @@ import com.parlor.games.wordimpostor.resources.wi_vote_count
 import com.parlor.games.wordimpostor.resources.wi_vote_counts
 import com.parlor.games.wordimpostor.resources.wi_vote_recorded
 import com.parlor.games.wordimpostor.resources.wi_voted_count
+import com.parlor.games.wordimpostor.resources.wi_votes_tab
 import com.parlor.games.wordimpostor.resources.wi_voting
 import com.parlor.games.wordimpostor.resources.wi_voting_hint
 import com.parlor.games.wordimpostor.resources.wi_wait_host
@@ -83,15 +85,18 @@ internal fun WordVoting(
     onSelect: (PlayerId) -> Unit,
 ) {
     WordTitle(stringResource(Res.string.wi_voting))
-    WordBody(
-        text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        WordBody(
+            text = stringResource(Res.string.wi_voted_count, state.public.voted.size, state.players.size),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
     if (self in state.public.voted) {
         WordPanel { WordBody(stringResource(Res.string.wi_vote_recorded), emphasized = true) }
     } else {
         WordBody(stringResource(Res.string.wi_voting_hint))
-        AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
+        AdaptiveCardGrid(state.players.filter { it.id != self }, columns = 2) { player ->
             BallotSeat(player.displayName, player.id == selected, { onSelect(player.id) }, enabled)
         }
     }
@@ -229,7 +234,7 @@ internal fun WordResults(
         subtitle = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
     )
     val compactWord = LocalDensity.current.fontScale >= 1.3f
-    ParlorSpotlight {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         EyebrowLabel(text = stringResource(Res.string.wi_word_was), accent = true)
         Text(
             text = stringResource(WordContentResources.word(result.wordId)),
@@ -238,7 +243,6 @@ internal fun WordResults(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        SectionDivider()
         WordBody(
             text = stringResource(Res.string.wi_impostors_were, state.names(result.impostors)),
             emphasized = true,
@@ -257,44 +261,57 @@ internal fun WordResults(
         else -> WordStatusPill(text = stringResource(Res.string.wi_wait_host), accent = false)
     }
 
-    WordPanel {
-        WordBody(
-            text = if (result.correctVoters.isEmpty()) stringResource(Res.string.wi_no_correct_voters)
-                else stringResource(Res.string.wi_correct_voters, state.names(result.correctVoters)),
-            emphasized = result.correctVoters.isNotEmpty(),
-        )
-        state.players.filter { it.id in result.impostors }.forEach { player ->
-            WordBody(
-                stringResource(
-                    Res.string.wi_guess_result,
-                    player.displayName.asBidiArgument(),
-                    stringResource(WordContentResources.word(result.guesses.getValue(player.id))),
-                    result.awarded.getValue(player.id),
-                ),
-            )
-        }
-    }
-
-    WordVoteCounts(state)
-
-    WordPanel {
-        EyebrowLabel(text = stringResource(Res.string.wi_scoreboard), accent = true)
-        Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-            state.players.sortedByDescending { state.public.scores.getValue(it.id) }.forEach { player ->
-                val playerScore = state.public.scores.getValue(player.id)
-                WordScoreBar(
-                    label = stringResource(
-                        Res.string.wi_score,
-                        player.displayName.asBidiArgument(),
-                        playerScore,
-                        result.awarded.getValue(player.id),
-                    ),
-                    score = playerScore,
-                    maximum = state.public.settings.rounds,
-                    highlight = playerScore > 0 && winners?.contains(player.id) == true,
-                )
+    var section by remember(state.public.token) { mutableStateOf(0) }
+    ParlorTabs(
+        options = listOf(
+            stringResource(Res.string.wi_scoreboard),
+            stringResource(Res.string.wi_phase_results),
+            stringResource(Res.string.wi_votes_tab),
+        ),
+        selectedIndex = section,
+        onSelect = { section = it },
+    )
+    when (section) {
+        0 -> {
+            WordPanel {
+                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                    state.players.sortedByDescending { state.public.scores.getValue(it.id) }.forEach { player ->
+                        val playerScore = state.public.scores.getValue(player.id)
+                        WordScoreBar(
+                            label = stringResource(
+                                Res.string.wi_score,
+                                player.displayName.asBidiArgument(),
+                                playerScore,
+                                result.awarded.getValue(player.id),
+                            ),
+                            score = playerScore,
+                            maximum = state.public.settings.rounds,
+                            highlight = playerScore > 0 && winners?.contains(player.id) == true,
+                        )
+                    }
+                }
             }
         }
+        1 -> {
+            WordPanel {
+                WordBody(
+                    text = if (result.correctVoters.isEmpty()) stringResource(Res.string.wi_no_correct_voters)
+                        else stringResource(Res.string.wi_correct_voters, state.names(result.correctVoters)),
+                    emphasized = result.correctVoters.isNotEmpty(),
+                )
+                state.players.filter { it.id in result.impostors }.forEach { player ->
+                    WordBody(
+                        stringResource(
+                            Res.string.wi_guess_result,
+                            player.displayName.asBidiArgument(),
+                            stringResource(WordContentResources.word(result.guesses.getValue(player.id))),
+                            result.awarded.getValue(player.id),
+                        ),
+                    )
+                }
+            }
+        }
+        else -> WordVoteCounts(state)
     }
     PublicMatchSummary(state.completedMatchOutcome())
 }

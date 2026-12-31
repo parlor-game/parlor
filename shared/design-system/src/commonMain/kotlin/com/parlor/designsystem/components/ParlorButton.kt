@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,24 +21,34 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionEdge
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
+import com.parlor.designsystem.tokens.actionPressTint
+import com.parlor.designsystem.tokens.secondaryActionEdge
+import com.parlor.designsystem.tokens.secondaryActionFill
+import com.parlor.designsystem.tokens.secondaryPressTint
 import io.github.nativra.ui.button.AdaptiveButton
 
 internal val ParlorButtonMinimumHeight = 52.dp
 
 /**
- * Visual variants — editorial direction.
+ * Nativra action button variants.
  *
  *  - [Primary] — accent-filled, no border. The most important action on
  *    the screen.
- *  - [Secondary] — surfaceElevated body, hairline border, primary text.
+ *  - [Secondary] — tonal fill, no border, primary text.
  *    Companion to a primary on the same screen.
- *  - [CoverSecondary] — translucent light-tinted body, hairline border,
+ *  - [CoverSecondary] — opaque tinted body, hairline border,
  *    and light text for black privacy/recovery covers in both themes.
  *  - [Ghost] — transparent body, no border, secondary text. Back/nav
  *    style actions that should recede.
@@ -83,11 +93,11 @@ fun ParlorButton(
     // no glow.
     val pressedTint = if (isPressed && interactive) {
         when (variant) {
-            ParlorButtonVariant.Primary -> colors.accentEmberGlow.copy(alpha = 0.35f)
+            ParlorButtonVariant.Primary -> colors.actionPressTint
             ParlorButtonVariant.Destructive -> colors.semanticDanger.copy(alpha = 0.35f)
-            ParlorButtonVariant.Secondary -> colors.accentEmber.copy(alpha = 0.10f)
+            ParlorButtonVariant.Secondary -> colors.secondaryPressTint.copy(alpha = 0.10f)
             ParlorButtonVariant.CoverSecondary -> colors.coverScreenTextPrimary.copy(alpha = 0.10f)
-            ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost -> colors.accentEmber.copy(alpha = 0.08f)
+            ParlorButtonVariant.Ghost, ParlorButtonVariant.CoverGhost -> colors.secondaryPressTint.copy(alpha = 0.08f)
         }
     } else {
         colors.transparent
@@ -107,8 +117,8 @@ fun ParlorButton(
             disabledContentColor = contentColor,
         ),
         contentPadding = PaddingValues(
-            horizontal = ParlorTheme.spacing.xl,
-            vertical = ParlorTheme.spacing.m,
+            horizontal = 12.dp,
+            vertical = 9.dp,
         ),
         interactionSource = interaction,
         modifier = modifier
@@ -139,11 +149,10 @@ fun ParlorButton(
                     modifier = Modifier.size(ParlorTheme.iconSize.s),
                 )
             }
-            Text(
-                text = label,
-                style = ParlorTheme.typography.labelLarge,
-                color = contentColor,
-                textAlign = TextAlign.Center,
+            ParlorActionLabel(
+                label,
+                contentColor,
+                ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             )
         }
     }
@@ -152,7 +161,7 @@ fun ParlorButton(
 private const val LOADING_TRACK_ALPHA: Float = 0.35f
 private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
 private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
-private val ParlorButtonCornerRadius = 14.dp
+private val ParlorButtonCornerRadius = 16.dp
 
 internal data class ParlorButtonVariantStyle(
     val background: Color,
@@ -165,14 +174,14 @@ internal data class ParlorButtonVariantStyle(
             colors: com.parlor.designsystem.tokens.ParlorColors,
         ): ParlorButtonVariantStyle = when (variant) {
             ParlorButtonVariant.Primary -> ParlorButtonVariantStyle(
-                background = colors.accentEmber,
-                foreground = colors.textOnAccent,
-                border = colors.transparent,
+                background = colors.actionFill,
+                foreground = colors.actionInk,
+                border = colors.actionEdge,
             )
             ParlorButtonVariant.Secondary -> ParlorButtonVariantStyle(
-                background = colors.surfaceElevated,
+                background = colors.secondaryActionFill,
                 foreground = colors.textPrimary,
-                border = colors.borderElevated,
+                border = colors.secondaryActionEdge,
             )
             ParlorButtonVariant.CoverSecondary -> ParlorButtonVariantStyle(
                 // Pre-composite over coverScreen so iOS AdaptiveButton receives an opaque dark fill.
@@ -216,13 +225,25 @@ internal data class ParlorButtonVariantStyle(
             ParlorButtonVariant.Secondary, ParlorButtonVariant.Ghost -> ParlorButtonVariantStyle(
                 background = colors.transparent,
                 foreground = colors.textTertiary,
-                border = colors.borderSubtle,
+                border = colors.transparent,
             )
             ParlorButtonVariant.Primary, ParlorButtonVariant.Destructive -> ParlorButtonVariantStyle(
-                background = colors.surfaceHigher,
-                foreground = colors.textSecondary,
+                background = colors.surfaceCanvas,
+                foreground = colors.textTertiary,
                 border = colors.borderSubtle,
             )
         }
     }
+}
+
+/** Fit short action labels to one line when possible. Keep all words at accessibility sizes. */
+@Composable
+fun ParlorActionLabel(text: String, color: Color, style: TextStyle = ParlorTheme.typography.labelLarge) {
+    val ceiling = style.fontSize.value.toInt()
+    BasicText(
+        text = text,
+        style = style.copy(color = color, textAlign = TextAlign.Center, lineHeight = 1.25.em),
+        autoSize = if (LocalDensity.current.fontScale >= 1.3f) null
+            else LibraryTypeFit(minimum = minOf(12, ceiling), maximum = ceiling, preferredLines = 1),
+    )
 }

@@ -8,7 +8,6 @@
     <string name="navigation_settings_description">افتح الإعدادات.</string>
 
     <!-- الشاشة الرئيسية. -->
-    <string name="home_title">مكتبة الألعاب</string>
 
     <!-- استئناف الجلسات قيد التقدّم. -->
     <string name="home_resume_tile_title">استئناف لعبة محفوظة</string>
@@ -37,7 +36,7 @@
     <string name="name_eyebrow_peer">إعداد الانضمام</string>
     <string name="name_title_host">ماذا ستناديك المائدة؟</string>
     <string name="name_title_peer">ماذا سيرى المضيف؟</string>
-    <string name="name_help">اسمك هو التسمية الظاهرة لمقعدك في هذه الغرفة. لا ينشئ حسابًا، ويمكنك تغييره في الجلسة القادمة.</string>
+    <string name="name_help">هذا الاسم لهذه الغرفة فقط. لا يلزم حساب.</string>
     <string name="name_field">اسمك</string>
     <string name="name_confirm_host">المتابعة إلى الطاولة</string>
     <string name="name_confirm_host_description">احفظ اسمك وتابع لإعداد طاولتك.</string>
@@ -48,7 +47,7 @@
 
     <!-- نافذة الانضمام. -->
     <string name="join_title">الانضمام برمز</string>
-    <string name="join_code_help">خذ الرمز من المضيف (6 خانات).</string>
+    <string name="join_code_help">اطلب من المضيف الرمز المكوّن من ٦ خانات.</string>
     <string name="join_paste">لصق الرمز</string>
     <string name="join_pasted">تم لصق الرمز</string>
     <string name="join_paste_empty">لا يوجد رمز صالح في الحافظة</string>
@@ -105,14 +104,13 @@
     <string name="home_continue_label">متابعة</string>
 
     <!-- Game setup screen: 4 cards (Solo / Pass and Play / Host / Join). -->
-    <string name="setup_eyebrow">إعداد اللعبة</string>
     <string name="setup_one_device_label">هاتف واحد</string>
     <string name="setup_each_device_label">هواتف قريبة</string>
     <string name="setup_solo_unavailable_title">اللعب المنفرد غير متاح.</string>
     <string name="setup_solo_requires_exact">تحتاج هذه اللعبة إلى مائدة كاملة من %1$d لاعبين.</string>
     <string name="setup_solo_requires_range">تحتاج هذه اللعبة إلى %1$d–%2$d لاعبين.</string>
     <string name="setup_solo_unavailable_description_format">اللعب المنفرد غير متاح. %1$s</string>
-    <string name="setup_lan_note">وصّلوا هواتفكم بشبكة الواي فاي نفسها.</string>
+    <string name="setup_lan_note">استخدموا شبكة واي فاي واحدة.</string>
     <string name="setup_back_description">العودة إلى الشاشة الرئيسية.</string>
     <string name="setup_host_title">استضف غرفة</string>
     <string name="setup_host_body">أنشئ الرمز وتولَّ قيادة اللعبة.</string>
@@ -205,7 +203,7 @@
     <string name="catalog_empty_title">لا توجد ألعاب بهذا الإعداد</string>
     <string name="catalog_empty_body">اختر كل الألعاب لتجد طريقة أخرى للعب.</string>
     <string name="join_steps_network">استخدم شبكة الواي فاي نفسها.</string>
-    <string name="join_steps_approval">انتظر موافقة المضيف.</string>
+    <string name="join_steps_approval">يوافق المضيف على طلبك.</string>
     <string name="nearby_search">ابحث عن غرف قريبة</string>
     <string name="nearby_stop">أوقف البحث</string>
     <string name="nearby_searching">جارٍ البحث على شبكة Wi-Fi هذه…</string>
@@ -230,7 +228,6 @@
     <string name="resume_delete_cancel">الاحتفاظ بالجلسة</string>
     <string name="resume_delete_failed">تعذّر حذف الجلسة. ربما تغيّرت أو تعذّر الوصول إلى التخزين. احتفظ بها وحدّث القائمة قبل المحاولة مجددًا.</string>
     <string name="resume_delete_busy">جارٍ حذف الجلسة المحفوظة…</string>
-    <string name="featured_top">ألعاب</string>
     <string name="featured_previous">اللعبة المختارة السابقة</string>
     <string name="featured_next">اللعبة المختارة التالية</string>
     <string name="featured_select">اعرض %1$s ضمن الألعاب المختارة</string>
@@ -238,8 +235,6 @@
     <string name="home_guest">ضيف</string>
     <string name="name_character_count">%1$d من %2$d حرفًا</string>
     <string name="name_seat_preview">الاسم الظاهر في الغرفة: %1$s</string>
-    <string name="setup_lan_join_steps">نفس شبكة الواي فاي · اكتب اسمك ورمز الغرفة · انتظر موافقة المضيف</string>
-    <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">هاتف واحد · واي فاي</string>
     <string name="catalog_mode_wifi_only">واي فاي فقط</string>
     <string name="navigation_profile_label">الملف الشخصي</string>
@@ -265,8 +260,10 @@
     <string name="invite_busy">ارجع إلى مكتبة الألعاب قبل فتح الدعوة.</string>
     <string name="invite_invalid">دعوة الغرفة هذه غير صالحة.</string>
     <string name="invite_update_required">حدّث بارلور أو اطلب من المضيف استخدام الإصدار نفسه.</string>
+    <string name="party_join_mode">انضم إلى حفلة</string>
+    <string name="party_create_mode">استضف حفلة</string>
     <string name="party_open">غرفة جماعية</string>
-    <string name="party_entry_detail">اجتمعوا على نفس شبكة واي فاي والعبوا أكثر من لعبة مع نفس المجموعة.</string>
+    <string name="party_entry_detail">ابقوا على شبكة واي فاي واحدة للعب معًا.</string>
     <string name="party_settings_game">اختر اللعبة الأولى</string>
     <string name="party_game_selected">المختارة · %1$s</string>
     <string name="party_name">اسمك في اللعب</string>
@@ -352,6 +349,9 @@
     <string name="profile_game_breakdown">حسب اللعبة</string>
     <string name="profile_game_stats">%1$s · %2$d مباراة · %3$d انتصار</string>
     <string name="profile_unknown_game">اللعبة غير متاحة</string>
+    <string name="profile_tab_awards">الجوائز</string>
+    <string name="profile_tab_matches">المباريات</string>
+    <string name="profile_tab_friends">الأصدقاء</string>
     <string name="profile_achievements">الإنجازات</string>
     <string name="profile_achievement_first_match">أكمل مباراة</string>
     <string name="profile_achievement_first_win">فُز بمباراة من مقعدك على الشبكة المحلية</string>
@@ -398,6 +398,9 @@
     <string name="content_history_exhausted">استُخدمت جميع العناصر. يبدأ الاختيار التالي دورة جديدة.</string>
     <string name="content_history_reset">إعادة ضبط سجل التكرار</string>
     <string name="content_history_failed">تعذّر حفظ سجل التكرار.</string>
+    <string name="catalog_party_size">اللاعبون</string>
+    <string name="catalog_any_size">أي عدد من اللاعبين</string>
+    <string name="catalog_filtered_games">الألعاب المطابقة</string>
     <string name="home_all_games">كل الألعاب</string>
     <string name="room_rules_title">إعدادات القواعد المحفوظة</string>
     <string name="profile_title">الملف الشخصي</string>
@@ -435,4 +438,10 @@
     <string name="local_recovery_error_back_description">العودة إلى مكتبة الألعاب.</string>
     <string name="local_recovery_save_failed">تعذّر تحديث ملف استعادة اللعبة. حاول مرة أخرى قبل المغادرة.</string>
     <string name="local_recovery_discard_failed">تعذّر حذف اللعبة المحفوظة. حاول مرة أخرى.</string>
+    <string name="party_active_rooms_heading">الغرف النشطة على شبكة Wi-Fi</string>
+    <string name="party_active_rooms_empty">لم يُعثر على غرف نشطة على هذه الشبكة بعد.</string>
+    <string name="party_active_rooms_refresh">بحث مجددًا</string>
+    <string name="party_active_room_tap_hint">اضغط لإدخال رمز الانضمام</string>
+    <string name="party_active_room_selected">الانضمام إلى %1$s · %2$s</string>
+    <string name="party_active_room_type_party">غرفة جماعية</string>
 </resources>

@@ -58,18 +58,20 @@ import com.parlor.app.resources.room_rules_title
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
+import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.AdmissionCountdown
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.PlayerAvatar
-import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
@@ -83,7 +85,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val LOBBY_REFLOW_FONT_SCALE = 1.5f
 private const val DECLINE_ROTATION = 45f
-private val LobbyStickyMinimumHeight = 480.dp
 
 @Composable
 internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
@@ -133,7 +134,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val body: @Composable () -> Unit = {
         LobbyInvitation(
             info.code, info.hostDisplayName, info.roomTag,
-            createLink = room::createJoinLink, game = presentation,
+            createLink = room::createJoinLink, showHeading = false,
         )
         PendingAdmissionsSection(
             pending = pending,
@@ -153,6 +154,9 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             },
         )
         LobbyRoster(info.hostDisplayName, connected)
+        Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
+            style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
+        spec.Settings(state.caseId, count, enabled, setup::select)
         if (spec.supportsRulePresets) {
             ParlorCard(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = ParlorTheme.spacing.rowGap) {
                 Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
@@ -162,9 +166,6 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
                 }
             }
         }
-        Text(stringResource(Res.string.lobby_setup_heading), color = ParlorTheme.colors.textPrimary,
-            style = ParlorTheme.typography.headingMedium, modifier = Modifier.semantics { heading() })
-        spec.Settings(state.caseId, count, enabled, setup::select)
         if (state.caseId != spec.defaultCaseId) {
             RoomButton(
                 stringResource(Res.string.room_game_restore_defaults),
@@ -174,20 +175,24 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
             )
         }
     }
-    LibrarySurface(modifier.fillMaxSize(), litHeader = false) {
-        val keepActionsVisible = LocalDensity.current.fontScale < LOBBY_REFLOW_FONT_SCALE && maxHeight >= LobbyStickyMinimumHeight
-        val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(scrollState)
-            .parlorSafeContentPadding(ParlorTheme.spacing.m, bottom = 32.dp)
-        if (keepActionsVisible) {
-            StickyActionLayout(
-                modifier = Modifier.widthIn(max = 560.dp),
-                content = { Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) { body() } },
-                actions = actions,
-            )
-        } else {
-            Column(viewport, verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.rowGap)) {
+    LibrarySurface(modifier.fillMaxSize()) {
+        val inline = LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxHeight < 560.dp || maxWidth < 350.dp
+        val gap = Arrangement.spacedBy(ParlorTheme.spacing.m)
+        val viewport = Modifier.widthIn(max = 560.dp).fillMaxSize()
+        Column(
+            modifier = (if (inline) viewport.verticalScroll(scrollState) else viewport)
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
+            verticalArrangement = gap,
+        ) {
+            InvitationHeading(presentation, party = null, hostName = info.hostDisplayName)
+            actions()
+            if (inline) {
                 body()
-                actions()
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState).padding(bottom = 16.dp),
+                    verticalArrangement = gap,
+                ) { body() }
             }
         }
     }
@@ -275,19 +280,7 @@ private fun PendingAdmissionsSection(
 
 @Composable
 private fun LobbyActions(start: @Composable () -> Unit, leave: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 334.dp && LocalDensity.current.fontScale <= 1f) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(2f)) { start() }
-                Box(Modifier.weight(1f)) { leave() }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                start()
-                leave()
-            }
-        }
-    }
+    AdaptiveCardGrid(listOf(start, leave)) { action -> action() }
 }
 
 @Composable
@@ -326,12 +319,12 @@ private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -
                 val filled = approve && enabled
                 Icon(
                     if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
-                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.accentEmber else colors.surfaceInset, shape)
-                        .border(1.dp, if (filled) colors.accentEmber else colors.borderElevated, shape)
+                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.actionFill else colors.surfaceInset, shape)
+                        .border(1.dp, if (filled) colors.actionFill else colors.borderElevated, shape)
                         .padding(7.dp).rotate(if (approve) 0f else DECLINE_ROTATION),
                     tint = when {
                         !enabled -> colors.textTertiary
-                        filled -> colors.textOnAccent
+                        filled -> colors.actionInk
                         else -> colors.textPrimary
                     },
                 )

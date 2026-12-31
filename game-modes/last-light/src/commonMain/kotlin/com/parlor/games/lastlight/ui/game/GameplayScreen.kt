@@ -225,7 +225,7 @@ private fun PlayingLayout(
     actions: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = maxWidth >= 720.dp && maxHeight in 260.dp..519.dp && !largeText
+        val split = maxWidth >= 720.dp && maxHeight >= 260.dp && !largeText
         val scrollEverything = largeText || maxHeight < 520.dp
         val compact = maxHeight < 660.dp
         when {
@@ -266,7 +266,7 @@ private fun PlayingLayout(
                         view,
                         largeText = false,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .heightIn(min = publicHeight).padding(vertical = 6.dp),
+                            .heightIn(min = publicHeight).padding(vertical = if (compact) 0.dp else 6.dp),
                         // Reserve space for the claim and help below two rows of public card fans.
                         compact = compact || publicHeight < 480.dp ||
                             (publicHeight < 580.dp && (view.players.size > 3 || (view.latestClaim == null && maxWidth < 392.dp))),
@@ -274,7 +274,7 @@ private fun PlayingLayout(
                 }
                 val ledge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                 val dockBrush = Brush.verticalGradient(
-                    listOf(Color(0xFF21130E), Color(0xFF140B08)),
+                    listOf(Color(0xFF30203E), Color(0xFF1A112B)),
                 )
                 Column(
                     Modifier.fillMaxWidth()
@@ -373,7 +373,7 @@ private fun ForcedChallengeActions(
         else stringResource(Res.string.game_challenge_player, claimantName),
         onClick = onChallenge,
         enabled = canSendAction,
-        accent = LastLightColors.Copper,
+        challenge = true,
         modifier = Modifier.fillMaxWidth().testTag("game-challenge"),
     )
 }
@@ -453,7 +453,7 @@ private fun ChallengeButton(
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.dp, if (enabled) Color(0xFFC97858) else LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color(0xFF703321),
+            containerColor = Color(0xFF8A254C),
             contentColor = Color(0xFFFFE7D2),
             disabledContentColor = LastLightColors.Muted,
         ),

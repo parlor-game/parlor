@@ -262,7 +262,8 @@ def audit_shell_navigation(device, output_dir, report):
     device.font("default")
     set_language(device, "en")
     device.press(GAMES_TAB, scroll=4)
-    device.wait(folded_label("Party room"), scroll=4)
+    home_label = rf"{folded_label('Game library')}|{folded_label('All games')}"
+    device.wait(home_label, scroll=4)
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-home.png", report)
 
     device.press(PROFILE, scroll=4)
@@ -277,7 +278,8 @@ def audit_shell_navigation(device, output_dir, report):
     catalog(device, BY_ID["whodunit"], "en")
     save_audit_screenshot(device, output_dir, f"audit/{device.platform}/shell/shell-whodunit-setup.png", report)
     device.press(BACK, scroll=5)
-    device.wait(folded_label("Party room"), scroll=4)
+    home_label = rf"{folded_label('Game library')}|{folded_label('All games')}"
+    device.wait(home_label, scroll=4)
     report["journeys"].append({"audit": "shell-navigation", "checks": ["dock-tabs", "setup-back-edge"]})
 
 
@@ -311,14 +313,14 @@ def _return_from_case_picker(device, *, arabic=False):
     if arabic:
         back_prev = r"العودة إلى الشاشة السابقة\.|رجوع|Back"
         case_picker = r"مكتبة القصص"
-        home_marker = rf"مكتبة الألعاب|{folded_label('غرفة جماعية')}"
-        settle_marker = rf"{home_marker}|إعداد اللعبة|تمرير ولعب|العودة إلى الشاشة الرئيسية\."
+        home_marker = rf"مكتبة الألعاب|كل الألعاب|{folded_label('غرفة جماعية')}"
+        settle_marker = rf"{home_marker}|إعداد اللعبة|هواتف قريبة|تمرير ولعب|العودة إلى الشاشة الرئيسية\."
         back_home = r"رجوع|العودة إلى الشاشة الرئيسية\.|Back"
     else:
         back_prev = r"Return to the previous screen\.|Back"
         case_picker = r"STORY LIBRARY"
-        home_marker = rf"Game library|{folded_label('Party room')}"
-        settle_marker = rf"{home_marker}|GAME SETUP|Pass and Play|Return to the home screen\."
+        home_marker = rf"Game library|All games|{folded_label('Party room')}"
+        settle_marker = rf"{home_marker}|GAME SETUP|Nearby phones|Pass and Play|Return to the home screen\."
         back_home = BACK
     device.press(back_prev, scroll=6)
     time.sleep(0.8)
@@ -778,6 +780,7 @@ def mobile_interop_audit_suite(devices, root, output_dir, reset_roster, reset_gu
 
     host.press(PARTY_ROOM, scroll=6)
     wait_network(host, "Your player name", rationale=NETWORK_CONTINUE)
+    host.press("Host party", scroll=4)
     host.field("Your player name", host.name, clear=True)
     select_party_game(host, game_one)
     host.press("Create party", scroll=6)

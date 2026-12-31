@@ -69,8 +69,9 @@ class ProfileScreenTest {
         onNodeWithText("Statistics").performScrollTo().assertIsDisplayed()
         onNodeWithText("Matches played: 0").performScrollTo().assertIsDisplayed()
         onNodeWithText("Achievements").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Recent matches").performScrollTo().performClick()
         onNodeWithText("Completed matches will appear here.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Local friends leaderboard").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Local friends leaderboard").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithText("Players from completed matches will appear here.").performScrollTo().assertIsDisplayed()
         runBlocking {
             profile.recordMatch(MatchHistoryRecord(
@@ -79,8 +80,10 @@ class ProfileScreenTest {
             ))
         }
         onNodeWithText("Matches played: 1").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Recent matches").performScrollTo().performClick()
         onNodeWithText("Last Light").performScrollTo().assertIsDisplayed()
         onNodeWithText("Loss").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Local friends leaderboard").performScrollTo().performClick()
         onNodeWithText("Friend", substring = true).performScrollTo().assertIsDisplayed()
 
     }
@@ -115,16 +118,18 @@ class ProfileScreenTest {
         onNodeWithText("الإحصاءات").performScrollTo().assertIsDisplayed()
         onNodeWithText("الانتصارات: 1").performScrollTo().assertIsDisplayed()
         onNodeWithText("الإنجازات").performScrollTo().assertIsDisplayed()
-        onNodeWithText("المباريات الأخيرة").performScrollTo().assertIsDisplayed()
+        onNodeWithText("المباريات الأخيرة").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithText("الضوء الأخير").performScrollTo().assertIsDisplayed()
         onNodeWithText("فوز").performScrollTo().assertIsDisplayed()
-        onNodeWithText("لوحة ترتيب الأصدقاء المحلية").performScrollTo().assertIsDisplayed()
+        onNodeWithText("لوحة ترتيب الأصدقاء المحلية").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithText("صديق", substring = true).performScrollTo().assertIsDisplayed()
         onNodeWithText("امسح السجل المحلي").performScrollTo().performClick()
         onNodeWithText("هل تريد مسح سجلك المحلي؟").assertIsDisplayed()
         onNode(hasText("امسح السجل المحلي") and hasAnyAncestor(isDialog())).performClick()
         waitUntil { profile.ledger.value.statistics.matchesPlayed == 0 }
+        onNodeWithText("المباريات الأخيرة").performScrollTo().performClick()
         onNodeWithText("ستظهر المباريات المكتملة هنا.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("لوحة ترتيب الأصدقاء المحلية").performScrollTo().performClick()
         onNodeWithText("سيظهر هنا لاعبو المباريات المكتملة.").performScrollTo().assertIsDisplayed()
         assertEquals("نور", settings.preferredDisplayName.value)
     }
@@ -159,6 +164,15 @@ class ProfileScreenTest {
         onNodeWithText("Save name").performClick()
         waitUntil { settings.preferredDisplayName.value == "Nour" }
         captureShellAcceptance("compose-profile-en-dark-390")
+
+        onNodeWithText("Edit").performClick()
+        onNodeWithText("Display name").assertIsDisplayed().performTextReplacement("Draft")
+        onNodeWithText("Save name").assertIsDisplayed()
+        onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        runOnIdle { assertEquals("Nour", settings.preferredDisplayName.value) }
+        onNodeWithText("Edit").performClick()
+        onNodeWithText("Save name").assertIsNotEnabled()
+        onNodeWithText("Cancel").performClick()
 
         runOnIdle { screen.value = Screen.Host }
         onNodeWithText("Nour").assertIsDisplayed()

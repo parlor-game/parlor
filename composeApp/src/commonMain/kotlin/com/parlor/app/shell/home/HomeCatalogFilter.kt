@@ -3,8 +3,9 @@ package com.parlor.app.shell.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -14,19 +15,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.catalog_filter_all
 import com.parlor.app.resources.catalog_filter_local
 import com.parlor.app.resources.catalog_filter_nearby
 import com.parlor.app.shell.game.GameEntryMode
-import com.parlor.app.shell.game.GameShellBinding
 import com.parlor.app.shell.game.GameShellCapabilities
-import com.parlor.designsystem.components.LibraryText
+import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.actionFill
+import com.parlor.designsystem.tokens.actionInk
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class HomeCatalogFilter { All, Local, Nearby }
@@ -43,45 +45,36 @@ internal fun HomeCatalogFilter.accepts(capabilities: GameShellCapabilities): Boo
     HomeCatalogFilter.Nearby -> capabilities.supportsNearbyPlay()
 }
 
+private const val LARGE_FILTER_FONT_SCALE = 1.5f
+
 @Composable
-internal fun CatalogFilters(selected: HomeCatalogFilter, games: List<GameShellBinding>, onSelected: (HomeCatalogFilter) -> Unit) {
+internal fun CatalogFilters(selected: HomeCatalogFilter, onSelected: (HomeCatalogFilter) -> Unit) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val large = LocalDensity.current.fontScale >= LARGE_FILTER_FONT_SCALE
+    val shape = RoundedCornerShape(14.dp)
+    val choices = HomeCatalogFilter.entries
     FlowRow(
-        modifier = Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        HomeCatalogFilter.entries.forEach { filter ->
+        choices.forEach { filter ->
             val active = filter == selected
-            val labelColor = if (active) colors.textOnAccent else colors.textSecondary
-            Row(
-                modifier = Modifier.heightIn(min = 48.dp).libraryFocusOutline(shape)
-                    .selectable(selected = active, role = Role.RadioButton) { onSelected(filter) },
-                verticalAlignment = Alignment.CenterVertically,
+            val tint = if (active) colors.actionInk else colors.textSecondary
+            val label = stringResource(when (filter) {
+                HomeCatalogFilter.All -> Res.string.catalog_filter_all
+                HomeCatalogFilter.Local -> Res.string.catalog_filter_local
+                HomeCatalogFilter.Nearby -> Res.string.catalog_filter_nearby
+            })
+            Box(
+                Modifier.then(if (large) Modifier else Modifier.weight(1f)).heightIn(min = 48.dp)
+                    .clip(shape).background(if (active) colors.actionFill else colors.surfaceElevated)
+                    .border(1.dp, if (active) colors.accentEmber else colors.transparent, shape)
+                    .libraryFocusOutline(shape).selectable(active, role = Role.RadioButton) { onSelected(filter) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier.clip(shape)
-                        .background(if (active) colors.accentEmber else colors.surfaceElevated)
-                        .border(1.dp, if (active) colors.borderAccent else colors.borderSubtle, shape)
-                        .padding(horizontal = 11.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LibraryText(
-                        text = stringResource(when (filter) {
-                            HomeCatalogFilter.All -> Res.string.catalog_filter_all
-                            HomeCatalogFilter.Local -> Res.string.catalog_filter_local
-                            HomeCatalogFilter.Nearby -> Res.string.catalog_filter_nearby
-                        }),
-                        style = ParlorTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = labelColor,
-                    )
-                    LibraryText(
-                        text = games.count { filter.accepts(it.capabilities) }.toString(),
-                        style = ParlorTheme.typography.labelMedium.copy(fontSize = 10.sp, lineHeight = 14.sp),
-                        color = labelColor,
-                    )
-                }
+                ParlorActionLabel(label, tint, ParlorTheme.typography.labelMedium)
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.components.ParlorOptionChipRow
+import com.parlor.designsystem.components.ParlorRoundOptions
 import com.parlor.designsystem.components.ParlorRulesPreview
 import com.parlor.designsystem.components.ParlorSettingSection
 import com.parlor.designsystem.theme.ParlorTheme
@@ -51,14 +52,13 @@ fun GhamzaSettingsContent(
                 enabled = enabled,
                 onSelect = { onChange(settings.copy(attempts = choices[it]).caseId) },
             )
-        }
-        ParlorSettingSection(stringResource(Res.string.gh_rounds)) {
-            val choices = GhamzaSettings.ROUND_COUNTS
-            ParlorOptionChipRow(
-                options = choices.map { count -> pluralStringResource(Res.plurals.gh_round_option, count, count) },
-                selectedIndex = choices.indexOf(settings.rounds),
+            val rounds = GhamzaSettings.ROUND_COUNTS
+            ParlorRoundOptions(
+                title = stringResource(Res.string.gh_rounds),
+                options = rounds.map { count -> pluralStringResource(Res.plurals.gh_round_option, count, count) },
+                selectedIndex = rounds.indexOf(settings.rounds),
                 enabled = enabled,
-                onSelect = { onChange(settings.copy(rounds = choices[it]).caseId) },
+                onSelect = { onChange(settings.copy(rounds = rounds[it]).caseId) },
             )
         }
         ParlorRulesPreview(

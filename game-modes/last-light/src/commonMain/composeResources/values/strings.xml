@@ -38,7 +38,6 @@
     <string name="game_deselect_card">Deselect card</string>
     <string name="game_select_to_play">Select cards</string>
     <string name="game_claim_preview">You’ll claim %1$s.</string>
-    <string name="game_play_accepts">Playing accepts the previous claim.</string>
     <string name="game_challenge_player">Challenge %1$s</string>
     <string name="game_sending_play">Sending play…</string>
     <string name="game_sending_challenge">Calling challenge…</string>
@@ -57,7 +56,6 @@
     <string name="game_next_round">Deal next round</string>
     <string name="game_waiting_host">Waiting for the host</string>
     <string name="game_return_lobby">Back to room</string>
-    <string name="game_challenge_heading">The cards are on the table.</string>
     <string name="game_challenged_sentence">%1$s challenged %2$s.</string>
     <string name="game_claimed_sentence">%1$s claimed %2$s.</string>
     <string name="game_truth_title">The claim was true.</string>

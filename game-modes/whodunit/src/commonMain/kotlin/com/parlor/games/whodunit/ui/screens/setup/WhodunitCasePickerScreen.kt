@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -45,6 +42,7 @@ import com.parlor.content.schema.CaseSummary
 import com.parlor.core.result.DataError
 import com.parlor.core.result.Result
 import com.parlor.designsystem.backdrop.HeroBackdrop
+import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.components.CandleFlame
 import com.parlor.designsystem.components.EmptyState
 import com.parlor.designsystem.components.ParlorButton
@@ -129,54 +127,59 @@ fun WhodunitCasePickerScreen(
     var filter by remember { mutableStateOf(CaseFilter.All) }
     var selectedCaseId by remember(initialSelectedCaseId) { mutableStateOf(initialSelectedCaseId) }
 
-    val reflow = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val header: @Composable () -> Unit = {
         ScreenHeader(
             title = stringResource(Res.string.case_picker_title),
             eyebrow = stringResource(Res.string.case_picker_eyebrow),
             subtitle = stringResource(Res.string.case_picker_subtitle),
             onBack = onBack,
+            compact = true,
             backContentDescription = stringResource(Res.string.case_picker_back_description),
         )
     }
 
-    HeroBackdrop(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .parlorSafeContentPadding(ParlorTheme.spacing.l),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-        ) {
-            if (!reflow || casesResult !is Result.Success) {
+    HeroBackdrop(modifier = modifier.fillMaxSize(), print = TablePrint.Ledger) {
+        when (val state = casesResult) {
+            null -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .parlorSafeContentPadding(ParlorTheme.spacing.m),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            ) {
                 header()
-            }
-
-            when (val state = casesResult) {
-                null -> Box(
+                Box(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     CandleFlame(size = ParlorTheme.iconSize.xl)
                 }
-                is Result.Failure -> EmptyState(
+            }
+            is Result.Failure -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .parlorSafeContentPadding(ParlorTheme.spacing.m),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            ) {
+                header()
+                EmptyState(
                     title = stringResource(
                         Res.string.library_load_error_format,
                         dataErrorMessage(state.error),
                     ),
                     modifier = Modifier.weight(1f),
                 )
-                is Result.Success -> CaseLibrary(
-                    cases = state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds },
-                    header = if (reflow) header else null,
-                    packControls = packControls,
-                    filter = filter,
-                    selectedCaseId = selectedCaseId,
-                    onFilterSelected = { filter = it },
-                    onCaseSelected = { selectedCaseId = it.caseId },
-                    onContinue = onCasePicked,
-                    modifier = Modifier.weight(1f),
-                )
             }
+            is Result.Success -> CaseLibrary(
+                cases = state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds },
+                header = header,
+                packControls = packControls,
+                filter = filter,
+                selectedCaseId = selectedCaseId,
+                onFilterSelected = { filter = it },
+                onCaseSelected = { selectedCaseId = it.caseId },
+                onContinue = onCasePicked,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -190,86 +193,56 @@ private fun CaseLibrary(
     onCaseSelected: (CaseSummary) -> Unit,
     onContinue: (CaseSummary) -> Unit,
     modifier: Modifier = Modifier,
-    header: (@Composable () -> Unit)? = null,
+    header: @Composable () -> Unit,
     packControls: (@Composable () -> Unit)? = null,
 ) {
     if (cases.isEmpty()) {
-        EmptyState(
-            title = stringResource(Res.string.case_picker_empty),
-            modifier = modifier,
-        )
-        return
-    }
-    val visibleCases = cases.filter(filter::accepts)
-    val selected = visibleCases.firstOrNull { it.caseId == selectedCaseId }
-        ?: visibleCases.firstOrNull()
-
-    if (header != null) {
-        LazyColumn(
-            modifier = modifier.fillMaxWidth().selectableGroup(),
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
-            item { header() }
-            item { FilterRow(filter = filter, onSelected = onFilterSelected) }
-            if (packControls != null) item { packControls() }
-            if (visibleCases.isEmpty()) {
-                item { EmptyState(title = stringResource(Res.string.case_picker_filter_empty)) }
-            } else {
-                items(visibleCases, key = { it.caseId }) { summary ->
-                    CaseRow(
-                        summary = summary,
-                        selected = summary.caseId == selected?.caseId,
-                        onClick = { onCaseSelected(summary) },
-                    )
-                }
-                selected?.let { current ->
-                    item { ContinueCaseButton(current, onContinue) }
-                }
-            }
+            header()
+            EmptyState(
+                title = stringResource(Res.string.case_picker_empty),
+                modifier = Modifier.weight(1f),
+            )
         }
         return
     }
 
+    val visibleCases = cases.filter(filter::accepts)
+    val selected = visibleCases.firstOrNull { it.caseId == selectedCaseId }
+        ?: visibleCases.firstOrNull()
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .parlorSafeContentPadding(
+                horizontal = ParlorTheme.spacing.m,
+                top = ParlorTheme.spacing.m,
+                bottom = ParlorTheme.spacing.l,
+            )
+            .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
     ) {
+        header()
         FilterRow(filter = filter, onSelected = onFilterSelected)
+        packControls?.invoke()
         if (visibleCases.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-            ) {
-                packControls?.invoke()
-                EmptyState(
-                    title = stringResource(Res.string.case_picker_filter_empty),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            EmptyState(
+                title = stringResource(Res.string.case_picker_filter_empty),
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
-            Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                SectionDivider()
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .selectableGroup(),
-                    contentPadding = PaddingValues(vertical = ParlorTheme.spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
-                ) {
-                    if (packControls != null) item { packControls() }
-                    items(visibleCases, key = { it.caseId }) { summary ->
-                        CaseRow(
-                            summary = summary,
-                            selected = summary.caseId == selected?.caseId,
-                            onClick = { onCaseSelected(summary) },
-                        )
-                    }
-                }
-                if (selected != null) SectionDivider()
+            visibleCases.forEach { summary ->
+                CaseRow(
+                    summary = summary,
+                    selected = summary.caseId == selected?.caseId,
+                    onClick = { onCaseSelected(summary) },
+                )
             }
             selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
@@ -292,13 +265,17 @@ private fun ContinueCaseButton(current: CaseSummary, onContinue: (CaseSummary) -
 @Composable
 private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val colors = ParlorTheme.colors
+    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
     val containerModifier = if (compactTypography) {
         Modifier.fillMaxWidth().selectableGroup()
     } else {
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(ParlorTheme.radii.pill))
-            .background(ParlorTheme.colors.surfaceInset)
-            .padding(ParlorTheme.spacing.xxs)
+        Modifier
+            .fillMaxWidth()
+            .clip(pillShape)
+            .background(colors.surfaceElevated)
+            .border(ParlorTheme.borders.hairline, colors.borderSubtle, pillShape)
+            .padding(ParlorTheme.spacing.xs)
             .selectableGroup()
     }
     FlowRow(
@@ -306,7 +283,7 @@ private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
         horizontalArrangement = if (compactTypography) {
             Arrangement.spacedBy(ParlorTheme.spacing.s)
         } else {
-            Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally)
+            Arrangement.spacedBy(ParlorTheme.spacing.xxs, Alignment.CenterHorizontally)
         },
         verticalArrangement = Arrangement.spacedBy(
             if (compactTypography) ParlorTheme.spacing.s else ParlorTheme.spacing.xxs,
@@ -319,29 +296,24 @@ private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
                 CaseFilter.Arabic -> stringResource(Res.string.case_picker_filter_arabic)
             }
             val selected = option == filter
-            val shape = RoundedCornerShape(ParlorTheme.radii.pill)
             val chipWidth = if (compactTypography) Modifier.widthIn(min = 48.dp) else Modifier.weight(1f)
+            val tabBackground = when {
+                selected -> colors.accentEmber
+                compactTypography -> colors.surfaceElevated
+                else -> colors.transparent
+            }
+            val tabBorder = when {
+                selected -> colors.transparent
+                compactTypography -> colors.borderSubtle
+                else -> colors.transparent
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = chipWidth
                     .heightIn(min = 48.dp)
-                    .clip(shape)
-                    .background(
-                        if (selected) {
-                            ParlorTheme.colors.accentEmber
-                        } else {
-                            ParlorTheme.colors.surfaceElevated
-                        },
-                    )
-                    .border(
-                        ParlorTheme.borders.hairline,
-                        if (selected) {
-                            ParlorTheme.colors.accentEmber
-                        } else {
-                            ParlorTheme.colors.borderSubtle
-                        },
-                        shape,
-                    )
+                    .clip(pillShape)
+                    .background(tabBackground)
+                    .border(ParlorTheme.borders.hairline, tabBorder, pillShape)
                     .selectable(
                         selected = selected,
                         role = Role.RadioButton,
@@ -355,7 +327,7 @@ private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
                 Text(
                     text = label,
                     style = ParlorTheme.typography.labelMedium,
-                    color = if (selected) ParlorTheme.colors.textOnAccent else ParlorTheme.colors.textSecondary,
+                    color = if (selected) colors.textOnAccent else colors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -415,19 +387,21 @@ private fun CaseRow(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val caseDirection = when (caseLanguageLabel(summary.language)) {
+                CaseLanguageLabel.Arabic -> TextDirection.Rtl
+                CaseLanguageLabel.English -> TextDirection.Ltr
+                CaseLanguageLabel.Other -> TextDirection.Content
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = languageName,
-                    modifier = Modifier
-                        .clip(tagShape)
-                        .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                    style = ParlorTheme.typography.labelSmall,
-                    color = if (selected) colors.accentEmber else colors.textSecondary,
+                    text = summary.title,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
+                    color = colors.textPrimary,
                 )
                 Box(
                     modifier = Modifier
@@ -446,27 +420,12 @@ private fun CaseRow(
                     }
                 }
             }
-            val caseDirection = when (caseLanguageLabel(summary.language)) {
-                CaseLanguageLabel.Arabic -> TextDirection.Rtl
-                CaseLanguageLabel.English -> TextDirection.Ltr
-                CaseLanguageLabel.Other -> TextDirection.Content
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            summary.subtitle?.let { subtitle ->
                 Text(
-                    text = summary.title,
-                    style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
-                    color = colors.textPrimary,
+                    text = subtitle,
+                    style = ParlorTheme.typography.bodyMedium.copy(textDirection = caseDirection),
+                    color = colors.textSecondary,
                 )
-                summary.subtitle?.let { subtitle ->
-                    Text(
-                        text = subtitle,
-                        style = ParlorTheme.typography.bodyMedium.copy(textDirection = caseDirection),
-                        color = colors.textSecondary,
-                    )
-                }
             }
             SectionDivider()
             val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
@@ -514,21 +473,35 @@ private fun CaseRow(
                         )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(colors.semanticSuccess),
-                    )
                     Text(
-                        text = offlineLabel,
+                        text = languageName,
+                        modifier = Modifier
+                            .clip(tagShape)
+                            .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                         style = ParlorTheme.typography.labelSmall,
-                        color = colors.semanticSuccess,
+                        color = if (selected) colors.accentEmber else colors.textSecondary,
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.semanticSuccess),
+                        )
+                        Text(
+                            text = offlineLabel,
+                            style = ParlorTheme.typography.labelSmall,
+                            color = colors.semanticSuccess,
+                        )
+                    }
                 }
             }
         }

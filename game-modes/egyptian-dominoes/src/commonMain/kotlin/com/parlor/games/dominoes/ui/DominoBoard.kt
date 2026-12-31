@@ -63,7 +63,7 @@ internal fun DominoBoard(
 ) {
     val layout = remember(state.public.chain) { dominoChainLayout(state.public.chain) }
     val density = LocalDensity.current
-    val rail = Color(0xFFD9B76E)
+    val rail = Color(0xFFABC3E8)
     val title = stringResource(Res.string.dom_table)
     val duration = if (ParlorTheme.reducedMotion) 0 else 280
     val origin = remember(motion) { BoardOrigin() }
@@ -74,7 +74,7 @@ internal fun DominoBoard(
         modifier
             .fillMaxWidth()
             .clip(wellShape)
-            .background(Brush.radialGradient(listOf(Color(0xFF1F6350), Color(0xFF08342C))))
+            .background(Brush.radialGradient(listOf(Color(0xFF125364), Color(0xFF10293F))))
             .border(2.dp, rail, wellShape)
     }
     Box(frameModifier.semantics { contentDescription = title }) {
@@ -121,7 +121,7 @@ internal fun DominoBoard(
                         .border(3.dp, if (drag.target() != null) rail else Color.Transparent, wellShape))
                     Text(
                         text = stringResource(Res.string.dom_empty),
-                        color = Color(0xFFF4E8CB),
+                        color = Color(0xFFEDFCFF),
                         style = ParlorTheme.typography.headingMedium,
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = ParlorTheme.spacing.l),
                     )
@@ -205,10 +205,10 @@ private fun EndMark(label: String, edge: Offset, direction: Int, drag: DominoDra
             modifier = Modifier
                 .onGloballyPositioned { drag.zones[end] = it.boundsInRoot() }
                 .clip(pill)
-                .background(if (hovered) Color(0xFFFFDB8F) else Color(0xB8061C16))
-                .border(if (end in drag.legal) 2.dp else 1.dp, Color(0xFFD9B76E), pill)
+                .background(if (hovered) Color(0xFFE5C698) else Color(0xB8111831))
+                .border(if (end in drag.legal) 2.dp else 1.dp, Color(0xFFABC3E8), pill)
                 .padding(horizontal = 7.dp, vertical = 4.dp),
-            color = if (hovered) Color(0xFF061C16) else Color(0xFFFFDB8F),
+            color = if (hovered) Color(0xFF111831) else Color(0xFFE5C698),
             style = ParlorTheme.typography.labelSmall,
         )
     }

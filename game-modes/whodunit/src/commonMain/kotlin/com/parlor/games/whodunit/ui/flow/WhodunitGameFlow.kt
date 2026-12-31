@@ -4,14 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -184,39 +179,23 @@ internal fun WhodunitGameTable(
             PeerHostPausedBanner(modifier = modifier.fillMaxSize())
         }
     } else {
-        Box(modifier = modifier.fillMaxSize()) {
-            SessionExitOverlay(
-                title = stringResource(Res.string.summary_game_title),
-                visible = state.phase !is WhodunitPhase.PostGame || !viewer.isHost,
-                onClick = onLeave,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                when (viewer) {
-                    is WhodunitViewer.MultiDevice -> if (viewer.isHost) {
-                        HostPhaseRouter(
-                            viewer = viewer,
-                            state = state,
-                            case = loadedCase,
-                            onAction = dispatchAction,
-                            onSetActiveViewer = onSetActiveViewer,
-                            onBackToLibrary = onLeave,
-                            enabled = enabled,
-                            privacyEpoch = privacyEpoch,
-                            returnToParty = returnToParty,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        PeerPhaseRouter(
-                            viewer = viewer,
-                            state = state,
-                            payload = loadedCase.payload,
-                            onAction = dispatchAction,
-                            enabled = enabled,
-                            privacyEpoch = privacyEpoch,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    WhodunitViewer.PassAndPlay -> HostPhaseRouter(
+        val showPause = viewer.isHost &&
+            state.phase is WhodunitPhase.Round &&
+            state.public.voteState !is VoteState.Collecting
+        SessionExitOverlay(
+            title = stringResource(Res.string.summary_game_title),
+            visible = state.phase !is WhodunitPhase.PostGame || !viewer.isHost,
+            onClick = onLeave,
+            trailing = if (showPause) {
+                { PauseAffordance(onPause = { dispatchAction(WhodunitAction.Pause) }) }
+            } else {
+                null
+            },
+            modifier = modifier.fillMaxSize(),
+        ) {
+            when (viewer) {
+                is WhodunitViewer.MultiDevice -> if (viewer.isHost) {
+                    HostPhaseRouter(
                         viewer = viewer,
                         state = state,
                         case = loadedCase,
@@ -225,31 +204,35 @@ internal fun WhodunitGameTable(
                         onBackToLibrary = onLeave,
                         enabled = enabled,
                         privacyEpoch = privacyEpoch,
-                        returnToParty = false,
+                        returnToParty = returnToParty,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    WhodunitViewer.Unsupported -> UnsupportedLocalPlayModeScreen(
-                        onBack = onLeave,
+                } else {
+                    PeerPhaseRouter(
+                        viewer = viewer,
+                        state = state,
+                        payload = loadedCase.payload,
+                        onAction = dispatchAction,
+                        enabled = enabled,
+                        privacyEpoch = privacyEpoch,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            }
-
-            if (
-                viewer.isHost &&
-                state.phase is WhodunitPhase.Round &&
-                state.public.voteState !is VoteState.Collecting
-            ) {
-                PauseAffordance(
-                    onPause = { dispatchAction(WhodunitAction.Pause) },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(
-                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                            ),
-                        )
-                        .padding(ParlorTheme.spacing.m),
+                WhodunitViewer.PassAndPlay -> HostPhaseRouter(
+                    viewer = viewer,
+                    state = state,
+                    case = loadedCase,
+                    onAction = dispatchAction,
+                    onSetActiveViewer = onSetActiveViewer,
+                    onBackToLibrary = onLeave,
+                    enabled = enabled,
+                    privacyEpoch = privacyEpoch,
+                    returnToParty = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                WhodunitViewer.Unsupported -> UnsupportedLocalPlayModeScreen(
+                    onBack = onLeave,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -266,7 +249,7 @@ private fun PauseAffordance(
         contentDescription = stringResource(Res.string.pause_open_description),
         onClick = onPause,
         modifier = modifier,
-        variant = ParlorIconButtonVariant.Surface,
+        variant = ParlorIconButtonVariant.Ghost,
         tint = ParlorTheme.colors.accentEmber,
     )
 }

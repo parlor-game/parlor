@@ -112,18 +112,40 @@ jobs:
             ARGS+=(
               --tests 'com.parlor.app.visual.VisualReviewScreenshotCaptureTest'
               --tests '*ProductionUiAccessibilityContractTest'
+              --tests '*RoomCodeAccessibilityAcceptanceTest'
               --tests '*RoomGameLobbyRenderingTest'
+              --tests '*PartyLobbyRenderingTest'
+              --tests '*ProfileScreenTest'
+              --tests '*SettingsScreenRenderingTest'
+              --tests '*HomeCatalogScrollStateTest'
+              --tests '*HomeCatalogRenderingTest'
+              --tests '*HomeCatalogArtworkTest'
+              --tests '*HomeCatalogRestorationTest'
+              --tests '*HomeCatalogColdRestorationTest'
+              --tests '*HomeCatalogPointerTest'
+              --tests '*HomeCatalogPartialPointerTest'
+              --tests '*PlayModePickerRenderingTest'
+              --tests 'com.parlor.app.AppNavigationTest'
               "-Dparlor.visualReviewOutDir=$PARLOR_UI_SCREENSHOT_DIR/visual-review"
               :shared:design-system:desktopTest
               --tests '*RoomCodeLayoutTest'
               --tests '*CatalogArtworkRenderingTest'
+              --tests '*StickyActionLayoutTest'
+              --tests '*ScreenHeaderLayoutTest'
               --tests '*ActiveTextContrastCallSiteTest'
+              --tests '*PaletteCoverageTest'
+              --tests '*RecoveryActionContrastTest'
               :game-modes:whodunit:desktopTest
               --tests 'com.parlor.games.whodunit.ui.WhodunitShowcaseTest'
               --tests '*PeerPausedCoverContrastTest'
+              --tests '*WhodunitCasePickerScreenTest'
               :game-modes:mafia:desktopTest
               --tests 'com.parlor.games.mafia.ui.MafiaShowcaseTest'
               --tests '*MafiaSetupStepperLayoutTest'
+              --tests '*MafiaSetupReadOnlyCountLayoutTest'
+              --tests '*MafiaSetupToggleLayoutTest'
+              --tests '*MafiaDoctorSettingUiTest'
+              --tests '*TargetPickerInteractionTest'
               --tests '*MafiaCoverContrastTest'
               :game-modes:last-light:desktopTest
               --tests 'com.parlor.games.lastlight.ui.game.LastLightShowcaseTest'
@@ -136,8 +158,10 @@ jobs:
               --tests '*DominoSettingsTest'
               :game-modes:ghamza:desktopTest
               --tests 'com.parlor.games.ghamza.ui.GhamzaShowcaseTest'
+              --tests '*GhamzaTableTest'
               :game-modes:word-impostor:desktopTest
               --tests 'com.parlor.games.wordimpostor.ui.WordImpostorShowcaseTest'
+              --tests '*WordImpostorTableTest'
             )
           fi
           ./gradlew "${ARGS[@]}" verifyGameShellDispatch
@@ -148,7 +172,9 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          for report in Path(".").glob("**/build/test-results/desktopTest/TEST-*.xml"):
+          for report in Path(".").glob("*/**/build/test-results/desktopTest/TEST-*.xml"):
+              if report.parts[0] not in {"game-modes", "composeApp", "shared"}:
+                  continue
               for case in ET.parse(report).iter("testcase"):
                   failure = case.find("failure")
                   if failure is not None:

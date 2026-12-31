@@ -142,11 +142,14 @@ private fun <S : GameState, A : GameAction, E : GameEvent> initialRoutingState(
     invitation: JoinInvitation?,
 ): ShellRoutingState {
     val restoredHost = owned?.takeIf { it.role == MultiplayerSessionRole.Host }
+    val discoveredJoin = launch as? GameShellLaunch.JoinDiscoveredRoom
     return ShellRoutingState(
         step = initialShellStep(launch, owned),
-        name = owned?.displayName ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.displayName.orEmpty(),
-        code = owned?.roomCode ?: invitation?.code.orEmpty(),
-        discoveredRoom = owned?.discoveredRoom,
+        name = owned?.displayName
+            ?: discoveredJoin?.displayName
+            ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.displayName.orEmpty(),
+        code = owned?.roomCode ?: discoveredJoin?.code ?: invitation?.code.orEmpty(),
+        discoveredRoom = owned?.discoveredRoom ?: discoveredJoin?.discoveredRoom,
         localPlayMode = PlayMode.PassAndPlay,
         lobbySelection = GameLobbySelection(
             settingsToken = restoredHost?.contentId?.takeIf(String::isNotBlank)?.let(::CaseId) ?: spec.defaultCaseId,
@@ -381,6 +384,7 @@ private fun initialShellStep(
     launch is GameShellLaunch.ResumeLocal -> ShellStep.Local
     launch is GameShellLaunch.ResumeMultiplayer -> ShellStep.ResumePermission
     launch is GameShellLaunch.JoinByInvitation -> ShellStep.JoinPermission
+    launch is GameShellLaunch.JoinDiscoveredRoom -> ShellStep.Peer
     owned?.role == MultiplayerSessionRole.Host -> ShellStep.Host
     owned?.resumeExistingSession == true -> ShellStep.Resume
     owned != null -> ShellStep.Peer
