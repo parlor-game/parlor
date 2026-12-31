@@ -12,7 +12,7 @@ second production artifact after testing.
 
 1. Review the candidate on `main`, then move its complete tree through protected
    `testing`. Record the exact full commit and tree SHA, resolved P2pKit
-   0.7.0-rc3 coordinates/checksums, and upstream release-tag provenance. A
+   0.9.2 coordinates/checksums, and upstream release-tag provenance. A
    sibling P2pKit checkout is not the executed dependency.
 2. Confirm the worktree is clean and the diff contains no generated caches,
    credentials, signing assets, local repository paths, or debug-only
@@ -22,8 +22,8 @@ second production artifact after testing.
    `versionName` and iOS marketing version use the same three-part version.
    Workflows never auto-increment it. Record protocol, game/content versions,
    and the P2pKit coordinate.
-4. Resolve `io.github.apdelrahman1911:p2p-core:0.7.0-rc3` and
-   `io.github.apdelrahman1911:p2p-transport-lan:0.7.0-rc3` from Maven Central.
+4. Resolve `io.github.p2pkit:p2p-core:0.9.2` and
+   `io.github.p2pkit:p2p-transport-lan:0.9.2` from Maven Central.
    Do not use `mavenLocal()`, a sibling checkout, or a repository override.
 5. Confirm strict dependency verification succeeds without
    `--write-verification-metadata`. Compare P2pKit against
@@ -34,7 +34,7 @@ second production artifact after testing.
 
 ## 2. Automated verification
 
-On Linux or macOS with JDK 21 and Android SDK 36:
+On Linux or macOS with JDK 21 and Android SDK 37 (`compileSdk = 37`, `targetSdk = 36`):
 
 ```bash
 ./gradlew productionCheck --no-daemon --stacktrace --console=plain
@@ -46,7 +46,8 @@ Apple qualification has no Mac. The full verification's `ubuntu-24.04` Apple
 jobs run it with the pinned `xtool`, `kotlin-linux-apple` and `x86sim` against
 the Xcode SDK inputs pinned in `config/release-policy.json` (currently Xcode
 `27.2` build `27B52`, a physical iOS SDK major of at least `26`; deployment
-remains iOS `16.0`): the three-architecture Release links and static analysis,
+remains iOS `16.0`): the two-architecture (`iosArm64`, `iosSimulatorArm64`)
+Release links and static analysis,
 the KMP runtime tests and the XCUITest suite in x86sim, and the unsigned arm64
 Simulator Release wrapper. See `docs/RELEASE_GATES.md` and
 `docs/IOS_SETUP.md#on-linux-ci-no-mac`.
@@ -71,8 +72,8 @@ xcodebuild \
 ```
 
 The unsigned Swift wrapper is qualified as a deterministic arm64 simulator
-artifact. `productionAppleCheck` independently links `iosSimulatorArm64`,
-`iosX64`, and device `iosArm64`; linkage is not runtime validation.
+artifact. `productionAppleCheck` independently links `iosSimulatorArm64`
+and device `iosArm64`; linkage is not runtime validation.
 
 Archive:
 

@@ -85,7 +85,7 @@ exported Kotlin view controller, renders the Compose home screen, remains in the
 foreground, and presents no alert during the cold-start observation window.
 It does not validate iOS Local Network permission behavior. Prompt presentation,
 denial, Settings recovery, and real LAN connectivity require the physical-device
-and exact-candidate evidence tracked by [issue #6](https://github.com/Apdelrahman1911/parlor/issues/6).
+and exact-candidate evidence tracked by [issue #6](https://github.com/parlor-game/parlor/issues/6).
 
 ---
 
@@ -164,13 +164,12 @@ the state to Unknown and the next real transport attempt determines the result.
 
 ## KMP targets the build wires up
 
-Each shared module + `:composeApp` declares the three iOS targets via the
+Each shared module + `:composeApp` declares the two iOS targets via the
 `parlor.kmp.library` convention plugin (see
 `build-logic/convention/.../KmpLibraryConventionPlugin.kt`):
 
-- `iosX64` — Intel-Mac simulator (rare on modern hardware).
 - `iosArm64` — physical iPhones / iPads.
-- `iosSimulatorArm64` — Apple-silicon Mac simulator (the common case).
+- `iosSimulatorArm64` — Apple-silicon Mac simulator and `x86sim` Linux-Apple CI.
 
 `composeApp` exposes a dynamic framework named `ComposeApp` (`baseName`,
 `isStatic = false`). The dynamic form is required because iOS rejects a static
@@ -202,7 +201,7 @@ build prints a warning and skips iOS targets on hosts without either.
 ### On Linux CI (no Mac)
 
 Every Apple CI job runs on `ubuntu-24.04` with the pinned
-[`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) v1.0.2 toolchain:
+[`ios-linux/darwinkit`](https://github.com/ios-linux/darwinkit) v1.2.5 toolchain:
 one AppImage serves `xtool` and `x86sim`, and `kotlin-linux-apple` comes from the
 same commit. The age-encrypted Xcode
 SDK inputs are decrypted only by `./.github/actions/linux-apple-setup`, so these
@@ -223,7 +222,7 @@ The Mac-only coverage given up is listed in [`RELEASE_GATES.md`](RELEASE_GATES.m
 ### From macOS (local developer validation)
 
 ```bash
-# Production release frameworks for iosArm64, iosSimulatorArm64, and iosX64:
+# Production release frameworks for iosArm64 and iosSimulatorArm64:
 ./gradlew productionAppleCheck --no-daemon --stacktrace --console=plain
 
 # Focused debug simulator framework:
@@ -248,7 +247,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj \
 
 The unsigned Swift Release-wrapper qualification is deliberately one simulator
 architecture. `productionAppleCheck` separately links the supported
-`iosSimulatorArm64`, `iosX64`, and device `iosArm64` frameworks. Keep
+`iosSimulatorArm64` and device `iosArm64` frameworks. Keep
 `ARCHS=arm64` and `ONLY_ACTIVE_ARCH=YES` on the generic wrapper command so
 Xcode drives one matching Kotlin framework into the app; a compiler/linkage
 result is still not a physical-device runtime result.

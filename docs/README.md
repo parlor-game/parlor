@@ -7,6 +7,7 @@ precedence over prose; archived plans are not current requirements.
 ## Architecture and development
 
 - [Production architecture](PRODUCTION_ARCHITECTURE.md)
+- [Game SDK architecture](GAME_SDK_ARCHITECTURE.md)
 - [Accepted architecture decisions](adr/)
 - [Adding a game](HOW_TO_ADD_A_GAME.md)
 - [Last Light rules and integration map](LAST_LIGHT_INTEGRATION.md)
@@ -21,10 +22,12 @@ precedence over prose; archived plans are not current requirements.
 
 ## Verification and release
 
+- [Changelog](../CHANGELOG.md)
 - [Release gates](RELEASE_GATES.md), [runbook](RELEASE_RUNBOOK.md) and
   [automation](RELEASE_AUTOMATION.md)
 - [Store identifiers and GitHub credential setup](STORE_GITHUB_SETUP.md)
 - [Android/Desktop GitHub distribution, credentials and publication gates](GITHUB_DISTRIBUTION.md)
+- [GitHub test releases](GITHUB_TEST_RELEASES.md)
 - [Physical multiplayer matrix](P2P_MANUAL_TEST.md),
   [experience playtest](MULTIPLAYER_PLAYTEST.md) and
   [accessibility checklist](ACCESSIBILITY_AUDIT.md)
@@ -46,5 +49,5 @@ precedence over prose; archived plans are not current requirements.
   — inventory freshness is not a source-review or runtime attestation.
 - [Historical plans, handoffs, audits and WebUI concept](archives/README.md)
   — retained references, not the shipping UI or a new readiness certificate.
-- [Project status evidence links](PROJECT_STATUS.md#completed-checkpoint-and-evidence)
+- [Project status and verification evidence](PROJECT_STATUS.md)
   — use exact source/run bindings; do not combine unrelated historical passes.

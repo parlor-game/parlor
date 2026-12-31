@@ -23,8 +23,9 @@ enable these disabled Store workflows or qualify mobile Store delivery.
 | Google external track | Not discoverable from the repository | Set the exact existing closed or open track; do not invent one. |
 | GitHub protection | The repository is public; branch-scoped environments, artifact attestations, secret scanning, push protection, and an active ruleset are configured. The ruleset requires pull requests, every required production-verification check, resolved conversations, and blocks deletion/force-push. | Select and add a second trusted reviewer, then raise the active ruleset from zero to one approval with last-pusher separation before enabling Store workflows. |
 
-No Firebase, Google Services, APNs, OAuth callback, associated-domain, app
-group, URL-scheme, or deep-link production configuration was found. The iOS
+No Firebase, Google Services, APNs, OAuth callback, associated-domain, or app
+group production configuration is included. Only the local `parlor://join`
+invite URL scheme is declared in `AndroidManifest.xml` and `Info.plist`. The iOS
 signed-artifact validator therefore rejects unreviewed entitlements. Adding any
 of those services reopens identity, signing, privacy, and release review.
 
@@ -270,7 +271,7 @@ email, gameplay payload, room secret, or private signed binary.
    that run; do not start a second publish dispatch for the same number. Record
    this run ID and successful run attempt; do not use artifacts or IDs from the
    rehearsal run.
-   The Apple job must report Xcode `26.3` build `17C529`, a physical iOS SDK
+   The Apple job must report Xcode `27.2` build `27B52`, a physical iOS SDK
    major of at least `26`, and deployment target `16.0`; any mismatch fails
    before archive creation or upload.
 5. Verify Play says the version is on `internal`, App Store Connect says the

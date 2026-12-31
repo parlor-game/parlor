@@ -1,6 +1,6 @@
 # Store identities and GitHub release setup
 
-Prepared on **2026-09-14** for `Apdelrahman1911/parlor`. This guide explains
+Prepared on **2026-09-14** for `parlor-game/parlor`. This guide explains
 every owner-supplied secret, variable, and dispatch input consumed by the three
 Store workflows. Follow [RELEASE_AUTOMATION.md](RELEASE_AUTOMATION.md) for the
 release contract and [RELEASE_GATES.md](RELEASE_GATES.md) for acceptance criteria.
@@ -328,27 +328,27 @@ the example file paths with your protected local paths.
 
 ```bash
 gh auth status
-gh repo view Apdelrahman1911/parlor --json nameWithOwner
+gh repo view parlor-game/parlor --json nameWithOwner
 
 openssl base64 -A -in /secure/parlor-upload.jks \
   | gh secret set PARLOR_ANDROID_KEYSTORE_B64 \
-      --repo Apdelrahman1911/parlor --env testing-android
+      --repo parlor-game/parlor --env testing-android
 
 openssl base64 -A -in /secure/Parlor-Distribution.p12 \
   | gh secret set PARLOR_APPLE_DISTRIBUTION_CERTIFICATE_P12_B64 \
-      --repo Apdelrahman1911/parlor --env testing-ios
+      --repo parlor-game/parlor --env testing-ios
 
 openssl base64 -A -in /secure/Parlor-AppStore.mobileprovision \
   | gh secret set PARLOR_APPLE_APP_STORE_PROFILE_B64 \
-      --repo Apdelrahman1911/parlor --env testing-ios
+      --repo parlor-game/parlor --env testing-ios
 
 openssl base64 -A -in /secure/google-play-testing.json \
   | gh secret set GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_B64 \
-      --repo Apdelrahman1911/parlor --env testing-android
+      --repo parlor-game/parlor --env testing-android
 
 openssl base64 -A -in /secure/AuthKey_TESTING.p8 \
   | gh secret set APP_STORE_CONNECT_API_KEY_P8_B64 \
-      --repo Apdelrahman1911/parlor --env testing-ios
+      --repo parlor-game/parlor --env testing-ios
 ```
 
 Repeat the Google JSON command for `external-testing-android` and
@@ -362,19 +362,19 @@ Use GitHub's environment secret form or the CLI's interactive prompt for
 passwords and the Android alias; do not put passwords in command arguments:
 
 ```bash
-gh secret set PARLOR_ANDROID_KEYSTORE_PASSWORD --repo Apdelrahman1911/parlor --env testing-android
-gh secret set PARLOR_ANDROID_KEY_ALIAS --repo Apdelrahman1911/parlor --env testing-android
-gh secret set PARLOR_ANDROID_KEY_PASSWORD --repo Apdelrahman1911/parlor --env testing-android
-gh secret set PARLOR_APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD --repo Apdelrahman1911/parlor --env testing-ios
+gh secret set PARLOR_ANDROID_KEYSTORE_PASSWORD --repo parlor-game/parlor --env testing-android
+gh secret set PARLOR_ANDROID_KEY_ALIAS --repo parlor-game/parlor --env testing-android
+gh secret set PARLOR_ANDROID_KEY_PASSWORD --repo parlor-game/parlor --env testing-android
+gh secret set PARLOR_APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD --repo parlor-game/parlor --env testing-ios
 ```
 
 Variables contain ordinary text, not Base64. Example **after identity approval**:
 
 ```bash
 gh variable set GOOGLE_PLAY_PACKAGE_NAME --body 'me.parlor.android' \
-  --repo Apdelrahman1911/parlor --env testing-android
+  --repo parlor-game/parlor --env testing-android
 gh variable set PARLOR_APPLE_BUNDLE_ID --body 'me.parlor.ios' \
-  --repo Apdelrahman1911/parlor --env testing-ios
+  --repo parlor-game/parlor --env testing-ios
 ```
 
 Repeat variables in every environment listed in §3.5 and §4.6. Environment
@@ -384,8 +384,8 @@ quotation marks or accidental whitespace in values entered through the web UI.
 List configured names without retrieving secret contents:
 
 ```bash
-gh secret list --repo Apdelrahman1911/parlor --env testing-android
-gh variable list --repo Apdelrahman1911/parlor --env testing-android
+gh secret list --repo parlor-game/parlor --env testing-android
+gh variable list --repo parlor-game/parlor --env testing-android
 ```
 
 Repeat for the other six environments. Matching names prove configuration
@@ -444,7 +444,7 @@ and copy its `data[].id`. Confirm the existing record is suitable for the intend
 submission; do not create duplicate versions to resolve an ambiguous lookup.
 
 For run attempt numbers, the authenticated GitHub API response from
-`GET /repos/Apdelrahman1911/parlor/actions/runs/{RUN_ID}` includes `run_attempt`.
+`GET /repos/parlor-game/parlor/actions/runs/{RUN_ID}` includes `run_attempt`.
 If using an earlier attempt's receipt, inspect that exact attempt's Actions page
 and evidence instead of taking the latest number blindly.
 
@@ -464,7 +464,7 @@ review submission, approval, and public availability are separate outcomes.
 | Privacy policy and support URLs | Publish real pages and enter them in the Store listings. Draft requirements are in `STORE_METADATA.md`. |
 | Ratings, privacy, export answers, rights, countries, pricing, reviewer contact | Complete in the Stores using the actual app behavior and owner decisions; credentials cannot fill these declarations. |
 | Apple build encryption status | Resolve the real export-compliance classification before candidate upload/processing. The current source lacks an `ITSAppUsesNonExemptEncryption` declaration; use a reviewed declaration or the Store compliance flow, not a guessed value. |
-| Apple toolchain | Repository policy pins Xcode `26.3` / `17C529`, physical iOS SDK major at least `26`, deployment target `16.0`; confirm the runner and current Store requirements before release. |
+| Apple toolchain | Repository policy pins Xcode `27.2` / `27B52`, physical iOS SDK major at least `26`, deployment target `16.0`; confirm the runner and current Store requirements before release. |
 
 ## 8. Configuration completion and remaining release stops
 

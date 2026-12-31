@@ -19,13 +19,21 @@ Short description:
 
 ## Description
 
-Parlor turns phones at the table into one shared game night.
+Parlor turns phones at the table into one shared game night with six offline
+party games:
 
-Play Whodunit, a cinematic cozy-noir murder mystery built around secret
-dossiers, clues, accusation, and a final reveal. Or play Mafia, the classic
-social-deduction contest of hidden roles, night actions, discussion, and vote.
+- **Whodunit** — cozy-noir murder mysteries with bundled English/Arabic cases,
+  secret dossiers, clues, accusation, and a final reveal.
+- **Mafia** — the classic social-deduction contest of hidden roles, night
+  actions, discussion, and vote.
+- **Last Light** — fast card-bluffing table play for 2–6 players.
+- **Egyptian Dominoes** — physical-style double-six dominoes for 2–4 players.
+- **Ghamza** — private roles and in-person wink play for 3–12 players.
+- **Word Impostor** — bilingual secret words, questions, voting, and guesses
+  for 3–12 players.
 
-Choose pass-and-play or connect nearby devices on the same local network. The
+Choose pass-and-play (on supported games) or connect nearby devices on the same
+local Wi-Fi network, either for a single match or a multi-game Party Night. The
 host approves every player before a game starts. There are no accounts, ads, or
 in-app purchases, and gameplay does not require a public-internet multiplayer
 service.
@@ -37,13 +45,12 @@ from the screen, talk, bluff, and decide who to trust.
 
 Capture final EN-LTR and AR-RTL builds on every required store size:
 
-1. game catalog with Whodunit and Mafia;
-2. host room code and approval lobby, with synthetic names/codes;
-3. Whodunit private reveal without story spoilers;
-4. Whodunit clue/discussion;
-5. Mafia private role reveal;
-6. Mafia day discussion/vote; and
-7. accessibility/settings showing language, appearance, and reduced motion.
+1. game catalog showcasing all six games and Party Room entry;
+2. host room code / QR invite and approval lobby, with synthetic names/codes;
+3. Whodunit private reveal without story spoilers and clue/discussion table;
+4. Mafia private role reveal and day discussion/vote;
+5. Last Light, Egyptian Dominoes, Ghamza, or Word Impostor live table play; and
+6. accessibility/settings showing language, appearance, and reduced motion.
 
 Do not include real player names, production room codes, device identifiers,
 unreleased content, or debug overlays.

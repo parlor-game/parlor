@@ -35,7 +35,8 @@ replace the release evidence matrix.
 
 ## Gameplay responsiveness
 
-For both Whodunit and Mafia:
+For all six registered games (Whodunit, Mafia, Last Light, Egyptian Dominoes,
+Ghamza, and Word Impostor):
 
 1. Measure tap-to-result latency for peer actions and host actions.
 2. Have several players act at nearly the same time. Confirm every command
