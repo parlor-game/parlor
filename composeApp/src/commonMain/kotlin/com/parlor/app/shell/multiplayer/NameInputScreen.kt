@@ -85,6 +85,7 @@ fun NameInputScreen(
     LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
             modifier = Modifier.fillMaxSize().parlorImePadding(),
+            pinActionsToBottom = true,
             content = {
                 Column(
                     modifier = Modifier

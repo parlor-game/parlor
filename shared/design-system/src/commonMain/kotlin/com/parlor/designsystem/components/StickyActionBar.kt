@@ -101,6 +101,7 @@ fun StickyActionLayout(
     content: @Composable BoxScope.() -> Unit,
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    pinActionsToBottom: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // Keep at least half the viewport for the input or ballot, even above the keyboard.
@@ -110,7 +111,7 @@ fun StickyActionLayout(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
+                        .weight(1f, fill = pinActionsToBottom),
                     content = content,
                 )
             }

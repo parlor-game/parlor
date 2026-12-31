@@ -13,6 +13,7 @@ DependencyUpdate|gradle/libs.versions.toml|A newer version of androidx.activity:
 DependencyUpdate|gradle/libs.versions.toml|A newer version of androidx.navigation3:navigation3-runtime than 1.0.0
 DependencyUpdate|gradle/libs.versions.toml|A newer version of app.cash.turbine:turbine than 1.2.0
 DependencyUpdate|gradle/libs.versions.toml|A newer version of com.lemonappdev:konsist than 0.16.1
+DependencyUpdate|gradle/libs.versions.toml|A newer version of io.github.nativra:nativra-ui than 1.0.0
 DependencyUpdate|gradle/libs.versions.toml|A newer version of io.gitlab.arturbosch.detekt than 1.23.7
 DependencyUpdate|gradle/libs.versions.toml|A newer version of io.gitlab.arturbosch.detekt:detekt-gradle-plugin than 1.23.7
 DependencyUpdate|gradle/libs.versions.toml|A newer version of io.insert-koin:koin-android than 4.0.0

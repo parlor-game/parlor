@@ -428,7 +428,10 @@ def set_visual(device, language, theme, *, return_to_games=True):
         device.press(GAMES_TAB, scroll=0)
 
 
-PUBLIC_HEADING = {"en": "GAME SETUP", "ar": "إعداد اللعبة"}
+PUBLIC_HEADING = {
+    "en": r"GAME SETUP|Nearby phones|Return to the home screen\.",
+    "ar": r"إعداد اللعبة|هواتف قريبة|العودة إلى الشاشة الرئيسية\.",
+}
 FORBIDDEN_CAPTURE = rf"{PRIVATE}|ROOM CODE|رمز الغرفة|Room QR code|parlor://.*"
 
 

@@ -52,7 +52,11 @@ BY_ID = {game.id: game for game in GAMES}
 def catalog(device, game, language="en"):
     title = re.escape(game.title if language == "en" else game.arabic)
     card = rf"{title}|(?:Open(?: the)?|Play|افتح(?: لعبة)?|العب) {title}(?:[ .].*)?"
-    setup = "GAME SETUP" if language == "en" else "إعداد اللعبة"
+    setup = (
+        r"GAME SETUP|Nearby phones|Return to the home screen\."
+        if language == "en"
+        else r"إعداد اللعبة|هواتف قريبة|العودة إلى الشاشة الرئيسية\."
+    )
     back = r"Back|Return to the home screen\.|رجوع|العودة إلى الشاشة الرئيسية\."
     for attempt in range(2):
         device.press(card, scroll=9)

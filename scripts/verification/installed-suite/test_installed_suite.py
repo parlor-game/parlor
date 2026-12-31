@@ -931,7 +931,8 @@ class ParlorV2HarnessRegressionTest(unittest.TestCase):
         catalog(device, BY_ID["last-light"])
         self.assertEqual(2, device.press.call_count)
         self.assertEqual({}, device.press.call_args_list[1].kwargs)  # the retry never swipes again
-        self.assertEqual([call("GAME SETUP", timeout=10), call("GAME SETUP")], device.wait.call_args_list)
+        expected_setup = r"GAME SETUP|Nearby phones|Return to the home screen\."
+        self.assertEqual([call(expected_setup, timeout=10), call(expected_setup)], device.wait.call_args_list)
         device = MagicMock()
         device.wait.side_effect = [AssertionError("no setup")]
         device.find.return_value = None

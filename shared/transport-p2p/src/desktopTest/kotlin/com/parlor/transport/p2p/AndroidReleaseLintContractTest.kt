@@ -101,11 +101,11 @@ class AndroidReleaseLintContractTest {
             .map(String::trim)
             .filter { line -> line.isNotEmpty() && !line.startsWith('#') }
             .toList()
-        assertEquals(34, accepted.size)
+        assertEquals(35, accepted.size)
         assertEquals(
             mapOf(
                 "AndroidGradlePluginVersion" to 4,
-                "DependencyUpdate" to 28,
+                "DependencyUpdate" to 29,
                 "GradleDependency" to 1,
                 "OldTargetApi" to 1,
             ),

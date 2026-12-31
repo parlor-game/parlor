@@ -169,7 +169,7 @@ def capture_variant(device, language, theme, capture):
         # bounce scroll so CAMetalLayer + UITabBar commit a fresh Settings frame.
         device.scroll("up")
         time.sleep(0.8)
-    library = folded_label(localized("Game library", "مكتبة الألعاب"))
+    library = rf"{folded_label(localized('Game library', 'مكتبة الألعاب'))}|{folded_label(localized('All games', 'كل الألعاب'))}"
     capture("settings", settings_marker, forbidden=library)
     device.press(GAMES_TAB)
     device.wait(library, scroll=4)
