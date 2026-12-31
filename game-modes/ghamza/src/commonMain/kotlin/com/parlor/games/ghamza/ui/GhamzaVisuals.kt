@@ -79,7 +79,13 @@ internal fun GhamzaFrame(
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Orbit, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Orbit, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             Modifier
                 .widthIn(max = 680.dp)

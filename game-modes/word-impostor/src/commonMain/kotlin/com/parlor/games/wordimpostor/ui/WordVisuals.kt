@@ -97,7 +97,13 @@ internal fun WordFrame(
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Waves, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Waves, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val body: @Composable () -> Unit = {
             Column(
                 Modifier
