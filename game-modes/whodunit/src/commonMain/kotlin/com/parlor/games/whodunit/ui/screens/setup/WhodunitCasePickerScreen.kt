@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +50,6 @@ import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.SectionDivider
 import com.parlor.designsystem.components.parlorSafeContentPadding
-import com.parlor.designsystem.components.parlorSafeContentPaddingValues
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.WhodunitIds
@@ -197,14 +196,11 @@ private fun CaseLibrary(
     header: @Composable () -> Unit,
     packControls: (@Composable () -> Unit)? = null,
 ) {
-    val contentPadding = parlorSafeContentPaddingValues(
-        horizontal = ParlorTheme.spacing.m,
-        top = ParlorTheme.spacing.m,
-        bottom = ParlorTheme.spacing.l,
-    )
     if (cases.isEmpty()) {
         Column(
-            modifier = modifier.fillMaxSize().parlorSafeContentPadding(ParlorTheme.spacing.m),
+            modifier = modifier
+                .fillMaxSize()
+                .parlorSafeContentPadding(ParlorTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
             header()
@@ -215,36 +211,40 @@ private fun CaseLibrary(
         }
         return
     }
+
     val visibleCases = cases.filter(filter::accepts)
     val selected = visibleCases.firstOrNull { it.caseId == selectedCaseId }
         ?: visibleCases.firstOrNull()
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().selectableGroup(),
-        contentPadding = contentPadding,
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .parlorSafeContentPadding(
+                horizontal = ParlorTheme.spacing.m,
+                top = ParlorTheme.spacing.m,
+                bottom = ParlorTheme.spacing.l,
+            )
+            .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
     ) {
-        item(key = "case-picker-header") { header() }
-        item(key = "case-picker-filters") { FilterRow(filter = filter, onSelected = onFilterSelected) }
-        if (packControls != null) item(key = "case-picker-packs") { packControls() }
+        header()
+        FilterRow(filter = filter, onSelected = onFilterSelected)
+        packControls?.invoke()
         if (visibleCases.isEmpty()) {
-            item(key = "case-picker-empty") {
-                EmptyState(
-                    title = stringResource(Res.string.case_picker_filter_empty),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            EmptyState(
+                title = stringResource(Res.string.case_picker_filter_empty),
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
-            items(visibleCases, key = { it.caseId }) { summary ->
+            visibleCases.forEach { summary ->
                 CaseRow(
                     summary = summary,
                     selected = summary.caseId == selected?.caseId,
                     onClick = { onCaseSelected(summary) },
                 )
             }
-            selected?.let { current ->
-                item(key = "case-picker-continue") { ContinueCaseButton(current, onContinue) }
-            }
+            selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
     }
 }

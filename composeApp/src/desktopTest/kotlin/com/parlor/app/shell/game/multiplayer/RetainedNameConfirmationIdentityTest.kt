@@ -187,7 +187,7 @@ class RetainedNameConfirmationIdentityTest {
                         // Complete the real public case/mode setup, not a substituted route.
                         val story = hasContentDescription(if (arabic) "المتابعة بقصة " else "Continue with ", substring = true)
                         waitUntil(timeoutMillis = 5_000) { onAllNodes(story).fetchSemanticsNodes().size == 1 }
-                        onNode(story).performClick()
+                        onNode(story).performScrollTo().performClick()
                         val mode = if (arabic) "اختر نمط التصويت الكلاسيكي وتابع إلى إعداد اللاعبين."
                         else "Choose Classic Vote mode and proceed to player setup."
                         onNodeWithContentDescription(mode).performScrollTo().performClick()

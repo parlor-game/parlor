@@ -195,11 +195,13 @@ fun DiscussionScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        ContextRibbon(
-            label = stringResource(Res.string.round_context_public),
-            detail = authorityLabel,
-            tone = ParlorContextTone.Public,
-        )
+        if (!compactTypography) {
+            ContextRibbon(
+                label = stringResource(Res.string.round_context_public),
+                detail = authorityLabel,
+                tone = ParlorContextTone.Public,
+            )
+        }
         val newestFirst = revealedClues.asReversed()
         var folder by remember(suspects, newestFirst) { mutableStateOf(DiscussionFolder.Evidence) }
         if (suspects.isNotEmpty()) DiscussionFolders(folder) { folder = it }
@@ -227,6 +229,13 @@ fun DiscussionScreen(
                     showTab = suspects.isEmpty(),
                 )
             }
+        }
+        if (compactTypography) {
+            ContextRibbon(
+                label = stringResource(Res.string.round_context_public),
+                detail = authorityLabel,
+                tone = ParlorContextTone.Public,
+            )
         }
         if (folder == DiscussionFolder.Evidence && newestFirst.size > 1) {
             EyebrowLabel(stringResource(Res.string.round_known_so_far))
