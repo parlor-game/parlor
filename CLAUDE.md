@@ -46,7 +46,7 @@ under `docs/archives/history/`; superseded handoffs are under
 - checked-in Gradle 9.7.1 wrapper
 - Android `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`
 - minimum iOS 16
-- P2pKit 0.7.0-rc3, pinned in `gradle/libs.versions.toml` and strict dependency
+- P2pKit 0.9.2, pinned in `gradle/libs.versions.toml` and strict dependency
   verification metadata
 
 Always use `./gradlew`. Do not add `mavenLocal()`, a sibling P2pKit composite

@@ -15,7 +15,7 @@ original paths; historical results do not certify a newer checkout.
 ## Toolchain
 
 - JDK 21 and `./gradlew` (Gradle 9.7.1). Never a system Gradle.
-- P2pKit `0.7.0-rc3` from Maven Central only; keep `p2p-core` and
+- P2pKit `0.9.2` (`io.github.p2pkit`) from Maven Central only; keep `p2p-core` and
   `p2p-transport-lan` on the same version. Do not add `mavenLocal()`, a sibling
   composite build, or a repository override.
 - Strict dependency verification is the default. Do not regenerate
