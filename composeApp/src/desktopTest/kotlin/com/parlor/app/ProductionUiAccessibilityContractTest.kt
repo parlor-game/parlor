@@ -414,7 +414,7 @@ class ProductionUiAccessibilityContractTest {
             "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/" +
                 "screens/announce/NightAnnouncementScreen.kt" to 1,
             "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/" +
-                "screens/handoff/MafiaHandoffScreens.kt" to 2,
+                "screens/handoff/MafiaHandoffScreens.kt" to 1,
             "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/" +
                 "screens/night/DetectiveInspectScreen.kt" to 1,
             "game-modes/mafia/src/commonMain/kotlin/com/parlor/games/mafia/ui/flow/" +
