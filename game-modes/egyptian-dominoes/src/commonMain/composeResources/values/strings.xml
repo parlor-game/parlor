@@ -46,7 +46,6 @@
     <string name="dom_next">Deal next hand</string>
     <string name="dom_rematch">Play again · reset scores</string>
     <string name="dom_wait_host">Waiting for the host to deal.</string>
-    <string name="dom_sending">Placing your move…</string>
     <string name="dom_open_description">Open Egyptian Dominoes</string>
     <string name="dom_default_variant">Default</string>
     <string name="dom_individual">Individual</string>

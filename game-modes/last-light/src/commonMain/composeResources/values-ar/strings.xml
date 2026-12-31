@@ -38,7 +38,6 @@
     <string name="game_deselect_card">ألغِ تحديد الورقة</string>
     <string name="game_select_to_play">حدّد الأوراق</string>
     <string name="game_claim_preview">ستدّعي %1$s.</string>
-    <string name="game_play_accepts">اللعب يعني قبول الادّعاء السابق.</string>
     <string name="game_challenge_player">تحدَّ %1$s</string>
     <string name="game_sending_play">جارٍ إرسال اللعب…</string>
     <string name="game_sending_challenge">جارٍ طلب التحدّي…</string>
@@ -57,7 +56,6 @@
     <string name="game_next_round">وزّع أوراق الجولة التالية</string>
     <string name="game_waiting_host">بانتظار المضيف</string>
     <string name="game_return_lobby">العودة إلى الغرفة</string>
-    <string name="game_challenge_heading">انكشفت الأوراق.</string>
     <string name="game_challenged_sentence">%1$s تحدّى %2$s.</string>
     <string name="game_claimed_sentence">%1$s ادّعى %2$s.</string>
     <string name="game_truth_title">كان الادّعاء صادقًا.</string>

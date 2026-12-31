@@ -183,7 +183,10 @@ private fun NearbyPlayOptions(
     TopologyHeading(
         text = stringResource(Res.string.setup_each_device_label),
     )
-    val options = listOfNotNull(SetupIcon.Host.takeIf { availability.host }, SetupIcon.Join.takeIf { availability.join })
+    val options = buildList {
+        if (availability.host) add(SetupIcon.Host)
+        if (availability.join) add(SetupIcon.Join)
+    }
     AdaptiveCardGrid(options, columns = options.size) { icon ->
         val host = icon == SetupIcon.Host
         val description = stringResource(

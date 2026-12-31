@@ -8,7 +8,6 @@
     <string name="navigation_settings_description">Open settings.</string>
 
     <!-- Home screen. -->
-    <string name="home_title">Game library</string>
 
     <!-- Resume in-progress sessions. -->
     <string name="home_resume_tile_title">Resume saved game</string>
@@ -103,7 +102,6 @@
     <string name="home_continue_label">CONTINUE</string>
 
     <!-- Game setup screen: 4 cards (Solo / Pass and Play / Host / Join). -->
-    <string name="setup_eyebrow">GAME SETUP</string>
     <string name="setup_one_device_label">One phone</string>
     <string name="setup_each_device_label">Nearby phones</string>
     <string name="setup_solo_unavailable_title">Solo is not available.</string>
@@ -226,7 +224,6 @@
     <string name="resume_delete_cancel">Keep session</string>
     <string name="resume_delete_failed">Could not remove this session. It may have changed or storage may be unavailable. Keep it and refresh the list before trying again.</string>
     <string name="resume_delete_busy">Removing saved session…</string>
-    <string name="featured_top">Featured</string>
     <string name="featured_previous">Previous featured game</string>
     <string name="featured_next">Next featured game</string>
     <string name="featured_select">Feature %1$s</string>
@@ -234,7 +231,6 @@
     <string name="home_guest">Guest</string>
     <string name="name_character_count">%1$d of %2$d characters</string>
     <string name="name_seat_preview">Seat label in room: %1$s</string>
-    <string name="catalog_players_and_genre">%1$s · %2$s</string>
     <string name="catalog_mode_one_phone_wifi">1 phone · Wi-Fi</string>
     <string name="catalog_mode_wifi_only">Wi-Fi only</string>
     <string name="navigation_profile_label">Profile</string>
