@@ -374,7 +374,7 @@ private fun CatalogHeading(
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CatalogBadge(detail)
             Icon(ParlorIcons.Profile, sizeLabel, Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
-            if (partySize != null || LocalDensity.current.fontScale < 1.3f) {
+            if (partySize != null || LocalDensity.current.fontScale < HOME_COMPACT_SIZE_LABEL_FONT_SCALE) {
                 LibraryText(partySize?.toString() ?: sizeLabel, ParlorTheme.typography.labelMedium, ParlorTheme.colors.accentEmber)
             }
         }
@@ -650,6 +650,7 @@ internal fun playerRangeLabel(range: IntRange): String =
     }
 
 private const val HOME_COMPACT_INTRODUCTION_FONT_SCALE = 1.5f
+private const val HOME_COMPACT_SIZE_LABEL_FONT_SCALE = 1.3f
 private val TwoColumnWidth = 308.dp
 private val ReadingWidth = 560.dp
 private val LibraryWidth = 960.dp

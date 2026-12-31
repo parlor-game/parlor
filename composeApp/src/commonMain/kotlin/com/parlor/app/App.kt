@@ -73,6 +73,7 @@ import com.parlor.designsystem.tokens.isLight
 import com.parlor.networking.transport.RoomTransport
 import com.parlor.session.lobby.ProcessPartySession
 import com.parlor.session.lobby.ProcessPartySessionOwner
+import com.parlor.session.multidevice.MultiplayerSessionRoute
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.multidevice.ProcessMultiplayerState
 import com.parlor.session.multidevice.routeOrNull
@@ -88,6 +89,47 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun App() = App(koinInject<SettingsStore>())
+
+@Composable
+private fun ApplySystemBarsEffect(
+    onSystemBarsApplied: ((isLight: Boolean, isForcedDark: Boolean) -> Unit)?,
+    darkStatusBar: DarkStatusBarController,
+) {
+    if (onSystemBarsApplied != null) {
+        val forcedDark = darkStatusBar.isForcedDark
+        val useLightStatusBars = ParlorTheme.colors.isLight && !forcedDark
+        SideEffect { onSystemBarsApplied(useLightStatusBars, forcedDark) }
+    }
+}
+
+@Composable
+private fun SyncOwnedMultiplayerRoute(
+    ownedMultiplayerRoute: MultiplayerSessionRoute?,
+    navigator: AppNavigator,
+    gameShellRouter: GameShellRouter,
+    backToHome: (AppRoute) -> Unit,
+) {
+    var hadOwnedMultiplayerRoute by remember {
+        mutableStateOf(ownedMultiplayerRoute != null)
+    }
+    LaunchedEffect(ownedMultiplayerRoute) {
+        if (ownedMultiplayerRoute == null) {
+            val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
+            hadOwnedMultiplayerRoute = false
+            if (shouldReturnHome) {
+                backToHome(navigator.currentRoute)
+            }
+        } else {
+            hadOwnedMultiplayerRoute = true
+            val currentGameId = (navigator.currentRoute as? AppRoute.Game)?.gameId
+            if (currentGameId != ownedMultiplayerRoute.gameId) {
+                gameShellRouter.restoreOwned(ownedMultiplayerRoute)?.let { launch ->
+                    navigator.openGame(launch)
+                }
+            }
+        }
+    }
+}
 
 @Suppress("LongMethod") // Declarative root composition; stateful effects are separately tested.
 @Composable
@@ -132,11 +174,7 @@ internal fun App(
             reducedMotion = effectiveReducedMotion,
         ) {
             val darkStatusBar = remember { DarkStatusBarController() }
-            if (onSystemBarsApplied != null) {
-                val forcedDark = darkStatusBar.isForcedDark
-                val useLightStatusBars = ParlorTheme.colors.isLight && !forcedDark
-                SideEffect { onSystemBarsApplied(useLightStatusBars, forcedDark) }
-            }
+            ApplySystemBarsEffect(onSystemBarsApplied, darkStatusBar)
             val shareAction = rememberResultShareAction(toast = toastState)
             CompositionLocalProvider(
                 LocalDarkStatusBarController provides darkStatusBar,
@@ -180,9 +218,6 @@ internal fun App(
                 val deletionState by resumeDeletion.state.collectAsState()
                 LaunchedEffect(currentRoute) {
                     if (currentRoute != AppRoute.Home) resumeDeletion.invalidate()
-                }
-                var hadOwnedMultiplayerRoute by remember {
-                    mutableStateOf(ownedMultiplayerRoute != null)
                 }
                 var gameBackRequest by remember(currentRoute) {
                     mutableStateOf(GameShellBackRequest.Initial)
@@ -254,24 +289,12 @@ internal fun App(
                     )
                 }
 
-                LaunchedEffect(ownedMultiplayerRoute) {
-                    val route = ownedMultiplayerRoute
-                    if (route == null) {
-                        val shouldReturnHome = hadOwnedMultiplayerRoute && navigator.currentRoute is AppRoute.Game
-                        hadOwnedMultiplayerRoute = false
-                        if (shouldReturnHome) {
-                            backToHome(navigator.currentRoute)
-                        }
-                    } else {
-                        hadOwnedMultiplayerRoute = true
-                        val currentGameId = (navigator.currentRoute as? AppRoute.Game)?.gameId
-                        if (currentGameId != route.gameId) {
-                            gameShellRouter.restoreOwned(route)?.let { launch ->
-                                navigator.openGame(launch)
-                            }
-                        }
-                    }
-                }
+                SyncOwnedMultiplayerRoute(
+                    ownedMultiplayerRoute = ownedMultiplayerRoute,
+                    navigator = navigator,
+                    gameShellRouter = gameShellRouter,
+                    backToHome = backToHome,
+                )
 
                 LaunchedEffect(ownedParty) {
                     navigator.setPartySessionActive(ownedParty != null)

@@ -64,7 +64,13 @@ internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composa
     val scroll = key(resetKey) { rememberScrollState() }
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
-    Box(modifier.fillMaxSize().background(colors.surfaceCanvas).tableScene(TablePrint.Felt, colors.accentEmber), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .tableScene(TablePrint.Felt, colors.accentEmber),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             Modifier
                 .widthIn(max = 900.dp)

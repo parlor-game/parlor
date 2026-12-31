@@ -45,10 +45,12 @@ internal fun HomeCatalogFilter.accepts(capabilities: GameShellCapabilities): Boo
     HomeCatalogFilter.Nearby -> capabilities.supportsNearbyPlay()
 }
 
+private const val LARGE_FILTER_FONT_SCALE = 1.5f
+
 @Composable
 internal fun CatalogFilters(selected: HomeCatalogFilter, onSelected: (HomeCatalogFilter) -> Unit) {
     val colors = ParlorTheme.colors
-    val large = LocalDensity.current.fontScale >= 1.5f
+    val large = LocalDensity.current.fontScale >= LARGE_FILTER_FONT_SCALE
     val shape = RoundedCornerShape(14.dp)
     val choices = HomeCatalogFilter.entries
     FlowRow(

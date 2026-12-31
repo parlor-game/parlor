@@ -105,6 +105,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+private const val ENLARGED_PROFILE_FONT_SCALE = 1.5f
+
 @Composable
 internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<GameId, String>) {
     when (ledger.status) {
@@ -119,7 +121,7 @@ internal fun ProfileHistoryContent(ledger: PlayerProfileLedger, titles: Map<Game
         stringResource(Res.string.profile_history),
         stringResource(Res.string.profile_leaderboard),
     )
-    val enlarged = LocalDensity.current.fontScale >= 1.5f
+    val enlarged = LocalDensity.current.fontScale >= ENLARGED_PROFILE_FONT_SCALE
     ParlorTabs(
         options = if (enlarged) fullLabels else listOf(
             stringResource(Res.string.profile_tab_awards),

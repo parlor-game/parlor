@@ -134,47 +134,88 @@ internal fun PartyLobbyContent(
     PartyScaffold {
         PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
         if (!ended && selected != null) {
-            val artwork = LocalCatalogArt.current[selected.protocol.gameId]
-            CatalogBanner(artwork, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp))) { ink ->
-                Text(
-                    stringResource(Res.string.party_game_selected, titles.getValue(selected)),
-                    color = ink,
-                    style = ParlorTheme.typography.headingMedium,
-                    modifier = Modifier.padding(12.dp).semantics { heading() },
-                )
-            }
+            PartySelectedGameBanner(selected, titles)
         }
         if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
-        if (lobby != null && !ended) {
-            if (lobby.phase == PartyLobbyPhase.Lobby) lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
-            if (lobby.phase == PartyLobbyPhase.Lobby) {
-                when (session) {
-                    is ProcessPartySession.Host -> {
-                        PartyAdmissions(session, connected && !waiting, commands)
-                        HostPartyStart(session, lobby, titles, selected, connected && !waiting, commands)
-                    }
-                    is ProcessPartySession.Peer ->
-                        PartyReadyButton(lobby, session.selfPlayerId, connected && !waiting, commands.setReady)
-                }
-            }
-            if (session is ProcessPartySession.Host && lobby.phase == PartyLobbyPhase.Lobby) {
-                HostPartyControls(session, lobby, titles, selected, connected && !waiting, commands)
-            }
-            PartySeats(lobby, info.hostPlayerId)
-        } else if (!ended) {
-            PartyDetail(stringResource(Res.string.party_waiting))
+        if (!ended) {
+            PartyActiveLobbyBody(session, lobby, info, titles, selected, connected && !waiting, commands)
         }
         error?.let { PartyError(it) }
-        val showRules = !ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby
-        if (showRules) {
-            AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
-                val leave = action == Res.string.party_leave
-                PartyButton(action, enabled = !leave || !waiting, variant = ParlorButtonVariant.Ghost,
-                    onClick = if (leave) onLeave else commands.viewRules)
+        PartyLobbyFooterActions(
+            showRules = !ended && selected != null && lobby?.phase == PartyLobbyPhase.Lobby,
+            waiting = waiting,
+            onLeave = onLeave,
+            onViewRules = commands.viewRules,
+        )
+    }
+}
+
+@Composable
+private fun PartySelectedGameBanner(selected: PartyGame, titles: Map<PartyGame, String>) {
+    val artwork = LocalCatalogArt.current[selected.protocol.gameId]
+    CatalogBanner(artwork, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp))) { ink ->
+        Text(
+            stringResource(Res.string.party_game_selected, titles.getValue(selected)),
+            color = ink,
+            style = ParlorTheme.typography.headingMedium,
+            modifier = Modifier.padding(12.dp).semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun PartyActiveLobbyBody(
+    session: ProcessPartySession,
+    lobby: PublicPartyLobby?,
+    info: RoomInfo,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    controlsEnabled: Boolean,
+    commands: PartyLobbyCommands,
+) {
+    if (lobby == null) {
+        PartyDetail(stringResource(Res.string.party_waiting))
+        return
+    }
+    if (lobby.phase == PartyLobbyPhase.Lobby) {
+        lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
+        when (session) {
+            is ProcessPartySession.Host -> {
+                PartyAdmissions(session, controlsEnabled, commands)
+                HostPartyStart(session, lobby, titles, selected, controlsEnabled, commands)
+                HostPartyControls(session, lobby, titles, selected, controlsEnabled, commands)
             }
-        } else {
-            PartyButton(Res.string.party_leave, enabled = !waiting, variant = ParlorButtonVariant.Secondary, onClick = onLeave)
+            is ProcessPartySession.Peer ->
+                PartyReadyButton(lobby, session.selfPlayerId, controlsEnabled, commands.setReady)
         }
+    }
+    PartySeats(lobby, info.hostPlayerId)
+}
+
+@Composable
+private fun PartyLobbyFooterActions(
+    showRules: Boolean,
+    waiting: Boolean,
+    onLeave: () -> Unit,
+    onViewRules: () -> Unit,
+) {
+    if (showRules) {
+        AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
+            val leave = action == Res.string.party_leave
+            PartyButton(
+                action,
+                enabled = !leave || !waiting,
+                variant = ParlorButtonVariant.Ghost,
+                onClick = if (leave) onLeave else onViewRules,
+            )
+        }
+    } else {
+        PartyButton(
+            Res.string.party_leave,
+            enabled = !waiting,
+            variant = ParlorButtonVariant.Secondary,
+            onClick = onLeave,
+        )
     }
 }
 

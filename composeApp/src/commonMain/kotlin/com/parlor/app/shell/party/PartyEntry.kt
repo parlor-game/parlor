@@ -199,25 +199,17 @@ internal fun PartyEntry(
             )
         }
         if (invitation == null) {
-            ParlorTabs(
-                listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
-                selectedIndex = if (creating) 1 else 0,
-                enabled = !waiting,
-                onSelect = {
-                    creating = it == 1
-                    problem = null
-                },
+            PartyModeTabs(creating = creating, waiting = waiting) { isCreating ->
+                creating = isCreating
+                problem = null
+            }
+            PartyResumableActions(
+                hosted = hosted,
+                saved = saved,
+                waiting = waiting,
+                onRestoreHost = { pending -> open { owner.restoreHostedParty(pending, catalog) } },
+                onResumeSaved = { pending -> open { owner.resume(pending, catalog) } },
             )
-        }
-        hosted?.takeIf { invitation == null }?.let { pending ->
-            PartyButton(Res.string.party_restore_host, enabled = !waiting) {
-                open { owner.restoreHostedParty(pending, catalog) }
-            }
-        }
-        saved?.takeIf { invitation == null }?.let { pending ->
-            PartyButton(Res.string.party_resume, enabled = !waiting) {
-                open { owner.resume(pending, catalog) }
-            }
         }
         if (!creating) {
             PartyJoinCodeCard(
@@ -243,24 +235,28 @@ internal fun PartyEntry(
             label = stringResource(Res.string.party_name),
             placeholder = stringResource(Res.string.party_name_placeholder),
         )
-        if (!creating) {
-            PartyButton(Res.string.party_join, enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code)) {
+        PartyPrimaryEntryAction(
+            creating = creating,
+            waiting = waiting,
+            validName = validName,
+            code = code,
+            titles = titles,
+            selected = selected,
+            onSelectGame = { selected = it },
+            onJoin = {
                 val targetGameId = selectedRoom?.gameId
                 if (targetGameId != null && onJoinGameRoom != null) {
                     onJoinGameRoom(targetGameId, displayName, code, selectedRoom?.selection)
                 } else {
                     open { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
                 }
-            }
-        } else {
-            PartyHeading(stringResource(Res.string.party_settings_game))
-            PartyGameOptions(titles, selected, !waiting) { selected = it }
-            PartyButton(Res.string.party_create, enabled = !waiting && validName && selected != null) {
+            },
+            onCreate = {
                 val initial = checkNotNull(selected)
                 val label = RoomInputPolicy.normalizeDisplayName(roomName).ifBlank { null }
                 open { owner.host(displayName, catalog, initial, label) }
-            }
-        }
+            },
+        )
         PartyEntryFeedback(
             waiting = waiting,
             approval = approval,
@@ -269,6 +265,65 @@ internal fun PartyEntry(
             onOpenNetworkSettings = gate::openAppSettings,
         )
         PartyDetail(stringResource(Res.string.party_entry_detail))
+    }
+}
+
+@Composable
+private fun PartyModeTabs(
+    creating: Boolean,
+    waiting: Boolean,
+    onSelectCreating: (Boolean) -> Unit,
+) {
+    ParlorTabs(
+        listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
+        selectedIndex = if (creating) 1 else 0,
+        enabled = !waiting,
+        onSelect = { onSelectCreating(it == 1) },
+    )
+}
+
+@Composable
+private fun PartyResumableActions(
+    hosted: PartyId?,
+    saved: ResumablePartySessionInfo?,
+    waiting: Boolean,
+    onRestoreHost: (PartyId) -> Unit,
+    onResumeSaved: (ResumablePartySessionInfo) -> Unit,
+) {
+    hosted?.let { pending ->
+        PartyButton(Res.string.party_restore_host, enabled = !waiting) { onRestoreHost(pending) }
+    }
+    saved?.let { pending ->
+        PartyButton(Res.string.party_resume, enabled = !waiting) { onResumeSaved(pending) }
+    }
+}
+
+@Composable
+private fun PartyPrimaryEntryAction(
+    creating: Boolean,
+    waiting: Boolean,
+    validName: Boolean,
+    code: String,
+    titles: Map<PartyGame, String>,
+    selected: PartyGame?,
+    onSelectGame: (PartyGame) -> Unit,
+    onJoin: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    if (!creating) {
+        PartyButton(
+            Res.string.party_join,
+            enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code),
+            onClick = onJoin,
+        )
+    } else {
+        PartyHeading(stringResource(Res.string.party_settings_game))
+        PartyGameOptions(titles, selected, !waiting, onSelectGame)
+        PartyButton(
+            Res.string.party_create,
+            enabled = !waiting && validName && selected != null,
+            onClick = onCreate,
+        )
     }
 }
 
