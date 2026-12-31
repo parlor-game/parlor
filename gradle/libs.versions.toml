@@ -32,7 +32,7 @@ koin = "4.0.0"
 
 # Networking
 ktor = "3.0.3"
-p2pkit = "0.7.0-rc3"
+p2pkit = "0.9.2"
 
 # Architecture & quality
 konsist = "0.16.1"
@@ -79,8 +79,8 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
-p2pkit-core = { module = "io.github.apdelrahman1911:p2p-core", version.ref = "p2pkit" }
-p2pkit-transport-lan = { module = "io.github.apdelrahman1911:p2p-transport-lan", version.ref = "p2pkit" }
+p2pkit-core = { module = "io.github.p2pkit:p2p-core", version.ref = "p2pkit" }
+p2pkit-transport-lan = { module = "io.github.p2pkit:p2p-transport-lan", version.ref = "p2pkit" }
 
 # Architecture testing
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }

@@ -26,10 +26,10 @@ class P2pKitMavenProvenanceContractTest {
         assertFalse("includeBuild(\"../p2pkit\")" in settings)
         assertTrue("p2pkit = \"$P2PKIT_VERSION\"" in catalog)
         assertTrue(
-            "module = \"io.github.apdelrahman1911:p2p-core\"" in catalog,
+            "module = \"io.github.p2pkit:p2p-core\"" in catalog,
         )
         assertTrue(
-            "module = \"io.github.apdelrahman1911:p2p-transport-lan\"" in catalog,
+            "module = \"io.github.p2pkit:p2p-transport-lan\"" in catalog,
         )
     }
 
@@ -45,7 +45,7 @@ class P2pKitMavenProvenanceContractTest {
         val verification = VerificationMetadataAssertions(metadata)
         expectedArtifacts.forEach { expected ->
             verification.assertArtifact(
-                group = "io.github.apdelrahman1911",
+                group = "io.github.p2pkit",
                 name = expected.component,
                 version = P2PKIT_VERSION,
                 artifact = expected.artifact,
@@ -74,68 +74,68 @@ class P2pKitMavenProvenanceContractTest {
     )
 
     private companion object {
-        const val P2PKIT_VERSION = "0.7.0-rc3"
+        const val P2PKIT_VERSION = "0.9.2"
 
         val expectedArtifacts = listOf(
             ExpectedArtifact(
                 component = "p2p-core",
                 artifact = "p2p-core-$P2PKIT_VERSION.module",
-                sha256 = "8dfc573fe79bde06286c1183794ae72f622f6001610f97bb11871cace66ba463",
+                sha256 = "fdcd68a0da74576b9dbbacc0b91a713b11ed9f76a20d22595033b2f436caf671",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan",
                 artifact = "p2p-transport-lan-$P2PKIT_VERSION.module",
-                sha256 = "3676a7f90593f5c8958c233fddaf30fdf17778ef1be09206add50d2e85c3c3d9",
+                sha256 = "f0e4633f5e419ffafe4da1cfb5f4414a7afe8d5e711fc4e34e94967f681edafa",
             ),
             ExpectedArtifact(
                 component = "p2p-core-android",
                 artifact = "p2p-core.aar",
-                sha256 = "a24fd6ce11b5a59d65b001748d8a82747edea2491e80ae4e7814d03d855ff50f",
+                sha256 = "ffe1a5713adc03971cf320495593cdfad8fd0b0bb72f416a62d181f6187cef14",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-android",
                 artifact = "p2p-transport-lan.aar",
-                sha256 = "4b1363f54c35db6749909e92b1bf9bdd6126218f79f1edefb8809ef85d9020d4",
+                sha256 = "e8bbc36d56d4f721f6b57ae42b0e5bd8b02af4918c5bc0f2244c2063870bf19c",
             ),
             ExpectedArtifact(
                 component = "p2p-core-jvm",
                 artifact = "p2p-core-jvm-$P2PKIT_VERSION.jar",
-                sha256 = "4ffb18b77cf55900ab8210c0e382bef9a25421de9196caa326d79c2da1cb5593",
+                sha256 = "c71022a218f2d86ac57f38724506eb0d6debc165e9909f6fca8bceff8a94626a",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-jvm",
                 artifact = "p2p-transport-lan-jvm-$P2PKIT_VERSION.jar",
-                sha256 = "571d8464b069f42e073244194fc338d3199ea5e9e63b0ba600a19e17058fcb1d",
+                sha256 = "a8a5a23a62d71811fb8e2475ab801446de6d260b8f72670f61bf73c303ae95ca",
             ),
             ExpectedArtifact(
                 component = "p2p-core-iosarm64",
                 artifact = "p2p-core-iosArm64Main-$P2PKIT_VERSION.klib",
-                sha256 = "e33731c2c8151888d7c1cf0d42b38288ddcda16ccb52726f7645543ef9f95c93",
+                sha256 = "0aa97c9138b12df094b5fb3180a598d721940bad152bf87074654ca72431c44f",
             ),
             ExpectedArtifact(
                 component = "p2p-core-iossimulatorarm64",
                 artifact = "p2p-core-iosSimulatorArm64Main-$P2PKIT_VERSION.klib",
-                sha256 = "06b855509d5cd9f1cc27adbdf3f343beb053a781de499edf27c67abe53fb8492",
+                sha256 = "7dd3c0dc3dc9f5e86d686085d8fafe756949744632acac9f5d71c2242cedc8eb",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-iosarm64",
                 artifact = "p2p-transport-lan-iosArm64Main-$P2PKIT_VERSION.klib",
-                sha256 = "66dd89cf562c7729307b77fda2d9e584d6100b78d5a5868b2a726794000e8b4a",
+                sha256 = "153a44bc7c7ff9f41d056f314e8befb8d925790afb90106b07a101d57c999c56",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-iosarm64",
                 artifact = "p2p-transport-lan-iosArm64Cinterop-p2pkit_nwMain-$P2PKIT_VERSION.klib",
-                sha256 = "bd9b60aca6f4dac875cccc61f3c5d3522ffaffade624e8342d9b49ac22e4c760",
+                sha256 = "23a81e826cbd6dfc6ee76091535e0b2ba7fa7d3d2cddb9f51c8feed004a3e524",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-iossimulatorarm64",
                 artifact = "p2p-transport-lan-iosSimulatorArm64Main-$P2PKIT_VERSION.klib",
-                sha256 = "d6bb064670f34ff04d3b2d8daf4cbac5af5b9aab2e524ee8765bfc9f7d98d61f",
+                sha256 = "04eb94c1a9a4baa1b4d07bf625f55f4516146c75f1d502986f038d523db99e3e",
             ),
             ExpectedArtifact(
                 component = "p2p-transport-lan-iossimulatorarm64",
                 artifact = "p2p-transport-lan-iosSimulatorArm64Cinterop-p2pkit_nwMain-$P2PKIT_VERSION.klib",
-                sha256 = "7fccf58d3e6e6c920760333db831db5bbff04229c2f561c69433f41768da5e5d",
+                sha256 = "85fa510c5858777a54b90a773f39903f5f0d4247a08e60668e1d579ad3545033",
             ),
         )
     }

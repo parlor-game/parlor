@@ -6,7 +6,7 @@
   "resource_count": 27,
   "catalog": {
     "path": "gradle/libs.versions.toml",
-    "sha256": "07742706f8bc57c28bb8ce146c21b90c9216cf544eecc525d87eb47e48650c9a",
+    "sha256": "355c63c2365daf6857bf4c8bdc94960d50248fe35cb5834afb439e2edd836895",
     "pins": {
       "qrcode-kotlin": "4.5.0",
       "kotlin": "2.4.20",
@@ -24,7 +24,7 @@
       "android-target-sdk": "36",
       "koin": "4.0.0",
       "ktor": "3.0.3",
-      "p2pkit": "0.7.0-rc3",
+      "p2pkit": "0.9.2",
       "konsist": "0.16.1",
       "detekt": "1.23.7",
       "turbine": "1.2.0",
@@ -52,7 +52,7 @@
     "harfbuzz_unicode_data": "16.0.0",
     "kotlin_unicode_data": "13.0.0",
     "unicode_license_accessed": "2026-09-07",
-    "bouncycastle": "1.85",
+    "bouncycastle": "1.85.2",
     "slf4j": "2.0.16",
     "qrcode_kotlin": "4.5.0",
     "qrcode_kotlin_commit": "773d7047fca4df35f40ae8c0364ba963fd622002"
@@ -93,7 +93,7 @@
       "bytes": 1171,
       "sha256": "0e01f1549c9022f406392ac2947d32223b7c2e977d21ea2f8c182fdeb4dae5fd",
       "components": [
-        "Bouncy Castle bcprov-jdk18on 1.85"
+        "Bouncy Castle bcprov-jdk18on 1.85.2"
       ],
       "platforms": [
         "android"
@@ -102,12 +102,12 @@
       "applicability": "Exact published Android input JAR member. Earlier AAB inspection already found this license text; this resource copy is a supplement, not evidence that Android previously shipped no licenses.",
       "provenance": {
         "method": "archive-member",
-        "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.85/bcprov-jdk18on-1.85.jar",
-        "accessed_on": "2026-09-07",
+        "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar",
+        "accessed_on": "2026-12-31",
         "source_sha256": "0e01f1549c9022f406392ac2947d32223b7c2e977d21ea2f8c182fdeb4dae5fd",
         "source_bytes": 1171,
-        "archive_sha256": "20af26bf6060bb8005cc2389916812c1e0e998dc48d2ced7131b89461b54cff7",
-        "archive_bytes": 10321819,
+        "archive_sha256": "986b0fb92ec10e0c66b43e036ce0077e6150cfaecd1db9fb92b56672e157afe5",
+        "archive_bytes": 10280518,
         "member": "META-INF/LICENSE.md"
       }
     },
