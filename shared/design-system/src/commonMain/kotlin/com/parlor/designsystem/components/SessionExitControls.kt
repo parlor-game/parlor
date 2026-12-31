@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -170,6 +172,18 @@ fun SessionExitOverlay(
         ProvideParlorTopInsetConsumed {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 content()
+                Spacer(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(HEADER_BOTTOM_FADE_HEIGHT)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to barBg,
+                                1f to barBg.copy(alpha = 0f),
+                            ),
+                        ),
+                )
             }
         }
     }
@@ -216,6 +230,7 @@ internal fun sessionExitContentTop(
 private const val DARK_BUTTON_FILL_ALPHA = 0.14f
 private const val DARK_BUTTON_BORDER_ALPHA = 0.35f
 private val DarkLeaveButtonCornerRadius = 14.dp
+private val HEADER_BOTTOM_FADE_HEIGHT = 16.dp
 
 /**
  * Opaque session-exit confirmation. Callers render this *instead of* the game

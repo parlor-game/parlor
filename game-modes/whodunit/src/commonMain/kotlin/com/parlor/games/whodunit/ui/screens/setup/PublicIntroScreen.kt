@@ -3,7 +3,9 @@ package com.parlor.games.whodunit.ui.screens.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -39,15 +41,6 @@ fun PublicIntroScreen(
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
         modifier = modifier,
-        alwaysPinActions = true,
-        actions = {
-            ParlorButton(
-                label = stringResource(Res.string.setup_intro_continue),
-                contentDescription = stringResource(Res.string.setup_intro_continue_description),
-                onClick = onContinue,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -102,6 +95,13 @@ fun PublicIntroScreen(
                 }
             }
         }
+        Spacer(Modifier.height(ParlorTheme.spacing.s))
+        ParlorButton(
+            label = stringResource(Res.string.setup_intro_continue),
+            contentDescription = stringResource(Res.string.setup_intro_continue_description),
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

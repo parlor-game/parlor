@@ -159,10 +159,11 @@ fun DiscussionScreen(
     modifier: Modifier = Modifier,
     suspects: List<String> = emptyList(),
 ) {
+    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
         modifier = modifier,
         actions = {
-            if (timer != null) {
+            if (timer != null && !compactTypography) {
                 TimerRibbon(
                     remainingSeconds = timer.remainingSeconds,
                     totalSeconds = timer.totalSeconds,
@@ -185,6 +186,14 @@ fun DiscussionScreen(
                 TablePill(stringResource(Res.string.round_eyebrow_format, it.roundIndex),
                     ParlorTheme.colors.surfaceHigher, ParlorTheme.colors.accentEmber)
             }
+        }
+        if (timer != null && compactTypography) {
+            TimerRibbon(
+                remainingSeconds = timer.remainingSeconds,
+                totalSeconds = timer.totalSeconds,
+                paused = timer.paused,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         ContextRibbon(
             label = stringResource(Res.string.round_context_public),

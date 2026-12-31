@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -154,30 +155,6 @@ fun RevealStageScreen(
 
     WhodunitTable(
         modifier = modifier,
-        alwaysPinActions = onAcknowledge != null,
-        actions = if (onAcknowledge != null || waitingLabel != null) {
-            {
-                if (onAcknowledge != null) {
-                    ParlorButton(
-                        label = stringResource(Res.string.reveal_stage_continue),
-                        contentDescription = stringResource(
-                            Res.string.reveal_stage_continue_description,
-                        ),
-                        onClick = onAcknowledge,
-                        enabled = narrativeAccessible,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (waitingLabel != null) {
-                    EyebrowLabel(
-                        text = waitingLabel,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        } else {
-            null
-        },
     ) {
         ParlorSpotlight {
             TablePill(stringResource(Res.string.reveal_stage_eyebrow), colors.surfaceInset, accentColor)
@@ -245,6 +222,25 @@ fun RevealStageScreen(
                         ),
                 )
             }
+        }
+        if (onAcknowledge != null) {
+            Spacer(Modifier.height(ParlorTheme.spacing.s))
+            ParlorButton(
+                label = stringResource(Res.string.reveal_stage_continue),
+                contentDescription = stringResource(
+                    Res.string.reveal_stage_continue_description,
+                ),
+                onClick = onAcknowledge,
+                enabled = narrativeAccessible,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else if (waitingLabel != null) {
+            Spacer(Modifier.height(ParlorTheme.spacing.s))
+            EyebrowLabel(
+                text = waitingLabel,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

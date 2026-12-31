@@ -40,7 +40,7 @@ fun ScreenHeader(
     val titleBlock: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
             if (eyebrow != null) {
-                Text(eyebrow, style = ParlorTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(eyebrow.uppercase(), style = ParlorTheme.typography.labelMedium, color = colors.textSecondary)
             }
             Text(
                 text = title,
