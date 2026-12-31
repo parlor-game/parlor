@@ -24,11 +24,9 @@
     <!-- Play-mode labels used by the registry-driven setup screen. -->
     <string name="playmode_solo_title">Solo</string>
     <string name="playmode_solo_body">Just me on this phone. Skip the hand-off ceremony and walk through every player's dossier back-to-back. Best for testing or reading the case alone.</string>
-    <string name="playmode_solo_choose">Play Solo</string>
     <string name="playmode_solo_choose_description">Start a solo run on this device with no hand-off.</string>
     <string name="playmode_passandplay_title">Pass and Play</string>
     <string name="playmode_passandplay_body">Pass the phone between turns.</string>
-    <string name="playmode_passandplay_choose">Pass and Play</string>
     <string name="playmode_passandplay_choose_description">Start a pass-and-play session on this device.</string>
 
     <!-- Name input. -->
@@ -42,7 +40,6 @@
     <string name="name_confirm_host_description">Save your name and continue to set up your table.</string>
     <string name="name_confirm_peer">Continue to Code</string>
     <string name="name_confirm_peer_description">Save your name and continue to enter a room code.</string>
-    <string name="name_back">Back</string>
     <string name="name_back_description">Return to the home screen.</string>
 
     <!-- Join prompt. -->
@@ -56,7 +53,6 @@
     <string name="join_change_seat">Change name</string>
     <string name="join_confirm">Find the room</string>
     <string name="join_confirm_description">Connect to the host using the entered room code.</string>
-    <string name="join_cancel">Cancel</string>
     <string name="join_cancel_description">Return to the home screen.</string>
 
     <!-- Settings. Only controls backed by shipping behavior are exposed. -->
@@ -112,11 +108,9 @@
     <string name="setup_back_description">Return to the home screen.</string>
     <string name="setup_host_title">Host a room</string>
     <string name="setup_host_body">Create the code and lead the game.</string>
-    <string name="setup_host_choose">Host a Room</string>
     <string name="setup_host_choose_description">Open a room and show a code your friends can join.</string>
     <string name="setup_join_title">Join with a code</string>
     <string name="setup_join_body">Enter the host’s six-character code.</string>
-    <string name="setup_join_choose">Join a Room</string>
     <string name="setup_join_choose_description">Enter the host's room code to join their table.</string>
     <string name="home_resume_open_failed">Saved game could not be opened.</string>
     <string name="home_recovery_checking">Checking saved games and resumable sessions…</string>

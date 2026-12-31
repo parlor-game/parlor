@@ -6,6 +6,7 @@ import com.parlor.content.datasource.RemoteCaseDataSource
 import com.parlor.content.datasource.asDataError
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
+import com.parlor.content.schema.toSummary
 import com.parlor.content.validation.CaseValidator
 import com.parlor.content.validation.PayloadValidator
 import com.parlor.content.validation.ValidatedCase
@@ -178,18 +179,3 @@ class DefaultCaseRepository(
             .mapError { DataError.CorruptedData }
     }
 }
-
-private fun CaseEnvelope.toSummary() = CaseSummary(
-    caseId = caseId,
-    title = title,
-    subtitle = subtitle,
-    version = version,
-    gameId = gameId,
-    supportedPlayerCounts = supportedPlayerCounts,
-    supportedModes = supportedModes,
-    language = language,
-    theme = theme,
-    estimatedDuration = estimatedDuration,
-    minimumAppVersion = minimumAppVersion,
-    coverArtUrl = null,
-)

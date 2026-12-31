@@ -24,11 +24,9 @@
     <!-- أساليب اللعب التي تستخدمها شاشة الإعداد المعتمدة على السجل. -->
     <string name="playmode_solo_title">منفرد</string>
     <string name="playmode_solo_body">أنا فقط على هذا الهاتف. تخطَّ مراسم التمرير واستعرض ملف كل لاعب واحدًا تلو الآخر. الأنسب للتجربة أو لقراءة القضية وحدك.</string>
-    <string name="playmode_solo_choose">العب منفردًا</string>
     <string name="playmode_solo_choose_description">ابدأ جلسة منفردة على هذا الجهاز بدون تمرير.</string>
     <string name="playmode_passandplay_title">تمرير ولعب</string>
     <string name="playmode_passandplay_body">مرّروا الهاتف بين الأدوار.</string>
-    <string name="playmode_passandplay_choose">تمرير ولعب</string>
     <string name="playmode_passandplay_choose_description">ابدأ جلسة تمرير ولعب على هذا الجهاز.</string>
 
     <!-- إدخال الاسم. -->
@@ -42,7 +40,6 @@
     <string name="name_confirm_host_description">احفظ اسمك وتابع لإعداد طاولتك.</string>
     <string name="name_confirm_peer">المتابعة إلى الرمز</string>
     <string name="name_confirm_peer_description">احفظ اسمك وتابع لإدخال رمز الغرفة.</string>
-    <string name="name_back">رجوع</string>
     <string name="name_back_description">العودة إلى الشاشة الرئيسية.</string>
 
     <!-- نافذة الانضمام. -->
@@ -54,7 +51,6 @@
     <string name="join_code_field">رمز الغرفة</string>
     <string name="join_confirm">العثور على الغرفة</string>
     <string name="join_confirm_description">الاتصال بالمضيف باستخدام الرمز المُدخل.</string>
-    <string name="join_cancel">إلغاء</string>
     <string name="join_cancel_description">العودة إلى الشاشة الرئيسية.</string>
 
     <!-- الإعدادات. -->
@@ -114,11 +110,9 @@
     <string name="setup_back_description">العودة إلى الشاشة الرئيسية.</string>
     <string name="setup_host_title">استضف غرفة</string>
     <string name="setup_host_body">أنشئ الرمز وتولَّ قيادة اللعبة.</string>
-    <string name="setup_host_choose">استضف غرفة</string>
     <string name="setup_host_choose_description">افتح غرفة وأظهر الرمز لأصدقائك للانضمام.</string>
     <string name="setup_join_title">انضم برمز</string>
     <string name="setup_join_body">أدخل رمز المضيف المكوّن من ستة أحرف.</string>
-    <string name="setup_join_choose">انضم إلى غرفة</string>
     <string name="setup_join_choose_description">أدخل رمز المضيف للدخول إلى طاولته.</string>
     <string name="home_resume_open_failed">تعذّر فتح اللعبة المحفوظة.</string>
     <string name="home_recovery_checking">جارٍ التحقق من الألعاب المحفوظة والجلسات القابلة للاستئناف…</string>

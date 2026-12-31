@@ -91,7 +91,7 @@ internal class IosSnapshotKeychain {
     fun loadOrCreate(): ByteArray {
         readExisting()?.let { return it }
 
-        val candidate = secureRandomBytes(KEY_BYTES)
+        val candidate = iosSecureRandomBytes(KEY_BYTES)
         try {
             withQuery(valueData = candidate) { query ->
                 when (SecItemAdd(query, null)) {
@@ -186,20 +186,20 @@ internal class IosSnapshotKeychain {
         }
     }
 
-    private fun secureRandomBytes(size: Int): ByteArray =
-        ByteArray(size).also { bytes ->
-            val status = bytes.usePinned { pinned ->
-                SecRandomCopyBytes(kSecRandomDefault, size.toULong(), pinned.addressOf(0))
-            }
-            if (status != errSecSuccess) {
-                bytes.fill(0)
-                throw IllegalStateException("Secure random generation failed")
-            }
-        }
-
     internal companion object {
         const val KEY_BYTES = 64
         private const val KEYCHAIN_SERVICE = "com.parlor.app.snapshot.v1"
         private const val KEYCHAIN_ACCOUNT = "authenticated-encryption-key"
     }
 }
+
+internal fun iosSecureRandomBytes(size: Int): ByteArray =
+    ByteArray(size).also { bytes ->
+        val status = bytes.usePinned { pinned ->
+            SecRandomCopyBytes(kSecRandomDefault, size.toULong(), pinned.addressOf(0))
+        }
+        if (status != errSecSuccess) {
+            bytes.fill(0)
+            throw IllegalStateException("Secure random generation failed")
+        }
+    }

@@ -50,9 +50,6 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.fileHandleForReadingAtPath
 import platform.Foundation.writeToFile
-import platform.Security.SecRandomCopyBytes
-import platform.Security.errSecSuccess
-import platform.Security.kSecRandomDefault
 import platform.posix.memcpy
 
 /**
@@ -267,7 +264,7 @@ internal class IosSnapshotFileSystem(
         val encryptionKey = keyMaterial.copyOfRange(0, AES_KEY_BYTES)
         val macKey = keyMaterial.copyOfRange(AES_KEY_BYTES, IosSnapshotKeychain.KEY_BYTES)
         return try {
-            val iv = secureRandomBytes(IV_BYTES)
+            val iv = iosSecureRandomBytes(IV_BYTES)
             val ciphertext = iosAesCbc(kCCEncrypt, encryptionKey, iv, plaintext)
             val header = header()
             val authenticated = header + name.encodeToByteArray() + iv + ciphertext
@@ -367,17 +364,6 @@ internal class IosSnapshotFileSystem(
                         )
                     }
                 }
-            }
-        }
-
-    private fun secureRandomBytes(size: Int): ByteArray =
-        ByteArray(size).also { bytes ->
-            val status = bytes.usePinned { pinned ->
-                SecRandomCopyBytes(kSecRandomDefault, size.toULong(), pinned.addressOf(0))
-            }
-            if (status != errSecSuccess) {
-                bytes.fill(0)
-                throw IllegalStateException("Secure random generation failed")
             }
         }
 

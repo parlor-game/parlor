@@ -72,8 +72,6 @@ internal data class GameShellMultiplayerContract(
             "Multiplayer player bounds must not be empty"
         }
     }
-
-    fun supportsPlayerCount(count: Int): Boolean = count in supportedPlayerCounts
 }
 
 /** Pure catalog record used by Home and by extensibility contract tests. */

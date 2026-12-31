@@ -2,6 +2,7 @@ package com.parlor.content.datasource
 
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
+import com.parlor.content.schema.toSummary
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import kotlinx.coroutines.sync.Mutex
@@ -33,18 +34,3 @@ class InMemoryCachedCaseDataSource : CachedCaseDataSource {
             .map { it.toSummary() }
     }
 }
-
-private fun CaseEnvelope.toSummary() = CaseSummary(
-    caseId = caseId,
-    title = title,
-    subtitle = subtitle,
-    version = version,
-    gameId = gameId,
-    supportedPlayerCounts = supportedPlayerCounts,
-    supportedModes = supportedModes,
-    language = language,
-    theme = theme,
-    estimatedDuration = estimatedDuration,
-    minimumAppVersion = minimumAppVersion,
-    coverArtUrl = null,
-)

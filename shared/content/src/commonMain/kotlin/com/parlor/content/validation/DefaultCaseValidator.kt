@@ -2,6 +2,7 @@ package com.parlor.content.validation
 
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
+import com.parlor.content.schema.toSummary
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.Result
 import com.parlor.core.result.ValidationError
@@ -102,17 +103,3 @@ class DefaultCaseValidator(
         }
     }
 }
-
-private fun CaseEnvelope.toSummary() = CaseSummary(
-    caseId = caseId,
-    title = title,
-    subtitle = subtitle,
-    version = version,
-    gameId = gameId,
-    supportedPlayerCounts = supportedPlayerCounts,
-    supportedModes = supportedModes,
-    language = language,
-    theme = theme,
-    estimatedDuration = estimatedDuration,
-    minimumAppVersion = minimumAppVersion,
-)

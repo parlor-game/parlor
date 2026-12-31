@@ -27,8 +27,6 @@
 
     <!-- Multi-device waiting screens -->
     <string name="waiting_night_eyebrow">Night</string>
-    <string name="waiting_active_player_taking_turn_format">%1$s is taking a turn</string>
-    <string name="waiting_wait_quietly">Wait quietly.</string>
     <string name="waiting_setup_eyebrow">Setup</string>
     <string name="waiting_host_configuring_headline">The host is configuring the game</string>
     <string name="waiting_host_configuring_body">You\'ll get your role as soon as the host taps Start.</string>

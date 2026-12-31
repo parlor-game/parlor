@@ -27,8 +27,6 @@
 
     <!-- Multi-device waiting screens -->
     <string name="waiting_night_eyebrow">الليل</string>
-    <string name="waiting_active_player_taking_turn_format">%1$s يلعب دوره</string>
-    <string name="waiting_wait_quietly">انتظر بهدوء.</string>
     <string name="waiting_setup_eyebrow">الإعداد</string>
     <string name="waiting_host_configuring_headline">المضيف يضبط اللعبة</string>
     <string name="waiting_host_configuring_body">ستحصل على دورك بمجرد أن يضغط المضيف على ابدأ.</string>

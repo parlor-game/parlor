@@ -41,6 +41,22 @@ data class CaseEnvelope(
     val metadata: JsonElement? = null,
 )
 
+/** Projects the common envelope header fields into a [CaseSummary]. */
+fun CaseEnvelope.toSummary(): CaseSummary = CaseSummary(
+    caseId = caseId,
+    title = title,
+    subtitle = subtitle,
+    version = version,
+    gameId = gameId,
+    supportedPlayerCounts = supportedPlayerCounts,
+    supportedModes = supportedModes,
+    language = language,
+    theme = theme,
+    estimatedDuration = estimatedDuration,
+    minimumAppVersion = minimumAppVersion,
+    coverArtUrl = null,
+)
+
 /**
  * An int range with a JSON-array wire format — `[min, max]` — per
  * docs/CONTENT_SCHEMA.md §2.1. Stored internally as two Ints; converts to/from

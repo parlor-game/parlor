@@ -189,17 +189,3 @@ internal class PluginMultiplayerSpec<S : GameState, A : GameAction, E : GameEven
         )
     }
 }
-
-internal fun <S : GameState, A : GameAction, E : GameEvent> ParlorGamePlugin<S, A, E>.toMultiplayerSpec(
-    host: SdkHostServices,
-): MultiplayerGameSpec<S, A, E> {
-    val feature = requireNotNull(multiplayer) {
-        "Plugin '${definition.id.raw}' does not expose multiplayer"
-    }
-    return PluginMultiplayerSpec(
-        plugin = this,
-        feature = feature,
-        partyFeature = party,
-        host = host,
-    )
-}
