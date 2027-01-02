@@ -2,9 +2,11 @@ package com.parlor.games.whodunit.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -14,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
+import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ForceDarkStatusBar
 import com.parlor.designsystem.theme.ParlorTheme
@@ -54,6 +57,7 @@ fun HideScreen(
     line: String,
     onTap: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     ForceDarkStatusBar()
     Box(
@@ -69,14 +73,21 @@ fun HideScreen(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = line,
-            style = ParlorTheme.typography.bodyLarge,
-            color = ParlorTheme.colors.coverScreenTextTertiary,
-            textAlign = TextAlign.Center,
+        Column(
             modifier = Modifier
-                .padding(ParlorTheme.spacing.xxl)
-                .verticalScroll(rememberScrollState()),
-        )
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .parlorSafeContentPadding(ParlorTheme.spacing.xxl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xl),
+        ) {
+            Text(
+                text = line,
+                style = ParlorTheme.typography.bodyLarge,
+                color = ParlorTheme.colors.coverScreenTextTertiary,
+                textAlign = TextAlign.Center,
+            )
+            footer?.invoke()
+        }
     }
 }

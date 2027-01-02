@@ -329,6 +329,7 @@ private fun HostPhaseScreens(
             onBackToLibrary = onBackToLibrary,
             modifier = modifier,
             returnToParty = returnToParty,
+            canReplay = state.public.droppedPlayers.isEmpty(),
             summary = state.completedMatchOutcome(),
             solution = verdict?.let { outcome ->
                 payload.characters.firstOrNull { it.id == killerCharIdFromVerdict(outcome) }?.let {
@@ -695,16 +696,11 @@ private fun LocalCharacterRevealSegment(
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            if (stage == RevealStage.Hide) {
-                PrivacyConcernAffordance(
-                    onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(ParlorTheme.spacing.l),
+                    footer = {
+                        PrivacyConcernAffordance(
+                            onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
+                        )
+                    },
                 )
             }
         }
@@ -738,7 +734,7 @@ private fun SelfCharacterRevealSegment(
         }
         val stillPending = pending.firstOrNull { it.id != selfPlayer.id }
         CharacterRevealWaitingScreen(
-            activePlayerName = stillPending?.displayName ?: selfPlayer.displayName,
+            activePlayerName = stillPending?.displayName,
             modifier = modifier,
         )
         return
@@ -853,16 +849,11 @@ private fun SelfCharacterRevealSegment(
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            if (stage == RevealStage.Hide) {
-                PrivacyConcernAffordance(
-                    onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(ParlorTheme.spacing.l),
+                    footer = {
+                        PrivacyConcernAffordance(
+                            onOpen = { runIfEnabled(enabled) { privacyOpen = true } },
+                        )
+                    },
                 )
             }
         }

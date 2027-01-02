@@ -56,6 +56,7 @@
     <string name="game_next_round">وزّع أوراق الجولة التالية</string>
     <string name="game_waiting_host">بانتظار المضيف</string>
     <string name="game_return_lobby">العودة إلى الغرفة</string>
+    <string name="game_return_party">العودة إلى الحفلة</string>
     <string name="game_challenged_sentence">%1$s تحدّى %2$s.</string>
     <string name="game_claimed_sentence">%1$s ادّعى %2$s.</string>
     <string name="game_truth_title">كان الادّعاء صادقًا.</string>
@@ -73,7 +74,7 @@
     <string name="game_fuse_tests">اختُبر الفتيل %1$d من 6 مرات</string>
     <string name="game_fuse_safe">%1$s ما زال في المباراة.</string>
     <string name="game_fuse_out">انطفأ ضوء %1$s.</string>
-    <string name="game_fuse_out_detail">خرجت من المباراة، ويمكنك متابعة الطاولة.</string>
+    <string name="game_fuse_out_detail">خرج من المباراة، ولا يزال جزءًا من الطاولة.</string>
     <string name="game_fuse_hidden_point">اختبار احتراق واحد مخفي من 1 إلى 6، وثابت طوال المباراة. قد يكون الأول أو الثاني. لا تُصفّر الاختبارات بين الجولات.</string>
     <string name="game_fuse_summary">%1$s. %2$s.</string>
     <string name="game_result_unavailable">بانتظار نتيجة الجولة</string>

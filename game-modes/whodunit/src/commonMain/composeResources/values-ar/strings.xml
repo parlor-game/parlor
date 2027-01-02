@@ -83,7 +83,8 @@
     <string name="private_do_not_pass">لا تمرّر الجهاز</string>
     <string name="reveal_waiting_eyebrow">انتظر قليلاً</string>
     <string name="reveal_waiting_title_format">%1$s يقرأ ملفّه الآن.</string>
-    <string name="reveal_waiting_subtitle">حين ينتهي ستتابع الغرفة. سترى ملفّك حين يحين دورك.</string>
+    <string name="reveal_waiting_finishing">اطّلع الجميع على ملفّاتهم.</string>
+    <string name="reveal_waiting_subtitle">بمجرد استعداد الجميع، ستنتقل الغرفة تلقائيًا.</string>
 
     <!-- Peer-side gating -->
     <string name="peer_waiting_eyebrow">الجولة جارية</string>
@@ -180,6 +181,7 @@
     <string name="reveal_stage_eyebrow">الكشف</string>
     <string name="reveal_stage_yes">نعم.</string>
     <string name="reveal_stage_no">لا.</string>
+    <string name="reveal_stage_game_ended">انتهت الجلسة.</string>
     <string name="reveal_stage_players_win_subhead">اختارت الغرفة بشكل صحيح.</string>
     <string name="reveal_stage_killer_innocent_subhead">أُدين بريء.</string>
     <string name="reveal_stage_killer_tie_subhead">تردّد. أفلت القاتل.</string>

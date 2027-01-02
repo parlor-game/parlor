@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.components.ParlorPrivacyCover
 import com.parlor.designsystem.icons.ParlorArtwork
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
@@ -51,14 +52,15 @@ fun MafiaCandlelitCover(
     modifier: Modifier = Modifier,
 ) {
     ParlorAccentScope(ParlorAccent.Indigo) {
+        val isolatedName = playerName.asBidiArgument()
         ParlorPrivacyCover(
             artwork = ParlorArtwork.Moon,
             scrollModifier = Modifier.verticalScroll(rememberScrollState()),
             label = stringResource(Res.string.handoff_private_turn),
-            title = stringResource(Res.string.handoff_pass_to_format, playerName).uppercase(),
+            title = stringResource(Res.string.handoff_pass_to_format, isolatedName).uppercase(),
             subtitle = stringResource(Res.string.handoff_keep_hidden),
-            revealLabel = stringResource(Res.string.handoff_confirm_format, playerName),
-            revealDescription = stringResource(Res.string.handoff_confirm_description_format, playerName),
+            revealLabel = stringResource(Res.string.handoff_confirm_format, isolatedName),
+            revealDescription = stringResource(Res.string.handoff_confirm_description_format, isolatedName),
             onReveal = onDismiss,
             modifier = modifier,
         )

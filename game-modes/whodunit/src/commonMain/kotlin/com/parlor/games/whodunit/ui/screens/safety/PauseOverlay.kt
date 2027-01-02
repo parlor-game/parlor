@@ -68,6 +68,7 @@ fun PauseOverlay(
     onResumeLater: (() -> Unit)?,
     onEndNow: () -> Unit,
     modifier: Modifier = Modifier,
+    confirmEnd: Boolean = true,
 ) {
     ForceDarkStatusBar()
     var endConfirmOpen by remember { mutableStateOf(false) }
@@ -143,7 +144,7 @@ fun PauseOverlay(
                     ParlorButton(
                         label = stringResource(Res.string.pause_end_game),
                         contentDescription = stringResource(Res.string.pause_end_game_description),
-                        onClick = { endConfirmOpen = true },
+                        onClick = { if (confirmEnd) endConfirmOpen = true else onEndNow() },
                         modifier = Modifier.fillMaxWidth(),
                         variant = ParlorButtonVariant.Destructive,
                     )

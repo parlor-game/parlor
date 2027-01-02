@@ -61,20 +61,22 @@ fun PostGameScreen(
         },
     ) {
         ParlorResultsHero(title = winLine(winner), subtitle = stringResource(Res.string.postgame_eyebrow))
-        ParlorCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            ) {
-                EyebrowLabel(text = stringResource(Res.string.postgame_roles_card), accent = false)
-                finalRoles.forEachIndexed { index, (name, role) ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = ParlorTheme.colors.borderSubtle,
-                            thickness = ParlorTheme.borders.hairline,
-                        )
+        if (finalRoles.isNotEmpty()) {
+            ParlorCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                ) {
+                    EyebrowLabel(text = stringResource(Res.string.postgame_roles_card), accent = false)
+                    finalRoles.forEachIndexed { index, (name, role) ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = ParlorTheme.colors.borderSubtle,
+                                thickness = ParlorTheme.borders.hairline,
+                            )
+                        }
+                        RoleRow(name, role, compactTypography)
                     }
-                    RoleRow(name, role, compactTypography)
                 }
             }
         }

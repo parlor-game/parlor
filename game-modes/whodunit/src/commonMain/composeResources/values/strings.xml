@@ -83,7 +83,8 @@
     <string name="private_do_not_pass">DO NOT PASS</string>
     <string name="reveal_waiting_eyebrow">Hold tight</string>
     <string name="reveal_waiting_title_format">%1$s is reading their dossier.</string>
-    <string name="reveal_waiting_subtitle">When they're done, the room moves on. You'll see your own dossier when it's your turn.</string>
+    <string name="reveal_waiting_finishing">Everyone has viewed their dossier.</string>
+    <string name="reveal_waiting_subtitle">Once everyone is ready, the room moves on automatically.</string>
 
     <!-- Peer-side gating: host controls progression; peer sees these. -->
     <string name="peer_waiting_eyebrow">Round in progress</string>
@@ -180,6 +181,7 @@
     <string name="reveal_stage_eyebrow">THE REVEAL</string>
     <string name="reveal_stage_yes">YES.</string>
     <string name="reveal_stage_no">NO.</string>
+    <string name="reveal_stage_game_ended">ENDED.</string>
     <string name="reveal_stage_players_win_subhead">The room has chosen correctly.</string>
     <string name="reveal_stage_killer_innocent_subhead">An innocent has been condemned.</string>
     <string name="reveal_stage_killer_tie_subhead">Indecision. The killer escapes.</string>

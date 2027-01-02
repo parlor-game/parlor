@@ -41,6 +41,7 @@ fun PostGameScreen(
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
+    canReplay: Boolean = true,
     summary: PublicMatchOutcome? = null,
     solution: CaseSolution? = null,
 ) {
@@ -62,7 +63,7 @@ fun PostGameScreen(
         }
         PublicMatchSummary(summary)
         Spacer(Modifier.height(ParlorTheme.spacing.s))
-        if (!returnToParty) {
+        if (!returnToParty && canReplay) {
             ParlorButton(
                 label = stringResource(Res.string.postgame_replay),
                 contentDescription = stringResource(Res.string.postgame_replay_description),
@@ -77,6 +78,7 @@ fun PostGameScreen(
                 variant = ParlorButtonVariant.Secondary,
             )
         }
+        val primaryExit = returnToParty || !canReplay
         ParlorButton(
             label = stringResource(if (returnToParty) Res.string.postgame_party_exit else Res.string.postgame_back_to_library),
             contentDescription = stringResource(
@@ -84,7 +86,7 @@ fun PostGameScreen(
             ),
             onClick = onBackToLibrary,
             modifier = Modifier.fillMaxWidth(),
-            variant = if (returnToParty) ParlorButtonVariant.Primary else ParlorButtonVariant.Ghost,
+            variant = if (primaryExit) ParlorButtonVariant.Primary else ParlorButtonVariant.Ghost,
         )
     }
 }

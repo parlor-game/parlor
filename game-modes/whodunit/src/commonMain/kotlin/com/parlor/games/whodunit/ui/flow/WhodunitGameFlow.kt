@@ -174,6 +174,7 @@ internal fun WhodunitGameTable(
                     }
                 },
                 modifier = modifier.fillMaxSize(),
+                confirmEnd = !viewer.isMultiDevice,
             )
         } else {
             PeerHostPausedBanner(modifier = modifier.fillMaxSize())
