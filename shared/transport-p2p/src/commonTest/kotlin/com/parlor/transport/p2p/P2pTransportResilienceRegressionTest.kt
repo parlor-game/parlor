@@ -356,7 +356,9 @@ class P2pTransportResilienceRegressionTest {
         collector.cancel()
         runCurrent()
 
-        val hostKit = StubP2pKit(PeerId("host-pid"))
+        val hostKit = StubP2pKit(PeerId("host-pid")).apply {
+            advertisingStateFlow.value = FeatureState.Active
+        }
         val hostRoom = HostP2pRoom(
             kit = hostKit,
             roomCode = "ABCDEF",

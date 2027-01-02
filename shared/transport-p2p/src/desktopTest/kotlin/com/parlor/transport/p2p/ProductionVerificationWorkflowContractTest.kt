@@ -900,7 +900,7 @@ class ProductionVerificationWorkflowContractTest {
             assertContains(rootBuild, task, message = "Apple type-aware analysis must retain $task")
         }
         assertContains(rootBuild, "tasks.named(\"productionAppleStaticAnalysis\")")
-        assertContains(rootBuild, "tasks.matching { it.name in appleTypeAwareDetektTasks }.all")
+        assertContains(rootBuild, "tasks.matching { it.name in appleTypeAwareDetektTasks }.configureEach")
     }
 
     @Test
