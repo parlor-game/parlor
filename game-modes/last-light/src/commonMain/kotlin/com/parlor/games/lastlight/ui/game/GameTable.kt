@@ -214,8 +214,8 @@ private fun LatestClaim(
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
             .background(LastLightColors.SurfaceHero, RoundedCornerShape(22.dp))
-            .padding(horizontal = if (largeText || compact) 10.dp else 12.dp)
-            .padding(vertical = if (compact) 6.dp else 10.dp),
+            .padding(horizontal = if (largeText) 10.dp else if (compact) 0.dp else 12.dp)
+            .padding(vertical = if (compact) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact || largeText) 12.dp else 18.dp),
     ) {

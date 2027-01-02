@@ -66,7 +66,7 @@ class MafiaPassAndPlayPrivacyTest {
         }
 
         onNodeWithContentDescription(
-            "Confirm that you are ${firstPlayer.displayName} and continue to the private reveal.",
+            "Confirm that you are ${firstPlayer.displayName.asBidiArgument()} and continue to the private reveal.",
         ).performClick()
 
         onAllNodesWithText("NIGHT", ignoreCase = true, useUnmergedTree = true).assertCountEquals(1)
@@ -101,7 +101,7 @@ class MafiaPassAndPlayPrivacyTest {
         }
 
         onNodeWithContentDescription(
-            "Confirm that you are ${detective.displayName} and continue to the private reveal.",
+            "Confirm that you are ${detective.displayName.asBidiArgument()} and continue to the private reveal.",
         ).performClick()
         onNodeWithText("Reveal").performClick()
         onNodeWithText(target.displayName).performScrollTo().performClick()
@@ -115,7 +115,7 @@ class MafiaPassAndPlayPrivacyTest {
         // Bumping privacyEpoch re-covers with neutral Night eyebrow (never "Detective · inspection").
         runOnIdle { privacyEpoch += 1L }
         onNodeWithContentDescription(
-            "Confirm that you are ${detective.displayName} and continue to the private reveal.",
+            "Confirm that you are ${detective.displayName.asBidiArgument()} and continue to the private reveal.",
         ).performClick()
         onAllNodesWithText("NIGHT", ignoreCase = true, useUnmergedTree = true).assertCountEquals(1)
         onAllNodesWithText("Detective · inspection", ignoreCase = true, useUnmergedTree = true).assertCountEquals(0)
