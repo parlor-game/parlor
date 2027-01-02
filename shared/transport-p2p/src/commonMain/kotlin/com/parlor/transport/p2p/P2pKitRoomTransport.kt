@@ -1263,6 +1263,52 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         data class Failed(val error: NetError) : AdmissionOutcome
     }
 
+    private fun CoroutineScope.launchHandshakeCollector(
+        session: P2pSession,
+        responses: Channel<HostMessage>,
+        accept: (HostMessage) -> Boolean,
+    ): Job = launch(start = CoroutineStart.UNDISPATCHED) {
+        session.incoming
+            .filterIsInstance<P2pMessage.Binary>()
+            .collect { frame ->
+                if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
+                val decoded = try {
+                    codec.decode(frame.bytes)
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                    failure.rethrowIfCancellation()
+                    return@collect
+                } as? HostMessage ?: return@collect
+                if (accept(decoded)) responses.send(decoded)
+            }
+    }
+
+    private fun CoroutineScope.launchTerminalStateWatcher(
+        session: P2pSession,
+        responses: Channel<HostMessage>,
+    ): Job = launch(start = CoroutineStart.UNDISPATCHED) {
+        session.state.first {
+            it == ConnectionState.Closed || it == ConnectionState.Failed
+        }
+        delay(TERMINAL_RESPONSE_FLUSH_MS)
+        responses.close()
+    }
+
+    private fun isAdmissionHandshakeMessage(message: HostMessage): Boolean = when (message) {
+        is HostMessage.AdmissionOffered,
+        is HostMessage.AdmissionPending,
+        is HostMessage.AdmissionCommitted,
+        is HostMessage.AdmissionRejected,
+        is HostMessage.AdmissionAccepted -> true
+        else -> false
+    }
+
+    private fun isResumeHandshakeMessage(message: HostMessage): Boolean = when (message) {
+        is HostMessage.ResumeOffered,
+        is HostMessage.ResumeCommitted,
+        is HostMessage.AdmissionRejected -> true
+        else -> false
+    }
+
     @Suppress(
         "LongMethod",
         // Intentional one-way compatibility: a protocol-0 acceptance receives
@@ -1280,34 +1326,8 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         val expectedRoomId = config.expectedRoomId
         val party = config.party
         val responses = Channel<HostMessage>(capacity = 8)
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.incoming
-                .filterIsInstance<P2pMessage.Binary>()
-                .collect { frame ->
-                    if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
-                    val decoded = try {
-                        codec.decode(frame.bytes)
-                    } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                        failure.rethrowIfCancellation()
-                        return@collect
-                    } as? HostMessage ?: return@collect
-                    when (decoded) {
-                        is HostMessage.AdmissionOffered,
-                        is HostMessage.AdmissionPending,
-                        is HostMessage.AdmissionCommitted,
-                        is HostMessage.AdmissionRejected,
-                        is HostMessage.AdmissionAccepted -> responses.send(decoded)
-                        else -> Unit
-                    }
-                }
-        }
-        val stateWatcher = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.state.first {
-                it == ConnectionState.Closed || it == ConnectionState.Failed
-            }
-            delay(TERMINAL_RESPONSE_FLUSH_MS)
-            responses.close()
-        }
+        val collector = launchHandshakeCollector(session, responses, ::isAdmissionHandshakeMessage)
+        val stateWatcher = launchTerminalStateWatcher(session, responses)
         var stagedOfferId: String? = null
         var committedCredential = false
         try {
@@ -1695,30 +1715,8 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         credential: ResumableSessionCredential,
     ): Result<ResumedPeerConnection, NetError> = coroutineScope {
         val responses = Channel<HostMessage>(capacity = 8)
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.incoming.filterIsInstance<P2pMessage.Binary>().collect { frame ->
-                if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
-                val decoded = try {
-                    codec.decode(frame.bytes)
-                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                    failure.rethrowIfCancellation()
-                    return@collect
-                } as? HostMessage ?: return@collect
-                when (decoded) {
-                    is HostMessage.ResumeOffered,
-                    is HostMessage.ResumeCommitted,
-                    is HostMessage.AdmissionRejected -> responses.send(decoded)
-                    else -> Unit
-                }
-            }
-        }
-        val stateWatcher = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.state.first {
-                it == ConnectionState.Closed || it == ConnectionState.Failed
-            }
-            delay(TERMINAL_RESPONSE_FLUSH_MS)
-            responses.close()
-        }
+        val collector = launchHandshakeCollector(session, responses, ::isResumeHandshakeMessage)
+        val stateWatcher = launchTerminalStateWatcher(session, responses)
         var stagedOfferId: String? = null
         var committedCredential = false
         try {
