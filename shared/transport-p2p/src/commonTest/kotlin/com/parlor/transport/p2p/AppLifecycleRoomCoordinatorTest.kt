@@ -80,14 +80,14 @@ class AppLifecycleRoomCoordinatorTest {
     }
 }
 
-private class RetainableLifecycleRoom : AppLifecycleAwareRoom {
+private class RetainableLifecycleRoom : AppLifecycleAwareRoom, RetainedRoomConnection {
     val calls = mutableListOf<String>()
-    private val health = kotlinx.coroutines.flow.MutableStateFlow(true)
+    override val health = kotlinx.coroutines.flow.MutableStateFlow(true)
 
     override suspend fun retainInBackground(
         atEpochMillis: Long,
-        graceDeadlineEpochMillis: Long,
-    ): RetainedBackgroundConnection = RetainedBackgroundConnection(health)
+        deadlineEpochMillis: Long,
+    ): RetainedRoomConnection = this
 
     override suspend fun appBackgrounded(atEpochMillis: Long) {
         calls += "background"
