@@ -672,13 +672,16 @@ class ProcessMultiplayerSessionOwnerTest {
         }
         resumeStarted.await()
 
-        val leave = async { owner.leaveRoute(route, SessionEndReason.Cancelled) }
+        val leave = owner.leaveRoute(route, SessionEndReason.Cancelled)
         advanceUntilIdle()
 
-        assertThat(resuming.isCancelled).isTrue()
-        assertThat(leave.await()).isEqualTo(Result.Success(Unit))
+        assertThat(leave).isEqualTo(Result.Success(Unit))
         assertThat(firstRoom.discardRejoinCalls).isEqualTo(1)
         assertThat(owner.state.value).isEqualTo(ProcessMultiplayerState.Idle)
+        check(resuming.isCancelled) {
+            "Expected resuming to be cancelled (isCompleted=${resuming.isCompleted}, " +
+                "isActive=${resuming.isActive}, state=${owner.state.value})"
+        }
 
         // A subsequent fresh Join for the same route must NOT be forced into Resume.
         val observedModes = mutableListOf<MultiplayerOpenMode>()
