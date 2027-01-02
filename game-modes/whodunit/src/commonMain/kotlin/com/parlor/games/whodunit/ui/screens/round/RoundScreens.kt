@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.AdaptiveCardGrid
 import com.parlor.designsystem.components.CatalogArtworkBadge
@@ -125,6 +126,7 @@ fun ClueRevealScreen(
     authorityLabel: String,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    caseDirection: TextDirection = TextDirection.Content,
 ) {
     WhodunitTable(
         modifier = modifier,
@@ -146,7 +148,7 @@ fun ClueRevealScreen(
             text = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
             accent = false,
         )
-        ClueCard(text = clue.text)
+        ClueCard(text = clue.text, caseDirection = caseDirection)
     }
 }
 
@@ -158,16 +160,37 @@ fun DiscussionScreen(
     onAdvance: () -> Unit,
     modifier: Modifier = Modifier,
     suspects: List<String> = emptyList(),
+    caseDirection: TextDirection = TextDirection.Content,
+) {
+    DiscussionScreen(
+        timerProvider = { timer },
+        revealedClues = revealedClues,
+        authorityLabel = authorityLabel,
+        onAdvance = onAdvance,
+        modifier = modifier,
+        suspects = suspects,
+        caseDirection = caseDirection,
+    )
+}
+
+@Composable
+internal fun DiscussionScreen(
+    timerProvider: () -> PublicTimerState?,
+    revealedClues: List<RevealedClue>,
+    authorityLabel: String,
+    onAdvance: () -> Unit,
+    modifier: Modifier = Modifier,
+    suspects: List<String> = emptyList(),
+    caseDirection: TextDirection = TextDirection.Content,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val newestFirst = remember(revealedClues) { revealedClues.asReversed() }
     WhodunitTable(
         modifier = modifier,
         actions = {
-            if (timer != null && !compactTypography) {
-                TimerRibbon(
-                    remainingSeconds = timer.remainingSeconds,
-                    totalSeconds = timer.totalSeconds,
-                    paused = timer.paused,
+            if (!compactTypography) {
+                DiscussionTimerSlot(
+                    timerProvider = timerProvider,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -180,18 +203,23 @@ fun DiscussionScreen(
         },
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.round_discussion_title), style = ParlorTheme.typography.headingLarge,
-                color = ParlorTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
+            Text(
+                stringResource(Res.string.round_discussion_title),
+                style = ParlorTheme.typography.headingLarge,
+                color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
             revealedClues.lastOrNull()?.let {
-                TablePill(stringResource(Res.string.round_eyebrow_format, it.roundIndex),
-                    ParlorTheme.colors.surfaceHigher, ParlorTheme.colors.accentEmber)
+                TablePill(
+                    stringResource(Res.string.round_eyebrow_format, it.roundIndex),
+                    ParlorTheme.colors.surfaceHigher,
+                    ParlorTheme.colors.accentEmber,
+                )
             }
         }
-        if (timer != null && compactTypography) {
-            TimerRibbon(
-                remainingSeconds = timer.remainingSeconds,
-                totalSeconds = timer.totalSeconds,
-                paused = timer.paused,
+        if (compactTypography) {
+            DiscussionTimerSlot(
+                timerProvider = timerProvider,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -202,7 +230,6 @@ fun DiscussionScreen(
                 tone = ParlorContextTone.Public,
             )
         }
-        val newestFirst = revealedClues.asReversed()
         var folder by remember(suspects, newestFirst) { mutableStateOf(DiscussionFolder.Evidence) }
         if (suspects.isNotEmpty()) DiscussionFolders(folder) { folder = it }
         when (folder) {
@@ -225,8 +252,10 @@ fun DiscussionScreen(
             }
             DiscussionFolder.Evidence -> newestFirst.firstOrNull()?.let { clue ->
                 ClueCard(
-                    text = clue.text, eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
+                    text = clue.text,
+                    eyebrow = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex),
                     showTab = suspects.isEmpty(),
+                    caseDirection = caseDirection,
                 )
             }
         }
@@ -241,26 +270,51 @@ fun DiscussionScreen(
             EyebrowLabel(stringResource(Res.string.round_known_so_far))
             newestFirst.drop(1).forEach { clue ->
                 SectionDivider(label = stringResource(Res.string.round_clue_eyebrow_format, clue.roundIndex))
-                Text(clue.text, style = ParlorTheme.typography.bodyLarge, color = ParlorTheme.colors.textPrimary)
+                Text(
+                    text = clue.text,
+                    style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
+                    color = ParlorTheme.colors.textPrimary,
+                )
             }
         }
     }
 }
 
 @Composable
+private fun DiscussionTimerSlot(
+    timerProvider: () -> PublicTimerState?,
+    modifier: Modifier = Modifier,
+) {
+    val timer = timerProvider() ?: return
+    TimerRibbon(
+        remainingSeconds = timer.remainingSeconds,
+        totalSeconds = timer.totalSeconds,
+        paused = timer.paused,
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun DiscussionFolders(folder: DiscussionFolder, onSelect: (DiscussionFolder) -> Unit) {
-    val folders = listOf(DiscussionFolder.Evidence, DiscussionFolder.Suspects, DiscussionFolder.Dossier)
+    val evidenceLabel = stringResource(Res.string.case_public_evidence)
+    val suspectsLabel = stringResource(Res.string.case_suspects)
+    val dossierLabel = stringResource(Res.string.case_dossier)
+    val options = remember(evidenceLabel, suspectsLabel, dossierLabel) {
+        listOf(evidenceLabel, suspectsLabel, dossierLabel)
+    }
     ParlorTabs(
-        options = listOf(
-            stringResource(Res.string.case_public_evidence),
-            stringResource(Res.string.case_suspects),
-            stringResource(Res.string.case_dossier),
-        ),
-        selectedIndex = folders.indexOf(folder),
-        onSelect = { onSelect(folders[it]) },
+        options = options,
+        selectedIndex = DISCUSSION_FOLDERS.indexOf(folder),
+        onSelect = { onSelect(DISCUSSION_FOLDERS[it]) },
     )
 }
 
 private enum class DiscussionFolder { Suspects, Dossier, Evidence }
+
+private val DISCUSSION_FOLDERS = listOf(
+    DiscussionFolder.Evidence,
+    DiscussionFolder.Suspects,
+    DiscussionFolder.Dossier,
+)
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

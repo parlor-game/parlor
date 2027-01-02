@@ -2,7 +2,6 @@ package com.parlor.games.dominoes.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -117,8 +118,13 @@ internal fun DominoResults(
             else -> DominoBody(stringResource(Res.string.dom_wait_host))
         }
 
-        val rankedSides = DominoScoring.sides(state.players, state.public.settings).entries.sortedByDescending {
-            state.public.scores.getValue(it.key)
+        val rankedSides = remember(state.players, state.public.settings, state.public.scores) {
+            DominoScoring.sides(state.players, state.public.settings).entries.sortedByDescending {
+                state.public.scores.getValue(it.key)
+            }
+        }
+        val leaderWash = remember(colors.accentEmber, colors.transparent) {
+            Brush.horizontalGradient(listOf(colors.accentEmber.copy(alpha = 0.12f), colors.transparent))
         }
         ParlorCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             Column(Modifier.fillMaxWidth()) {
@@ -127,15 +133,10 @@ internal fun DominoResults(
                     val rank = rankedSides.indexOfFirst { state.public.scores.getValue(it.key) == score } + 1
                     val leader = rank == 1
                     val sideAccent = if (leader) colors.accentEmber else dominoSideColor(DominoScoring.teamNumber(state, side))
-                    val rowWash = if (leader) {
-                        Brush.horizontalGradient(listOf(colors.accentEmber.copy(alpha = 0.12f), colors.transparent))
-                    } else {
-                        Brush.horizontalGradient(listOf(colors.transparent, colors.transparent))
-                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(rowWash)
+                            .then(if (leader) Modifier.background(leaderWash) else Modifier)
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -240,21 +241,34 @@ private fun DominoAwardSeal(award: String, token: Long) {
     val accent = ParlorTheme.colors.accentEmber
     LaunchedEffect(appear, reducedMotion) { appear.animateTo(1f, tween(if (reducedMotion) 0 else 700)) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(92.dp).clearAndSetSemantics {}) {
-            val radius = size.minDimension * .36f
-            drawCircle(accent.copy(alpha = .25f), radius, style = Stroke(1.dp.toPx()))
-            repeat(16) { index ->
-                rotate(index * 22.5f) {
-                    val r = radius * (1f + .2f * appear.value)
-                    drawLine(
-                        accent.copy(alpha = appear.value),
-                        center + Offset(0f, r),
-                        center + Offset(0f, r + 5.dp.toPx()),
-                        2.dp.toPx(),
-                    )
-                }
-            }
-        }
+        Spacer(
+            Modifier
+                .size(92.dp)
+                .clearAndSetSemantics {}
+                .drawWithCache {
+                    val radius = size.minDimension * 0.36f
+                    val ringStroke = Stroke(1.dp.toPx())
+                    val rayWidth = 2.dp.toPx()
+                    val rayLength = 5.dp.toPx()
+                    val ringColor = accent.copy(alpha = 0.25f)
+                    onDrawBehind {
+                        val progress = appear.value
+                        drawCircle(ringColor, radius, style = ringStroke)
+                        val rayColor = accent.copy(alpha = progress)
+                        val r = radius * (1f + 0.2f * progress)
+                        repeat(16) { index ->
+                            rotate(index * 22.5f) {
+                                drawLine(
+                                    rayColor,
+                                    center + Offset(0f, r),
+                                    center + Offset(0f, r + rayLength),
+                                    rayWidth,
+                                )
+                            }
+                        }
+                    }
+                },
+        )
         Text(
             text = award,
             color = accent,

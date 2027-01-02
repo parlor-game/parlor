@@ -62,7 +62,7 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
             .encodeToString(MafiaState.serializer(), publicState)
             .encodeToByteArray()
         require(bytes.contentEquals(canonical)) { "Mafia public snapshot payload is not canonical" }
-        require(MafiaProjectionPolicy.toPublic(publicState).state == publicState) {
+        require(isRedactedPublicState(publicState)) {
             "Mafia public snapshot contains non-public or host-only state"
         }
         MafiaObservableStateValidator.requireValid(publicState)
@@ -76,7 +76,7 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
     ): MafiaState {
         // The public half of an atomic snapshot is a trust boundary. Reject a
         // canonical/host projection instead of installing host-only secrets.
-        require(MafiaProjectionPolicy.toPublic(publicState).state == publicState) {
+        require(isRedactedPublicState(publicState)) {
             "Mafia public snapshot contains non-public or host-only state"
         }
         val ownPrivate = if (privateBytes.isEmpty()) {
@@ -106,6 +106,13 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
             privatePerPlayer = ownPrivate?.let { mapOf(playerId to it) } ?: emptyMap(),
         )
     }
+
+    private fun isRedactedPublicState(state: MafiaState): Boolean =
+        state.privatePerPlayer.isEmpty() &&
+            state.hostOnly.fullRoleMap.isEmpty() &&
+            state.hostOnly.randomSeed == 0L &&
+            state.hostOnly.nightLog.isEmpty() &&
+            state.hostOnly.voteLog.isEmpty()
 
     private fun requireBoundedSnapshot(bytes: ByteArray) {
         require(bytes.size <= SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES) {

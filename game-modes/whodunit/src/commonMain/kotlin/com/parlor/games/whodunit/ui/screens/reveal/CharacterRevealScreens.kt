@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import com.parlor.designsystem.backdrop.HeroBackdrop
 import com.parlor.designsystem.components.ContextRibbon
 import com.parlor.designsystem.components.EyebrowLabel
@@ -31,10 +32,13 @@ import com.parlor.games.whodunit.resources.private_screen_label
 import com.parlor.games.whodunit.resources.reveal_gate_headline_format
 import com.parlor.games.whodunit.resources.reveal_gate_hold_hint
 import com.parlor.games.whodunit.resources.reveal_gate_instruction
+import com.parlor.games.whodunit.resources.reveal_handoff_self_subtitle
+import com.parlor.games.whodunit.resources.reveal_handoff_self_title_format
 import com.parlor.games.whodunit.resources.reveal_handoff_subtitle
 import com.parlor.games.whodunit.resources.reveal_handoff_title_format
 import com.parlor.games.whodunit.resources.reveal_hide_end
 import com.parlor.games.whodunit.resources.reveal_hide_next_format
+import com.parlor.games.whodunit.resources.reveal_hide_self
 import com.parlor.games.whodunit.resources.reveal_waiting_eyebrow
 import com.parlor.games.whodunit.resources.reveal_waiting_finishing
 import com.parlor.games.whodunit.resources.reveal_waiting_subtitle
@@ -51,10 +55,25 @@ fun CharacterRevealHandoffScreen(
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
+    isMultiDevice: Boolean = false,
 ) {
+    val isolatedName = playerName.asBidiArgument()
     CandlelitCover(
-        title = stringResource(Res.string.reveal_handoff_title_format, playerName.asBidiArgument()),
-        subtitle = stringResource(Res.string.reveal_handoff_subtitle),
+        title = stringResource(
+            if (isMultiDevice) {
+                Res.string.reveal_handoff_self_title_format
+            } else {
+                Res.string.reveal_handoff_title_format
+            },
+            isolatedName,
+        ),
+        subtitle = stringResource(
+            if (isMultiDevice) {
+                Res.string.reveal_handoff_self_subtitle
+            } else {
+                Res.string.reveal_handoff_subtitle
+            },
+        ),
         onDismiss = onContinue,
         modifier = modifier,
         footer = footer,
@@ -126,7 +145,7 @@ fun CharacterRevealGateScreen(
                 .verticalScroll(rememberScrollState())
                 .parlorSafeContentPadding(ParlorTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceAround,
+            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l, Alignment.CenterVertically),
         ) {
             val isolatedName = playerName.asBidiArgument()
             ContextRibbon(
@@ -167,6 +186,8 @@ fun DossierRevealScreen(
     modifier: Modifier = Modifier,
     allCharacters: List<Character> = emptyList(),
     deflectionTargets: List<CharacterId> = emptyList(),
+    caseDirection: TextDirection = TextDirection.Content,
+    isMultiDevice: Boolean = false,
 ) {
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -187,6 +208,8 @@ fun DossierRevealScreen(
                 modifier = Modifier.weight(1f),
                 allCharacters = allCharacters,
                 deflectionTargets = deflectionTargets,
+                caseDirection = caseDirection,
+                isMultiDevice = isMultiDevice,
             )
         }
     }
@@ -198,11 +221,12 @@ fun HideAndPassScreen(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
+    isMultiDevice: Boolean = false,
 ) {
-    val text = if (nextPlayerName != null) {
-        stringResource(Res.string.reveal_hide_next_format, nextPlayerName.asBidiArgument())
-    } else {
-        stringResource(Res.string.reveal_hide_end)
+    val text = when {
+        isMultiDevice -> stringResource(Res.string.reveal_hide_self)
+        nextPlayerName != null -> stringResource(Res.string.reveal_hide_next_format, nextPlayerName.asBidiArgument())
+        else -> stringResource(Res.string.reveal_hide_end)
     }
     HideScreen(line = text, onTap = onTap, modifier = modifier, footer = footer)
 }

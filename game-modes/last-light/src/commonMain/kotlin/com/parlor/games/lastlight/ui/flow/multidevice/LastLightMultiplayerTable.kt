@@ -1,6 +1,7 @@
 package com.parlor.games.lastlight.ui.flow.multidevice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.parlor.games.lastlight.domain.action.LastLightAction
 import com.parlor.games.lastlight.domain.model.GamePhase
@@ -16,7 +17,9 @@ internal fun LastLightMultiplayerTable(
     modifier: Modifier = Modifier,
 ) {
     val state = session.state
-    val view = LastLightProjectionPolicy.viewFor(state, session.selfPlayerId)
+    val view = remember(state, session.selfPlayerId) {
+        LastLightProjectionPolicy.viewFor(state, session.selfPlayerId)
+    }
     val canSendAction = session.enabled && session.isConnected && session.isForeground
     val composedHostEpoch = session.host.currentVisibility().privacyEpoch
     val visibilityStillCurrent: () -> Boolean = {

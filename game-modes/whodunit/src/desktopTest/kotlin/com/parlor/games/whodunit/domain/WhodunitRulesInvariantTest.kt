@@ -44,6 +44,7 @@ class WhodunitRulesInvariantTest {
     private val json = Json { encodeDefaults = true }
     private val definition = WhodunitDefinition(json)
     private val case = caseWithEightCharacters()
+    private val validatedCase = validatedWhodunitCaseForTest(case, caseId = "rules-case")
 
     @Test
     fun everySupportedCountAndSeedProducesOneDeterministicKillerAndUniqueDossiers() {
@@ -463,7 +464,7 @@ class WhodunitRulesInvariantTest {
             WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochMilliseconds(0)),
                 random = RandomSource.seeded(1L),
-                case = validatedWhodunitCaseForTest(case, caseId = "rules-case"),
+                case = validatedCase,
             ),
         )
 

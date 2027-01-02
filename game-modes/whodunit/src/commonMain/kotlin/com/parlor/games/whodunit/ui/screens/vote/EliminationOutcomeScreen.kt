@@ -53,7 +53,18 @@ fun EliminationInnocentOutcomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val pinActions = !compactTypography
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
+        val continueAction: (@Composable () -> Unit)? = onContinue?.let { handler ->
+            {
+                ParlorButton(
+                    label = stringResource(Res.string.elim_innocent_continue),
+                    contentDescription = stringResource(Res.string.elim_innocent_continue_description),
+                    onClick = handler,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         val body: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -94,7 +105,7 @@ fun EliminationInnocentOutcomeScreen(
                         )
                     }
                 }
-                if (onContinue == null) {
+                if (continueAction == null) {
                     Spacer(Modifier.height(ParlorTheme.spacing.l))
                     Text(
                         text = stringResource(Res.string.elim_innocent_peer_hint),
@@ -102,20 +113,15 @@ fun EliminationInnocentOutcomeScreen(
                         color = ParlorTheme.colors.textTertiary,
                         textAlign = TextAlign.Center,
                     )
+                } else if (!pinActions) {
+                    continueAction()
                 }
             }
         }
-        if (onContinue != null) {
+        if (continueAction != null && pinActions) {
             StickyActionLayout(
                 content = { body() },
-                actions = {
-                    ParlorButton(
-                        label = stringResource(Res.string.elim_innocent_continue),
-                        contentDescription = stringResource(Res.string.elim_innocent_continue_description),
-                        onClick = onContinue,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                },
+                actions = continueAction,
             )
         } else {
             body()

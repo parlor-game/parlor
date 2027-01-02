@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.TablePill
 import com.parlor.designsystem.components.CatalogArtworkBadge
@@ -30,21 +31,27 @@ fun ClueCard(
     eyebrow: String = stringResource(Res.string.round_clue_eyebrow_label),
     modifier: Modifier = Modifier,
     showTab: Boolean = true,
+    caseDirection: TextDirection = TextDirection.Content,
 ) {
     val paper = TabletopStock.Paper
     val ink = TabletopStock.Ink
-    val shape = RoundedCornerShape(20.dp)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showTab) TablePill(stringResource(Res.string.case_public_evidence), TabletopStock.Tab, ink)
         Column(
-            Modifier.fillMaxWidth().background(paper, shape).padding(16.dp),
+            Modifier.fillMaxWidth().background(paper, CLUE_CARD_SHAPE).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(eyebrow, Modifier.weight(1f).semantics { heading() }, color = ink, style = ParlorTheme.typography.labelLarge)
                 CatalogArtworkBadge(ParlorArtwork.CaseFile, Modifier.size(42.dp))
             }
-            Text(text, color = ink, style = ParlorTheme.typography.headingMedium)
+            Text(
+                text = text,
+                color = ink,
+                style = ParlorTheme.typography.headingMedium.copy(textDirection = caseDirection),
+            )
         }
     }
 }
+
+private val CLUE_CARD_SHAPE = RoundedCornerShape(20.dp)

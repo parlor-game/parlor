@@ -15,27 +15,36 @@ import com.parlor.games.mafia.ui.screens.handoff.MafiaRoleRevealGateScreen
 @Composable
 internal fun MafiaPrivateAcknowledgement(
     player: Player,
+    eyebrow: String,
     onAcknowledged: () -> Unit,
     privacyEpoch: Long = 0L,
+    initialRevealed: Boolean = false,
+    onCovered: () -> Unit = {},
     content: @Composable (onHidden: () -> Unit) -> Unit,
 ) {
-    var activeReveal by remember(player.id, privacyEpoch) { mutableStateOf<Any?>(null) }
+    var activeReveal by remember(player.id, privacyEpoch) {
+        mutableStateOf<Any?>(if (initialRevealed) Any() else null)
+    }
     DisposableEffect(player.id, privacyEpoch) {
         onDispose { activeReveal = null }
     }
     val reveal = activeReveal
-    InPlaceBackHandler(reveal != null) { activeReveal = null }
+    InPlaceBackHandler(reveal != null) {
+        activeReveal = null
+        onCovered()
+    }
     if (reveal != null) {
         content {
             if (activeReveal === reveal) {
                 activeReveal = null
+                onCovered()
                 onAcknowledged()
             }
         }
     } else {
         MafiaRoleRevealGateScreen(
             playerName = player.displayName,
-            eyebrow = player.displayName,
+            eyebrow = eyebrow,
             onRevealed = { activeReveal = Any() },
             modifier = Modifier.fillMaxSize(),
         )

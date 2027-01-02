@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.components.ParlorOptionChipRow
@@ -47,7 +49,7 @@ fun WordImpostorSettingsContent(
     onChange: (CaseId) -> Unit,
     packSelector: (@Composable () -> Unit)? = null,
 ) {
-    val settings = requireNotNull(WordImpostorSettings.fromCaseId(caseId.raw))
+    val settings = WordImpostorSettings.fromCaseId(caseId.raw) ?: WordImpostorSettings()
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
 
@@ -56,15 +58,15 @@ fun WordImpostorSettingsContent(
             text = stringResource(Res.string.wi_settings),
             color = colors.textPrimary,
             style = ParlorTheme.typography.headingLarge,
+            modifier = Modifier.semantics { heading() },
         )
 
         ParlorSettingSection(stringResource(Res.string.wi_impostors)) {
-            val choices = (1..3).toList()
             ParlorOptionChipRow(
-                options = choices.map { count -> pluralStringResource(Res.plurals.wi_impostor_option, count, count) },
-                selectedIndex = choices.indexOf(settings.impostors),
+                options = IMPOSTOR_COUNTS.map { count -> pluralStringResource(Res.plurals.wi_impostor_option, count, count) },
+                selectedIndex = IMPOSTOR_COUNTS.indexOf(settings.impostors),
                 enabled = enabled,
-                onSelect = { onChange(settings.copy(impostors = choices[it]).caseId) },
+                onSelect = { onChange(settings.copy(impostors = IMPOSTOR_COUNTS[it]).caseId) },
             )
             ParlorSettingDivider()
             Text(
@@ -78,8 +80,8 @@ fun WordImpostorSettingsContent(
                     style = ParlorTheme.typography.labelMedium,
                     color = colors.semanticDanger,
                     modifier = Modifier.fillMaxWidth()
-                        .background(colors.semanticDanger.copy(alpha = .08f), RoundedCornerShape(10.dp))
-                        .border(1.dp, colors.semanticDanger.copy(alpha = .32f), RoundedCornerShape(10.dp))
+                        .background(colors.semanticDanger.copy(alpha = .08f), WarningShape)
+                        .border(1.dp, colors.semanticDanger.copy(alpha = .32f), WarningShape)
                         .padding(10.dp),
                 )
             }
@@ -98,7 +100,7 @@ fun WordImpostorSettingsContent(
             ParlorSettingSection(stringResource(Res.string.wi_topic)) {
                 val choices = WordTopic.entries
                 ParlorOptionChipRow(
-                    options = choices.map { count -> stringResource(WordContentResources.title(count)) },
+                    options = choices.map { topic -> stringResource(WordContentResources.title(topic)) },
                     selectedIndex = choices.indexOf(settings.topic),
                     enabled = enabled,
                     onSelect = { onChange(settings.copy(topic = choices[it]).caseId) },
@@ -120,3 +122,6 @@ fun WordImpostorSettingsContent(
 }
 
 fun wordPackTitle(topic: WordTopic) = WordContentResources.title(topic)
+
+private val IMPOSTOR_COUNTS = listOf(1, 2, 3)
+private val WarningShape = RoundedCornerShape(10.dp)

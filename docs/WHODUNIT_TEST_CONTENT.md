@@ -88,7 +88,7 @@ decoding, without an automatic delete or conversion to Pass-and-Play.
 
 LAN admission likewise requires an exact case version/digest match; every
 device must have matching content. Live rooms and same-host rejoin are not
-local-save migration. Protocol 4.2, game version, content schema 1, minimum app
+local-save migration. Runtime protocol 4.3, game version, content schema 1, minimum app
 version 1.0.0 and snapshot formats are unchanged. Reducer authority, session
 seeds and own-private projection boundaries are unchanged.
 

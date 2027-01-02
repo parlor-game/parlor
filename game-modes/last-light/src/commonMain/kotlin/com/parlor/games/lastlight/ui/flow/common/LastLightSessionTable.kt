@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.designsystem.components.parlorSafeContentPadding
@@ -102,7 +103,7 @@ internal fun LastLightSessionTable(
     LastLightTheme {
         val tableContent: @Composable () -> Unit = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val columnModifier = if (cover != null) {
+                val baseColumnModifier = if (cover != null) {
                     Modifier.fillMaxSize().windowInsetsPadding(
                         WindowInsets.systemBars.union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -110,11 +111,11 @@ internal fun LastLightSessionTable(
                 } else {
                     Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)
                 }
-                Column(modifier = columnModifier) {
+                Column(modifier = baseColumnModifier.then(if (optionsOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
                     LastLightTableToolbar(
                         onRequestLeave = onRequestLeave,
                         onOptions = { optionsOpen = true },
-                        enabled = isForeground,
+                        enabled = isForeground && !optionsOpen,
                     )
                     Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         if (cover != null) {
@@ -135,6 +136,7 @@ internal fun LastLightSessionTable(
                                     onReturnToLobby = onReturnToLobby,
                                     privacyEpoch = effectiveEpoch,
                                     isPartyMatch = isPartyMatch,
+                                    connected = canSendAction,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

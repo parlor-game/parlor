@@ -1,6 +1,7 @@
 package com.parlor.games.whodunit.authority
 
 import com.parlor.core.ids.PlayerId
+import com.parlor.games.whodunit.WhodunitIds
 import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.authority.AuthorityScope
 import com.parlor.games.whodunit.domain.authority.WhodunitActionAuthority
@@ -48,6 +49,7 @@ class WhodunitActionAuthorityTest {
             WhodunitAction.AcknowledgeRevealCard,
             WhodunitAction.AcknowledgeReveal,
             WhodunitAction.BeginReplay,
+            WhodunitAction.BeginReplayInMode(WhodunitIds.EliminationModeId),
             WhodunitAction.Pause,
             WhodunitAction.Resume,
             WhodunitAction.EndGameEarly(withReveal = true),

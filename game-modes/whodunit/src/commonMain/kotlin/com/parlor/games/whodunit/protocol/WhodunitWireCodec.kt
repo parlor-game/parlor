@@ -11,6 +11,7 @@ import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.projection.WhodunitProjectionPolicy
 import com.parlor.games.whodunit.domain.rules.WhodunitRules
+import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitHostOnly
 import com.parlor.games.whodunit.domain.state.WhodunitPrivate
 import com.parlor.games.whodunit.domain.state.WhodunitPublic
@@ -53,8 +54,7 @@ class WhodunitWireCodec(
                 )
             },
             toPrivatePayload = { state, playerId ->
-                val own = WhodunitProjectionPolicy.toPlayer(state, playerId).state
-                PrivatePayload(slice = own.privatePerPlayer[playerId])
+                PrivatePayload(slice = state.privatePerPlayer[playerId])
             },
             mergePrivatePayload = { publicState, playerId, payload ->
                 publicState.copy(
@@ -86,14 +86,20 @@ class WhodunitWireCodec(
     ): WhodunitState = delegate.decodePlayer(publicState, privateBytes, playerId)
 
     private fun isValidPublicState(state: WhodunitState): Boolean =
-        WhodunitProjectionPolicy.toPublic(state).state == state &&
+        state.privatePerPlayer.isEmpty() &&
+            state.hostOnly == REDACTED_HOST_ONLY &&
+            hasRedactedVoteTargets(state.public.voteState) &&
             WhodunitRules.isValidRoster(state.public.modeId, state.players) &&
             state.public.playersAtTable == state.players
 
     private fun isValidPlayerState(state: WhodunitState, playerId: PlayerId): Boolean {
-        val publicState = state.copy(privatePerPlayer = emptyMap())
+        if (state.privatePerPlayer.keys.any { it != playerId }) return false
+        val publicState = if (state.privatePerPlayer.isEmpty()) {
+            state
+        } else {
+            state.copy(privatePerPlayer = emptyMap())
+        }
         val ownPrivate = state.privatePerPlayer[playerId]
-        if (WhodunitProjectionPolicy.toPublic(publicState).state != publicState) return false
         val loadedCase = caseLookup(publicState.public.caseId)
         return if (loadedCase != null) {
             WhodunitStateValidator.isValidPeerProjectionForCase(
@@ -109,6 +115,12 @@ class WhodunitWireCodec(
                 selfPlayerId = playerId,
             )
         }
+    }
+
+    private fun hasRedactedVoteTargets(vote: VoteState): Boolean = when (vote) {
+        is VoteState.Collecting ->
+            vote.castSoFar.values.all { it == WhodunitProjectionPolicy.redactedVoteTarget }
+        else -> true
     }
 
     @Serializable

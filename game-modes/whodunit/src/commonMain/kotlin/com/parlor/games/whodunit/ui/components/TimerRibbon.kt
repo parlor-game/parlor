@@ -11,13 +11,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.LayoutDirection
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.round_discussion_timer_description_format
@@ -61,7 +65,8 @@ fun TimerRibbon(
         remainingTime,
         totalTime,
     )
-    val ribbonShape = RoundedCornerShape(ParlorTheme.radii.card)
+    val cardRadius = ParlorTheme.radii.card
+    val ribbonShape = remember(cardRadius) { RoundedCornerShape(cardRadius) }
     Column(
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
         modifier = modifier
@@ -92,22 +97,24 @@ fun TimerRibbon(
                 color = if (urgent) colors.textOnAccent else colors.textSecondary,
             )
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-        ) {
-            Text(
-                modifier = Modifier.align(Alignment.CenterVertically),
-                text = remainingTime,
-                style = ParlorTheme.typography.timerMedium,
-                color = if (urgent) colors.textOnAccent else colors.accentEmber,
-            )
-            Text(
-                modifier = Modifier.align(Alignment.CenterVertically),
-                text = visualTotalTime,
-                style = ParlorTheme.typography.bodyMedium,
-                color = if (urgent) colors.textOnAccent else colors.textTertiary,
-            )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
+                Text(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    text = remainingTime,
+                    style = ParlorTheme.typography.timerMedium,
+                    color = if (urgent) colors.textOnAccent else colors.accentEmber,
+                )
+                Text(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    text = visualTotalTime,
+                    style = ParlorTheme.typography.bodyMedium,
+                    color = if (urgent) colors.textOnAccent else colors.textTertiary,
+                )
+            }
         }
         LinearProgressIndicator(
             progress = { (remainingSeconds.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f) },

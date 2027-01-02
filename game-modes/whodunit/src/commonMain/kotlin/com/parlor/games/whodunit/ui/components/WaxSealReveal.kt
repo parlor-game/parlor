@@ -1,5 +1,7 @@
 package com.parlor.games.whodunit.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -23,12 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -68,12 +72,12 @@ fun WaxSealReveal(
     val reduceMotionHint = stringResource(Res.string.reveal_gate_reduce_motion_hint)
 
     var pressing by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
+    val progress = remember { Animatable(0f) }
     var completed by remember { mutableStateOf(false) }
     val completionGate = remember { RevealCompletionGate() }
     val currentOnRevealed by rememberUpdatedState(onRevealed)
 
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = when {
             reduced -> 1f
             completed -> 1.10f
@@ -87,20 +91,30 @@ fun WaxSealReveal(
         label = "reveal-press-scale",
     )
 
-    LaunchedEffect(pressing) {
+    LaunchedEffect(pressing, holdMs) {
         if (!pressing) {
-            if (!completed) progress = 0f
+            if (!completed && progress.value > 0f) {
+                progress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(
+                        durationMillis = motion.durationFast,
+                        easing = motion.easingStandard,
+                    ),
+                )
+            }
             return@LaunchedEffect
         }
-        val tickMs = 16L
-        var elapsed = 0L
-        while (pressing && elapsed < holdMs) {
-            delay(tickMs)
-            elapsed += tickMs
-            progress = (elapsed.toFloat() / holdMs).coerceIn(0f, 1f)
-        }
-        if (pressing && elapsed >= holdMs) {
-            if (completionGate.tryComplete()) completed = true
+        val remainingFraction = (1f - progress.value).coerceIn(0f, 1f)
+        val remainingMs = (holdMs * remainingFraction).toInt().coerceAtLeast(1)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = remainingMs,
+                easing = LinearEasing,
+            ),
+        )
+        if (pressing && progress.value >= 1f && completionGate.tryComplete()) {
+            completed = true
         }
     }
 
@@ -123,6 +137,9 @@ fun WaxSealReveal(
         val ringDiameter = ParlorTheme.iconSize.hero * 2.6f
         val dotDiameter = ParlorTheme.iconSize.hero * 1.6f
         val ringStrokeDp = ParlorTheme.borders.strong
+        val density = LocalDensity.current
+        val strokePx = with(density) { ringStrokeDp.toPx() }
+        val ringStroke = remember(strokePx) { Stroke(width = strokePx) }
         val trackColor = colors.borderSubtle
         val ringColor = colors.accentEmber
         Box(
@@ -160,12 +177,11 @@ fun WaxSealReveal(
         ) {
             // Progress ring — hairline circular stroke that fills clockwise.
             Canvas(modifier = Modifier.size(ringDiameter)) {
-                val stroke = ringStrokeDp.toPx()
-                val inset = stroke / 2f
+                val inset = strokePx / 2f
                 val topLeft = Offset(inset, inset)
-                val arcSize = androidx.compose.ui.geometry.Size(
-                    size.width - stroke,
-                    size.height - stroke,
+                val arcSize = Size(
+                    size.width - strokePx,
+                    size.height - strokePx,
                 )
                 drawArc(
                     color = trackColor,
@@ -174,17 +190,18 @@ fun WaxSealReveal(
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(width = stroke),
+                    style = ringStroke,
                 )
-                if (progress > 0f) {
+                val currentProgress = progress.value
+                if (currentProgress > 0f) {
                     drawArc(
                         color = ringColor,
                         startAngle = -90f,
-                        sweepAngle = 360f * progress,
+                        sweepAngle = 360f * currentProgress,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = stroke),
+                        style = ringStroke,
                     )
                 }
             }
@@ -193,7 +210,11 @@ fun WaxSealReveal(
             Box(
                 modifier = Modifier
                     .size(dotDiameter)
-                    .scale(pressScale)
+                    .graphicsLayer {
+                        val scale = pressScaleState.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .clip(CircleShape)
                     .background(ringColor),
             )

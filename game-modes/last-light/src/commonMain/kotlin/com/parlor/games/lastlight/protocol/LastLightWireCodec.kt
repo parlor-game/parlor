@@ -2,6 +2,7 @@ package com.parlor.games.lastlight.protocol
 
 import com.parlor.core.ids.PlayerId
 import com.parlor.games.lastlight.domain.action.LastLightAction
+import com.parlor.games.lastlight.domain.model.immutableMapSnapshot
 import com.parlor.games.lastlight.domain.projection.LastLightProjectionPolicy
 import com.parlor.games.lastlight.domain.state.LastLightState
 import com.parlor.sdk.codec.GameWireCodec
@@ -40,6 +41,6 @@ object LastLightWireCodec : GameWireCodec<LastLightState, LastLightAction> {
         require(LastLightPeerSnapshotValidator.isValid(publicState, ownPrivate, playerId)) {
             "Invalid Last Light peer projection"
         }
-        return publicState.copy(privatePerPlayer = mapOf(playerId to ownPrivate))
+        return publicState.copy(privatePerPlayer = mapOf(playerId to ownPrivate).immutableMapSnapshot())
     }
 }

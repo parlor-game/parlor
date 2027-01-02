@@ -57,11 +57,7 @@ fun CaseEnvelope.contentIdentity(): WhodunitContentIdentity {
         JsonElement.serializer(),
         encoded.canonicalized(),
     ).encodeToByteArray()
-    val digest = try {
-        ParlorHashes.sha256Hex(canonical)
-    } finally {
-        canonical.fill(0)
-    }
+    val digest = ParlorHashes.sha256Hex(canonical)
     return WhodunitContentIdentity(
         version = version.toString(),
         digest = digest,

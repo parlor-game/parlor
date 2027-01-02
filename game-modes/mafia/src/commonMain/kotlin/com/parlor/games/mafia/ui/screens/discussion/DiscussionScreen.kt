@@ -122,15 +122,29 @@ fun DiscussionScreen(
 private fun PlayerListCard(title: String, names: List<String>, dim: Boolean = false) {
     EyebrowLabel(text = title, accent = !dim)
     val colors = ParlorTheme.colors
+    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name ->
             Row(
-                Modifier.background(colors.surfaceElevated, RoundedCornerShape(24.dp)).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .background(colors.surfaceElevated, PlayerPillShape)
+                    .semantics(mergeDescendants = true) {}
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PlayerAvatar(name, Modifier.size(28.dp))
-                Text(name, color = if (dim) colors.textSecondary else colors.textPrimary, style = ParlorTheme.typography.labelLarge)
+                if (!compactTypography) {
+                    PlayerAvatar(name, Modifier.size(28.dp))
+                }
+                Text(
+                    name,
+                    color = if (dim) colors.textSecondary else colors.textPrimary,
+                    style = ParlorTheme.typography.labelLarge,
+                )
             }
         }
     }
 }
+
+private val PlayerPillShape = RoundedCornerShape(24.dp)
+private const val COMPACT_FONT_SCALE_LIMIT = 1.3f

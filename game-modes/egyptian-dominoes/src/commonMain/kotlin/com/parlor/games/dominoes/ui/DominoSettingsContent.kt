@@ -40,7 +40,7 @@ fun DominoSettingsContent(
     enabled: Boolean,
     onChange: (CaseId) -> Unit,
 ) {
-    val settings = requireNotNull(DominoSettings.fromCaseId(caseId.raw))
+    val settings = DominoSettings.fromCaseId(caseId.raw) ?: DominoSettings()
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
 

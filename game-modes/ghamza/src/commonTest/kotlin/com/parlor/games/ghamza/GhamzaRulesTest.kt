@@ -4,6 +4,7 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.core.random.RandomSource
 import com.parlor.engine.state.Player
 import com.parlor.games.ghamza.domain.GhamzaAction
+import com.parlor.games.ghamza.domain.GhamzaActionValidation
 import com.parlor.games.ghamza.domain.GhamzaAuthority
 import com.parlor.games.ghamza.domain.GhamzaHostOnly
 import com.parlor.games.ghamza.domain.GhamzaPhase
@@ -73,6 +74,8 @@ class GhamzaRulesTest {
         assertEquals(state, reducer.apply(state, GhamzaAction.Winked(guest, 1, 2)))
         assertEquals(state, reducer.apply(state, GhamzaAction.Winked(state.hostOnly.winker!!, 1, 1)))
         assertFalse(GhamzaAuthority.allowed(action, state.hostOnly.winker!!, state.players.first().id, state))
+        assertFalse(GhamzaActionValidation.valid(GhamzaAction.Guess(guest, 1, guest)))
+        assertFails { GhamzaCodec.encodeAction(GhamzaAction.Guess(guest, 1, guest)) }
         assertFails { GhamzaCodec.encodeAction(GhamzaAction.Abort) }
         assertEquals(action, GhamzaCodec.decodeAction(GhamzaCodec.encodeAction(action)))
         val paused = reducer.apply(state, GhamzaAction.Disconnected(guest))

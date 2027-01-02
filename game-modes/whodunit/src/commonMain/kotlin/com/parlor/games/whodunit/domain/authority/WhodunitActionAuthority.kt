@@ -42,6 +42,7 @@ object WhodunitActionAuthority {
         WhodunitAction.AcknowledgeRevealCard,
         WhodunitAction.AcknowledgeReveal,
         WhodunitAction.BeginReplay,
+        is WhodunitAction.BeginReplayInMode,
         WhodunitAction.Pause,
         WhodunitAction.Resume,
         is WhodunitAction.EndGameEarly,

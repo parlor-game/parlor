@@ -9,6 +9,7 @@ import com.parlor.content.datasource.InMemoryCachedCaseDataSource
 import com.parlor.content.datasource.KtorRemoteCaseDataSource
 import com.parlor.content.repository.DefaultCaseRepository
 import com.parlor.content.validation.DefaultCaseValidator
+import com.parlor.content.validation.ValidatedCase
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.ids.SessionId
@@ -126,6 +127,7 @@ class FullGameDriveTest {
         modeId: com.parlor.core.ids.ModeId,
         players: List<Player>,
         seed: Long,
+        validatedCase: ValidatedCase<WhodunitCase> = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
     ): Pair<TestWhodunitDriver, CoroutineScope> {
         val sessionScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val session = TestWhodunitDriver(
@@ -140,7 +142,7 @@ class FullGameDriveTest {
             context = WhodunitReducerContext(
                 clock = FakeClock(Instant.fromEpochSeconds(1_700_000_000)),
                 random = RandomSource.seeded(seed),
-                case = validatedWhodunitCaseForTest(payload, caseId = "last-dinner"),
+                case = validatedCase,
             ),
         )
         return session to sessionScope
@@ -415,6 +417,7 @@ class FullGameDriveTest {
     @Test
     fun replay_always_assigns_a_new_killer() = runTest {
         val payload = loadCase()
+        val validatedCase = validatedWhodunitCaseForTest(payload, caseId = "last-dinner")
         val players = fourPlayers()
 
         repeat(128) { sample ->
@@ -424,6 +427,7 @@ class FullGameDriveTest {
                 WhodunitIds.ClassicVoteModeId,
                 players,
                 seed,
+                validatedCase = validatedCase,
             )
             session.submit(WhodunitAction.AssignRoles(seed))
             val before = hostState(session)

@@ -70,8 +70,10 @@ object GhamzaValidation {
 object GhamzaActionValidation {
     fun valid(action: GhamzaAction): Boolean = when (action) {
         is GhamzaAction.Ready -> actor(action.by, action.token)
-        is GhamzaAction.Winked -> actor(action.by, action.token) && action.attempt in 1..3
-        is GhamzaAction.Guess -> actor(action.by, action.token) && GhamzaRoster.isValidPlayerId(action.target.raw)
+        is GhamzaAction.Winked -> actor(action.by, action.token) && action.attempt in GhamzaSettings.ATTEMPT_COUNTS
+        is GhamzaAction.Guess -> actor(action.by, action.token) &&
+            action.by != action.target &&
+            GhamzaRoster.isValidPlayerId(action.target.raw)
         is GhamzaAction.NextRound -> action.token in 1..GhamzaReducer.MAX_TOKEN
         is GhamzaAction.Rematch -> action.token in 1..GhamzaReducer.MAX_TOKEN
         else -> false

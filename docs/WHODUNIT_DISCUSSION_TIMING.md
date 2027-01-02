@@ -34,6 +34,6 @@ time. Host transport is synthetic and pre-admitted, not physical LAN evidence.
 Direct ticker/reducer and action-authority tests cover timer guards separately.
 
 There is no game-rule, seed, action, snapshot, or protocol-format migration.
-Protocol **4.2 remains exact**. The clock stays in Whodunit, not shared session
+Protocol **4.3 remains exact**. The clock stays in Whodunit, not shared session
 or transport infrastructure. Any future retained/background timer must preserve
 this exclusion explicitly before replacing the current composition boundary.

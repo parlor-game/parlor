@@ -45,7 +45,7 @@ class TestingStoryCompatibilityTest {
     @Test
     fun correctedStoriesDoNotReuseAnyRecordedEarlierCanonicalContentDigest() = runTest {
         assertEquals(bundledWhodunitCaseIds.toSet(), fixture.retiredIdentities.keys)
-        assertEquals(13, fixture.retiredIdentities.values.sumOf { it.size })
+        assertEquals(18, fixture.retiredIdentities.values.sumOf { it.size })
         val reused = mutableListOf<String>()
         fixture.retiredIdentities.forEach { (caseId, retired) ->
             val current = fixture.loadCase(caseId).envelope.contentIdentity()
@@ -230,11 +230,31 @@ internal class TestingStoryFixtures {
         ),
     )
 
+    // Canonical identities before the Wave 3 Arabic contradiction and typo fixes.
+    private val preWave3AuditIdentities = mapOf(
+        "layla-halabi" to WhodunitContentIdentity(
+            "1.0.2", "a8f57a9a11bb94e1af39e212c5c7f212c5f1ad39d9a76b1b4570368af3fb05c6",
+        ),
+        "jasmine-ring" to WhodunitContentIdentity(
+            "1.0.3", "f9d41858a22163816748b4ec791fbef2e2c6e671f9b2e6e5d83cffe64dd1775a",
+        ),
+        "iskenderia-corniche" to WhodunitContentIdentity(
+            "1.0.2", "c93d5081c70060e6f7b4341d5620dba6ad2c351b08d391f73802d5831577b9ac",
+        ),
+        "saidi-inheritance" to WhodunitContentIdentity(
+            "1.0.1", "6551e02121f0e27bb0ff70ee24769fd97586dfa5afcaa4e1fd5f066aa6cfd72a",
+        ),
+        "zamalek-ramadan" to WhodunitContentIdentity(
+            "1.0.1", "82b596a460787ea11cdd20c1f6cd74d4b5e7393188e389fa2e2e93c13f31e3c7",
+        ),
+    )
+
     val retiredIdentities = previousIdentities.mapValues { (caseId, previous) ->
         buildList {
             add(previous)
             originalDigests[caseId]?.let { add(WhodunitContentIdentity("1.0.0", it)) }
             preFinalEditorialIdentities[caseId]?.let(::add)
+            preWave3AuditIdentities[caseId]?.let(::add)
         }
     }
 

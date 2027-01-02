@@ -72,7 +72,13 @@ fun PauseOverlay(
 ) {
     ForceDarkStatusBar()
     var endConfirmOpen by remember { mutableStateOf(false) }
-    InPlaceBackHandler(endConfirmOpen) { endConfirmOpen = false }
+    InPlaceBackHandler(enabled = true) {
+        if (endConfirmOpen) {
+            endConfirmOpen = false
+        } else {
+            onResume()
+        }
+    }
     if (endConfirmOpen) {
         EndGameConfirmDialog(
             onConfirmEndNow = {

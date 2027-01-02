@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.localization.asBidiArgument
@@ -70,12 +71,17 @@ internal fun playerName(view: GameView, playerId: PlayerId?): String {
     } else name
 }
 
+private val HelpPillShape = RoundedCornerShape(20.dp)
+private val RoundChipShape = RoundedCornerShape(8.dp)
+private val ClaimBannerShape = RoundedCornerShape(22.dp)
+
 @Composable
 internal fun PublicGameTable(
     view: GameView,
     largeText: Boolean,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    availableWidth: Dp? = null,
     primaryContent: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
@@ -83,7 +89,13 @@ internal fun PublicGameTable(
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
         // Keep the other seats across the table, opposite the private hand.
         if (!largeText) {
-            PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 16.dp))
+            PublicPlayerHands(
+                view = view,
+                largeText = false,
+                compact = compact,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                availableWidth = availableWidth?.let { (it - 32.dp).coerceAtLeast(0.dp) },
+            )
             Spacer(Modifier.weight(1f, fill = false))
             Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
         }
@@ -93,7 +105,15 @@ internal fun PublicGameTable(
             primaryContent()
         }
         Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
-        if (largeText) PublicPlayerHands(view, largeText, compact, Modifier.padding(horizontal = 20.dp))
+        if (largeText) {
+            PublicPlayerHands(
+                view = view,
+                largeText = true,
+                compact = compact,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                availableWidth = availableWidth?.let { (it - 40.dp).coerceAtLeast(0.dp) },
+            )
+        }
         ChallengeHelp(Modifier.padding(horizontal = 20.dp))
         view.roundOutcome?.takeIf { it.roundNumber < view.roundNumber }?.let { outcome ->
             var showHistory by rememberSaveable(outcome.roundNumber) { mutableStateOf(false) }
@@ -138,7 +158,7 @@ private fun ChallengeHelp(modifier: Modifier = Modifier) {
                     if (expanded) Res.string.game_challenge_help_hide else Res.string.game_challenge_help,
                 ),
                 color = LastLightColors.Citron,
-                modifier = Modifier.background(LastLightColors.SurfaceHero, RoundedCornerShape(20.dp))
+                modifier = Modifier.background(LastLightColors.SurfaceHero, HelpPillShape)
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             )
         }
@@ -181,7 +201,7 @@ private fun TurnHeading(view: GameView, modifier: Modifier, compact: Boolean, la
                 )
                 if (!largeText) SectionLabel(
                     stringResource(Res.string.game_round_label, view.roundNumber),
-                    Modifier.background(LastLightColors.Surface, RoundedCornerShape(8.dp))
+                    Modifier.background(LastLightColors.Surface, RoundChipShape)
                         .padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
@@ -213,7 +233,7 @@ private fun LatestClaim(
     val roomyArtwork = !compact || view.players.size <= 3
     Row(
         modifier = modifier.fillMaxWidth().testTag("game-latest-claim")
-            .background(LastLightColors.SurfaceHero, RoundedCornerShape(22.dp))
+            .background(LastLightColors.SurfaceHero, ClaimBannerShape)
             .padding(horizontal = if (largeText) 10.dp else if (compact) 0.dp else 12.dp)
             .padding(vertical = if (compact) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,

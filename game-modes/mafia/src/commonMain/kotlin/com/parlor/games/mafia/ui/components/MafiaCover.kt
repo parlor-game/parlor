@@ -1,12 +1,12 @@
 package com.parlor.games.mafia.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,9 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -69,49 +71,62 @@ fun MafiaCandlelitCover(
 
 @Composable
 private fun PrivacyGlyph() {
-    val colors = ParlorTheme.colors
-    val glyphColor = Color(0xFFD6CBFF)
-    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val coverColor = ParlorTheme.colors.coverScreen
+    val pillRadius = ParlorTheme.radii.pill
+    val pillShape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     Box(
         modifier = Modifier
             .size(ParlorTheme.spacing.xxxl)
             .clip(pillShape)
-            .background(Color(0xFF1D1929))
+            .background(PrivacyGlyphSurface)
             .border(
                 ParlorTheme.borders.hairline,
-                glyphColor.copy(alpha = PRIVACY_GLYPH_BORDER_ALPHA),
+                PrivacyGlyphColor.copy(alpha = PRIVACY_GLYPH_BORDER_ALPHA),
                 pillShape,
             )
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(ParlorTheme.iconSize.xl)) {
-            val strokeWidth = size.minDimension * PRIVACY_GLYPH_STROKE_RATIO
-            drawOval(
-                color = glyphColor,
-                topLeft = Offset(0f, size.height * 0.22f),
-                size = Size(size.width, size.height * 0.56f),
-                style = Stroke(width = strokeWidth),
-            )
-            drawCircle(
-                color = glyphColor,
-                radius = size.minDimension * 0.11f,
-            )
-            drawLine(
-                color = colors.coverScreen,
-                start = Offset(size.width * 0.08f, size.height * 0.08f),
-                end = Offset(size.width * 0.92f, size.height * 0.92f),
-                strokeWidth = strokeWidth * 2.8f,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = glyphColor,
-                start = Offset(size.width * 0.08f, size.height * 0.08f),
-                end = Offset(size.width * 0.92f, size.height * 0.92f),
-                strokeWidth = strokeWidth,
-                cap = StrokeCap.Round,
-            )
-        }
+        Spacer(
+            modifier = Modifier
+                .size(ParlorTheme.iconSize.xl)
+                .drawWithCache {
+                    val strokeWidth = size.minDimension * PRIVACY_GLYPH_STROKE_RATIO
+                    val ovalStroke = Stroke(width = strokeWidth)
+                    val ovalTopLeft = Offset(0f, size.height * 0.22f)
+                    val ovalSize = Size(size.width, size.height * 0.56f)
+                    val pupilRadius = size.minDimension * 0.11f
+                    val slashStart = Offset(size.width * 0.08f, size.height * 0.08f)
+                    val slashEnd = Offset(size.width * 0.92f, size.height * 0.92f)
+                    val maskStrokeWidth = strokeWidth * 2.8f
+                    onDrawBehind {
+                        drawOval(
+                            color = PrivacyGlyphColor,
+                            topLeft = ovalTopLeft,
+                            size = ovalSize,
+                            style = ovalStroke,
+                        )
+                        drawCircle(
+                            color = PrivacyGlyphColor,
+                            radius = pupilRadius,
+                        )
+                        drawLine(
+                            color = coverColor,
+                            start = slashStart,
+                            end = slashEnd,
+                            strokeWidth = maskStrokeWidth,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = PrivacyGlyphColor,
+                            start = slashStart,
+                            end = slashEnd,
+                            strokeWidth = strokeWidth,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                },
+        )
     }
 }
 
@@ -125,7 +140,7 @@ fun MafiaHideScreen(
         modifier = modifier
             .fillMaxSize()
             .background(ParlorTheme.colors.coverScreen)
-            .clickable(role = Role.Button, onClick = onTap),
+            .clickable(role = Role.Button, onClickLabel = line, onClick = onTap),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -146,5 +161,7 @@ fun MafiaHideScreen(
     }
 }
 
+private val PrivacyGlyphColor = Color(0xFFD6CBFF)
+private val PrivacyGlyphSurface = Color(0xFF1D1929)
 private const val PRIVACY_GLYPH_BORDER_ALPHA = 0.38f
 private const val PRIVACY_GLYPH_STROKE_RATIO = 0.055f

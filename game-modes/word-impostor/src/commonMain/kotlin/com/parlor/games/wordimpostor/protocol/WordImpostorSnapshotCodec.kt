@@ -2,6 +2,7 @@ package com.parlor.games.wordimpostor.protocol
 
 import com.parlor.engine.snapshot.SnapshotCodec
 import com.parlor.engine.state.Player
+import com.parlor.games.wordimpostor.WordImpostorIds
 import com.parlor.games.wordimpostor.content.WordImpostorPacks
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorReducer
@@ -9,7 +10,6 @@ import com.parlor.games.wordimpostor.domain.WordImpostorRoster
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordImpostorState
 import com.parlor.games.wordimpostor.domain.WordImpostorValidation
-import com.parlor.games.wordimpostor.protocol.WordImpostorWireFormat.Companion.SCHEMA_VERSION
 import com.parlor.sdk.codec.ReplaySnapshotCodec
 import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
@@ -19,7 +19,7 @@ class WordImpostorSnapshotCodec : SnapshotCodec<WordImpostorState> {
     private val reducer = WordImpostorReducer()
 
     private val delegate = ReplaySnapshotCodec(
-        schemaVersion = SCHEMA_VERSION,
+        schemaVersion = WordImpostorIds.VERSION,
         configSerializer = SnapshotConfig.serializer(),
         actionSerializer = WordImpostorAction.serializer(),
         extractConfig = { state ->

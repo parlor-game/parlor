@@ -107,8 +107,8 @@ immutable pins. A single non-cancelling concurrency group serializes this channe
    It builds/tests/inspects unsigned artifacts and uploads them to the Actions
    run, with canonical descriptors and attestations. It has no release-write or
    signing authority. These downloads must never be promoted as production.
-2. Run full **Production verification** on the same clean SHA. All six mandatory
-   jobs must pass in one run; focused runs or another SHA cannot substitute.
+2. Run full **Production verification** on the same clean SHA. All five mandatory
+   check groups must pass in one run; focused runs or another SHA cannot substitute.
 3. **Candidate** is an explicit dispatch on `main` or `feat/last-light`, after
    protected approval. Build once, sign/notarize, re-inspect, freeze and attest.
    Manifests bind commit, Git tree, version/build, platform, run/attempt, byte

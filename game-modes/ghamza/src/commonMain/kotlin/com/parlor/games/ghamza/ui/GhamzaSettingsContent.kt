@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.components.ParlorOptionChipRow
 import com.parlor.designsystem.components.ParlorRoundOptions
@@ -33,7 +36,7 @@ fun GhamzaSettingsContent(
     enabled: Boolean,
     onChange: (CaseId) -> Unit,
 ) {
-    val settings = requireNotNull(GhamzaSettings.fromCaseId(caseId.raw))
+    val settings = GhamzaSettings.fromCaseId(caseId.raw) ?: GhamzaSettings()
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
 
@@ -42,10 +45,11 @@ fun GhamzaSettingsContent(
             text = stringResource(Res.string.gh_settings),
             color = colors.textPrimary,
             style = ParlorTheme.typography.headingLarge,
+            modifier = Modifier.semantics { heading() },
         )
 
         ParlorSettingSection(stringResource(Res.string.gh_attempts)) {
-            val choices = (1..3).toList()
+            val choices = GhamzaSettings.ATTEMPT_COUNTS
             ParlorOptionChipRow(
                 options = choices.map { count -> pluralStringResource(Res.plurals.gh_attempt_option, count, count) },
                 selectedIndex = choices.indexOf(settings.attempts),

@@ -9,7 +9,7 @@ import com.parlor.games.dominoes.domain.DominoRules
 import com.parlor.games.dominoes.domain.DominoSettings
 import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.domain.DominoValidation
-import com.parlor.games.dominoes.protocol.DominoWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.games.dominoes.DominoIds
 import com.parlor.sdk.codec.ReplaySnapshotCodec
 import kotlinx.serialization.Serializable
 
@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 class DominoSnapshotCodec : SnapshotCodec<DominoState> {
     private val reducer = DominoReducer()
     private val delegate = ReplaySnapshotCodec(
-        schemaVersion = SCHEMA_VERSION,
+        schemaVersion = DominoIds.VERSION,
         configSerializer = SnapshotConfig.serializer(),
         actionSerializer = DominoAction.serializer(),
         extractConfig = { state ->

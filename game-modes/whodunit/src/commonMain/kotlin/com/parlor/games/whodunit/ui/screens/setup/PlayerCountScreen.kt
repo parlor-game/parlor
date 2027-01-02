@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,7 @@ import com.parlor.games.whodunit.resources.setup_player_count_case_cap_format
 import com.parlor.games.whodunit.resources.setup_player_count_eyebrow
 import com.parlor.games.whodunit.resources.setup_player_count_fixed
 import com.parlor.games.whodunit.resources.setup_player_count_headline
+import com.parlor.games.whodunit.resources.setup_player_count_seat_format
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -121,6 +123,7 @@ fun PlayerCountScreen(
                         artwork = ParlorArtwork.CaseFile,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(max = MAX_DOSSIER_COVER_HEIGHT)
                             .aspectRatio(DOSSIER_COVER_RATIO)
                             .clip(RoundedCornerShape(16.dp))
                             .border(1.dp, colors.borderAccent.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
@@ -162,6 +165,7 @@ private fun FixedPlayerCountDossier(count: Int, compact: Boolean) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(10.dp)
+                        .heightIn(max = MAX_DOSSIER_COVER_HEIGHT)
                         .aspectRatio(DOSSIER_COVER_RATIO)
                         .clip(RoundedCornerShape(14.dp))
                         .border(1.dp, colors.borderAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
@@ -251,7 +255,7 @@ private fun SuspectSeatGrid(count: Int) {
                             Icon(ParlorIcons.Profile, null, Modifier.size(14.dp), tint = colors.accentEmber)
                         }
                         Text(
-                            text = "#$seatNumber",
+                            text = stringResource(Res.string.setup_player_count_seat_format, seatNumber),
                             style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary,
                         )
@@ -269,3 +273,4 @@ enum class PlayerCountDisplayStrategy {
 
 private const val COMPACT_SETUP_SCALE = 1.4f
 private const val DOSSIER_COVER_RATIO = 2.25f
+private val MAX_DOSSIER_COVER_HEIGHT = 220.dp

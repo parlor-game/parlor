@@ -5,7 +5,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,14 +22,19 @@ import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.dominoes.domain.DominoState
+import com.parlor.games.dominoes.domain.DominoTile
 import com.parlor.games.dominoes.domain.PlacedDomino
 import kotlin.math.PI
 import kotlin.math.sin
 
+@Immutable
 internal data class DominoFlightPose(val center: Offset, val length: Float, val angle: Float)
+
+@Immutable
 internal data class DominoFlight(val tile: PlacedDomino?, val from: DominoFlightPose, val to: DominoFlightPose)
 
 /** Transient geometry only. This object is discarded at every concealment/recovery epoch. */
+@Stable
 internal class DominoMotion(state: DominoState) {
     var previous = state
     var rootOrigin = Offset.Zero
@@ -58,9 +65,7 @@ internal fun rememberDominoMotion(state: DominoState, self: PlayerId, privacyEpo
             val drew = if (before.public.stockCount == state.public.stockCount + 1) {
                 state.players.firstOrNull { state.public.handCounts.getValue(it.id) == before.public.handCounts.getValue(it.id) + 1 }?.id
             } else null
-            val drawnTile = if (drew == self && handVisible) {
-                state.privatePerPlayer.getValue(self).hand.singleOrNull { it !in before.privatePerPlayer.getValue(self).hand }
-            } else null
+            val drawnTile = if (drew == self && handVisible) newlyDrawnTile(before, state, self) else null
             motion.hiddenHandTile = drawnTile?.id
             withFrameNanos { } // Resolve final table/rack positions after this accepted revision is laid out.
             val flight = if (added != null) placementFlight(motion, added, self) else {
@@ -81,6 +86,12 @@ internal fun rememberDominoMotion(state: DominoState, self: PlayerId, privacyEpo
         }
     }
     return motion
+}
+
+private fun newlyDrawnTile(before: DominoState, after: DominoState, self: PlayerId): DominoTile? {
+    val previousHand = before.privatePerPlayer[self]?.hand ?: return null
+    val currentHand = after.privatePerPlayer[self]?.hand ?: return null
+    return currentHand.singleOrNull { it !in previousHand }
 }
 
 private fun placementFlight(motion: DominoMotion, placed: PlacedDomino, self: PlayerId): DominoFlight? {

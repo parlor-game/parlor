@@ -8,7 +8,7 @@ import com.parlor.games.ghamza.domain.GhamzaRoster
 import com.parlor.games.ghamza.domain.GhamzaSettings
 import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.domain.GhamzaValidation
-import com.parlor.games.ghamza.protocol.GhamzaWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.games.ghamza.GhamzaIds
 import com.parlor.sdk.codec.ReplaySnapshotCodec
 import com.parlor.sdk.codec.SdkWireBounds
 import kotlinx.serialization.Serializable
@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 class GhamzaSnapshotCodec : SnapshotCodec<GhamzaState> {
     private val reducer = GhamzaReducer()
     private val delegate = ReplaySnapshotCodec<GhamzaState, GhamzaAction, ReplayConfig>(
-        schemaVersion = SCHEMA_VERSION,
+        schemaVersion = GhamzaIds.VERSION,
         configSerializer = ReplayConfig.serializer(),
         actionSerializer = GhamzaAction.serializer(),
         extractConfig = { state ->

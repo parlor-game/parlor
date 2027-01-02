@@ -2,8 +2,10 @@ package com.parlor.games.whodunit.protocol
 
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.whodunit.domain.action.WhodunitAction
+import com.parlor.games.whodunit.domain.rules.WhodunitRules
 import com.parlor.sdk.codec.SdkWireBounds
 import com.parlor.sdk.rules.RosterPolicy
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -35,9 +37,13 @@ object WhodunitActionCodec {
         requireBounded(bytes)
         requireBoundedJsonNesting(bytes)
         val encoded = bytes.decodeToString(throwOnInvalidSequence = true)
-        rejectRetiredAction(encoded)
-        return json.decodeFromString(WhodunitAction.serializer(), encoded)
-            .requireValidAction()
+        val action = try {
+            json.decodeFromString(WhodunitAction.serializer(), encoded)
+        } catch (error: SerializationException) {
+            rejectRetiredAction(encoded)
+            throw error
+        }
+        return action.requireValidAction()
     }
 
     internal fun isValidAction(action: WhodunitAction): Boolean = when (action) {
@@ -54,6 +60,7 @@ object WhodunitActionCodec {
             RosterPolicy.isValidPlayerId(action.voter) && RosterPolicy.isValidPlayerId(action.target)
         is WhodunitAction.AbstainVote -> RosterPolicy.isValidPlayerId(action.voter)
         is WhodunitAction.RefuseToVote -> RosterPolicy.isValidPlayerId(action.voter)
+        is WhodunitAction.BeginReplayInMode -> WhodunitRules.supportedPlayerCounts(action.modeId) != null
         else -> true
     }
 
@@ -65,7 +72,11 @@ object WhodunitActionCodec {
      * incidental unknown-subclass serialization error.
      */
     private fun rejectRetiredAction(encoded: String) {
-        val root = json.parseToJsonElement(encoded) as? JsonObject ?: return
+        val root = try {
+            json.parseToJsonElement(encoded) as? JsonObject
+        } catch (_: SerializationException) {
+            null
+        } ?: return
         val actionType = root[TYPE_DISCRIMINATOR]?.jsonPrimitive?.contentOrNull
         if (actionType in RETIRED_ACTION_TYPES) {
             throw UnsupportedLegacyWhodunitActionException(actionType)

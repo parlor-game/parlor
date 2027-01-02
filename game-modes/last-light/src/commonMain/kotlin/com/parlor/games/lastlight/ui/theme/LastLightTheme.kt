@@ -57,6 +57,14 @@ object LastLightColors {
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
+private val LastLightShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 @Composable
 fun LastLightTheme(
     reduceMotion: Boolean = ParlorTheme.reducedMotion,
@@ -146,13 +154,7 @@ fun LastLightTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = Shapes(
-                extraSmall = RoundedCornerShape(6.dp),
-                small = RoundedCornerShape(10.dp),
-                medium = RoundedCornerShape(16.dp),
-                large = RoundedCornerShape(24.dp),
-                extraLarge = RoundedCornerShape(28.dp),
-            ),
+            shapes = LastLightShapes,
             content = content,
         )
     }

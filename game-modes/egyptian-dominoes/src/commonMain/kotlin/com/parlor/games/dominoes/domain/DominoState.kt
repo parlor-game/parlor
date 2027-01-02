@@ -19,7 +19,11 @@ data class DominoTile(val low: Int, val high: Int) {
     companion object {
         private const val SUIT_COUNT = 7
         val Set: List<DominoTile> = (0..6).flatMap { low -> (low..6).map { DominoTile(low, it) } }
-        fun byId(id: Int): DominoTile? = Set.firstOrNull { it.id == id }
+        private val BY_ID: Array<DominoTile?> = arrayOfNulls<DominoTile>(SUIT_COUNT * SUIT_COUNT).apply {
+            Set.forEach { this[it.id] = it }
+        }
+
+        fun byId(id: Int): DominoTile? = BY_ID.getOrNull(id)
     }
 }
 
@@ -45,13 +49,13 @@ data class DominoSettings(
 
     companion object {
         val TARGETS = listOf(51, 101, 151)
-        fun fromCaseId(value: String): DominoSettings? = DominoVariant.entries.firstNotNullOfOrNull { variant ->
-            DominoCompetition.entries.firstNotNullOfOrNull { competition ->
-                if (competition == DominoCompetition.Teams && variant != DominoVariant.Default) null else
-                    TARGETS.firstOrNull { value == "${variant.name.lowercase()}-$it-${competition.name.lowercase()}" }
-                        ?.let { DominoSettings(variant, it, competition) }
-            }
-        }
+        private val BY_CASE_ID: Map<String, DominoSettings> = DominoVariant.entries.flatMap { variant ->
+            DominoCompetition.entries
+                .filter { it != DominoCompetition.Teams || variant == DominoVariant.Default }
+                .flatMap { competition -> TARGETS.map { target -> DominoSettings(variant, target, competition) } }
+        }.associateBy { it.caseId.raw }
+
+        fun fromCaseId(value: String): DominoSettings? = BY_CASE_ID[value]
     }
 }
 

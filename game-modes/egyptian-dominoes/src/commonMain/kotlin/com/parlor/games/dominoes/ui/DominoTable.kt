@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -27,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -43,10 +44,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
@@ -80,10 +84,16 @@ import com.parlor.games.dominoes.resources.dom_step_one
 import com.parlor.games.dominoes.resources.dom_step_three
 import com.parlor.games.dominoes.resources.dom_step_two
 import com.parlor.games.dominoes.resources.dom_target
+import com.parlor.games.dominoes.resources.dom_team_summary
 import com.parlor.games.dominoes.resources.dom_title
 import com.parlor.games.dominoes.resources.dom_turn_other
 import com.parlor.games.dominoes.resources.dom_turn_you
+import com.parlor.games.dominoes.resources.dom_your_team
 import org.jetbrains.compose.resources.stringResource
+
+private val FeltTableBrush = Brush.radialGradient(
+    listOf(Color(0xFF105464), Color(0xFF0D354A), Color(0xFF101E37)),
+)
 
 @Composable
 fun DominoTable(
@@ -102,7 +112,6 @@ fun DominoTable(
     var fullRules by remember(state.public.token, privacyEpoch, help) { mutableStateOf(false) }
     InPlaceBackHandler(help || visible) { if (help) help = false else visible = false }
     val motion = rememberDominoMotion(state, self, privacyEpoch, visible && !help)
-    val canAct = enabled && motion.flight == null
     val drag = remember(state.public.token, self, privacyEpoch) { DominoDrag() }
     val spacing = ParlorTheme.spacing
     val compactText = LocalDensity.current.fontScale >= 1.5f
@@ -113,7 +122,7 @@ fun DominoTable(
             DominoFullScreenFeltTable(
                 state = state,
                 self = self,
-                canAct = canAct,
+                enabled = enabled,
                 visible = visible,
                 motion = motion,
                 drag = drag,
@@ -153,35 +162,71 @@ fun DominoTable(
                         if (DominoRules.usesDraw(state.public.settings, state.players.size)) {
                             DominoStock(state.public.stockCount, motion)
                         }
-                        DominoHand(state, self, canAct, visible, motion, { visible = it }, onAction, drag)
+                        DominoHand(state, self, enabled, visible, motion, { visible = it }, onAction, drag)
                     }
                     // Expanded accessible seat cards must not push the board and current action away.
                     DominoOpponents(state, self, motion)
                 }
             }
         }
-        if (visible && !help && canAct) drag.tile?.let { tile ->
-            DominoTileFace(
-                tile.low, tile.high,
-                modifier = Modifier.align(AbsoluteAlignment.TopLeft).size(44.dp, 88.dp).graphicsLayer {
-                    val local = drag.finger - motion.rootOrigin
-                    translationX = local.x - size.width / 2
-                    translationY = local.y - size.height
-                    scaleX = 1.1f
-                    scaleY = 1.1f
-                },
-                vertical = true,
-            )
-        }
+        DominoDragOverlay(
+            drag = drag,
+            motion = motion,
+            visible = visible,
+            help = help,
+            enabled = enabled,
+            modifier = Modifier.align(AbsoluteAlignment.TopLeft),
+        )
         if (!help) DominoFlightOverlay(motion, Modifier.align(AbsoluteAlignment.TopLeft))
     }
+}
+
+@Composable
+private fun DominoDragOverlay(
+    drag: DominoDrag,
+    motion: DominoMotion,
+    visible: Boolean,
+    help: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val visualLiftPx = with(density) { DRAG_TILE_HEIGHT.toPx() / 2f }
+    val hitPaddingPx = with(density) { DRAG_HIT_PADDING.toPx() }
+    SideEffect {
+        if (drag.visualLiftPx != visualLiftPx) drag.visualLiftPx = visualLiftPx
+        if (drag.hitPaddingPx != hitPaddingPx) drag.hitPaddingPx = hitPaddingPx
+    }
+    val active = visible && !help && enabled && motion.flight == null
+    if (!active) {
+        LaunchedEffect(drag) {
+            if (drag.tile != null) drag.clear()
+        }
+        return
+    }
+    val tile = drag.tile ?: return
+    DominoTileFace(
+        left = tile.low,
+        right = tile.high,
+        modifier = modifier
+            .size(DRAG_TILE_WIDTH, DRAG_TILE_HEIGHT)
+            .clearAndSetSemantics {}
+            .graphicsLayer {
+                val local = drag.finger - motion.rootOrigin
+                translationX = local.x - size.width / 2f
+                translationY = local.y - size.height
+                scaleX = 1.1f
+                scaleY = 1.1f
+            },
+        vertical = true,
+    )
 }
 
 @Composable
 private fun DominoFullScreenFeltTable(
     state: DominoState,
     self: PlayerId,
-    canAct: Boolean,
+    enabled: Boolean,
     visible: Boolean,
     motion: DominoMotion,
     drag: DominoDrag,
@@ -192,14 +237,11 @@ private fun DominoFullScreenFeltTable(
 ) {
     ForceDarkStatusBar()
     val scroll = key("${state.phase.id}:${state.public.token}:felt") { rememberScrollState() }
-    val feltBrush = Brush.radialGradient(
-        listOf(Color(0xFF105464), Color(0xFF0D354A), Color(0xFF101E37)),
-    )
     val railColor = Color(0xFFABC3E8)
     val opponents = remember(state.players, self) { orderedOpponents(state, self) }
     val isMyTurn = state.public.turn == self
 
-    Box(Modifier.fillMaxSize().background(feltBrush).tableScene(TablePrint.Felt, railColor)) {
+    Box(Modifier.fillMaxSize().background(FeltTableBrush).tableScene(TablePrint.Felt, railColor)) {
         Box(
             Modifier
                 .matchParentSize()
@@ -244,7 +286,6 @@ private fun DominoFullScreenFeltTable(
                             DominoTopAction(text = stringResource(Res.string.dom_leave), onFelt = true, onClick = onLeave)
                             DominoTopAction(text = stringResource(Res.string.dom_help), onFelt = true, onClick = onOpenHelp)
                         }
-
 
                         DominoFeltScoreStrip(state, self)
                         Row(
@@ -323,7 +364,7 @@ private fun DominoFullScreenFeltTable(
                         DominoHand(
                             state = state,
                             self = self,
-                            enabled = canAct,
+                            enabled = enabled,
                             visible = visible,
                             motion = motion,
                             onVisibility = onVisibility,
@@ -349,8 +390,12 @@ private fun orderedOpponents(state: DominoState, self: PlayerId): List<PlayerId>
 private fun DominoFeltScoreStrip(state: DominoState, self: PlayerId) {
     val pill = RoundedCornerShape(16.dp)
     val teams = state.public.settings.competition == DominoCompetition.Teams
-    val sides = DominoScoring.sides(state.players, state.public.settings).entries.toList()
-    val selfSide = DominoScoring.sideOf(state, self)
+    val sides = remember(state.players, state.public.settings) {
+        DominoScoring.sides(state.players, state.public.settings).entries.toList()
+    }
+    val selfSide = remember(sides, self) {
+        sides.firstOrNull { self in it.value }?.key ?: self
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth().clip(pill)
@@ -361,71 +406,68 @@ private fun DominoFeltScoreStrip(state: DominoState, self: PlayerId) {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (teams && sides.size == 2) {
-                val scoreOne = state.public.scores.getValue(sides[0].key)
-                val scoreTwo = state.public.scores.getValue(sides[1].key)
-                val selfOnOne = sides[0].key == selfSide
-                val selfOnTwo = sides[1].key == selfSide
-                Row(
-                    modifier = if (selfOnOne) {
-                        Modifier.border(1.dp, Color(0xFFE5C698), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
-                    } else {
-                        Modifier
-                    },
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5C698)))
-                    Text(
-                        text = scoreOne.toString(),
-                        color = Color(0xFFE5C698),
-                        style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
+                val sideOne = sides[0].key
+                val sideTwo = sides[1].key
+                val scoreOne = state.public.scores.getValue(sideOne)
+                val scoreTwo = state.public.scores.getValue(sideTwo)
+                val nameOne = dominoSideName(state, sideOne)
+                val nameTwo = dominoSideName(state, sideTwo)
+                val selfOnOne = sideOne == selfSide
+                val selfOnTwo = sideTwo == selfSide
+                val summaryOne = stringResource(Res.string.dom_team_summary, nameOne, scoreOne)
+                val summaryTwo = stringResource(Res.string.dom_team_summary, nameTwo, scoreTwo)
+                val labelOne = if (selfOnOne) stringResource(Res.string.dom_your_team, summaryOne) else summaryOne
+                val labelTwo = if (selfOnTwo) stringResource(Res.string.dom_your_team, summaryTwo) else summaryTwo
+                DominoFeltTeamBadge(
+                    name = nameOne,
+                    score = scoreOne,
+                    isSelf = selfOnOne,
+                    accent = Color(0xFFE5C698),
+                    accessibleDescription = labelOne,
+                )
                 Text(
                     text = "${stringResource(Res.string.dom_round, state.public.round)} · ${state.public.settings.target}",
                     color = Color(0xFFD6E5DF),
                     style = ParlorTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
+                DominoFeltTeamBadge(
+                    name = nameTwo,
+                    score = scoreTwo,
+                    isSelf = selfOnTwo,
+                    accent = Color(0xFFA7BCE4),
+                    accessibleDescription = labelTwo,
+                )
+            } else {
                 Row(
-                    modifier = if (selfOnTwo) {
-                        Modifier.border(1.dp, Color(0xFFA7BCE4), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
-                    } else {
-                        Modifier
-                    },
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = scoreTwo.toString(),
-                        color = Color(0xFFA7BCE4),
-                        style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        text = stringResource(Res.string.dom_round, state.public.round),
+                        color = Color(0xFFE5C698),
+                        style = ParlorTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFA7BCE4)))
+                    Text(
+                        text = "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
+                        color = Color(0xFFD6E5DF),
+                        style = ParlorTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
-            } else {
-                Text(
-                    text = stringResource(Res.string.dom_round, state.public.round),
-                    color = Color(0xFFE5C698),
-                    style = ParlorTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Text(
-                    text = "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
-                    color = Color(0xFFD6E5DF),
-                    style = ParlorTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
             }
         }
         if (!teams && sides.isNotEmpty()) {
@@ -449,6 +491,47 @@ private fun DominoFeltScoreStrip(state: DominoState, self: PlayerId) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DominoFeltTeamBadge(
+    name: String,
+    score: Int,
+    isSelf: Boolean,
+    accent: Color,
+    accessibleDescription: String,
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(
+                if (isSelf) {
+                    Modifier
+                        .background(accent.copy(alpha = 0.16f))
+                        .border(1.5.dp, accent, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                } else {
+                    Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                },
+            )
+            .clearAndSetSemantics { contentDescription = accessibleDescription },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+        Text(
+            text = name,
+            color = accent,
+            style = ParlorTheme.typography.labelSmall,
+            maxLines = 1,
+        )
+        Text(
+            text = score.toString(),
+            color = accent,
+            style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
     }
 }
 
@@ -541,3 +624,6 @@ private fun DominoStatusHeader(state: DominoState, self: PlayerId) {
 internal fun DominoState.name(id: PlayerId): String = players.first { it.id == id }.displayName.asBidiArgument()
 
 private val FullFeltMinHeight = 520.dp
+private val DRAG_TILE_WIDTH = 44.dp
+private val DRAG_TILE_HEIGHT = 88.dp
+private val DRAG_HIT_PADDING = 20.dp

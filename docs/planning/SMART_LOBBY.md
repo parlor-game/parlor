@@ -1,9 +1,13 @@
 # Smart Lobby implementation plan
 
-Document status: **implementation plan.** The accepted
-[boundary decisions](../adr/0003-game-room-and-party-boundaries.md) govern
-the implementation. Production source, executable tests and release evidence
-determine which phases are available.
+Document status: **historical implementation plan (implemented and merged on
+`main`).** Protocol `4.3` game-scoped discovery/admission, QR/links, and
+Party Room `5.2` (now running on P2pKit `0.9.2`) are merged on `main`, while
+physical-device LAN qualification remains an open external gate. The accepted
+[boundary decisions](../adr/0003-game-room-and-party-boundaries.md),
+production source, executable tests, and `docs/PRODUCTION_ARCHITECTURE.md` /
+`docs/RELEASE_GATES.md` are authoritative; the baseline table and `file:line`
+references below are preserved as historical planning context from 2026-11-22.
 
 | Field | Value |
 |---|---|
@@ -17,12 +21,13 @@ determine which phases are available.
 Paths are relative to the repository root. `file:line` references point at the
 baseline SHA above.
 
-### Local implementation checkpoint
+### Implementation status (merged on `main`)
 
-The game-room and party transport work is consolidated locally on
-`wip/smart-lobby-party-runtime` for one PR after the remaining app work.
-The protocol and user interface on protected `main` still follow the
-baseline above until the complete change is reviewed and integrated.
+The game-room (`4.3`) and party (`5.2`) transport and app work originally
+staged on `wip/smart-lobby-party-runtime` is merged on `main` (and now runs
+against P2pKit `0.9.2`). The remaining physical-device qualification rows
+below stay open external gates in `docs/RELEASE_GATES.md` and
+`docs/P2P_MANUAL_TEST.md`.
 
 | Area | Implementation in this branch | Remaining qualification |
 |---|---|---|

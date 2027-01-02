@@ -90,6 +90,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
             WhodunitAction.AcknowledgeRevealCard -> acknowledgeRevealCard(state)
             WhodunitAction.AcknowledgeReveal -> acknowledgeReveal(state)
             WhodunitAction.BeginReplay -> beginReplay(state, wctx)
+            is WhodunitAction.BeginReplayInMode -> beginReplay(state, wctx, targetModeId = action.modeId)
 
             // Safety and recovery
             WhodunitAction.Pause -> pauseSession(state)
@@ -265,7 +266,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         playerId: PlayerId,
     ): Reduction<WhodunitState, WhodunitEvent> {
         if (state.phase != WhodunitPhase.PublicIntro) return Reduction(state)
-        if (playerId !in state.players.map { it.id }) return Reduction(state)
+        if (state.players.none { it.id == playerId }) return Reduction(state)
         // Terminal dropped seats cannot acknowledge a prior-phase command.
         if (playerId in state.public.droppedPlayers) return Reduction(state)
         val updated = state.public.introAcknowledged + playerId
@@ -278,7 +279,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         playerId: PlayerId,
     ): Reduction<WhodunitState, WhodunitEvent> {
         if (state.phase != WhodunitPhase.RulesBriefing) return Reduction(state)
-        if (playerId !in state.players.map { it.id }) return Reduction(state)
+        if (state.players.none { it.id == playerId }) return Reduction(state)
         if (playerId in state.public.droppedPlayers) return Reduction(state)
         val updated = state.public.briefingReady + playerId
         if (updated == state.public.briefingReady) return Reduction(state)
@@ -294,7 +295,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         // PostGame is terminal. Tracking a new disconnect there only creates a
         // permanent overlay because no gameplay recovery remains to perform.
         if (state.phase == WhodunitPhase.PostGame) return Reduction(state)
-        if (playerId !in state.players.map { it.id }) return Reduction(state)
+        if (state.players.none { it.id == playerId }) return Reduction(state)
         // Elimination-mode casualties are audience members. Losing an audience
         // transport must not pause or end the case for surviving players.
         if (playerId in state.public.eliminatedPlayers) return Reduction(state)
@@ -425,7 +426,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
     ): Reduction<WhodunitState, WhodunitEvent> {
         if (state.phase !is WhodunitPhase.CharacterReveal) return Reduction(state)
         if (roleAssignmentGeneration != state.public.roleAssignmentGeneration) return Reduction(state)
-        if (playerId !in state.players.map { it.id }) return Reduction(state)
+        if (state.players.none { it.id == playerId }) return Reduction(state)
         if (playerId in state.public.droppedPlayers) return Reduction(state)
         val priv = state.privatePerPlayer[playerId]
         if (priv == null || !priv.dossierUnlocked) return Reduction(state)
@@ -552,6 +553,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         // arriving while either flag is set is a no-op (the ticker coroutine
         // races with the pause action and we don't want stale ticks to slip
         // through after the user has paused).
+        if (state.phase !is WhodunitPhase.Round) return Reduction(state)
         if (state.public.paused) return Reduction(state)
         val t = state.public.timer ?: return Reduction(state)
         if (t.paused) return Reduction(state)
@@ -560,9 +562,10 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         // (increase the remaining duration) or emit a second warning.
         if (clamped >= t.remainingSeconds) return Reduction(state)
         val newT = t.copy(remainingSeconds = clamped)
-        val events = mutableListOf<WhodunitEvent>()
-        if (clamped in 1..TIMER_WARNING_SECONDS && t.remainingSeconds > TIMER_WARNING_SECONDS) {
-            events += WhodunitEvent.TimerWarning(clamped)
+        val events = if (clamped in 1..TIMER_WARNING_SECONDS && t.remainingSeconds > TIMER_WARNING_SECONDS) {
+            listOf(WhodunitEvent.TimerWarning(clamped))
+        } else {
+            emptyList()
         }
         return Reduction(state.copy(public = state.public.copy(timer = newT)), events)
     }
@@ -599,7 +602,14 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
 
         return if (isElimination || lastRound) {
             val target = if (lastRound && !isElimination) WhodunitPhase.FinalVote else state.phase
-            beginVote(state.copy(phase = target, public = state.public.copy(timer = null)))
+            val started = beginVote(state.copy(phase = target, public = state.public.copy(timer = null)))
+            if (started.events.isEmpty()) {
+                Reduction(state)
+            } else if (target != state.phase) {
+                started.copy(events = listOf(WhodunitEvent.PhaseEntered(target)) + started.events)
+            } else {
+                started
+            }
         } else {
             val next = WhodunitPhase.Round(round.index + 1)
             val newState = state.copy(
@@ -836,15 +846,20 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
                     // a blank TiedRevote screen with no way forward. On the
                     // first-round path the phase is already Round(currentRound),
                     // so this is a no-op there.
+                    val targetPhase = WhodunitPhase.Round(state.public.currentRound)
+                    val events = buildList {
+                        add(WhodunitEvent.VoteTallied(tally))
+                        add(WhodunitEvent.PlayerEliminated(accused, false))
+                        if (state.phase != targetPhase) {
+                            add(WhodunitEvent.PhaseEntered(targetPhase))
+                        }
+                    }
                     Reduction(
                         state.copy(
-                            phase = WhodunitPhase.Round(state.public.currentRound),
+                            phase = targetPhase,
                             public = newPublic.copy(timer = null),
                         ),
-                        listOf(
-                            WhodunitEvent.VoteTallied(tally),
-                            WhodunitEvent.PlayerEliminated(accused, false),
-                        ),
+                        events,
                     )
                 }
             }
@@ -1002,11 +1017,24 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
     private fun beginReplay(
         state: WhodunitState,
         ctx: WhodunitReducerContext,
+        targetModeId: com.parlor.core.ids.ModeId? = null,
     ): Reduction<WhodunitState, WhodunitEvent> {
         if (state.phase != WhodunitPhase.PostGame) return Reduction(state)
         if (
             state.public.disconnectedPlayers.isNotEmpty() ||
             state.public.droppedPlayers.isNotEmpty()
+        ) {
+            return Reduction(state)
+        }
+        val nextModeId = targetModeId ?: state.public.modeId
+        if (!WhodunitRules.isValidRoster(nextModeId, state.players)) return Reduction(state)
+        if (
+            !WhodunitRules.isSupportedByCase(
+                case = ctx.case,
+                caseId = state.public.caseId,
+                modeId = nextModeId,
+                playerCount = state.players.size,
+            )
         ) {
             return Reduction(state)
         }
@@ -1022,6 +1050,7 @@ object WhodunitReducer : GameReducer<WhodunitState, WhodunitAction, WhodunitEven
         ) ?: return Reduction(state)
         val fresh = state.copy(
             public = state.public.copy(
+                modeId = nextModeId,
                 eliminatedPlayers = emptyList(),
                 currentRound = 0,
                 revealedClues = emptyList(),

@@ -64,6 +64,12 @@
     <string name="dom_drag_hint">Or drag a highlighted tile to A or B.</string>
     <string name="domino_genre">Strategy</string>
     <string name="dom_party_exit">Back to party</string>
-    <string name="dom_tiles_count">%1$d tiles</string>
-    <string name="dom_player_tiles_count">%1$s · %2$d tiles</string>
+    <plurals name="dom_tiles_count">
+        <item quantity="one">%1$d tile</item>
+        <item quantity="other">%1$d tiles</item>
+    </plurals>
+    <plurals name="dom_player_tiles_count">
+        <item quantity="one">%1$s · %2$d tile</item>
+        <item quantity="other">%1$s · %2$d tiles</item>
+    </plurals>
 </resources>

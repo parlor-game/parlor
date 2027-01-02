@@ -11,18 +11,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.text.DisplayNamePolicy
 import com.parlor.designsystem.backdrop.HeroBackdrop
@@ -38,6 +46,7 @@ import com.parlor.games.whodunit.resources.setup_back
 import com.parlor.games.whodunit.resources.setup_back_description
 import com.parlor.games.whodunit.resources.setup_player_entry_confirm
 import com.parlor.games.whodunit.resources.setup_player_entry_confirm_description
+import com.parlor.games.whodunit.resources.setup_player_entry_duplicate_error
 import com.parlor.games.whodunit.resources.setup_player_entry_eyebrow
 import com.parlor.games.whodunit.resources.setup_player_entry_field_format
 import com.parlor.games.whodunit.resources.setup_player_entry_headline
@@ -50,10 +59,47 @@ fun PlayerEntryScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val names = remember(playerCount) {
+    val names = rememberSaveable(
+        playerCount,
+        saver = listSaver(
+            save = { it.toList() },
+            restore = { restored ->
+                mutableStateListOf<String>().apply {
+                    addAll(restored.take(playerCount))
+                    while (size < playerCount) add("")
+                }
+            },
+        ),
+    ) {
         mutableStateListOf<String>().apply { repeat(playerCount) { add("") } }
     }
-    val normalizedNames = names.map(DisplayNamePolicy::normalizeDisplayName)
+    val validation by remember(names) {
+        derivedStateOf {
+            val normalized = names.map(DisplayNamePolicy::normalizeDisplayName)
+            when {
+                normalized.any { !DisplayNamePolicy.isValidDisplayName(it) } -> PlayerEntryValidation.Incomplete
+                !DisplayNamePolicy.areValidDistinctDisplayNames(normalized) -> PlayerEntryValidation.Duplicate
+                else -> PlayerEntryValidation.Valid
+            }
+        }
+    }
+    val colors = ParlorTheme.colors
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = colors.surfaceElevated,
+        unfocusedContainerColor = colors.surfaceElevated,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.accentEmber,
+        focusedIndicatorColor = colors.accentEmber,
+        unfocusedIndicatorColor = colors.borderElevated,
+        focusedLabelColor = colors.accentEmber,
+        unfocusedLabelColor = colors.textSecondary,
+    )
+    val onNameChanged = remember(names) {
+        { index: Int, input: String ->
+            names[index] = DisplayNamePolicy.sanitizeDisplayNameInput(input)
+        }
+    }
 
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -72,18 +118,29 @@ fun PlayerEntryScreen(
             Text(
                 text = stringResource(Res.string.setup_player_entry_headline),
                 style = ParlorTheme.typography.displayMedium,
-                color = ParlorTheme.colors.textPrimary,
+                color = colors.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
 
-            names.forEachIndexed { index, current ->
+            for (index in 0 until playerCount) {
                 NameField(
                     index = index,
-                    value = current,
-                    onValueChange = { input ->
-                        names[index] = DisplayNamePolicy.sanitizeDisplayNameInput(input)
-                    },
-                    isLast = index == names.lastIndex,
+                    valueProvider = { names[index] },
+                    onNameChanged = onNameChanged,
+                    isLast = index == playerCount - 1,
+                    fieldColors = fieldColors,
+                )
+            }
+
+            if (validation == PlayerEntryValidation.Duplicate) {
+                Text(
+                    text = stringResource(Res.string.setup_player_entry_duplicate_error),
+                    style = ParlorTheme.typography.bodyMedium,
+                    color = colors.semanticDanger,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
 
@@ -91,9 +148,12 @@ fun PlayerEntryScreen(
                 label = stringResource(Res.string.setup_player_entry_confirm),
                 contentDescription = stringResource(Res.string.setup_player_entry_confirm_description),
                 onClick = {
-                    onConfirm(normalizedNames)
+                    val normalized = names.map(DisplayNamePolicy::normalizeDisplayName)
+                    if (DisplayNamePolicy.areValidDistinctDisplayNames(normalized)) {
+                        onConfirm(normalized)
+                    }
                 },
-                enabled = DisplayNamePolicy.areValidDistinctDisplayNames(normalizedNames),
+                enabled = validation == PlayerEntryValidation.Valid,
                 modifier = Modifier.fillMaxWidth(),
             )
             ParlorButton(
@@ -110,41 +170,42 @@ fun PlayerEntryScreen(
 @Composable
 private fun NameField(
     index: Int,
-    value: String,
-    onValueChange: (String) -> Unit,
+    valueProvider: () -> String,
+    onNameChanged: (Int, String) -> Unit,
     isLast: Boolean,
+    fieldColors: TextFieldColors,
 ) {
     val label = stringResource(Res.string.setup_player_entry_field_format, index + 1)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        shape = RoundedCornerShape(16.dp),
-        label = { Text(label, style = ParlorTheme.typography.labelMedium) },
-        singleLine = true,
-        textStyle = ParlorTheme.typography.bodyLarge,
-        keyboardOptions = KeyboardOptions(
-            imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
-        ),
-        keyboardActions = KeyboardActions(
+    val onValueChange = remember(index, onNameChanged) {
+        { input: String -> onNameChanged(index, input) }
+    }
+    val keyboardActions = remember(focusManager, keyboardController) {
+        KeyboardActions(
             onNext = { focusManager.moveFocus(FocusDirection.Next) },
             onDone = {
                 focusManager.clearFocus()
                 keyboardController?.hide()
             },
-        ),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = ParlorTheme.colors.surfaceElevated,
-            unfocusedContainerColor = ParlorTheme.colors.surfaceElevated,
-            focusedTextColor = ParlorTheme.colors.textPrimary,
-            unfocusedTextColor = ParlorTheme.colors.textPrimary,
-            cursorColor = ParlorTheme.colors.accentEmber,
-            focusedIndicatorColor = ParlorTheme.colors.accentEmber,
-            unfocusedIndicatorColor = ParlorTheme.colors.borderElevated,
-            focusedLabelColor = ParlorTheme.colors.accentEmber,
-            unfocusedLabelColor = ParlorTheme.colors.textSecondary,
-        ),
+        )
+    }
+    OutlinedTextField(
+        value = valueProvider(),
+        onValueChange = onValueChange,
+        shape = NAME_FIELD_SHAPE,
+        label = { Text(label, style = ParlorTheme.typography.labelMedium) },
+        singleLine = true,
+        textStyle = ParlorTheme.typography.bodyLarge,
+        keyboardOptions = if (isLast) DONE_KEYBOARD_OPTIONS else NEXT_KEYBOARD_OPTIONS,
+        keyboardActions = keyboardActions,
+        colors = fieldColors,
         modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
     )
 }
+
+private enum class PlayerEntryValidation { Valid, Incomplete, Duplicate }
+
+private val NAME_FIELD_SHAPE = RoundedCornerShape(16.dp)
+private val NEXT_KEYBOARD_OPTIONS = KeyboardOptions(imeAction = ImeAction.Next)
+private val DONE_KEYBOARD_OPTIONS = KeyboardOptions(imeAction = ImeAction.Done)

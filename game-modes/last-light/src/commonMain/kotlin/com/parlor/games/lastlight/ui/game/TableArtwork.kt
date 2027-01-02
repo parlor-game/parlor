@@ -1,16 +1,14 @@
 package com.parlor.games.lastlight.ui.game
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,14 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,8 +42,9 @@ import com.parlor.designsystem.tokens.isLight
 import com.parlor.games.lastlight.domain.model.CardRank
 import com.parlor.games.lastlight.ui.theme.LastLightColors
 import com.parlor.games.lastlight.ui.theme.LastLightTheme
+import kotlin.math.abs
 
-private val LocalTableBackdropPresent = staticCompositionLocalOf { false }
+internal val LocalTableBackdropPresent = staticCompositionLocalOf { false }
 
 /** One edge-to-edge painting for chrome, private handoff, play and results. */
 @Composable
@@ -139,12 +137,25 @@ internal fun TableRankSeal(rank: CardRank, modifier: Modifier = Modifier) {
     val accent = ParlorTheme.colors.accentEmber
     val onAccent = ParlorTheme.colors.textOnAccent
     Box(modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            drawCircle(accent.copy(alpha = 0.55f), radius - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
-            drawCircle(accent, radius * 0.78f)
-            drawCircle(onAccent.copy(alpha = 0.22f), radius * 0.68f, style = Stroke(1.dp.toPx()))
-        }
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val radius = size.minDimension / 2f
+                    val strokePx = 1.dp.toPx()
+                    val stroke = Stroke(strokePx)
+                    val outerColor = accent.copy(alpha = 0.55f)
+                    val outerRadius = radius - strokePx
+                    val innerRadius = radius * 0.78f
+                    val ringColor = onAccent.copy(alpha = 0.22f)
+                    val ringRadius = radius * 0.68f
+                    onDrawBehind {
+                        drawCircle(outerColor, outerRadius, style = stroke)
+                        drawCircle(accent, innerRadius)
+                        drawCircle(ringColor, ringRadius, style = stroke)
+                    }
+                },
+        )
         RankSymbol(rank, Modifier.fillMaxSize(0.56f), tint = onAccent)
     }
 }
@@ -153,20 +164,56 @@ internal fun TableRankSeal(rank: CardRank, modifier: Modifier = Modifier) {
 @Composable
 internal fun ClaimPile(count: Int, modifier: Modifier = Modifier) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    val colors = ParlorTheme.colors
-    BoxWithConstraints(modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val cardWidth = maxWidth * 0.42f
+    val borderColor = ParlorTheme.colors.surfacePaper.copy(alpha = 0.65f)
+    Box(
+        modifier
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                if (count <= 0) {
+                    onDrawBehind { }
+                } else {
+                    val cardW = size.width * 0.42f
+                    val cardH = cardW * 1.5f
+                    val cardCache = buildCardBackCache(cardW, cardH)
+                    val yStepPx = 2.dp.toPx()
+                    val borderCorner = CornerRadius(4.dp.toPx())
+                    val borderStroke = Stroke(1.dp.toPx())
+                    val shadowOffset = Offset(0f, 2.dp.toPx())
+                    val shadowColor = Color.Black.copy(alpha = 0.30f)
+                    val centerX = size.width / 2f
+                    val centerY = size.height / 2f
+                    val lefts = FloatArray(count)
+                    val tops = FloatArray(count)
+                    val angles = FloatArray(count)
+                    for (index in 0 until count) {
+                        val position = index - (count - 1) / 2f
+                        lefts[index] = centerX + cardW * (position * 0.34f) * direction - cardW / 2f
+                        tops[index] = centerY + yStepPx * abs(position) - cardH / 2f
+                        angles[index] = position * 13f * direction
+                    }
+                    onDrawBehind {
+                        for (index in 0 until count) {
+                            withTransform({
+                                translate(left = lefts[index], top = tops[index])
+                                rotate(degrees = angles[index], pivot = cardCache.center)
+                            }) {
+                                drawRoundRect(shadowColor, shadowOffset, cardCache.size, borderCorner)
+                                drawCachedCardBack(cardCache)
+                                drawRoundRect(
+                                    borderColor,
+                                    size = cardCache.size,
+                                    cornerRadius = borderCorner,
+                                    style = borderStroke,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         repeat(count) { index ->
-            val position = index - (count - 1) / 2f
-            CardBack(
-                Modifier
-                    .size(cardWidth, cardWidth * 1.5f)
-                    .offset(x = cardWidth * (position * 0.34f), y = 2.dp * kotlin.math.abs(position))
-                    .rotate(position * 13f * direction)
-                    .shadow(3.dp, RoundedCornerShape(4.dp))
-                    .border(1.dp, colors.surfacePaper.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
-                    .testTag("game-claim-back-$index"),
-            )
+            Box(Modifier.size(1.dp).testTag("game-claim-back-$index"))
         }
     }
 }

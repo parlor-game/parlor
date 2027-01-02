@@ -71,6 +71,7 @@ import com.parlor.games.whodunit.resources.case_picker_mode_elimination
 import com.parlor.games.whodunit.resources.case_picker_mode_unknown
 import com.parlor.games.whodunit.resources.case_picker_modes_format
 import com.parlor.games.whodunit.resources.case_picker_offline
+import com.parlor.games.whodunit.resources.case_picker_player_range_format
 import com.parlor.games.whodunit.resources.case_picker_players_format
 import com.parlor.games.whodunit.resources.case_picker_subtitle
 import com.parlor.games.whodunit.resources.case_picker_title
@@ -169,17 +170,22 @@ fun WhodunitCasePickerScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
-            is Result.Success -> CaseLibrary(
-                cases = state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds },
-                header = header,
-                packControls = packControls,
-                filter = filter,
-                selectedCaseId = selectedCaseId,
-                onFilterSelected = { filter = it },
-                onCaseSelected = { selectedCaseId = it.caseId },
-                onContinue = onCasePicked,
-                modifier = Modifier.fillMaxSize(),
-            )
+            is Result.Success -> {
+                val filteredCases = remember(state.data, availableCaseIds) {
+                    state.data.filter { availableCaseIds == null || it.caseId in availableCaseIds }
+                }
+                CaseLibrary(
+                    cases = filteredCases,
+                    header = header,
+                    packControls = packControls,
+                    filter = filter,
+                    selectedCaseId = selectedCaseId,
+                    onFilterSelected = { filter = it },
+                    onCaseSelected = { selectedCaseId = it.caseId },
+                    onContinue = onCasePicked,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -212,7 +218,7 @@ private fun CaseLibrary(
         return
     }
 
-    val visibleCases = cases.filter(filter::accepts)
+    val visibleCases = remember(cases, filter) { cases.filter(filter::accepts) }
     val selected = visibleCases.firstOrNull { it.caseId == selectedCaseId }
         ?: visibleCases.firstOrNull()
 
@@ -224,8 +230,7 @@ private fun CaseLibrary(
                 horizontal = ParlorTheme.spacing.m,
                 top = ParlorTheme.spacing.m,
                 bottom = ParlorTheme.spacing.l,
-            )
-            .selectableGroup(),
+            ),
         verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
     ) {
         header()
@@ -237,12 +242,17 @@ private fun CaseLibrary(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            visibleCases.forEach { summary ->
-                CaseRow(
-                    summary = summary,
-                    selected = summary.caseId == selected?.caseId,
-                    onClick = { onCaseSelected(summary) },
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
+            ) {
+                visibleCases.forEach { summary ->
+                    CaseRow(
+                        summary = summary,
+                        selected = summary.caseId == selected?.caseId,
+                        onClick = { onCaseSelected(summary) },
+                    )
+                }
             }
             selected?.let { current -> ContinueCaseButton(current, onContinue) }
         }
@@ -266,7 +276,8 @@ private fun ContinueCaseButton(current: CaseSummary, onContinue: (CaseSummary) -
 private fun FilterRow(filter: CaseFilter, onSelected: (CaseFilter) -> Unit) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     val colors = ParlorTheme.colors
-    val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pillRadius = ParlorTheme.radii.pill
+    val pillShape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     val containerModifier = if (compactTypography) {
         Modifier.fillMaxWidth().selectableGroup()
     } else {
@@ -351,6 +362,7 @@ private fun CaseRow(
     val modeNames = localizedModeNames(summary.supportedModes)
     val modesLabel = stringResource(Res.string.case_picker_modes_format, modeNames)
     val offlineLabel = stringResource(Res.string.case_picker_offline)
+    val listSeparator = stringResource(Res.string.whodunit_list_separator)
     val cardDescription = listOfNotNull(
         languageLabel,
         summary.title,
@@ -358,10 +370,10 @@ private fun CaseRow(
         playersLabel,
         modesLabel,
         offlineLabel,
-    ).joinToString(", ")
+    ).joinToString(listSeparator)
     val colors = ParlorTheme.colors
-    val cardShape = RoundedCornerShape(ParlorTheme.radii.card)
-    val tagShape = RoundedCornerShape(8.dp)
+    val cardRadius = ParlorTheme.radii.card
+    val cardShape = remember(cardRadius) { RoundedCornerShape(cardRadius) }
     ParlorCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,7 +390,7 @@ private fun CaseRow(
                 role = Role.RadioButton,
                 onClick = onClick,
             ),
-        cornerRadius = ParlorTheme.radii.card,
+        cornerRadius = cardRadius,
         contentPadding = 16.dp,
         bordered = false,
         hero = selected,
@@ -387,11 +399,7 @@ private fun CaseRow(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val caseDirection = when (caseLanguageLabel(summary.language)) {
-                CaseLanguageLabel.Arabic -> TextDirection.Rtl
-                CaseLanguageLabel.English -> TextDirection.Ltr
-                CaseLanguageLabel.Other -> TextDirection.Content
-            }
+            val caseDirection = caseTextDirection(summary.language)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -462,7 +470,7 @@ private fun CaseRow(
                             color = if (selected) colors.accentEmber else colors.textPrimary,
                         )
                         Text(
-                            text = "·",
+                            text = listSeparator.trim(),
                             style = ParlorTheme.typography.labelMedium,
                             color = colors.textTertiary,
                         )
@@ -480,7 +488,7 @@ private fun CaseRow(
                     Text(
                         text = languageName,
                         modifier = Modifier
-                            .clip(tagShape)
+                            .clip(CASE_TAG_SHAPE)
                             .background(if (selected) colors.accentEmber.copy(alpha = 0.14f) else colors.surfaceHigher)
                             .padding(horizontal = 9.dp, vertical = 3.dp),
                         style = ParlorTheme.typography.labelSmall,
@@ -508,11 +516,16 @@ private fun CaseRow(
     }
 }
 
+@Composable
 private fun casePlayerRange(summary: CaseSummary): String =
     if (summary.supportedPlayerCounts.min == summary.supportedPlayerCounts.max) {
         summary.supportedPlayerCounts.min.toString()
     } else {
-        "${summary.supportedPlayerCounts.min}–${summary.supportedPlayerCounts.max}"
+        stringResource(
+            Res.string.case_picker_player_range_format,
+            summary.supportedPlayerCounts.min,
+            summary.supportedPlayerCounts.max,
+        )
     }
 
 internal enum class CaseLanguageLabel { English, Arabic, Other }
@@ -522,6 +535,13 @@ internal fun caseLanguageLabel(languageTag: String): CaseLanguageLabel =
         "en" -> CaseLanguageLabel.English
         "ar" -> CaseLanguageLabel.Arabic
         else -> CaseLanguageLabel.Other
+    }
+
+internal fun caseTextDirection(languageTag: String): TextDirection =
+    when (caseLanguageLabel(languageTag)) {
+        CaseLanguageLabel.Arabic -> TextDirection.Rtl
+        CaseLanguageLabel.English -> TextDirection.Ltr
+        CaseLanguageLabel.Other -> TextDirection.Content
     }
 
 private enum class CaseFilter {
@@ -565,3 +585,4 @@ private fun dataErrorMessage(error: DataError): String = stringResource(
 )
 
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
+private val CASE_TAG_SHAPE = RoundedCornerShape(8.dp)

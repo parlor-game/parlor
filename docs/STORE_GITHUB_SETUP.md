@@ -73,7 +73,7 @@ these workflows do not require an owner-created PAT secret.
 Configure an independent required reviewer and prevent self-review. Apply the
 branch restrictions above and disable administrator bypass where supported.
 The repository contract also requires protected `main`, `testing`, and `release`
-branches, the six mandatory verification checks, resolved PR conversations,
+branches, the five mandatory verification check groups, resolved PR conversations,
 at least one approval with last-pusher separation, and no force pushes/deletion.
 See the automation contract for the exact check names. Verify the current
 settings; historical setup records do not prove today's configuration.

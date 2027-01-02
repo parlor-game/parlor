@@ -1,5 +1,6 @@
 package com.parlor.games.whodunit.domain.action
 
+import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
 import com.parlor.engine.action.GameAction
 import kotlinx.serialization.Serializable
@@ -74,7 +75,10 @@ sealed interface WhodunitAction : GameAction {
     // --- Voting ---
     /** Opens a tied revote; initial ballots open only through [AdvanceFromDiscussion]. */
     @Serializable data object OpenVote : WhodunitAction
-    @Serializable data class CastVote(val voter: PlayerId, val target: PlayerId) : WhodunitAction
+    @Serializable
+    data class CastVote(val voter: PlayerId, val target: PlayerId) : WhodunitAction {
+        override fun toString(): String = "CastVote(voter=$voter, target=[redacted])"
+    }
     @Serializable data class AbstainVote(val voter: PlayerId) : WhodunitAction
     /**
      * Player-facing intent to skip the ballot. Tally-equivalent to
@@ -89,6 +93,7 @@ sealed interface WhodunitAction : GameAction {
     // --- Reveal stage + replay ---
     @Serializable data object AcknowledgeReveal : WhodunitAction
     @Serializable data object BeginReplay : WhodunitAction
+    @Serializable data class BeginReplayInMode(val modeId: ModeId) : WhodunitAction
 
     // --- Safety and recovery ---
     @Serializable data object Pause : WhodunitAction

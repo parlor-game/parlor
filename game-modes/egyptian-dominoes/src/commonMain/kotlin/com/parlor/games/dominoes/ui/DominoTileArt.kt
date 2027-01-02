@@ -1,8 +1,11 @@
 package com.parlor.games.dominoes.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -12,10 +15,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.ParlorColors
 
-private data class DominoTilePalette(
+@Immutable
+internal data class DominoTilePalette(
     val shadow: Color,
     val bevel: Color,
     val ivoryTop: Color,
@@ -28,6 +33,23 @@ private data class DominoTilePalette(
     val pipRim: Color,
     val pipCore: Color,
     val pipSheen: Color,
+)
+
+private val PIP_OFFSETS: Array<Array<Offset>> = arrayOf(
+    emptyArray(),
+    arrayOf(Offset.Zero),
+    arrayOf(Offset(-1f, -1f), Offset(1f, 1f)),
+    arrayOf(Offset.Zero, Offset(-1f, -1f), Offset(1f, 1f)),
+    arrayOf(Offset(-1f, -1f), Offset(1f, 1f), Offset(1f, -1f), Offset(-1f, 1f)),
+    arrayOf(Offset.Zero, Offset(-1f, -1f), Offset(1f, 1f), Offset(1f, -1f), Offset(-1f, 1f)),
+    arrayOf(
+        Offset(-1f, -1f),
+        Offset(1f, 1f),
+        Offset(1f, -1f),
+        Offset(-1f, 1f),
+        Offset(-1f, 0f),
+        Offset(1f, 0f),
+    ),
 )
 
 private fun ParlorColors.toTilePalette() = DominoTilePalette(
@@ -46,6 +68,12 @@ private fun ParlorColors.toTilePalette() = DominoTilePalette(
 )
 
 @Composable
+internal fun rememberDominoTilePalette(): DominoTilePalette {
+    val colors = ParlorTheme.colors
+    return remember(colors) { colors.toTilePalette() }
+}
+
+@Composable
 internal fun DominoTileFace(
     left: Int,
     right: Int,
@@ -53,103 +81,177 @@ internal fun DominoTileFace(
     covered: Boolean = false,
     vertical: Boolean = false,
 ) {
-    val palette = ParlorTheme.colors.toTilePalette()
-    Canvas(modifier) { drawDominoTile(left, right, covered, palette, vertical) }
+    val palette = rememberDominoTilePalette()
+    Spacer(
+        modifier.drawWithCache {
+            val art = CachedDominoTile(
+                size = size,
+                palette = palette,
+                covered = covered,
+                vertical = vertical,
+            )
+            onDrawBehind { drawCachedDominoTile(art, left, right) }
+        },
+    )
+}
+
+internal class CachedDominoBack(
+    length: Float,
+    thickness: Float,
+    val palette: DominoTilePalette,
+) {
+    val start: Offset = Offset(-length / 2f, -thickness / 2f)
+    val shadowOffset: Offset = start + Offset(thickness * 0.05f, thickness * 0.12f)
+    val bevelOffset: Offset = start + Offset(0f, thickness * 0.07f)
+    val face: Size = Size(length, thickness * 0.94f)
+    val corner: CornerRadius = CornerRadius(thickness * 0.13f)
+    val highlightOffset: Offset = start + Offset(thickness * 0.025f, thickness * 0.025f)
+    val highlightSize: Size = Size(face.width - thickness * 0.05f, face.height - thickness * 0.05f)
+    val ivoryBrush: Brush = Brush.linearGradient(
+        listOf(palette.ivoryTop, palette.ivoryBottom),
+        start,
+        start + Offset(length, thickness),
+    )
+    val highlightStroke: Stroke = Stroke(thickness * 0.025f)
+    private val inset: Float = thickness * 0.16f
+    val backFrameOffset: Offset = start + Offset(inset, inset)
+    val backFrameSize: Size = Size(length - inset * 2f, thickness * 0.94f - inset * 2f)
+    val backFrameCorner: CornerRadius = CornerRadius(inset * 0.6f)
+    val backDiamondStroke: Stroke = Stroke(thickness * 0.035f)
+    val diamondPath: Path = Path().apply {
+        moveTo(0f, -thickness * 0.23f)
+        lineTo(thickness * 0.24f, 0f)
+        lineTo(0f, thickness * 0.19f)
+        lineTo(-thickness * 0.24f, 0f)
+        close()
+    }
+}
+
+internal fun DrawScope.drawCachedDominoBack(
+    art: CachedDominoBack,
+    center: Offset,
+    rotationDegrees: Float,
+) {
+    withTransform({
+        translate(left = center.x, top = center.y)
+        rotate(degrees = rotationDegrees, pivot = Offset.Zero)
+    }) {
+        drawRoundRect(art.palette.shadow, art.shadowOffset, art.face, art.corner)
+        drawRoundRect(art.palette.bevel, art.bevelOffset, art.face, art.corner)
+        drawRoundRect(art.ivoryBrush, art.start, art.face, art.corner)
+        drawRoundRect(
+            art.palette.highlight,
+            art.highlightOffset,
+            art.highlightSize,
+            art.corner,
+            style = art.highlightStroke,
+        )
+        drawRoundRect(
+            art.palette.backFrame,
+            art.backFrameOffset,
+            art.backFrameSize,
+            art.backFrameCorner,
+            style = art.highlightStroke,
+        )
+        drawPath(art.diamondPath, art.palette.backDiamond, style = art.backDiamondStroke)
+    }
+}
+
+private class CachedDominoTile(
+    size: Size,
+    val palette: DominoTilePalette,
+    val covered: Boolean,
+    vertical: Boolean,
+) {
+    val rotation: Float = if (vertical) 90f else 0f
+    private val length: Float = if (vertical) size.height else size.width
+    val thickness: Float = if (vertical) size.width else size.height
+    private val center: Offset = Offset(size.width / 2f, size.height / 2f)
+    val start: Offset = center - Offset(length / 2f, thickness / 2f)
+    val shadowOffset: Offset = start + Offset(thickness * 0.05f, thickness * 0.12f)
+    val bevelOffset: Offset = start + Offset(0f, thickness * 0.07f)
+    val face: Size = Size(length, thickness * 0.94f)
+    val corner: CornerRadius = CornerRadius(thickness * 0.13f)
+    val highlightOffset: Offset = start + Offset(thickness * 0.025f, thickness * 0.025f)
+    val highlightSize: Size = Size(face.width - thickness * 0.05f, face.height - thickness * 0.05f)
+    val ivoryBrush: Brush = Brush.linearGradient(
+        listOf(palette.ivoryTop, palette.ivoryBottom),
+        start,
+        start + Offset(length, thickness),
+    )
+    val highlightStroke: Stroke = Stroke(thickness * 0.025f)
+    private val inset: Float = thickness * 0.16f
+    val backFrameOffset: Offset = start + Offset(inset, inset)
+    val backFrameSize: Size = Size(length - inset * 2f, thickness * 0.94f - inset * 2f)
+    val backFrameCorner: CornerRadius = CornerRadius(inset * 0.6f)
+    val backDiamondStroke: Stroke? = if (covered) Stroke(thickness * 0.035f) else null
+    val diamondPath: Path? = if (covered) {
+        Path().apply {
+            moveTo(center.x, center.y - thickness * 0.23f)
+            lineTo(center.x + thickness * 0.24f, center.y)
+            lineTo(center.x, center.y + thickness * 0.19f)
+            lineTo(center.x - thickness * 0.24f, center.y)
+            close()
+        }
+    } else {
+        null
+    }
+    val dividerStart: Offset = Offset(center.x, start.y + thickness * 0.15f)
+    val dividerEnd: Offset = Offset(center.x, start.y + thickness * 0.8f)
+    val dividerWidth: Float = thickness * 0.035f
+    val brassCenter: Offset = center - Offset(0f, thickness * 0.03f)
+    val brassRadius: Float = thickness * 0.048f
+    val leftPipOrigin: Offset = start + Offset(length * 0.25f, thickness * 0.47f)
+    val rightPipOrigin: Offset = start + Offset(length * 0.75f, thickness * 0.47f)
 }
 
 /** Vector-drawn ivory, recessed pips, a brass pin and a raised edge; all artwork is code-native. */
-private fun DrawScope.drawDominoTile(
-    left: Int,
-    right: Int,
-    covered: Boolean,
-    palette: DominoTilePalette,
-    vertical: Boolean = false,
-) {
-    val length = if (vertical) size.height else size.width
-    val thickness = if (vertical) size.width else size.height
-    rotate(if (vertical) 90f else 0f) {
-        val start = center - Offset(length / 2, thickness / 2)
-        val face = Size(length, thickness * .94f)
-        val corner = CornerRadius(thickness * .13f)
-        drawRoundRect(palette.shadow, start + Offset(thickness * .05f, thickness * .12f), face, corner)
-        drawRoundRect(palette.bevel, start + Offset(0f, thickness * .07f), face, corner)
+private fun DrawScope.drawCachedDominoTile(art: CachedDominoTile, left: Int, right: Int) {
+    rotate(art.rotation) {
+        drawRoundRect(art.palette.shadow, art.shadowOffset, art.face, art.corner)
+        drawRoundRect(art.palette.bevel, art.bevelOffset, art.face, art.corner)
+        drawRoundRect(art.ivoryBrush, art.start, art.face, art.corner)
         drawRoundRect(
-            Brush.linearGradient(
-                listOf(palette.ivoryTop, palette.ivoryBottom),
-                start,
-                start + Offset(length, thickness),
-            ),
-            start,
-            face,
-            corner,
+            art.palette.highlight,
+            art.highlightOffset,
+            art.highlightSize,
+            art.corner,
+            style = art.highlightStroke,
         )
-        drawRoundRect(
-            palette.highlight,
-            start + Offset(thickness * .025f, thickness * .025f),
-            Size(face.width - thickness * .05f, face.height - thickness * .05f),
-            corner,
-            style = Stroke(thickness * .025f),
-        )
-        if (covered) {
-            drawTileBack(start, length, thickness, palette)
-        } else {
-            drawLine(
-                palette.divider,
-                Offset(center.x, start.y + thickness * .15f),
-                Offset(center.x, start.y + thickness * .8f),
-                thickness * .035f,
+        if (art.covered) {
+            drawRoundRect(
+                art.palette.backFrame,
+                art.backFrameOffset,
+                art.backFrameSize,
+                art.backFrameCorner,
+                style = art.highlightStroke,
             )
-            drawCircle(palette.brassPin, thickness * .048f, center - Offset(0f, thickness * .03f))
-            drawPips(left, start + Offset(length * .25f, thickness * .47f), thickness, palette)
-            drawPips(right, start + Offset(length * .75f, thickness * .47f), thickness, palette)
+            val diamondPath = art.diamondPath
+            val diamondStroke = art.backDiamondStroke
+            if (diamondPath != null && diamondStroke != null) {
+                drawPath(diamondPath, art.palette.backDiamond, style = diamondStroke)
+            }
+        } else {
+            drawLine(art.palette.divider, art.dividerStart, art.dividerEnd, art.dividerWidth)
+            drawCircle(art.palette.brassPin, art.brassRadius, art.brassCenter)
+            drawPips(left, art.leftPipOrigin, art.thickness, art.palette)
+            drawPips(right, art.rightPipOrigin, art.thickness, art.palette)
         }
     }
-}
-
-private fun DrawScope.drawTileBack(
-    start: Offset,
-    length: Float,
-    thickness: Float,
-    palette: DominoTilePalette,
-) {
-    val inset = thickness * .16f
-    drawRoundRect(
-        palette.backFrame,
-        start + Offset(inset, inset),
-        Size(length - inset * 2, thickness * .94f - inset * 2),
-        CornerRadius(inset * .6f),
-        style = Stroke(thickness * .025f),
-    )
-    val diamond = Path().apply {
-        moveTo(center.x, center.y - thickness * .23f)
-        lineTo(center.x + thickness * .24f, center.y)
-        lineTo(center.x, center.y + thickness * .19f)
-        lineTo(center.x - thickness * .24f, center.y)
-        close()
-    }
-    drawPath(diamond, palette.backDiamond, style = Stroke(thickness * .035f))
 }
 
 private fun DrawScope.drawPips(number: Int, origin: Offset, unit: Float, palette: DominoTilePalette) {
-    val points = buildList {
-        if (number % 2 == 1) add(Offset.Zero)
-        if (number >= 2) {
-            add(Offset(-1f, -1f))
-            add(Offset(1f, 1f))
-        }
-        if (number >= 4) {
-            add(Offset(1f, -1f))
-            add(Offset(-1f, 1f))
-        }
-        if (number == 6) {
-            add(Offset(-1f, 0f))
-            add(Offset(1f, 0f))
-        }
-    }
-    points.forEach { point ->
-        val position = origin + point * (unit * .24f)
-        drawCircle(palette.pipRim, unit * .085f, position + Offset(0f, unit * .018f))
-        drawCircle(palette.pipCore, unit * .075f, position)
-        drawCircle(palette.pipSheen, unit * .045f, position - Offset(unit * .009f, unit * .008f))
+    if (number !in PIP_OFFSETS.indices) return
+    val spread = unit * 0.24f
+    val rimRadius = unit * 0.085f
+    val coreRadius = unit * 0.075f
+    val sheenRadius = unit * 0.045f
+    val rimOffset = Offset(0f, unit * 0.018f)
+    val sheenOffset = Offset(unit * 0.009f, unit * 0.008f)
+    PIP_OFFSETS[number].forEach { point ->
+        val position = origin + point * spread
+        drawCircle(palette.pipRim, rimRadius, position + rimOffset)
+        drawCircle(palette.pipCore, coreRadius, position)
+        drawCircle(palette.pipSheen, sheenRadius, position - sheenOffset)
     }
 }

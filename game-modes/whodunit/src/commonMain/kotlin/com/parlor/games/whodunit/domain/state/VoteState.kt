@@ -40,7 +40,13 @@ sealed interface VoteState {
          * Elimination, per design doc §12 / §13).
          */
         val isSecondRound: Boolean = false,
-    ) : VoteState
+    ) : VoteState {
+        override fun toString(): String =
+            "Collecting(isElimination=$isElimination, ballotCount=${ballotPlayerIds.size}, " +
+                "candidateCount=${candidatePlayerIds.size}, castCount=${castSoFar.size}, " +
+                "abstainedCount=${abstained.size}, currentVoterIndex=$currentVoterIndex, " +
+                "isSecondRound=$isSecondRound)"
+    }
 
     @Serializable
     data class Tied(

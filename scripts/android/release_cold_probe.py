@@ -7,27 +7,37 @@ import re
 from scripts.android import run_resume_process_acceptance as native
 
 
+def _single_apk(directory: native.Path, label: str) -> native.Path:
+    matches = sorted(directory.glob("*.apk"))
+    native.contract.require(
+        len(matches) == 1,
+        f"Expected one {label} APK in {directory}, found {len(matches)}",
+    )
+    return matches[0]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=("release", "debug"), default="release")
     variant = parser.parse_args().variant
     device, app_id_key, test_count = {
         "release": ("android_managed_device", "store_application_id", 3),
-        "debug": ("android_navigation_device", "debug_application_id", 35),
+        "debug": ("android_navigation_device", "debug_application_id", 36),
     }[variant]
     output = native.ROOT / f"build/ci-evidence/android-{variant}-cold-probe"
     sdk, avd, config, source = native.preflight(output, device=device)
-    apks = native.ROOT / "composeApp/build/outputs/apk"
-    app, = (apks / variant).glob("*.apk")
-    tests, = (apks / "androidTest" / variant).glob("*.apk")
     output.mkdir(mode=0o700, exist_ok=False)
     result = {
         "kind": "COLD_BOOT_DIAGNOSTIC_ONLY",
         "source": source,
-        "apk_sha256": {"app": native.digest(app), "instrumentation": native.digest(tests)},
+        "apk_sha256": {},
         "test_result": "INCOMPLETE",
     }
     try:
+        apks = native.ROOT / "composeApp/build/outputs/apk"
+        app = _single_apk(apks / variant, f"{variant} app")
+        tests = _single_apk(apks / "androidTest" / variant, f"{variant} instrumentation")
+        result["apk_sha256"] = {"app": native.digest(app), "instrumentation": native.digest(tests)}
         app_id = config["applications"]["android"][app_id_key]
         component = app_id + ".test/android.test.InstrumentationTestRunner"
         with native.owned_emulator(sdk, avd, output, config["toolchains"][device]) as (adb, _):

@@ -23,7 +23,14 @@ object GhamzaProjection : ProjectionPolicy<GhamzaState> {
         return PrivateProjection(toPublic(state).state.copy(privatePerPlayer = private), playerId)
     }
 
-    override fun toHost(state: GhamzaState) = HostProjection(state)
+    override fun toHost(state: GhamzaState) = HostProjection(
+        state.copy(
+            public = detachedPublic(state),
+            players = state.players.toList(),
+            privatePerPlayer = state.privatePerPlayer.mapValues { (_, own) -> own.copy() },
+            hostOnly = state.hostOnly.copy(history = state.hostOnly.history.toList()),
+        ),
+    )
 
     private fun detachedPublic(state: GhamzaState) = state.public.copy(
         ready = state.public.ready.toSet(), reports = state.public.reports.toMap(),

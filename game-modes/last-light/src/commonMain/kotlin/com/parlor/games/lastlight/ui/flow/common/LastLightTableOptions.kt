@@ -154,11 +154,13 @@ internal fun LastLightTableOptions(
     }
 }
 
+private val ToggleRowShape = RoundedCornerShape(14.dp)
+
 @Composable
 private fun FeedbackToggle(label: String, glyph: TableGlyph, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(ToggleRowShape)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

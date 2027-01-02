@@ -62,6 +62,8 @@
     <!-- Player entry -->
     <string name="player_entry_headline">Who is playing?</string>
     <string name="player_entry_field_format">Player %1$d</string>
+    <string name="player_entry_error_required">Enter a name</string>
+    <string name="player_entry_error_duplicate">Each player needs a different name</string>
     <string name="player_entry_continue">Continue</string>
     <string name="player_entry_continue_description">Continue to settings</string>
 
@@ -103,6 +105,7 @@
     <string name="settings_error_max_revotes_above_maximum_format">Max revotes must be at most %1$d (was %2$d).</string>
     <string name="settings_error_timers_not_supported">Timed phases are not available in this release.</string>
     <string name="settings_error_duration_too_short_format">%1$s duration must be at least %2$d seconds.</string>
+    <string name="settings_duration_discussion">Discussion</string>
 
     <!-- Role reveal -->
     <string name="reveal_your_job">Your job</string>
@@ -191,12 +194,6 @@
     <string name="postgame_roles_card">Roles</string>
     <string name="postgame_exit">Back to home</string>
     <string name="postgame_exit_description">Exit Mafia game</string>
-
-    <!-- Multi-device host lobby -->
-
-    <!-- Multi-device host disconnect recovery -->
-
-    <!-- Multi-device peer lobby -->
 
     <string name="discussion_public_table">Discuss together</string>
     <string name="discussion_host_next">When everyone has had a say, open the vote.</string>

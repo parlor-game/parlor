@@ -126,12 +126,12 @@ class TestingStoryChronologyTest {
     fun eachCorrectedTestingStoryUsesItsNextContentVersionWithoutSchemaChanges() = runTest {
         val patchVersions = mapOf(
             "last-dinner" to 2,
-            "layla-halabi" to 2,
-            "jasmine-ring" to 3,
+            "layla-halabi" to 3,
+            "jasmine-ring" to 4,
             "khan-el-khalili" to 2,
-            "iskenderia-corniche" to 2,
-            "saidi-inheritance" to 1,
-            "zamalek-ramadan" to 1,
+            "iskenderia-corniche" to 3,
+            "saidi-inheritance" to 2,
+            "zamalek-ramadan" to 2,
         )
         bundledWhodunitCaseIds.forEach { id ->
             val case = loadCase(id)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,7 @@ import com.parlor.games.dominoes.resources.dom_team_name
 import com.parlor.games.dominoes.resources.dom_team_summary
 import com.parlor.games.dominoes.resources.dom_tiles_count
 import com.parlor.games.dominoes.resources.dom_your_team
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -48,8 +50,11 @@ internal fun DominoTeams(state: DominoState, self: PlayerId) {
     val colors = ParlorTheme.colors
     val spacing = ParlorTheme.spacing
     val shape = RoundedCornerShape(ParlorTheme.radii.card)
+    val sides = remember(state.players, state.public.settings) {
+        DominoScoring.sides(state.players, state.public.settings).entries.toList()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        AdaptiveCardGrid(DominoScoring.sides(state.players, state.public.settings).entries.toList()) { (side, members) ->
+        AdaptiveCardGrid(sides) { (side, members) ->
             val teamColor = dominoSideColor(DominoScoring.teamNumber(state, side))
             val isMyTeam = self in members
             Column(
@@ -83,9 +88,9 @@ internal fun DominoTeams(state: DominoState, self: PlayerId) {
                         val count = state.public.handCounts.getValue(id)
                         val name = if (teams) state.name(id) else ""
                         val accessibleCount = if (teams) {
-                            stringResource(Res.string.dom_player_tiles_count, name, count)
+                            pluralStringResource(Res.plurals.dom_player_tiles_count, count, name, count)
                         } else {
-                            stringResource(Res.string.dom_tiles_count, count)
+                            pluralStringResource(Res.plurals.dom_tiles_count, count, count)
                         }
                         TablePill(
                             text = if (teams) "$name ▥ $count" else "▥ $count",

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.CharacterId
 import com.parlor.designsystem.components.EyebrowLabel
@@ -26,6 +28,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.PlayerAvatar
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.content.Character
 import com.parlor.games.whodunit.domain.state.PlayerRole
@@ -35,6 +38,7 @@ import com.parlor.games.whodunit.resources.dossier_alibi_label
 import com.parlor.games.whodunit.resources.dossier_backstory_label
 import com.parlor.games.whodunit.resources.dossier_done
 import com.parlor.games.whodunit.resources.dossier_done_description
+import com.parlor.games.whodunit.resources.dossier_done_self_description
 import com.parlor.games.whodunit.resources.dossier_feeling_label
 import com.parlor.games.whodunit.resources.dossier_freely_label
 import com.parlor.games.whodunit.resources.dossier_goal_label
@@ -75,31 +79,36 @@ fun DossierCard(
     modifier: Modifier = Modifier,
     allCharacters: List<Character> = emptyList(),
     deflectionTargets: List<CharacterId> = emptyList(),
+    caseDirection: TextDirection = TextDirection.Content,
+    isMultiDevice: Boolean = false,
 ) {
     val killerGoalFallback = stringResource(Res.string.dossier_killer_goal_fallback)
     val killerMustHideFallback = stringResource(Res.string.dossier_killer_must_hide_fallback)
 
-    val brief = when (role) {
-        PlayerRole.Innocent -> Brief(
-            verdict = character.innocentBrief.verdictLine,
-            alibi = character.innocentBrief.alibi,
-            goal = character.innocentBrief.goal,
-            canSay = character.innocentBrief.canSayFreely,
-            mustHide = character.innocentBrief.mustHide,
-            extra = null,
-        )
-        PlayerRole.Killer -> Brief(
-            verdict = character.guiltyBrief.verdictLine,
-            alibi = character.guiltyBrief.fakeAlibi,
-            goal = killerGoalFallback,
-            canSay = character.guiltyBrief.panicMove,
-            mustHide = killerMustHideFallback,
-            extra = character.guiltyBrief.actingTips,
-        )
+    val brief = remember(character, role, killerGoalFallback, killerMustHideFallback) {
+        when (role) {
+            PlayerRole.Innocent -> Brief(
+                verdict = character.innocentBrief.verdictLine,
+                alibi = character.innocentBrief.alibi,
+                goal = character.innocentBrief.goal,
+                canSay = character.innocentBrief.canSayFreely,
+                mustHide = character.innocentBrief.mustHide,
+                extra = null,
+            )
+            PlayerRole.Killer -> Brief(
+                verdict = character.guiltyBrief.verdictLine,
+                alibi = character.guiltyBrief.fakeAlibi,
+                goal = killerGoalFallback,
+                canSay = character.guiltyBrief.panicMove,
+                mustHide = killerMustHideFallback,
+                extra = character.guiltyBrief.actingTips,
+            )
+        }
     }
 
-    var showOptional by remember { mutableStateOf(false) }
+    var showOptional by remember(character.id, role) { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    LaunchedEffect(character.id, role) { scroll.scrollTo(0) }
 
     val relationshipLabel = stringResource(Res.string.dossier_relationship_label)
     val secretLabel = stringResource(Res.string.dossier_secret_label)
@@ -133,13 +142,13 @@ fun DossierCard(
             )
             Text(
                 text = character.displayName,
-                style = ParlorTheme.typography.displayMedium,
+                style = ParlorTheme.typography.displayMedium.copy(textDirection = caseDirection),
                 color = ParlorTheme.colors.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = character.publicIdentity,
-                style = ParlorTheme.typography.bodyLarge,
+                style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
                 color = ParlorTheme.colors.textSecondary,
             )
             Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
@@ -147,7 +156,9 @@ fun DossierCard(
             val compactVerdict = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
             Text(
                 text = brief.verdict,
-                style = if (compactVerdict) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayLarge,
+                style = (
+                    if (compactVerdict) ParlorTheme.typography.headingLarge else ParlorTheme.typography.displayLarge
+                    ).copy(textDirection = caseDirection),
                 color = when (role) {
                     PlayerRole.Innocent -> ParlorTheme.colors.semanticSuccess
                     PlayerRole.Killer -> ParlorTheme.colors.semanticDanger
@@ -156,14 +167,22 @@ fun DossierCard(
             Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
 
             if (character.relationshipToVictim.isNotBlank()) {
-                LabeledLine(relationshipLabel, character.relationshipToVictim)
+                LabeledLine(relationshipLabel, character.relationshipToVictim, caseDirection)
             }
-            LabeledLine(secretLabel, character.privateSecret)
-            LabeledLine(motiveLabel, character.publicMotive)
-            LabeledLine(alibiLabel, brief.alibi)
-            LabeledLine(goalLabel, brief.goal)
-            LabeledLine(freelyLabel, brief.canSay)
-            LabeledLine(mustHideLabel, brief.mustHide)
+            LabeledLine(secretLabel, character.privateSecret, caseDirection)
+            LabeledLine(motiveLabel, character.publicMotive, caseDirection)
+            LabeledLine(alibiLabel, brief.alibi, caseDirection)
+            LabeledLine(
+                goalLabel,
+                brief.goal,
+                if (role == PlayerRole.Killer) TextDirection.Content else caseDirection,
+            )
+            LabeledLine(freelyLabel, brief.canSay, caseDirection)
+            LabeledLine(
+                mustHideLabel,
+                brief.mustHide,
+                if (role == PlayerRole.Killer) TextDirection.Content else caseDirection,
+            )
 
             if (role == PlayerRole.Killer) {
                 Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
@@ -171,6 +190,7 @@ fun DossierCard(
                     character = character,
                     allCharacters = allCharacters,
                     deflectionTargets = deflectionTargets,
+                    caseDirection = caseDirection,
                 )
             }
 
@@ -194,13 +214,13 @@ fun DossierCard(
                     variant = ParlorButtonVariant.Ghost,
                 )
                 if (showOptional) {
-                    OptionalDetailsBlock(character)
+                    OptionalDetailsBlock(character, caseDirection)
                 }
             }
 
             if (brief.extra != null) {
                 Spacer(modifier = Modifier.height(ParlorTheme.spacing.s))
-                LabeledLine(actingTipsLabel, brief.extra)
+                LabeledLine(actingTipsLabel, brief.extra, caseDirection)
             }
             }
 
@@ -209,7 +229,13 @@ fun DossierCard(
             ParlorButton(
                 label = stringResource(Res.string.dossier_done),
                 onClick = onDone,
-                contentDescription = stringResource(Res.string.dossier_done_description),
+                contentDescription = stringResource(
+                    if (isMultiDevice) {
+                        Res.string.dossier_done_self_description
+                    } else {
+                        Res.string.dossier_done_description
+                    },
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -226,12 +252,16 @@ private data class Brief(
 )
 
 @Composable
-private fun LabeledLine(label: String, value: String) {
+private fun LabeledLine(
+    label: String,
+    value: String,
+    textDirection: TextDirection = TextDirection.Content,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
         EyebrowLabel(text = label)
         Text(
             text = value,
-            style = ParlorTheme.typography.bodyLarge,
+            style = ParlorTheme.typography.bodyLarge.copy(textDirection = textDirection),
             color = ParlorTheme.colors.textPrimary,
         )
     }
@@ -251,15 +281,17 @@ private fun KillerOnlySections(
     character: Character,
     allCharacters: List<Character>,
     deflectionTargets: List<CharacterId>,
+    caseDirection: TextDirection,
 ) {
     val methodLabel = stringResource(Res.string.dossier_killer_method_label)
     val timelineLabel = stringResource(Res.string.dossier_killer_timeline_label)
     val deflectionLabel = stringResource(Res.string.dossier_killer_deflection_label)
     val guilty = character.guiltyBrief
+    val byId = remember(allCharacters) { allCharacters.associateBy { it.id } }
 
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
         if (guilty.method.isNotBlank()) {
-            LabeledLine(methodLabel, guilty.method)
+            LabeledLine(methodLabel, guilty.method, caseDirection)
         }
         if (guilty.timeline.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
@@ -268,34 +300,35 @@ private fun KillerOnlySections(
                     Text(
                         text = stringResource(
                             Res.string.dossier_killer_timeline_row_format,
-                            entry.time,
-                            entry.action,
+                            entry.time.asBidiArgument(),
+                            entry.action.asBidiArgument(),
                         ),
-                        style = ParlorTheme.typography.bodyLarge,
+                        style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
                         color = ParlorTheme.colors.textPrimary,
                     )
                 }
             }
         }
         if (deflectionTargets.isNotEmpty()) {
-            val byId = allCharacters.associateBy { it.id }
             val names = mutableListOf<String>()
             for (id in deflectionTargets) {
-                names += byId[id.raw]?.displayName ?: stringResource(
+                val resolved = byId[id.raw]?.displayName ?: stringResource(
                     Res.string.dossier_killer_deflection_unknown_format,
                     id.raw,
                 )
+                names += resolved.asBidiArgument()
             }
             LabeledLine(
                 deflectionLabel,
                 names.joinToString(separator = stringResource(Res.string.whodunit_list_separator)),
+                caseDirection,
             )
         }
     }
 }
 
 @Composable
-private fun OptionalDetailsBlock(character: Character) {
+private fun OptionalDetailsBlock(character: Character, caseDirection: TextDirection) {
     val od = character.optionalDetails ?: return
     val backstoryLabel = stringResource(Res.string.dossier_backstory_label)
     val actingTipsLabel = stringResource(Res.string.dossier_acting_tips_label)
@@ -303,11 +336,11 @@ private fun OptionalDetailsBlock(character: Character) {
     val suggestedLabel = stringResource(Res.string.dossier_suggested_label)
     val thatNightLabel = stringResource(Res.string.dossier_that_night_label)
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m)) {
-        od.backstory?.let { LabeledLine(backstoryLabel, it) }
-        od.actingTips?.let { LabeledLine(actingTipsLabel, it) }
-        od.emotionalMotivation?.let { LabeledLine(feelingLabel, it) }
-        od.suggestedBehavior?.let { LabeledLine(suggestedLabel, it) }
-        od.extraNightDetails?.let { LabeledLine(thatNightLabel, it) }
+        od.backstory?.let { LabeledLine(backstoryLabel, it, caseDirection) }
+        od.actingTips?.let { LabeledLine(actingTipsLabel, it, caseDirection) }
+        od.emotionalMotivation?.let { LabeledLine(feelingLabel, it, caseDirection) }
+        od.suggestedBehavior?.let { LabeledLine(suggestedLabel, it, caseDirection) }
+        od.extraNightDetails?.let { LabeledLine(thatNightLabel, it, caseDirection) }
     }
 }
 

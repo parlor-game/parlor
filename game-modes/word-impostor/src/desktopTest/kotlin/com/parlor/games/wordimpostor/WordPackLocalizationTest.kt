@@ -22,15 +22,38 @@ class WordPackLocalizationTest {
         assertEquals(expected, arabic.keys)
         for (topic in WordTopic.entries) {
             val ids = WordTopicBank.words(topic).map { it.id }
-            assertDistinctWords(ids.map(english::getValue), "${topic.id} English")
-            assertDistinctWords(ids.map(arabic::getValue), "${topic.id} Arabic")
+            assertDistinctItems(ids.map(english::getValue), 20, "${topic.id} English words")
+            assertDistinctItems(ids.map(arabic::getValue), 20, "${topic.id} Arabic words")
         }
     }
 
-    private fun assertDistinctWords(words: List<String>, pack: String) {
-        val normalized = words.map(::normalize)
-        assertTrue(normalized.all { it.isNotEmpty() }, pack)
-        assertEquals(20, normalized.toSet().size, pack)
+    @Test
+    fun every_pack_has_distinct_normalized_topics_and_questions_in_both_languages() {
+        val englishTopics = topicsIn("values")
+        val arabicTopics = topicsIn("values-ar")
+        val expectedTopics = WordTopic.entries.map { it.id }.toSet()
+        assertEquals(expectedTopics, englishTopics.keys)
+        assertEquals(expectedTopics, arabicTopics.keys)
+        assertDistinctItems(englishTopics.values.toList(), WordTopic.entries.size, "English topics")
+        assertDistinctItems(arabicTopics.values.toList(), WordTopic.entries.size, "Arabic topics")
+
+        val englishQuestions = questionsIn("values")
+        val arabicQuestions = questionsIn("values-ar")
+        val expectedQuestions = WordTopic.entries.flatMap { topic -> WordTopicBank.questions(topic) }.toSet()
+        assertEquals(216, expectedQuestions.size)
+        assertEquals(expectedQuestions, englishQuestions.keys)
+        assertEquals(expectedQuestions, arabicQuestions.keys)
+        for (topic in WordTopic.entries) {
+            val ids = WordTopicBank.questions(topic)
+            assertDistinctItems(ids.map(englishQuestions::getValue), ids.size, "${topic.id} English questions")
+            assertDistinctItems(ids.map(arabicQuestions::getValue), ids.size, "${topic.id} Arabic questions")
+        }
+    }
+
+    private fun assertDistinctItems(items: List<String>, expectedCount: Int, label: String) {
+        val normalized = items.map(::normalize)
+        assertTrue(normalized.all { it.isNotEmpty() }, label)
+        assertEquals(expectedCount, normalized.toSet().size, label)
     }
 
     private fun normalize(text: String): String = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFKD)
@@ -42,15 +65,37 @@ class WordPackLocalizationTest {
         .trim()
 
     private fun wordsIn(qualifier: String): Map<String, String> {
-        val relative = "src/commonMain/composeResources/$qualifier/strings.xml"
-        val file = File(relative).takeIf(File::isFile) ?: File("game-modes/word-impostor", relative)
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
-        val strings = document.getElementsByTagName("string")
         val bankPrefix = "wi_word_"
-        val words = (0 until strings.length).map { strings.item(it) as Element }
+        val words = stringElementsIn(qualifier)
             .filter { element -> WordTopic.entries.any { element.getAttribute("name").startsWith("$bankPrefix${it.id}_") } }
             .map { it.getAttribute("name").removePrefix(bankPrefix) to it.textContent }
         assertEquals(240, words.size)
         return words.toMap()
+    }
+
+    private fun questionsIn(qualifier: String): Map<String, String> {
+        val questionPrefix = "wi_question_"
+        val questions = stringElementsIn(qualifier)
+            .filter { element -> WordTopic.entries.any { element.getAttribute("name").startsWith("$questionPrefix${it.id}_") } }
+            .map { it.getAttribute("name").removePrefix(questionPrefix) to it.textContent }
+        assertEquals(216, questions.size)
+        return questions.toMap()
+    }
+
+    private fun topicsIn(qualifier: String): Map<String, String> {
+        val topicPrefix = "wi_topic_"
+        val topics = stringElementsIn(qualifier)
+            .filter { element -> element.getAttribute("name").startsWith(topicPrefix) }
+            .map { it.getAttribute("name").removePrefix(topicPrefix) to it.textContent }
+        assertEquals(WordTopic.entries.size, topics.size)
+        return topics.toMap()
+    }
+
+    private fun stringElementsIn(qualifier: String): List<Element> {
+        val relative = "src/commonMain/composeResources/$qualifier/strings.xml"
+        val file = File(relative).takeIf(File::isFile) ?: File("game-modes/word-impostor", relative)
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val strings = document.getElementsByTagName("string")
+        return (0 until strings.length).map { strings.item(it) as Element }
     }
 }

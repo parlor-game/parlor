@@ -15,6 +15,9 @@ import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
+private val LastLightSoundClips: List<GameSoundClip> =
+    LastLightFeedbackCue.entries.map(LastLightFeedbackCue::toSoundClip)
+
 /**
  * Observes accepted recipient views. Gameplay drawing and card selection never emit feedback.
  * [interruptionEpoch] must change after an interruption even when foreground changes are conflated.
@@ -30,8 +33,7 @@ fun LastLightFeedbackEffect(
     interruptionEpoch: Long = 0L,
     celebrateAnyWinner: Boolean = false,
 ) {
-    val clips = remember { LastLightFeedbackCue.entries.map(LastLightFeedbackCue::toSoundClip) }
-    val host: GameFeedbackHost = LocalGameFeedbackHost.current ?: rememberGameFeedbackHost(clips)
+    val host: GameFeedbackHost = LocalGameFeedbackHost.current ?: rememberGameFeedbackHost(LastLightSoundClips)
     val scope = rememberCoroutineScope()
     val controller = remember(host, scope) { LastLightFeedbackController(host, scope) }
     val frame = game?.feedbackFrame(celebrateAnyWinner)

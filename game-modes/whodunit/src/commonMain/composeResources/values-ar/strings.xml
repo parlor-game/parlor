@@ -13,6 +13,7 @@
     <string name="case_picker_mode_unknown">غير مدعوم</string>
     <string name="case_picker_modes_format">الأنماط: %1$s</string>
     <string name="case_picker_players_format">%1$s لاعبين</string>
+    <string name="case_picker_player_range_format">%1$d–%2$d</string>
     <string name="case_picker_subtitle">قصص كاملة مضمّنة للعب دون اتصال.</string>
     <string name="case_picker_title">اختر لغز الليلة.</string>
     <string name="case_picker_filter_all">الكل</string>
@@ -50,11 +51,13 @@
     <string name="setup_player_count_fixed">عدد الأدوار في هذه القضية ثابت. أدخلوا اسم لاعب لكل دور.</string>
     <string name="setup_player_count_headline">انقر على رقم.</string>
     <string name="setup_player_count_case_cap_format">تدعم هذه القضية حتى %1$d لاعبين.</string>
+    <string name="setup_player_count_seat_format">%1$d</string>
 
     <!-- الإعداد: أسماء اللاعبين -->
     <string name="setup_player_entry_eyebrow">أدخلوا أسماءكم</string>
     <string name="setup_player_entry_headline">مرّروا الهاتف. كل لاعب يكتب اسمه.</string>
     <string name="setup_player_entry_field_format">اللاعب %1$d</string>
+    <string name="setup_player_entry_duplicate_error">يحتاج كل لاعب إلى اسم مختلف.</string>
     <string name="setup_player_entry_confirm">ابدأ</string>
     <string name="setup_player_entry_confirm_description">أكّدوا الأسماء وانتقلوا إلى مقدمة القضية.</string>
 
@@ -63,6 +66,7 @@
     <string name="setup_intro_what_is_true_eyebrow">الحقائق المؤكدة</string>
     <string name="setup_intro_continue">متابعة</string>
     <string name="setup_intro_continue_description">الانتقال من المقدمة إلى شرح القواعد.</string>
+    <string name="setup_waiting_for_players_format">في انتظار %1$s (%2$d من %3$d جاهزون)…</string>
 
     <!-- الإعداد: شرح القواعد -->
     <string name="setup_briefing_eyebrow">كيف تلعب</string>
@@ -78,6 +82,8 @@
     <!-- الكشف عن الشخصيات -->
     <string name="reveal_handoff_title_format">سلّموا الهاتف إلى %1$s.</string>
     <string name="reveal_handoff_subtitle">حين تنفرد بالهاتف، انقر للمتابعة.</string>
+    <string name="reveal_handoff_self_title_format">%1$s، ملفّك جاهز.</string>
+    <string name="reveal_handoff_self_subtitle">تأكّد أن لا أحد يرى شاشتك، ثم انقر للمتابعة.</string>
     <string name="private_screen_label">شاشة خاصة</string>
     <string name="private_player_only_format">لـ %1$s فقط</string>
     <string name="private_do_not_pass">لا تمرّر الجهاز</string>
@@ -107,6 +113,7 @@
     <string name="reveal_gate_a11y">اضغط مطوّلًا على الختم الشمعي لكشف ملفك الشخصي.</string>
     <string name="reveal_hide_next_format">أخفِ الهاتف. مرّره إلى %1$s دون أن يراك أحد.</string>
     <string name="reveal_hide_end">أخفِ الهاتف. ضعه على الطاولة.</string>
+    <string name="reveal_hide_self">أُخفي الملف. انقر لتأكيد استعدادك.</string>
 
     <!-- الملف الشخصي -->
     <string name="dossier_you_are_eyebrow">أنت</string>
@@ -127,6 +134,7 @@
     <string name="dossier_hide_optional_description">إخفاء التفاصيل الإضافية.</string>
     <string name="dossier_done">انتهيت</string>
     <string name="dossier_done_description">إخفاء الملف وتمرير الهاتف.</string>
+    <string name="dossier_done_self_description">إخفاء ملفك.</string>
     <string name="dossier_killer_goal_fallback">ابقَ خفيًا. وجّه الشبهات. انجُ.</string>
     <string name="dossier_killer_must_hide_fallback">الحقيقة.</string>
     <string name="dossier_relationship_label">علاقتك بالضحية.</string>
@@ -168,6 +176,7 @@
     <!-- التصويت -->
     <string name="vote_next_voter_fallback">اللاعب التالي</string>
     <string name="vote_voter_fallback">اللاعب</string>
+    <string name="vote_handoff_self_title_format">%1$s، حان دورك للتصويت.</string>
     <string name="vote_ballot_headline_format">%1$s، أدلِ بصوتك.</string>
     <string name="vote_ballot_instruction">انقر على اسم الشخص الذي تتّهمه.</string>
     <string name="vote_ballot_refuse">رفض التصويت</string>
@@ -245,7 +254,7 @@
     <string name="whodunit_error_back">رجوع</string>
     <string name="whodunit_error_back_description">العودة إلى المكتبة.</string>
     <string name="whodunit_unsupported_mode_eyebrow">الوضع غير متاح</string>
-    <string name="whodunit_unsupported_mode_title">تحتاج لعبة من الفاعل إلى مجموعة.</string>
+    <string name="whodunit_unsupported_mode_title">تحتاج لعبة من القاتل إلى مجموعة.</string>
     <string name="whodunit_unsupported_mode_body">اختر التمرير واللعب، أو استضف غرفة، أو انضم إلى غرفة للعب.</string>
     <string name="whodunit_vote_counting">العدّ…</string>
 

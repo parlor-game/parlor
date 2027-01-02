@@ -171,7 +171,7 @@ class WhodunitGamePlugin(
             state.partyMatchWinners()
 
         override fun isRematchAction(action: WhodunitAction): Boolean =
-            action is WhodunitAction.BeginReplay
+            action is WhodunitAction.BeginReplay || action is WhodunitAction.BeginReplayInMode
 
         override fun disconnectedAction(playerId: PlayerId): WhodunitAction =
             WhodunitAction.MarkPlayerDisconnected(playerId)
@@ -200,8 +200,7 @@ class WhodunitGamePlugin(
         ): GameContentIdentity? {
             val loaded = (host.caseCatalog.loadCase(settingsToken, payloadValidator) as? Result.Success)?.data
                 ?: return null
-            definition.registerValidatedCase(loaded)
-            return loaded.envelope.contentIdentity().toGameContentIdentity()
+            return definition.registerValidatedCase(loaded).toGameContentIdentity()
         }
 
         override suspend fun validateStartOffer(
@@ -371,7 +370,7 @@ class WhodunitGamePlugin(
         override fun snapshotMetadata(state: WhodunitState, config: SessionConfig): Map<String, String> =
             buildMap {
                 put(WHODUNIT_PLAY_MODE_KEY, LocalSessionStartRequest.PASS_AND_PLAY_TAG)
-                definition.validatedCaseFor(state.public.caseId)?.envelope?.contentIdentity()?.let { identity ->
+                definition.contentIdentityFor(state.public.caseId)?.let { identity ->
                     put(WHODUNIT_CASE_VERSION_KEY, identity.version)
                     put(WHODUNIT_CASE_DIGEST_KEY, identity.digest)
                 }
@@ -421,7 +420,12 @@ class WhodunitGamePlugin(
                 contentIdentity = identity,
                 playModeTag = playModeTag,
             )
-            if (validateResumedSessionForCase(resumed, loadedCase) !is Result.Success) {
+            val expectedIdentity = if (definition.validatedCaseFor(state.public.caseId) == loadedCase) {
+                definition.contentIdentityFor(state.public.caseId) ?: loadedCase.envelope.contentIdentity()
+            } else {
+                loadedCase.envelope.contentIdentity()
+            }
+            if (validateResumedSessionForCase(resumed, loadedCase, expectedIdentity) !is Result.Success) {
                 return SnapshotRecoveryValidation.Incompatible("Snapshot state does not match case content")
             }
             definition.registerValidatedCase(loadedCase)

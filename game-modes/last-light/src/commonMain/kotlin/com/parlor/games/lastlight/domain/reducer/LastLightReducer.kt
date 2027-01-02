@@ -28,14 +28,19 @@ import kotlin.random.Random
  * factory is injected so the complete future is determined by persisted
  * host-only seed and round, rather than a process-local RNG cursor.
  */
-class LastLightReducer(private val randomForRound: (Long, Int) -> Random) :
-    GameReducer<LastLightState, LastLightAction, LastLightEvent> {
+class LastLightReducer internal constructor(
+    private val randomForRound: (Long, Int) -> Random,
+    private val certifyCanonical: Boolean,
+) : GameReducer<LastLightState, LastLightAction, LastLightEvent> {
+    constructor(randomForRound: (Long, Int) -> Random) : this(randomForRound, certifyCanonical = false)
 
     fun createInitialState(config: SessionConfig): LastLightState {
         LastLightSessionRules.requireValidConfig(config)
         val engine = LastLightEngine(randomForRound(config.randomSeed, 1))
         val initial = engine.start(config.players.map { PlayerIdentity(it.id.raw, it.displayName) })
-        return initial.toLastLightState(config.players, config.randomSeed)
+        return initial.toLastLightState(config.players, config.randomSeed).also {
+            it.canonicalVerified = certifyCanonical
+        }
     }
 
     override fun reduce(
@@ -48,7 +53,7 @@ class LastLightReducer(private val randomForRound: (Long, Int) -> Random) :
     internal fun apply(state: LastLightState, action: LastLightAction): Reduction<LastLightState, LastLightEvent> {
         if (state.phase == GamePhase.FINISHED) return Reduction(state)
         if (!hasAuthorityBuckets(state)) return Reduction(state)
-        return when (action) {
+        val result = when (action) {
             is LastLightAction.MarkPlayerDisconnected -> markDisconnected(state, action.playerId)
             is LastLightAction.MarkPlayerReconnected -> markReconnected(state, action.playerId)
             is LastLightAction.ContinueWithoutPlayer -> continueWithout(state, action.playerId)
@@ -58,6 +63,10 @@ class LastLightReducer(private val randomForRound: (Long, Int) -> Random) :
                 else applyGameplay(state, action)
             }
         }
+        if (result.newState !== state && certifyCanonical && state.canonicalVerified) {
+            result.newState.canonicalVerified = true
+        }
+        return result
     }
 
     private fun applyGameplay(

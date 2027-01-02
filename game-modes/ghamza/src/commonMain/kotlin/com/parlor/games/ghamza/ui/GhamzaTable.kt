@@ -1,6 +1,5 @@
 package com.parlor.games.ghamza.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.core.ids.PlayerId
@@ -43,6 +43,7 @@ import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.results.PublicMatchSummary
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.engine.state.Player
 import com.parlor.games.ghamza.domain.GhamzaAction
 import com.parlor.games.ghamza.domain.GhamzaPhase
 import com.parlor.games.ghamza.domain.GhamzaRole
@@ -81,6 +82,8 @@ import com.parlor.games.ghamza.resources.gh_next_lives
 import com.parlor.games.ghamza.resources.gh_out
 import com.parlor.games.ghamza.resources.gh_party_exit
 import com.parlor.games.ghamza.resources.gh_quick_start
+import com.parlor.games.ghamza.resources.gh_rank_badge_second
+import com.parlor.games.ghamza.resources.gh_rank_badge_winner
 import com.parlor.games.ghamza.resources.gh_rank_second
 import com.parlor.games.ghamza.resources.gh_rank_winner
 import com.parlor.games.ghamza.resources.gh_ready
@@ -93,6 +96,7 @@ import com.parlor.games.ghamza.resources.gh_reveal_title
 import com.parlor.games.ghamza.resources.gh_revealed
 import com.parlor.games.ghamza.resources.gh_round
 import com.parlor.games.ghamza.resources.gh_rules
+import com.parlor.games.ghamza.resources.gh_seat_summary
 import com.parlor.games.ghamza.resources.gh_social
 import com.parlor.games.ghamza.resources.gh_social_hint
 import com.parlor.games.ghamza.resources.gh_status
@@ -104,6 +108,8 @@ import com.parlor.games.ghamza.resources.gh_wait_host
 import com.parlor.games.ghamza.resources.gh_winked
 import com.parlor.games.ghamza.resources.gh_winker
 import com.parlor.games.ghamza.resources.gh_winker_hint
+import com.parlor.games.ghamza.resources.gh_winker_no_report_body
+import com.parlor.games.ghamza.resources.gh_winker_no_report_title
 import com.parlor.games.ghamza.resources.gh_winner
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,14 +127,37 @@ fun GhamzaTable(
 ) {
     var help by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
     var fullRules by remember(state.public.token, privacyEpoch, help) { mutableStateOf(false) }
-    val compact = LocalDensity.current.fontScale >= 1.5f
+    var selectedSuspect by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf<PlayerId?>(null) }
+    val playersById = remember(state.players) { state.players.associateBy(Player::id) }
+    val fontScale = LocalDensity.current.fontScale
+    val compactHeader = fontScale >= 1.3f
+    val compact = fontScale >= 1.5f
     val leaveDescription = stringResource(Res.string.gh_leave)
     val helpDescription = stringResource(if (help) Res.string.gh_close_help else Res.string.gh_help)
+    val activeGuessTarget = selectedSuspect?.takeIf {
+        !help && state.phase == GhamzaPhase.FinalGuess && state.public.finalGuesser == self && it != self
+    }
+    InPlaceBackHandler(activeGuessTarget != null) { selectedSuspect = null }
     InPlaceBackHandler(help) { help = false }
 
-    GhamzaFrame(modifier, "${state.phase.id}:${state.public.token}:$help") {
+    GhamzaFrame(
+        modifier = modifier,
+        resetKey = "${state.phase.id}:${state.public.token}:$help",
+        bottomActions = activeGuessTarget?.let { target ->
+            {
+                GhamzaBody(
+                    text = stringResource(Res.string.gh_guess_confirm, playersById.displayNameFor(target)),
+                    emphasized = true,
+                )
+                GhamzaButton(stringResource(Res.string.gh_guess_submit), enabled) {
+                    onAction(GhamzaAction.Guess(self, state.public.token, target))
+                }
+                GhamzaButton(stringResource(Res.string.gh_cancel), secondary = true) { selectedSuspect = null }
+            }
+        },
+    ) {
         GhamzaHeader(
-            compact = compact,
+            compact = compactHeader,
             help = help,
             leaveDescription = leaveDescription,
             helpDescription = helpDescription,
@@ -147,46 +176,62 @@ fun GhamzaTable(
         }
 
         if (help) {
-            GhamzaTitle(stringResource(Res.string.gh_title))
-            ParlorCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = ParlorTheme.radii.elevated,
-                contentPadding = ParlorTheme.spacing.m,
-            ) {
-                QuickStartSteps(
-                    title = stringResource(Res.string.gh_quick_start),
-                    steps = listOf(
-                        stringResource(Res.string.gh_step_one),
-                        stringResource(Res.string.gh_step_two),
-                        stringResource(Res.string.gh_step_three),
-                    ),
-                )
-            }
-            GhamzaButton(
-                text = stringResource(if (fullRules) Res.string.gh_hide_details else Res.string.gh_full_rules),
-                secondary = true,
-                onClick = { fullRules = !fullRules },
-            )
-            if (fullRules) {
-                GhamzaPanel {
-                    GhamzaBody(stringResource(Res.string.gh_rules))
-                }
-            }
+            GhamzaHelpContent(fullRules = fullRules, onToggleFullRules = { fullRules = !fullRules })
         } else {
             when (state.phase) {
                 GhamzaPhase.Reveal -> GhamzaRoleCard(state, self, enabled, privacyEpoch, true, onAction)
-                GhamzaPhase.Social -> GhamzaSocial(state, self, enabled, privacyEpoch, onAction)
-                GhamzaPhase.FinalGuess -> GhamzaFinalGuess(state, self, enabled, privacyEpoch, onAction)
+                GhamzaPhase.Social -> GhamzaSocial(state, self, enabled, privacyEpoch, playersById, onAction)
+                GhamzaPhase.FinalGuess -> GhamzaFinalGuess(
+                    state = state,
+                    self = self,
+                    enabled = enabled,
+                    playersById = playersById,
+                    selected = activeGuessTarget,
+                    onSelect = { selectedSuspect = it },
+                )
                 GhamzaPhase.RoundResult, GhamzaPhase.MatchResult -> GhamzaResults(
                     state = state,
                     host = isHost,
                     enabled = enabled,
+                    playersById = playersById,
                     onAction = onAction,
                     onLeave = onLeave,
                     isPartyMatch = isPartyMatch,
                 )
                 GhamzaPhase.Aborted -> Unit // The session shell replaces aborted games with a public-only terminal surface.
             }
+        }
+    }
+}
+
+@Composable
+private fun GhamzaHelpContent(
+    fullRules: Boolean,
+    onToggleFullRules: () -> Unit,
+) {
+    GhamzaTitle(stringResource(Res.string.gh_title))
+    ParlorCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = ParlorTheme.radii.elevated,
+        contentPadding = ParlorTheme.spacing.m,
+    ) {
+        QuickStartSteps(
+            title = stringResource(Res.string.gh_quick_start),
+            steps = listOf(
+                stringResource(Res.string.gh_step_one),
+                stringResource(Res.string.gh_step_two),
+                stringResource(Res.string.gh_step_three),
+            ),
+        )
+    }
+    GhamzaButton(
+        text = stringResource(if (fullRules) Res.string.gh_hide_details else Res.string.gh_full_rules),
+        secondary = true,
+        onClick = onToggleFullRules,
+    )
+    if (fullRules) {
+        GhamzaPanel {
+            GhamzaBody(stringResource(Res.string.gh_rules))
         }
     }
 }
@@ -200,6 +245,8 @@ private fun GhamzaHeader(
     onLeave: () -> Unit,
     onToggleHelp: () -> Unit,
 ) {
+    val subtleRadius = ParlorTheme.radii.subtle
+    val badgeShape = remember(subtleRadius) { RoundedCornerShape(subtleRadius) }
     if (!compact) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -215,11 +262,11 @@ private fun GhamzaHeader(
                 artwork = ParlorArtwork.Wink,
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
+                    .clip(badgeShape)
                     .border(
                         ParlorTheme.borders.hairline,
                         ParlorTheme.colors.borderSubtle,
-                        RoundedCornerShape(ParlorTheme.radii.subtle),
+                        badgeShape,
                     ),
             )
             GhamzaHeaderAction(
@@ -261,10 +308,12 @@ private fun GhamzaRoleCard(
     onAction: (GhamzaAction) -> Unit,
 ) {
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
+    val role = state.privatePerPlayer[self]?.role
+    val canReveal = enabled && role != null
     InPlaceBackHandler(revealed) { revealed = false }
     if (!readiness && !revealed) {
         GhamzaBody(stringResource(Res.string.gh_reveal_hint))
-        GhamzaButton(stringResource(Res.string.gh_reveal), enabled, secondary = true) { revealed = true }
+        GhamzaButton(stringResource(Res.string.gh_reveal), canReveal, secondary = true) { revealed = true }
         return
     }
     GhamzaPanel(hero = revealed) {
@@ -277,18 +326,22 @@ private fun GhamzaRoleCard(
             if (!revealed) {
                 GhamzaTitle(stringResource(Res.string.gh_reveal_title), textAlign = TextAlign.Center)
                 GhamzaBody(stringResource(Res.string.gh_reveal_hint), textAlign = TextAlign.Center)
-                GhamzaButton(stringResource(Res.string.gh_reveal), enabled, secondary = !readiness) { revealed = true }
+                GhamzaButton(stringResource(Res.string.gh_reveal), canReveal, secondary = !readiness) { revealed = true }
             } else {
-                val winker = state.privatePerPlayer[self]?.role == GhamzaRole.Winker
-                GhamzaTitle(
-                    text = stringResource(if (winker) Res.string.gh_winker else Res.string.gh_guest),
-                    textAlign = TextAlign.Center,
-                )
-                GhamzaBody(
-                    text = stringResource(if (winker) Res.string.gh_winker_hint else Res.string.gh_guest_hint),
-                    textAlign = TextAlign.Center,
-                )
-                if (readiness && self !in state.public.ready) {
+                when (role) {
+                    GhamzaRole.Winker -> {
+                        GhamzaTitle(stringResource(Res.string.gh_winker), textAlign = TextAlign.Center)
+                        GhamzaBody(stringResource(Res.string.gh_winker_hint), textAlign = TextAlign.Center)
+                    }
+                    GhamzaRole.Guest -> {
+                        GhamzaTitle(stringResource(Res.string.gh_guest), textAlign = TextAlign.Center)
+                        GhamzaBody(stringResource(Res.string.gh_guest_hint), textAlign = TextAlign.Center)
+                    }
+                    null -> {
+                        GhamzaBody(stringResource(Res.string.gh_wait_host), textAlign = TextAlign.Center)
+                    }
+                }
+                if (readiness && role != null && self !in state.public.ready) {
                     GhamzaButton(stringResource(Res.string.gh_ready), enabled) {
                         revealed = false
                         onAction(GhamzaAction.Ready(self, state.public.token))
@@ -313,12 +366,18 @@ private fun GhamzaSocial(
     self: PlayerId,
     enabled: Boolean,
     privacyEpoch: Long,
+    playersById: Map<PlayerId, Player>,
     onAction: (GhamzaAction) -> Unit,
 ) {
     var confirming by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
+    var winkerNotice by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
+    val role = state.privatePerPlayer[self]?.role
+    val used = state.public.reports[self] ?: 0
+    val attempts = state.public.settings.attempts
     InPlaceBackHandler(confirming) { confirming = false }
-    val used = state.public.reports.getValue(self)
-    if (confirming) {
+    InPlaceBackHandler(winkerNotice) { winkerNotice = false }
+
+    if (confirming && role == GhamzaRole.Guest) {
         GhamzaPanel(hero = true) {
             GhamzaTitle(stringResource(Res.string.gh_confirm_title))
             GhamzaBody(stringResource(Res.string.gh_confirm_body))
@@ -330,54 +389,59 @@ private fun GhamzaSocial(
         }
         return
     }
+    if (winkerNotice && role == GhamzaRole.Winker) {
+        GhamzaPanel(hero = true) {
+            GhamzaTitle(stringResource(Res.string.gh_winker_no_report_title))
+            GhamzaBody(stringResource(Res.string.gh_winker_no_report_body))
+            GhamzaButton(stringResource(Res.string.gh_cancel), secondary = true) { winkerNotice = false }
+        }
+        return
+    }
 
-    val isGuest = state.privatePerPlayer[self]?.role == GhamzaRole.Guest
-    val canReport = isGuest && used < state.public.settings.attempts
+    val isActive = used < attempts
+    val remaining = (attempts - used).coerceAtLeast(0)
 
     GhamzaTitle(stringResource(Res.string.gh_social))
     GhamzaBody(stringResource(Res.string.gh_social_hint))
-    // Render the same resting card silhouette for every seat so the Winker's
-    // screen cannot be spotted across the table from shoulder-surfing.
-    GhamzaPanel(hero = canReport) {
-        val attempts = state.public.settings.attempts
-        if (isGuest && used < attempts) {
+    // Active seats (both Guests and Winker) share the exact same hero card and CTA silhouette
+    // so the Winker's phone cannot be identified across the table from shoulder-surfing.
+    GhamzaPanel(hero = isActive) {
+        if (isActive) {
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts - used))
-                GhamzaAttemptMarks(attempts - used, attempts)
+                GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, remaining))
+                GhamzaAttemptMarks(remaining, attempts)
             }
-            GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
-        } else if (isGuest) {
-            GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
+            GhamzaButton(
+                text = stringResource(Res.string.gh_winked),
+                enabled = enabled && role != null,
+                report = true,
+            ) {
+                when (role) {
+                    GhamzaRole.Guest -> confirming = true
+                    GhamzaRole.Winker -> winkerNotice = true
+                    null -> Unit
+                }
+            }
         } else {
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts))
-                GhamzaAttemptMarks(attempts, attempts)
-            }
-            GhamzaBody(stringResource(Res.string.gh_social_hint))
+            GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
         }
     }
 
     GhamzaRoleCard(state, self, enabled, privacyEpoch, false, onAction)
-    GhamzaReportFeed(state)
+    GhamzaReportFeed(state.public.recentReports, playersById)
     EyebrowLabel(text = stringResource(Res.string.gh_circle), accent = false)
     AdaptiveCardGrid(state.players, columns = if (LocalDensity.current.fontScale > 1.1f) 2 else 3) { player ->
-        val remaining = GhamzaRules.livesRemaining(state, player.id)
+        val seatLives = GhamzaRules.livesRemaining(state, player.id)
         GhamzaCircleSeat(
             displayName = player.displayName,
-            remaining = remaining,
+            remaining = seatLives,
         )
     }
-
 }
 
 @Composable
@@ -389,8 +453,11 @@ private fun GhamzaCircleSeat(
     val seatSummary = stringResource(Res.string.gh_status, displayName.asBidiArgument(), remaining)
     val livesLabel = stringResource(Res.string.gh_attempts_left, remaining)
     val statusLabel = stringResource(if (remaining > 0) Res.string.gh_active else Res.string.gh_eliminated)
+    val description = stringResource(Res.string.gh_seat_summary, seatSummary, statusLabel)
     Column(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$seatSummary, $statusLabel" }
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = description }
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -399,10 +466,24 @@ private fun GhamzaCircleSeat(
         Box(Modifier.border(2.dp, ring.copy(alpha = 0.6f), CircleShape).padding(5.dp)) {
             PlayerAvatar(displayName, Modifier.size(44.dp))
         }
-        Text(displayName, style = ParlorTheme.typography.labelLarge, color = colors.textPrimary)
-        Text(livesLabel, style = ParlorTheme.typography.bodySmall, color = colors.textSecondary)
-        Text(statusLabel, style = ParlorTheme.typography.labelMedium,
-            color = if (remaining > 0) colors.accentEmber else colors.textSecondary)
+        Text(
+            text = displayName,
+            style = ParlorTheme.typography.labelLarge,
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = livesLabel,
+            style = ParlorTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = statusLabel,
+            style = ParlorTheme.typography.labelMedium,
+            color = if (remaining > 0) colors.accentEmber else colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -411,32 +492,26 @@ private fun GhamzaFinalGuess(
     state: GhamzaState,
     self: PlayerId,
     enabled: Boolean,
-    privacyEpoch: Long,
-    onAction: (GhamzaAction) -> Unit,
+    playersById: Map<PlayerId, Player>,
+    selected: PlayerId?,
+    onSelect: (PlayerId) -> Unit,
 ) {
-    var selected by remember(state.public.token, privacyEpoch) { mutableStateOf<PlayerId?>(null) }
-    InPlaceBackHandler(selected != null) { selected = null }
+    val guesser = state.public.finalGuesser ?: return
+    val isGuesser = guesser == self
+    val candidates = remember(state.players, self) { state.players.filter { it.id != self } }
     GhamzaTitle(stringResource(Res.string.gh_final))
     // Keep the report that triggered the final stage visible to every seat.
-    GhamzaReportFeed(state)
-    GhamzaPanel(hero = state.public.finalGuesser == self) {
-        if (state.public.finalGuesser != self) {
+    GhamzaReportFeed(state.public.recentReports, playersById)
+    GhamzaPanel(hero = isGuesser) {
+        if (!isGuesser) {
             GhamzaBody(
-                text = stringResource(Res.string.gh_final_wait, state.name(checkNotNull(state.public.finalGuesser))),
+                text = stringResource(Res.string.gh_final_wait, playersById.displayNameFor(guesser)),
                 emphasized = true,
             )
         } else {
-            val target = selected
             GhamzaBody(stringResource(Res.string.gh_final_you), emphasized = true)
-            AdaptiveCardGrid(state.players.filter { it.id != self }) { player ->
-                BallotSeat(player.displayName, target == player.id, { selected = player.id }, enabled)
-            }
-            if (target != null) {
-                GhamzaTitle(stringResource(Res.string.gh_guess_confirm, state.name(target)))
-                GhamzaButton(stringResource(Res.string.gh_guess_submit), enabled) {
-                    onAction(GhamzaAction.Guess(self, state.public.token, target))
-                }
-                GhamzaButton(stringResource(Res.string.gh_cancel), secondary = true) { selected = null }
+            AdaptiveCardGrid(candidates) { player ->
+                BallotSeat(player.displayName, selected == player.id, { onSelect(player.id) }, enabled)
             }
         }
     }
@@ -447,21 +522,27 @@ private fun GhamzaResults(
     state: GhamzaState,
     host: Boolean,
     enabled: Boolean,
+    playersById: Map<PlayerId, Player>,
     onAction: (GhamzaAction) -> Unit,
     onLeave: () -> Unit,
     isPartyMatch: Boolean,
 ) {
-    val result = checkNotNull(state.public.result)
+    val result = state.public.result ?: return
     val matchFinished = state.phase == GhamzaPhase.MatchResult
+    val compact = LocalDensity.current.fontScale >= 1.5f
     ParlorResultsHero(
-        title = stringResource(Res.string.gh_winner, state.name(result.winner)),
+        title = stringResource(Res.string.gh_winner, playersById.displayNameFor(result.winner)),
         subtitle = stringResource(if (matchFinished) Res.string.gh_match_complete else Res.string.gh_result),
     )
     ParlorSpotlight {
-        GhamzaEye(open = true, modifier = Modifier.size(48.dp))
-        GhamzaTitle(stringResource(Res.string.gh_revealed, state.name(result.winker)), textAlign = TextAlign.Center)
+        GhamzaEye(open = true, artworkSize = 48.dp)
+        GhamzaTitle(stringResource(Res.string.gh_revealed, playersById.displayNameFor(result.winker)), textAlign = TextAlign.Center)
         GhamzaBody(
-            stringResource(Res.string.gh_guess_result, state.name(result.guesser), state.name(result.guessed)),
+            stringResource(
+                Res.string.gh_guess_result,
+                playersById.displayNameFor(result.guesser),
+                playersById.displayNameFor(result.guessed),
+            ),
             textAlign = TextAlign.Center,
         )
     }
@@ -477,46 +558,95 @@ private fun GhamzaResults(
     }
 
     // Only the final duel has a winner. Earlier eliminations may be absent from the bounded feed.
-    val order = listOf(result.winner, result.loser) + state.public.recentReports.asReversed()
-        .filter { it.attempt == state.public.settings.attempts }.map { it.player }
+    val standings = remember(state.players, result, state.public.recentReports, state.public.settings.attempts) {
+        val order = listOf(result.winner, result.loser) + state.public.recentReports.asReversed()
+            .filter { it.attempt == state.public.settings.attempts }
+            .map { it.player }
+        (order + state.players.map { it.id }).distinct()
+    }
     GhamzaPanel {
-        val colors = ParlorTheme.colors
-        (order + state.players.map { it.id }).distinct().forEachIndexed { index, id ->
+        standings.forEachIndexed { index, id ->
             if (index > 0) SectionDivider()
-            val rawName = state.players.first { it.id == id }.displayName
+            val player = playersById[id]
+            val rawName = player?.displayName.orEmpty()
+            val badgeLabel = when (id) {
+                result.winner -> stringResource(Res.string.gh_rank_badge_winner)
+                result.loser -> stringResource(Res.string.gh_rank_badge_second)
+                else -> stringResource(Res.string.gh_eliminated)
+            }
+            val rankDescription = when (id) {
+                result.winner -> stringResource(Res.string.gh_rank_winner)
+                result.loser -> stringResource(Res.string.gh_rank_second)
+                else -> null
+            }
+            GhamzaStandingRow(
+                rawName = rawName,
+                displayName = rawName.asBidiArgument(),
+                badgeLabel = badgeLabel,
+                rankDescription = rankDescription,
+                emphasized = index == 0,
+                compact = compact,
+            )
+        }
+        GhamzaBody(stringResource(Res.string.gh_loser, playersById.displayNameFor(result.loser)))
+        if (!matchFinished) GhamzaBody(stringResource(Res.string.gh_next_lives))
+    }
+    PublicMatchSummary(state.completedMatchOutcome())
+}
+
+@Composable
+private fun GhamzaStandingRow(
+    rawName: String,
+    displayName: String,
+    badgeLabel: String,
+    rankDescription: String?,
+    emphasized: Boolean,
+    compact: Boolean,
+) {
+    val colors = ParlorTheme.colors
+    val pillModifier = if (rankDescription != null) {
+        Modifier.clearAndSetSemantics { contentDescription = rankDescription }
+    } else {
+        Modifier
+    }
+    val pillInk = if (emphasized) colors.accentEmber else colors.textPrimary
+    if (compact) {
+        Column(
+            modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PlayerAvatar(rawName, Modifier.size(36.dp))
-                GhamzaBody(state.name(id), modifier = Modifier.weight(1f), emphasized = index == 0)
-                val label = when (id) {
-                    result.winner -> "★  1"
-                    result.loser -> "2"
-                    else -> stringResource(Res.string.gh_eliminated)
-                }
-                val rankDescription = when (id) {
-                    result.winner -> stringResource(Res.string.gh_rank_winner)
-                    result.loser -> stringResource(Res.string.gh_rank_second)
-                    else -> null
-                }
-                TablePill(
-                    text = label,
-                    background = colors.surfaceInset,
-                    ink = if (index == 0) colors.accentEmber else colors.textPrimary,
-                    modifier = if (rankDescription != null) {
-                        Modifier.clearAndSetSemantics { contentDescription = rankDescription }
-                    } else {
-                        Modifier
-                    },
-                )
+                GhamzaBody(displayName, modifier = Modifier.weight(1f), emphasized = emphasized)
             }
+            TablePill(
+                text = badgeLabel,
+                background = colors.surfaceInset,
+                ink = pillInk,
+                modifier = pillModifier,
+            )
         }
-        GhamzaBody(stringResource(Res.string.gh_loser, state.name(result.loser)))
-        if (!matchFinished) GhamzaBody(stringResource(Res.string.gh_next_lives))
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PlayerAvatar(rawName, Modifier.size(36.dp))
+            GhamzaBody(displayName, modifier = Modifier.weight(1f), emphasized = emphasized)
+            TablePill(
+                text = badgeLabel,
+                background = colors.surfaceInset,
+                ink = pillInk,
+                modifier = pillModifier,
+            )
+        }
     }
-    PublicMatchSummary(state.completedMatchOutcome())
 }
 
-private fun GhamzaState.name(id: PlayerId): String = players.first { it.id == id }.displayName.asBidiArgument()
+private fun Map<PlayerId, Player>.displayNameFor(id: PlayerId): String =
+    this[id]?.displayName?.asBidiArgument().orEmpty()

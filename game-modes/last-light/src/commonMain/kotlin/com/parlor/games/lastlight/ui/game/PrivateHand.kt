@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -49,10 +50,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.games.lastlight.domain.model.Card
@@ -78,6 +80,13 @@ import com.parlor.games.lastlight.ui.theme.LocalReduceMotion
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+private val PillShape = RoundedCornerShape(999.dp)
+private val HandCardBorderShape = RoundedCornerShape(12.dp)
+private val LargeCardShape = RoundedCornerShape(14.dp)
+private val SleeveShape = RoundedCornerShape(18.dp)
+private val EnabledSleeveBrush = Brush.horizontalGradient(listOf(Color(0xFF45233C), Color(0xFF331D38)))
+private val DisabledSleeveBrush = Brush.horizontalGradient(listOf(Color(0xFF30203E), Color(0xFF291835)))
+
 @Composable
 internal fun PrivateHand(
     cards: List<Card>,
@@ -93,6 +102,7 @@ internal fun PrivateHand(
     onHide: () -> Unit,
     onShow: () -> Unit,
     modifier: Modifier = Modifier,
+    availableWidth: Dp? = null,
 ) {
     Column(modifier.testTag("game-hand")) {
         val countLabel = if (shown && canSelect) {
@@ -100,13 +110,12 @@ internal fun PrivateHand(
         } else {
             pluralStringResource(Res.plurals.game_card_count, cards.size, cards.size)
         }
-        val countShape = RoundedCornerShape(999.dp)
         val hide: @Composable () -> Unit = {
             if (shown) {
                 TextButton(
                     onClick = onHide,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("game-hide-hand"),
-                    shape = countShape,
+                    shape = PillShape,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -150,9 +159,9 @@ internal fun PrivateHand(
                     Text(
                         text = countLabel,
                         modifier = Modifier
-                            .clip(countShape)
+                            .clip(PillShape)
                             .background(Color(0xFF371D44))
-                            .border(1.dp, Color(0x4DFFA289), countShape)
+                            .border(1.dp, Color(0x4DFFA289), PillShape)
                             .padding(horizontal = 9.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFF3CFA6),
@@ -188,44 +197,23 @@ internal fun PrivateHand(
                     }
                 }
             }
+        } else if (availableWidth != null) {
+            HandCardFanRow(
+                cards = cards,
+                selectedIds = selectedIds,
+                canSelect = canSelect,
+                maxWidth = availableWidth,
+                onToggle = onToggle,
+            )
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val availableWidth = maxWidth - 40.dp
-                val gapCount = (cards.size - 1).coerceAtLeast(0)
-                val smallestRow = 64.dp * cards.size + 6.dp * gapCount
-                val scrolls = smallestRow > availableWidth
-                val gap = if (!scrolls && gapCount > 0) {
-                    ((availableWidth - 64.dp * cards.size) / gapCount).coerceIn(6.dp, 8.dp)
-                } else 8.dp
-                val cardWidth = 64.dp
-                Column {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                    ) {
-                        itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
-                            HandCard(
-                                card = card,
-                                index = index,
-                                count = cards.size,
-                                isSelected = card.id in selectedIds,
-                                canSelect = canSelect,
-                                onToggle = { onToggle(card.id) },
-                                modifier = Modifier.width(cardWidth).height(cardWidth * 1.5f + 8.dp)
-                                    .rotate((index - gapCount / 2f) * 2f),
-                            )
-                        }
-                    }
-                    if (scrolls) {
-                        Text(
-                            text = stringResource(Res.string.game_hand_scroll, cards.size),
-                            color = LastLightColors.Muted,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        )
-                    }
-                }
+                HandCardFanRow(
+                    cards = cards,
+                    selectedIds = selectedIds,
+                    canSelect = canSelect,
+                    maxWidth = maxWidth,
+                    onToggle = onToggle,
+                )
             }
         }
 
@@ -247,6 +235,55 @@ internal fun PrivateHand(
 }
 
 @Composable
+private fun HandCardFanRow(
+    cards: List<Card>,
+    selectedIds: Set<CardId>,
+    canSelect: Boolean,
+    maxWidth: Dp,
+    onToggle: (CardId) -> Unit,
+) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val contentWidth = maxWidth - 40.dp
+    val gapCount = (cards.size - 1).coerceAtLeast(0)
+    val smallestRow = 64.dp * cards.size + 6.dp * gapCount
+    val scrolls = smallestRow > contentWidth
+    val gap = if (!scrolls && gapCount > 0) {
+        ((contentWidth - 64.dp * cards.size) / gapCount).coerceIn(6.dp, 8.dp)
+    } else 8.dp
+    val cardWidth = 64.dp
+    Column {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                HandCard(
+                    card = card,
+                    index = index,
+                    count = cards.size,
+                    isSelected = card.id in selectedIds,
+                    canSelect = canSelect,
+                    onToggle = { onToggle(card.id) },
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .height(cardWidth * 1.5f + 8.dp)
+                        .rotate((index - gapCount / 2f) * 2f * direction),
+                )
+            }
+        }
+        if (scrolls) {
+            Text(
+                text = stringResource(Res.string.game_hand_scroll, cards.size),
+                color = LastLightColors.Muted,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ConcealedHand(
     canReveal: Boolean,
     onShow: () -> Unit,
@@ -255,19 +292,14 @@ private fun ConcealedHand(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.game_show_hand)
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     // Reserve phone space for everyone's public counts; private cards still require an explicit reveal.
     if (!largeText || compact) {
-        val sleeveShape = RoundedCornerShape(18.dp)
-        val sleeveBrush = Brush.horizontalGradient(
-            listOf(
-                if (canReveal) Color(0xFF45233C) else Color(0xFF30203E),
-                if (canReveal) Color(0xFF331D38) else Color(0xFF291835),
-            ),
-        )
+        val sleeveBrush = if (canReveal) EnabledSleeveBrush else DisabledSleeveBrush
         Surface(
             onClick = onShow,
             enabled = canReveal,
-            shape = sleeveShape,
+            shape = SleeveShape,
             color = Color.Transparent,
             border = BorderStroke(
                 1.dp,
@@ -281,15 +313,15 @@ private fun ConcealedHand(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(sleeveBrush, sleeveShape)
+                    .background(sleeveBrush, SleeveShape)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!largeText) {
                     Box(Modifier.size(38.dp, 40.dp), contentAlignment = Alignment.Center) {
-                        CardBack(Modifier.size(22.dp, 33.dp).rotate(-14f))
-                        CardBack(Modifier.size(22.dp, 33.dp).rotate(9f))
+                        CardBack(Modifier.size(22.dp, 33.dp).rotate(-14f * direction))
+                        CardBack(Modifier.size(22.dp, 33.dp).rotate(9f * direction))
                     }
                 }
                 Text(
@@ -313,7 +345,7 @@ private fun ConcealedHand(
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = SleeveShape,
         color = Color(0xFF29183E),
         border = BorderStroke(1.dp, Color(0x4DFFA289)),
     ) {
@@ -327,8 +359,8 @@ private fun ConcealedHand(
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(width = 46.dp, height = 62.dp), contentAlignment = Alignment.Center) {
-                    CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(-9f))
-                    CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(6f))
+                    CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(-9f * direction))
+                    CardBack(Modifier.size(width = 36.dp, height = 54.dp).rotate(6f * direction))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -362,7 +394,6 @@ private fun cardSemantics(
         .toggleable(value = isSelected, enabled = canSelect, role = Role.Checkbox) { onToggle() }
         .semantics {
             contentDescription = description
-            selected = isSelected
             stateDescription = state
             onClick(label = action, action = null)
         }
@@ -393,7 +424,7 @@ private fun HandCard(
             .border(
                 2.dp,
                 if (focused || isSelected) LastLightColors.Citron else LastLightColors.Transparent,
-                RoundedCornerShape(12.dp),
+                HandCardBorderShape,
             )
             .padding(top = 8.dp),
     ) {
@@ -421,7 +452,7 @@ private fun LargeHandCard(
         modifier = Modifier.fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .then(cardSemantics(card, index, count, isSelected, canSelect, onToggle)),
-        shape = RoundedCornerShape(14.dp),
+        shape = LargeCardShape,
         color = LastLightColors.CardPaper,
         contentColor = LastLightColors.CardInk,
         border = BorderStroke(

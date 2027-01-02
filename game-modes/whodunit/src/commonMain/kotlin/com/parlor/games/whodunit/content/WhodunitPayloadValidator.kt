@@ -84,8 +84,10 @@ class WhodunitPayloadValidator(
         // syntactically valid payload must not be able to create effectively
         // unbounded UI/state strings.
         case.characters.forEach { c ->
+            validateRequiredText("character '${c.id}' displayName", c.displayName, MAX_SHORT_TEXT)?.let {
+                return Result.Failure(it)
+            }
             val requiredFields = listOf(
-                "displayName" to c.displayName,
                 "relationshipToVictim" to c.relationshipToVictim,
                 "publicIdentity" to c.publicIdentity,
                 "publicMotive" to c.publicMotive,
@@ -383,6 +385,15 @@ class WhodunitPayloadValidator(
                 if (eligible.size < requiredEvidence) {
                     return ValidationError.PayloadInvalid(
                         "character '$characterId' has fewer than $requiredEvidence clues for '$rawMode'",
+                    )
+                }
+                val roundOnePool = (
+                    pools.publicUniversal +
+                        pools.killerPointing[characterId].orEmpty()
+                    ).eligibleForMode()
+                if (roundOnePool.isEmpty()) {
+                    return ValidationError.PayloadInvalid(
+                        "character '$characterId' has no round-one clue for '$rawMode'",
                     )
                 }
                 val openingAndMiddlePool = (

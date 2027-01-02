@@ -11,6 +11,7 @@ import com.parlor.engine.definition.GameMode
 import com.parlor.engine.session.SessionConfig
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorChanged
+import com.parlor.games.wordimpostor.domain.WordImpostorPhase
 import com.parlor.games.wordimpostor.domain.WordImpostorProjection
 import com.parlor.games.wordimpostor.domain.WordImpostorReducer
 import com.parlor.games.wordimpostor.domain.WordImpostorRoster
@@ -38,8 +39,9 @@ class WordImpostorDefinition : GameDefinition<WordImpostorState, WordImpostorAct
     override fun reducer() = rules
     override fun projectionPolicy() = WordImpostorProjection
     override fun completedOutcome(state: WordImpostorState, localSeat: PlayerId?): CompletedOutcome? {
-        val winners = state.matchWinners() ?: return null
-        return CompletedOutcome(state.public.token, winners.standingsFor(state.players.map { it.id }))
+        if (state.phase != WordImpostorPhase.MatchResult) return null
+        val standings = state.matchWinners()?.standingsFor(state.players.map { it.id })
+        return CompletedOutcome(state.public.token, standings)
     }
 
     override fun snapshotCodec() = WordImpostorSnapshotCodec()

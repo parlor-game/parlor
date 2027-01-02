@@ -28,7 +28,9 @@ class MafiaSnapshotCodec(
 
     override fun encode(state: MafiaState): ByteArray {
         MafiaObservableStateValidator.requireValid(state)
-        require(state.isValidRecoveryState()) { "Mafia snapshot state is not reducer-reachable" }
+        require(state.isValidRecoveryState(observableAlreadyValidated = true)) {
+            "Mafia snapshot state is not reducer-reachable"
+        }
         return strictJson
             .encodeToString(MafiaState.serializer(), state)
             .encodeToByteArray()
@@ -45,7 +47,9 @@ class MafiaSnapshotCodec(
             .encodeToByteArray()
         require(payload.contentEquals(canonical)) { "Mafia snapshot payload is not canonical" }
         MafiaObservableStateValidator.requireValid(decoded)
-        require(decoded.isValidRecoveryState()) { "Mafia snapshot state is not reducer-reachable" }
+        require(decoded.isValidRecoveryState(observableAlreadyValidated = true)) {
+            "Mafia snapshot state is not reducer-reachable"
+        }
         return decoded
     }
 
