@@ -252,35 +252,27 @@ internal fun PartyEntry(
             codeState = codeState,
             hasSelectedGame = effectiveSelected != null,
             onJoin = {
-                val displayName = RoomInputPolicy.normalizeDisplayName(nameState.value)
-                val currentCode = codeState.value
-                if (!RoomInputPolicy.isValidDisplayName(displayName) || !RoomInputPolicy.isValidRoomCode(currentCode)) {
-                    return@PartyPrimaryEntryAction
-                }
-                val targetGameId = selectedRoom?.gameId
-                if (targetGameId != null && onJoinGameRoom != null) {
-                    onJoinGameRoom(targetGameId, displayName, currentCode, selectedRoom?.selection)
-                } else {
-                    open {
-                        owner.join(
-                            displayName = displayName,
-                            code = currentCode,
-                            games = catalog,
-                            invitation = invitation,
-                            discoveredRoom = selectedRoom?.selection,
-                            onApprovalPending = { approval = it },
-                        )
-                    }
-                }
+                submitPartyJoin(
+                    rawName = nameState.value,
+                    code = codeState.value,
+                    selectedRoom = selectedRoom,
+                    invitation = invitation,
+                    catalog = catalog,
+                    owner = owner,
+                    onJoinGameRoom = onJoinGameRoom,
+                    onApprovalPending = { approval = it },
+                    open = open,
+                )
             },
             onCreate = {
-                val displayName = RoomInputPolicy.normalizeDisplayName(nameState.value)
-                val initial = effectiveSelected
-                if (!RoomInputPolicy.isValidDisplayName(displayName) || initial == null) {
-                    return@PartyPrimaryEntryAction
-                }
-                val label = RoomInputPolicy.normalizeDisplayName(roomNameState.value).ifBlank { null }
-                open { owner.host(displayName, catalog, initial, label) }
+                submitPartyCreate(
+                    rawName = nameState.value,
+                    rawRoomName = roomNameState.value,
+                    initial = effectiveSelected,
+                    catalog = catalog,
+                    owner = owner,
+                    open = open,
+                )
             },
         )
         PartyEntryFeedback(
@@ -292,6 +284,52 @@ internal fun PartyEntry(
         )
         PartyDetail(stringResource(Res.string.party_entry_detail))
     }
+}
+
+private fun submitPartyJoin(
+    rawName: String,
+    code: String,
+    selectedRoom: DiscoveredRoom?,
+    invitation: PartyJoinInvitation?,
+    catalog: Set<PartyGame>,
+    owner: ProcessPartySessionOwner,
+    onJoinGameRoom: ((GameId, String, String, DiscoveredRoomSelection?) -> Unit)?,
+    onApprovalPending: (ApprovalWait) -> Unit,
+    open: (suspend () -> Result<ProcessPartySession, NetError>) -> Unit,
+) {
+    val displayName = RoomInputPolicy.normalizeDisplayName(rawName)
+    if (!RoomInputPolicy.isValidDisplayName(displayName) || !RoomInputPolicy.isValidRoomCode(code)) {
+        return
+    }
+    val targetGameId = selectedRoom?.gameId
+    if (targetGameId != null && onJoinGameRoom != null) {
+        onJoinGameRoom(targetGameId, displayName, code, selectedRoom.selection)
+    } else {
+        open {
+            owner.join(
+                displayName = displayName,
+                code = code,
+                games = catalog,
+                invitation = invitation,
+                discoveredRoom = selectedRoom?.selection,
+                onApprovalPending = onApprovalPending,
+            )
+        }
+    }
+}
+
+private fun submitPartyCreate(
+    rawName: String,
+    rawRoomName: String,
+    initial: PartyGame?,
+    catalog: Set<PartyGame>,
+    owner: ProcessPartySessionOwner,
+    open: (suspend () -> Result<ProcessPartySession, NetError>) -> Unit,
+) {
+    val displayName = RoomInputPolicy.normalizeDisplayName(rawName)
+    if (!RoomInputPolicy.isValidDisplayName(displayName) || initial == null) return
+    val label = RoomInputPolicy.normalizeDisplayName(rawRoomName).ifBlank { null }
+    open { owner.host(displayName, catalog, initial, label) }
 }
 
 @Composable

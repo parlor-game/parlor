@@ -96,15 +96,13 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
             scope.launch {
                 var exited = false
                 try {
-                    when (val result = owner.leaveRoute(route, SessionEndReason.Cancelled)) {
-                        is Result.Success -> {
-                            exited = true
-                            onExit()
-                        }
-                        is Result.Failure -> {
-                            error = result.error
-                            confirm = false
-                        }
+                    val failed = leavePeerRoute(owner, route)
+                    if (failed == null) {
+                        exited = true
+                        onExit()
+                    } else {
+                        error = failed
+                        confirm = false
                     }
                 } finally {
                     if (!exited) busy = false
@@ -126,15 +124,12 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
             busy = true
             scope.launch {
                 try {
-                    val failed = (start as? GameStartState.Failed)?.error
-                    val result = if (session != null && failed != null) {
-                        owner.preparePeerRetry(session, failed)
+                    val failed = preparePeerRetryOrError(owner, session, start)
+                    if (failed == null) {
+                        hasStarted = false
+                        attempt++
                     } else {
-                        Result.Success(Unit)
-                    }
-                    when (result) {
-                        is Result.Success -> { hasStarted = false; attempt++ }
-                        is Result.Failure -> error = result.error
+                        error = failed
                     }
                 } finally {
                     busy = false
@@ -286,4 +281,19 @@ private fun ProcessMultiplayerState.peerRouteError(route: MultiplayerSessionRout
     is ProcessMultiplayerState.Failed -> takeIf { it.route == route }?.error
     is ProcessMultiplayerState.Retryable -> takeIf { it.route == route }?.lastError
     else -> null
+}
+
+private suspend fun leavePeerRoute(
+    owner: ProcessMultiplayerSessionOwner,
+    route: MultiplayerSessionRoute,
+): NetError? = (owner.leaveRoute(route, SessionEndReason.Cancelled) as? Result.Failure)?.error
+
+private suspend fun preparePeerRetryOrError(
+    owner: ProcessMultiplayerSessionOwner,
+    session: ProcessMultiplayerSession?,
+    start: GameStartState,
+): NetError? {
+    val failed = (start as? GameStartState.Failed)?.error ?: return null
+    val activeSession = session ?: return null
+    return (owner.preparePeerRetry(activeSession, failed) as? Result.Failure)?.error
 }
