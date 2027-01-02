@@ -55,10 +55,11 @@ class AppLifecycleRoomCoordinatorTest {
 
     @Test
     fun background_time_expiring_forces_immediate_suspension_and_notifies_settled() = runTest {
+        var now = 400L
         val coordinator = AppLifecycleRoomCoordinator(
             backgroundScope,
-            nowMillis = { testScheduler.currentTime },
-            elapsedMillis = { testScheduler.currentTime },
+            nowMillis = { now },
+            elapsedMillis = { now },
         )
         var settled = 0
         coordinator.onBackgroundWorkSettled = { settled++ }
@@ -68,10 +69,11 @@ class AppLifecycleRoomCoordinatorTest {
         coordinator.register("active-room", room)
         kotlin.test.assertTrue(coordinator.hasActiveRoom)
 
-        coordinator.backgrounded(atEpochMillis = 400L)
+        coordinator.backgrounded(atEpochMillis = now)
         assertEquals(emptyList(), room.calls)
 
-        coordinator.backgroundTimeExpiring(atEpochMillis = 1_400L)
+        now = 1_400L
+        coordinator.backgroundTimeExpiring(atEpochMillis = now)
         assertEquals(listOf("background"), room.calls)
         kotlin.test.assertTrue(settled >= 1)
 
