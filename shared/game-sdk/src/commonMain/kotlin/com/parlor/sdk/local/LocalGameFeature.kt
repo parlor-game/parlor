@@ -18,6 +18,9 @@ data class LocalSessionStartRequest<S : GameState>(
     val initialState: S,
     val playModeTag: String = PASS_AND_PLAY_TAG,
 ) {
+    override fun toString(): String =
+        "LocalSessionStartRequest(sessionId=${config.sessionId}, playModeTag=$playModeTag, initialState=<redacted>)"
+
     companion object {
         const val PASS_AND_PLAY_TAG: String = "pass_and_play"
         const val SOLO_TAG: String = "solo"
@@ -28,14 +31,20 @@ data class LocalSessionStartRequest<S : GameState>(
 data class RestoredSnapshotEnvelope<S : GameState>(
     val snapshot: GameSnapshot,
     val state: S,
-)
+) {
+    override fun toString(): String =
+        "RestoredSnapshotEnvelope(sessionId=${snapshot.sessionId}, gameId=${snapshot.gameId}, state=<redacted>)"
+}
 
 /** Outcome of validating a restored local snapshot before resuming gameplay. */
 sealed interface SnapshotRecoveryValidation<S : GameState> {
     data class Valid<S : GameState>(
         val state: S,
         val config: SessionConfig,
-    ) : SnapshotRecoveryValidation<S>
+    ) : SnapshotRecoveryValidation<S> {
+        override fun toString(): String =
+            "SnapshotRecoveryValidation.Valid(sessionId=${config.sessionId}, state=<redacted>)"
+    }
 
     data class Incompatible<S : GameState>(
         val reason: String,

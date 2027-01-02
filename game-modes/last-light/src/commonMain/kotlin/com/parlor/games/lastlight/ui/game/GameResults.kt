@@ -85,6 +85,7 @@ import com.parlor.games.lastlight.resources.game_result_out_summary
 import com.parlor.games.lastlight.resources.game_result_safe_summary
 import com.parlor.games.lastlight.resources.game_result_unavailable
 import com.parlor.games.lastlight.resources.game_return_lobby
+import com.parlor.games.lastlight.resources.game_return_party
 import com.parlor.games.lastlight.resources.game_returning
 import com.parlor.games.lastlight.resources.game_revealed_card_description
 import com.parlor.games.lastlight.resources.game_revealed_cards
@@ -397,16 +398,19 @@ internal fun MatchResultScreen(
     pendingAction: PendingAction?,
     largeText: Boolean,
     onReturnToLobby: () -> Unit,
+    isPartyMatch: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var showReveal by rememberSaveable(view.winnerId, view.roundNumber) { mutableStateOf(false) }
     val continuation: @Composable () -> Unit = {
         if (isHost) {
+            val returnLabel = when {
+                pendingAction == PendingAction.RETURN_TO_LOBBY -> Res.string.game_returning
+                isPartyMatch -> Res.string.game_return_party
+                else -> Res.string.game_return_lobby
+            }
             DeckButton(
-                text = stringResource(
-                    if (pendingAction == PendingAction.RETURN_TO_LOBBY) Res.string.game_returning
-                    else Res.string.game_return_lobby,
-                ),
+                text = stringResource(returnLabel),
                 onClick = onReturnToLobby,
                 enabled = canReturnToLobby && canSendAction,
                 modifier = Modifier.fillMaxWidth().testTag("game-rematch"),

@@ -36,6 +36,7 @@ import com.parlor.games.whodunit.resources.reveal_handoff_title_format
 import com.parlor.games.whodunit.resources.reveal_hide_end
 import com.parlor.games.whodunit.resources.reveal_hide_next_format
 import com.parlor.games.whodunit.resources.reveal_waiting_eyebrow
+import com.parlor.games.whodunit.resources.reveal_waiting_finishing
 import com.parlor.games.whodunit.resources.reveal_waiting_subtitle
 import com.parlor.games.whodunit.resources.reveal_waiting_title_format
 import com.parlor.games.whodunit.ui.components.CandlelitCover
@@ -68,7 +69,7 @@ fun CharacterRevealHandoffScreen(
  */
 @Composable
 fun CharacterRevealWaitingScreen(
-    activePlayerName: String,
+    activePlayerName: String?,
     modifier: Modifier = Modifier,
 ) {
     HeroBackdrop(modifier = modifier.fillMaxSize()) {
@@ -84,8 +85,13 @@ fun CharacterRevealWaitingScreen(
                 text = stringResource(Res.string.reveal_waiting_eyebrow),
                 textAlign = TextAlign.Center,
             )
+            val title = if (activePlayerName != null) {
+                stringResource(Res.string.reveal_waiting_title_format, activePlayerName.asBidiArgument())
+            } else {
+                stringResource(Res.string.reveal_waiting_finishing)
+            }
             Text(
-                text = stringResource(Res.string.reveal_waiting_title_format, activePlayerName.asBidiArgument()),
+                text = title,
                 style = ParlorTheme.typography.displayMedium,
                 color = ParlorTheme.colors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -191,11 +197,12 @@ fun HideAndPassScreen(
     nextPlayerName: String?,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val text = if (nextPlayerName != null) {
         stringResource(Res.string.reveal_hide_next_format, nextPlayerName.asBidiArgument())
     } else {
         stringResource(Res.string.reveal_hide_end)
     }
-    HideScreen(line = text, onTap = onTap, modifier = modifier)
+    HideScreen(line = text, onTap = onTap, modifier = modifier, footer = footer)
 }

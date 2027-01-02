@@ -2,6 +2,7 @@ package com.parlor.storage.settings
 
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
+import com.parlor.core.serialization.requireBoundedJsonNesting
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -33,6 +34,7 @@ internal object SavedGameRulesPolicy {
     fun decode(raw: String?): Map<GameId, SavedGameRules> {
         if (raw == null || raw.length > MAX_STORED_CHARS) return emptyMap()
         return try {
+            requireBoundedJsonNesting(raw.encodeToByteArray())
             val saved = Json.decodeFromString<Map<GameId, SavedGameRules>>(raw)
             if (saved.size <= MAX_GAMES && saved.keys.all { GameId.isCanonical(it.raw) }) saved else emptyMap()
         } catch (_: IllegalArgumentException) {

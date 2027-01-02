@@ -58,6 +58,7 @@ internal fun LastLightMultiplayerTable(
         isForeground = session.isForeground,
         canToggleAwake = visibilityStillCurrent,
         connected = session.isConnected,
+        isPartyMatch = session.isPartyMatch,
         modifier = modifier,
     )
 }

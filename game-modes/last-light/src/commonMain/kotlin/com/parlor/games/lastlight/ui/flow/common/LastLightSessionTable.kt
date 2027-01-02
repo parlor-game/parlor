@@ -65,6 +65,7 @@ internal fun LastLightSessionTable(
     modifier: Modifier = Modifier,
     connected: Boolean = true,
     celebrateAnyWinner: Boolean = false,
+    isPartyMatch: Boolean = false,
     cover: (@Composable () -> Unit)? = null,
 ) {
     var soundEnabled by rememberSaveable(sessionId) { mutableStateOf(true) }
@@ -133,6 +134,7 @@ internal fun LastLightSessionTable(
                                     onNextRound = onNextRound,
                                     onReturnToLobby = onReturnToLobby,
                                     privacyEpoch = effectiveEpoch,
+                                    isPartyMatch = isPartyMatch,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

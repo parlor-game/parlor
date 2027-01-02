@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ForceDarkStatusBar
+import com.parlor.designsystem.theme.LocalParlorColors
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.tokens.CozyNoirPalette
 import com.parlor.designsystem.tokens.isLight
@@ -60,50 +62,59 @@ fun ParlorPrivacyCover(
 ) {
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
+    val coverColors = if (colors.isLight) CozyNoirPalette else colors
     val shape = RoundedCornerShape(26.dp)
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(
-        modifier.fillMaxSize().background(colors.coverScreen).parlorSafeContentPadding(20.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.widthIn(max = 460.dp).fillMaxWidth().then(scrollModifier).heightIn(min = maxHeight),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+    CompositionLocalProvider(LocalParlorColors provides coverColors) {
+        BoxWithConstraints(
+            modifier.fillMaxSize().background(coverColors.coverScreen),
+            contentAlignment = Alignment.Center,
         ) {
-            val coverAccent = if (colors.isLight) CozyNoirPalette.accentEmber else colors.accentEmber
             Column(
-                Modifier.fillMaxWidth().clip(shape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF203D43), Color(0xFF121D21))))
-                    .border(1.dp, coverAccent.copy(alpha = .52f), shape),
+                Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
+                    .then(scrollModifier)
+                    .parlorSafeContentPadding(20.dp)
+                    .heightIn(min = maxHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             ) {
-                CatalogCover(artwork, Modifier.fillMaxWidth().height(if (fontScale >= 1.5f) 64.dp else 112.dp))
+                val coverAccent = coverColors.accentEmber
                 Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxWidth().clip(shape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF203D43), Color(0xFF121D21))))
+                        .border(1.dp, coverAccent.copy(alpha = .52f), shape),
                 ) {
-                    ContextRibbon(label, "", ParlorContextTone.Private, inverted = true)
-                    eyebrow?.let {
-                        Text(it.uppercase(), color = colors.coverScreenTextSecondary,
-                            style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    CatalogCover(artwork, Modifier.fillMaxWidth().height(if (fontScale >= 1.5f) 64.dp else 112.dp))
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        ContextRibbon(label, "", ParlorContextTone.Private, inverted = true)
+                        eyebrow?.let {
+                            Text(it.uppercase(), color = coverColors.coverScreenTextSecondary,
+                                style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        }
+                        Text(title, Modifier.fillMaxWidth().semantics { heading() },
+                            style = if (fontScale >= 1.3f) ParlorTheme.typography.headingLarge
+                                else ParlorTheme.typography.displayMedium,
+                            color = coverColors.coverScreenTextPrimary, textAlign = TextAlign.Center)
+                        Text(subtitle, color = coverColors.coverScreenTextSecondary,
+                            style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        error?.let { Text(it, color = coverColors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
+                        ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
+                            enabled = enabled, illuminated = true)
                     }
-                    Text(title, Modifier.fillMaxWidth().semantics { heading() },
-                        style = if (fontScale >= 1.3f) ParlorTheme.typography.headingLarge
-                            else ParlorTheme.typography.displayMedium,
-                        color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center)
-                    Text(subtitle, color = colors.coverScreenTextSecondary,
-                        style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                    error?.let { Text(it, color = colors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
-                    ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
-                        enabled = enabled, illuminated = true)
                 }
+                if (detail.isNotEmpty()) {
+                    Text(detail, Modifier.background(Color(0xFF203238), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                        color = coverColors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center)
+                }
+                footer?.invoke()
             }
-            if (detail.isNotEmpty()) {
-                Text(detail, Modifier.background(Color(0xFF203238), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
-                    color = colors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
-            }
-            footer?.invoke()
         }
     }
 }

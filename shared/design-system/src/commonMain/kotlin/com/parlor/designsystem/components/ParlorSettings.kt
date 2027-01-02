@@ -222,15 +222,17 @@ fun ParlorTabs(
     onSelect: (Int) -> Unit,
     enabled: Boolean = true,
 ) {
+    if (options.isEmpty()) return
     val colors = ParlorTheme.colors
+    val clampedIndex = selectedIndex.coerceIn(0, options.lastIndex)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth / LocalDensity.current.fontScale
         val required = options.size * (options.maxOf { it.length } * 8 + 32)
         if (width < required.dp || LocalDensity.current.fontScale >= 1.5f || ParlorTheme.reducedMotion) {
-            ParlorOptionChipRow(options, selectedIndex, onSelect, enabled = enabled)
+            ParlorOptionChipRow(options, clampedIndex, onSelect, enabled = enabled)
         } else {
             AdaptiveTabRow(
-                selectedTabIndex = selectedIndex,
+                selectedTabIndex = clampedIndex,
                 tabs = options.map { AdaptiveTabItem(label = it, enabled = enabled) },
                 onTabSelected = onSelect,
                 modifier = Modifier.fillMaxWidth().selectableGroup(),

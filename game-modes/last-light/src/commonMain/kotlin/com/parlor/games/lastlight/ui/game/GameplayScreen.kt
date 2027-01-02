@@ -90,6 +90,7 @@ fun GameplayScreen(
     onNextRound: () -> Unit,
     onReturnToLobby: () -> Unit,
     privacyEpoch: Long = 0,
+    isPartyMatch: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -150,6 +151,7 @@ fun GameplayScreen(
                     pendingAction = pendingAction,
                     largeText = largeText,
                     onReturnToLobby = onReturnToLobby,
+                    isPartyMatch = isPartyMatch,
                 )
                 GamePhase.PLAYING -> PlayingLayout(
                     view = view,

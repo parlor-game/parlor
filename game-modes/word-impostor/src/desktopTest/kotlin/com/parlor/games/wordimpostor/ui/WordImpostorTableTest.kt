@@ -265,7 +265,7 @@ class WordImpostorTableTest {
         val rematch = localized("Play again · reset scores", "العبوا تاني · صفّر النقط")
         onNodeWithText(rematch).assertDoesNotExist() // Only the real host owns rematches.
         runOnIdle { host = true }
-        val scoreboard = onNodeWithText(localized("SCOREBOARD", "لوحة النقاط"), useUnmergedTree = true)
+        val scoreboard = onNodeWithText(localized("Scoreboard", "لوحة النقاط"), useUnmergedTree = true)
         assertTrue(onNodeWithText(rematch).fetchSemanticsNode().positionInRoot.y < scoreboard.fetchSemanticsNode().positionInRoot.y)
         onNodeWithText(rematch).reachable().assertIsEnabled()
         onNodeWithText(rematch, useUnmergedTree = true).assertFullText()

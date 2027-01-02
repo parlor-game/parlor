@@ -227,7 +227,9 @@ internal fun WordResults(
 ) {
     val result = checkNotNull(state.public.result)
     val matchFinished = state.phase == WordImpostorPhase.MatchResult
-    val winners = state.matchWinners()
+    val winners = state.matchWinners()?.takeIf { ids ->
+        ids.any { state.public.scores.getValue(it) > 0 }
+    }
     ParlorResultsHero(
         title = if (winners != null) stringResource(Res.string.wi_champions, state.names(winners))
             else stringResource(Res.string.wi_result),
@@ -251,7 +253,7 @@ internal fun WordResults(
     }
 
     when {
-        matchFinished && isPartyMatch -> WordButton(stringResource(Res.string.wi_party_exit), onClick = onLeave)
+        matchFinished && isPartyMatch -> WordButton(stringResource(Res.string.wi_party_exit), enabled, onClick = onLeave)
         host -> WordButton(stringResource(if (matchFinished) Res.string.wi_rematch else Res.string.wi_next), enabled) {
             onAction(
                 if (matchFinished) WordImpostorAction.Rematch(state.public.token)

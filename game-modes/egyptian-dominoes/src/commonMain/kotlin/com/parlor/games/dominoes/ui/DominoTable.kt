@@ -103,7 +103,7 @@ fun DominoTable(
     InPlaceBackHandler(help || visible) { if (help) help = false else visible = false }
     val motion = rememberDominoMotion(state, self, privacyEpoch, visible && !help)
     val canAct = enabled && motion.flight == null
-    val drag = remember(state, self, privacyEpoch, visible, help, canAct) { DominoDrag() }
+    val drag = remember(state.public.token, self, privacyEpoch) { DominoDrag() }
     val spacing = ParlorTheme.spacing
     val compactText = LocalDensity.current.fontScale >= 1.5f
 
@@ -246,7 +246,7 @@ private fun DominoFullScreenFeltTable(
                         }
 
 
-                        DominoFeltScoreStrip(state)
+                        DominoFeltScoreStrip(state, self)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -346,63 +346,108 @@ private fun orderedOpponents(state: DominoState, self: PlayerId): List<PlayerId>
 }
 
 @Composable
-private fun DominoFeltScoreStrip(state: DominoState) {
+private fun DominoFeltScoreStrip(state: DominoState, self: PlayerId) {
     val pill = RoundedCornerShape(16.dp)
     val teams = state.public.settings.competition == DominoCompetition.Teams
     val sides = DominoScoring.sides(state.players, state.public.settings).entries.toList()
-    Row(
+    val selfSide = DominoScoring.sideOf(state, self)
+    Column(
         modifier = Modifier
             .fillMaxWidth().clip(pill)
             .background(Color(0xB8111831))
             .border(1.dp, Color(0x55ABC3E8), pill)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (teams && sides.size == 2) {
-            val scoreOne = state.public.scores.getValue(sides[0].key)
-            val scoreTwo = state.public.scores.getValue(sides[1].key)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5C698)))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (teams && sides.size == 2) {
+                val scoreOne = state.public.scores.getValue(sides[0].key)
+                val scoreTwo = state.public.scores.getValue(sides[1].key)
+                val selfOnOne = sides[0].key == selfSide
+                val selfOnTwo = sides[1].key == selfSide
+                Row(
+                    modifier = if (selfOnOne) {
+                        Modifier.border(1.dp, Color(0xFFE5C698), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
+                    } else {
+                        Modifier
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE5C698)))
+                    Text(
+                        text = scoreOne.toString(),
+                        color = Color(0xFFE5C698),
+                        style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
                 Text(
-                    text = scoreOne.toString(),
+                    text = "${stringResource(Res.string.dom_round, state.public.round)} · ${state.public.settings.target}",
+                    color = Color(0xFFD6E5DF),
+                    style = ParlorTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Row(
+                    modifier = if (selfOnTwo) {
+                        Modifier.border(1.dp, Color(0xFFA7BCE4), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
+                    } else {
+                        Modifier
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = scoreTwo.toString(),
+                        color = Color(0xFFA7BCE4),
+                        style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFA7BCE4)))
+                }
+            } else {
+                Text(
+                    text = stringResource(Res.string.dom_round, state.public.round),
                     color = Color(0xFFE5C698),
-                    style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = ParlorTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-            }
-            Text(
-                text = "${stringResource(Res.string.dom_round, state.public.round)} · ${state.public.settings.target}",
-                color = Color(0xFFD6E5DF),
-                style = ParlorTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = scoreTwo.toString(),
-                    color = Color(0xFFA7BCE4),
-                    style = ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    text = "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
+                    color = Color(0xFFD6E5DF),
+                    style = ParlorTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFA7BCE4)))
             }
-        } else {
-            Text(
-                text = stringResource(Res.string.dom_round, state.public.round),
-                color = Color(0xFFE5C698),
-                style = ParlorTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(
-                text = "${stringResource(Res.string.dom_target)} · ${state.public.settings.target}",
-                color = Color(0xFFD6E5DF),
-                style = ParlorTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+        }
+        if (!teams && sides.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                sides.forEach { (side, _) ->
+                    val score = state.public.scores.getValue(side)
+                    val isSelf = side == selfSide
+                    Text(
+                        text = "${dominoSideName(state, side)} $score",
+                        color = if (isSelf) Color(0xFFE5C698) else Color(0xFFD6E5DF),
+                        style = ParlorTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelf) FontWeight.Bold else FontWeight.Normal,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

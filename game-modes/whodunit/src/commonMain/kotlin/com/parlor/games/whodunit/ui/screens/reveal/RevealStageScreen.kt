@@ -40,6 +40,7 @@ import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.reveal_stage_continue
 import com.parlor.games.whodunit.resources.reveal_stage_continue_description
 import com.parlor.games.whodunit.resources.reveal_stage_eyebrow
+import com.parlor.games.whodunit.resources.reveal_stage_game_ended
 import com.parlor.games.whodunit.resources.reveal_stage_game_ended_subhead
 import com.parlor.games.whodunit.resources.reveal_stage_killer_finaltwo_subhead
 import com.parlor.games.whodunit.resources.reveal_stage_killer_innocent_subhead
@@ -88,8 +89,19 @@ fun RevealStageScreen(
     // type test in this screen let the iOS build render contradictory labels.
     val cause = killerWinCause(verdict)
     val playersWin = cause == null
-    val verdictLine = stringResource(if (playersWin) Res.string.reveal_stage_yes else Res.string.reveal_stage_no)
-    val accentColor = if (playersWin) colors.semanticSuccess else colors.semanticDanger
+    val endedEarly = cause == KillerWinCause.GameEndedEarly
+    val verdictLine = stringResource(
+        when {
+            playersWin -> Res.string.reveal_stage_yes
+            endedEarly -> Res.string.reveal_stage_game_ended
+            else -> Res.string.reveal_stage_no
+        },
+    )
+    val accentColor = when {
+        playersWin -> colors.semanticSuccess
+        endedEarly -> colors.accentEmber
+        else -> colors.semanticDanger
+    }
     val subhead = stringResource(
         when (cause) {
             null -> Res.string.reveal_stage_players_win_subhead

@@ -179,17 +179,19 @@ private fun WordImpostorHeader(
     onToggleHelp: () -> Unit,
 ) {
     if (!compact) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             WordHeaderAction(
                 label = leaveDescription,
                 contentDescription = leaveDescription,
                 onClick = onLeave,
-                modifier = Modifier.align(Alignment.CenterStart),
             )
             CatalogArtworkBadge(
                 artwork = ParlorArtwork.Conversation,
                 modifier = Modifier
-                    .align(Alignment.Center)
                     .size(36.dp)
                     .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
                     .border(
@@ -203,7 +205,6 @@ private fun WordImpostorHeader(
                 contentDescription = helpDescription,
                 onClick = onToggleHelp,
                 accent = help,
-                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
         return
@@ -315,7 +316,7 @@ private fun WordSecretCard(
                     )
                 } else {
                     WordCollectorFace(
-                        player = state.name(self),
+                        player = state.rawName(self),
                         progress = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
                         topic = stringResource(WordContentResources.title(state.public.settings.topic)),
                         word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
@@ -355,9 +356,9 @@ private fun WordQuestions(
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayerAvatar(state.name(pair.asker), Modifier.size(64.dp))
+        PlayerAvatar(state.rawName(pair.asker), Modifier.size(64.dp))
         Icon(ParlorIcons.Forward, null, tint = ParlorTheme.colors.accentEmber, modifier = Modifier.size(28.dp))
-        PlayerAvatar(state.name(pair.answerer), Modifier.size(64.dp))
+        PlayerAvatar(state.rawName(pair.answerer), Modifier.size(64.dp))
     }
     WordTitle(question, textAlign = TextAlign.Center)
     WordBody(
@@ -423,6 +424,7 @@ private fun WordDiscussion(
     }
 }
 
-internal fun WordImpostorState.name(id: PlayerId): String = players.first { it.id == id }.displayName.asBidiArgument()
+internal fun WordImpostorState.rawName(id: PlayerId): String = players.first { it.id == id }.displayName
+internal fun WordImpostorState.name(id: PlayerId): String = rawName(id).asBidiArgument()
 internal fun WordImpostorState.names(ids: Set<PlayerId>): String =
     players.filter { it.id in ids }.joinToString(" · ") { it.displayName.asBidiArgument() }

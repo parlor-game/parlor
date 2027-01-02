@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -19,7 +20,10 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.parlor.designsystem.theme.ForceDarkStatusBar
+import com.parlor.designsystem.theme.LocalParlorColors
 import com.parlor.designsystem.theme.ParlorTheme
+import com.parlor.designsystem.tokens.CozyNoirPalette
+import com.parlor.designsystem.tokens.isLight
 
 /**
  * Host-facing recovery surface for a temporarily disconnected player.
@@ -43,51 +47,54 @@ fun HostDisconnectedOverlay(
 ) {
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.coverScreen)
-            .semantics {
-                paneTitle = title
-                liveRegion = LiveRegionMode.Assertive
-            }
-            .parlorSafeContentPadding(ParlorTheme.spacing.xl),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
+    val coverColors = if (colors.isLight) CozyNoirPalette else colors
+    CompositionLocalProvider(LocalParlorColors provides coverColors) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(coverColors.coverScreen)
+                .semantics {
+                    paneTitle = title
+                    liveRegion = LiveRegionMode.Assertive
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = title,
-                style = ParlorTheme.typography.displayMedium,
-                color = colors.coverScreenTextPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = body,
-                style = ParlorTheme.typography.bodyLarge,
-                color = colors.coverScreenTextSecondary,
-                textAlign = TextAlign.Center,
-            )
-            ParlorButton(
-                label = continueLabel,
-                contentDescription = continueContentDescription,
-                onClick = onContinue,
-                modifier = Modifier.fillMaxWidth(),
-                variant = ParlorButtonVariant.Primary,
-            )
-            ParlorButton(
-                label = leaveLabel,
-                contentDescription = leaveContentDescription,
-                onClick = onLeave,
-                modifier = Modifier.fillMaxWidth(),
-                variant = ParlorButtonVariant.CoverGhost,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .parlorSafeContentPadding(ParlorTheme.spacing.xl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.l),
+            ) {
+                Text(
+                    text = title,
+                    style = ParlorTheme.typography.displayMedium,
+                    color = coverColors.coverScreenTextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = body,
+                    style = ParlorTheme.typography.bodyLarge,
+                    color = coverColors.coverScreenTextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                ParlorButton(
+                    label = continueLabel,
+                    contentDescription = continueContentDescription,
+                    onClick = onContinue,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ParlorButtonVariant.Primary,
+                )
+                ParlorButton(
+                    label = leaveLabel,
+                    contentDescription = leaveContentDescription,
+                    onClick = onLeave,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ParlorButtonVariant.CoverGhost,
+                )
+            }
         }
     }
 }

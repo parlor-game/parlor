@@ -34,7 +34,7 @@ internal actual fun PlatformAppLocale(
     val overrideOwner = remember {
         IosLanguageOverrideOwner(
             NSUserDefaults.standardUserDefaults,
-            checkNotNull(NSBundle.mainBundle.bundleIdentifier),
+            NSBundle.mainBundle.bundleIdentifier ?: FALLBACK_BUNDLE_IDENTIFIER,
         )
     }
 
@@ -43,6 +43,7 @@ internal actual fun PlatformAppLocale(
         appliedLanguageTag = languageTag ?: NSLocale.preferredLanguages
             .firstOrNull()
             ?.toString()
+            ?: AppLanguage.Default.tag
 
         onDispose {
             overrideOwner.release()
@@ -81,3 +82,5 @@ private fun applyNativeLayoutDirection(
         view.didMoveToWindow()
     }
 }
+
+private const val FALLBACK_BUNDLE_IDENTIFIER = "me.parlor.ios"

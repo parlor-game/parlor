@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.ProvideAppLanguage
+import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.designsystem.theme.ParlorTheme
@@ -63,8 +64,9 @@ class MafiaCoverContrastTest {
     private fun verify(language: AppLanguage, theme: ThemeMode, scale: Float = 1f): Unit = runComposeUiTest {
         var confirmations = 0
         val name = if (language == AppLanguage.Arabic) "سارة" else "Sarah"
-        val instruction = if (language == AppLanguage.Arabic) "سلّم الجهاز إلى $name" else "Pass the device to $name"
-        val confirm = if (language == AppLanguage.Arabic) "أنا $name · متابعة" else "I’m $name · continue"
+        val isolated = name.asBidiArgument()
+        val instruction = if (language == AppLanguage.Arabic) "سلّم الجهاز إلى $isolated" else "Pass the device to $isolated"
+        val confirm = if (language == AppLanguage.Arabic) "أنا $isolated · متابعة" else "I’m $isolated · continue"
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
                 ProvideAppLanguage(language) {

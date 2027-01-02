@@ -422,8 +422,12 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         if (!exitInFlight) {
             exitInFlight = true
             scope.launch {
-                val persisted = persistCurrentSnapshot(snapshotWriter, raw.canonicalState.value)
-                if (persisted) {
+                val currentState = raw.canonicalState.value
+                val persisted = persistCurrentSnapshot(snapshotWriter, currentState)
+                if (persisted || localFeature.isTerminal(currentState)) {
+                    if (!persisted) {
+                        toastState.show(saveFailedText, ParlorToastSeverity.Warning)
+                    }
                     session.close()
                     onExit()
                 } else {

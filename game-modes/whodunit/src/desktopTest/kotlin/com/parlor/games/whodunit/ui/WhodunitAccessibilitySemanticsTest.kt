@@ -155,7 +155,8 @@ class WhodunitAccessibilitySemanticsTest {
 
         for ((cause, subtitle) in lossCopy) {
             runOnIdle { verdict.value = Verdict.KillerWins("killer", cause) }
-            onNode(hasText("NO.")).assertExists()
+            val expectedHeadline = if (cause == KillerWinCause.GameEndedEarly) "ENDED." else "NO."
+            onNode(hasText(expectedHeadline)).assertExists()
             onNode(hasText(subtitle)).assertExists()
             onNode(hasText("YES.")).assertDoesNotExist()
             onNode(hasText(winSubtitle)).assertDoesNotExist()
@@ -165,6 +166,7 @@ class WhodunitAccessibilitySemanticsTest {
         onNode(hasText("YES.")).assertExists()
         onNode(hasText(winSubtitle)).assertExists()
         onNode(hasText("NO.")).assertDoesNotExist()
+        onNode(hasText("ENDED.")).assertDoesNotExist()
         onNode(hasText(lossCopy.getValue(KillerWinCause.GameEndedEarly))).assertDoesNotExist()
     }
 

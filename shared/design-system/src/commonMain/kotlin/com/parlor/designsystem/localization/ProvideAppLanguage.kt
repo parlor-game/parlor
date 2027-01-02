@@ -1,11 +1,14 @@
 package com.parlor.designsystem.localization
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import com.parlor.designsystem.tokens.CozyNoirPalette
+import com.parlor.designsystem.tokens.LightCozyNoirPalette
 
 /**
  * Drives runtime language switching. Wraps content with:
@@ -33,7 +36,8 @@ fun ProvideAppLanguage(
         loading = {
             // Before the first platform locale effect commits, do not render
             // resource-bearing content against the process default.
-            Surface(modifier = Modifier.fillMaxSize()) {}
+            val canvas = if (isSystemInDarkTheme()) CozyNoirPalette.surfaceCanvas else LightCozyNoirPalette.surfaceCanvas
+            Surface(modifier = Modifier.fillMaxSize(), color = canvas) {}
         },
         content = content,
     )

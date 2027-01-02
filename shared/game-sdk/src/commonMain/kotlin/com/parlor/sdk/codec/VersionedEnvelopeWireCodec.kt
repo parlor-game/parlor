@@ -27,7 +27,9 @@ data class PrivateEnvelope<PrivatePayload>(
     val schemaVersion: Int,
     val recipient: PlayerId,
     val state: PrivatePayload,
-)
+) {
+    override fun toString(): String = "PrivateEnvelope(schemaVersion=$schemaVersion, recipient=$recipient, state=<redacted>)"
+}
 
 /**
  * Reusable canonical JSON wire codec with separate DTO envelopes for commands,
@@ -119,6 +121,7 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
 
     override fun encodePrivate(state: S, playerId: PlayerId): ByteArray {
         val publicState = fromPublicPayload(toPublicPayload(state))
+        require(validatePublicState(publicState)) { "Invalid public game state" }
         val payload = toPrivatePayload(state, playerId)
         val playerState = mergePrivatePayload(publicState, playerId, payload)
         require(validatePlayerState(playerState, playerId)) { "Invalid private game state" }

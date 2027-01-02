@@ -4,6 +4,7 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.games.mafia.domain.projection.MafiaProjectionPolicy
+import com.parlor.games.mafia.domain.state.MafiaObservableStateValidator
 import com.parlor.games.mafia.domain.state.MafiaPeerSnapshotValidator
 import com.parlor.games.mafia.domain.state.MafiaPrivate
 import com.parlor.games.mafia.domain.state.MafiaState
@@ -64,6 +65,7 @@ object MafiaWireCodec : GameWireCodec<MafiaState, MafiaAction> {
         require(MafiaProjectionPolicy.toPublic(publicState).state == publicState) {
             "Mafia public snapshot contains non-public or host-only state"
         }
+        MafiaObservableStateValidator.requireValid(publicState)
         return publicState
     }
 

@@ -317,11 +317,13 @@ internal fun GhamzaHeaderAction(
             .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        ParlorActionLabel(
-            label,
-            if (accent) colors.accentEmber else colors.textPrimary,
-            ParlorTheme.typography.labelLarge,
-        )
+        Box(if (contentDescription != label) Modifier.clearAndSetSemantics {} else Modifier) {
+            ParlorActionLabel(
+                label,
+                if (accent) colors.accentEmber else colors.textPrimary,
+                ParlorTheme.typography.labelLarge,
+            )
+        }
     }
 }
 

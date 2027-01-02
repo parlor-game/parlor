@@ -304,7 +304,11 @@ internal fun App(
 
                 val partyGuarded = ownedParty != null || navigator.isPartyFlowGuarded
                 val showBottomDock = currentRoute.isTopLevel && (currentRoute != AppRoute.Party || !partyGuarded)
-                val backAction = appBackAction(currentRoute, guardedParty = partyGuarded)
+                val backAction = appBackAction(
+                    currentRoute,
+                    guardedParty = partyGuarded,
+                    busyRecovery = localResumeBusy,
+                )
                 val interceptPlatformBack = backAction == AppBackAction.NavigateGames ||
                     backAction == AppBackAction.DelegateToFlow
                 PlatformBackHandler(enabled = interceptPlatformBack) {
@@ -315,7 +319,9 @@ internal fun App(
                             navigator.navigateBack(currentRoute)
                         }
                         AppBackAction.DelegateToFlow -> {
-                            gameBackRequest = gameBackRequest.next()
+                            if (currentRoute !is AppRoute.LocalResumeFailure) {
+                                gameBackRequest = gameBackRequest.next()
+                            }
                         }
                         AppBackAction.HandledByNavDisplay -> Unit
                     }
@@ -432,11 +438,13 @@ internal fun App(
                                 )
                             },
                             onBack = { route ->
+                                if (route is AppRoute.LocalResumeFailure && localResumeBusy) return@AppNavDisplay
                                 localResumeCoordinator.invalidate()
                                 navigateShellBack(navigator, route, partyGuarded) {
                                     gameBackRequest = gameBackRequest.next()
                                 }
                             },
+                            busyRecovery = localResumeBusy,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -480,11 +488,7 @@ internal fun App(
                             onCancel = { request?.let(resumeDeletion::cancel) },
                         )
                     }
-                    val toastBottomPadding = if (showBottomDock) {
-                        with(LocalDensity.current) { navBarHeightPx.toDp() }
-                    } else {
-                        0.dp
-                    }
+                    val toastBottomPadding = if (showBottomDock) navBarHeight else 0.dp
                     ParlorToastHost(
                         state = toastState,
                         modifier = Modifier

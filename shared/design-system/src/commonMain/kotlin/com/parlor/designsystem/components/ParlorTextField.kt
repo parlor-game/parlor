@@ -24,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -90,7 +92,12 @@ fun ParlorTextField(
                     input()
                 }
                 if (errorMessage != null) {
-                    Text(errorMessage, style = ParlorTheme.typography.bodySmall, color = colors.semanticDanger)
+                    Text(
+                        text = errorMessage,
+                        style = ParlorTheme.typography.bodySmall,
+                        color = colors.semanticDanger,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
         },

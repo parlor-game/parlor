@@ -1,6 +1,7 @@
 package com.parlor.app.storage
 
 import com.parlor.storage.snapshot.SnapshotProtectionException
+import com.parlor.storage.snapshot.SnapshotProtectionUnavailableException
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import com.parlor.storage.snapshot.isSafeSnapshotFileName
 import com.parlor.storage.snapshot.requireSafeSnapshotFileName
@@ -91,6 +92,7 @@ class DesktopSnapshotFileSystem(
         withContext(ioDispatcher) {
             requireSafeSnapshotFileName(name)
             Files.deleteIfExists(baseDir.resolve(name))
+            Files.deleteIfExists(baseDir.resolve("$name.tmp"))
         }
     }
 
@@ -128,7 +130,7 @@ class DesktopSnapshotFileSystem(
         } catch (failure: SnapshotProtectionException) {
             throw failure
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            throw SnapshotProtectionException(cause = failure)
+            throw SnapshotProtectionUnavailableException(cause = failure)
         }
     }
 
@@ -163,7 +165,7 @@ class DesktopSnapshotFileSystem(
         } catch (failure: SnapshotProtectionException) {
             throw failure
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            throw SnapshotProtectionException(cause = failure)
+            throw SnapshotProtectionUnavailableException(cause = failure)
         }
     }
 
@@ -231,6 +233,7 @@ class DesktopSnapshotFileSystem(
     private fun atomicWrite(target: Path, protectedBytes: ByteArray) {
         val tmp = baseDir.resolve("${target.fileName}.tmp")
         try {
+            createOwnerOnlyFile(tmp)
             FileOutputStream(tmp.toFile()).use { output ->
                 output.write(protectedBytes)
                 output.fd.sync()

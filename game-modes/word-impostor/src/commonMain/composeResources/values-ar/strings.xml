@@ -555,7 +555,7 @@
     </plurals>
     <string name="wi_correct_voters">تصويت صح · نقطة لكل واحد: %1$s</string>
     <string name="wi_no_correct_voters">مفيش لاعب عادي صوّت لإمبوستر الجولة دي.</string>
-    <string name="wi_phase_progress">الخطوة %1$d من ٦ · %2$s</string>
+    <string name="wi_phase_progress">الخطوة %1$d من 6 · %2$s</string>
     <string name="wi_phase_reveal">الكشف الخاص</string>
     <string name="wi_phase_results">النتائج</string>
     <string name="wi_quick_start">ابدأ في ٣ خطوات</string>
