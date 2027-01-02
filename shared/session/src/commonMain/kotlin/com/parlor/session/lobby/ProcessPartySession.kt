@@ -12,9 +12,11 @@ import com.parlor.networking.protocol.MAX_PARTY_PLAYLIST_MATCHES
 import com.parlor.networking.protocol.PartyAdmissionContext
 import com.parlor.networking.protocol.PublicPartyLobby
 import com.parlor.networking.protocol.SessionEndReason
+import com.parlor.networking.room.DiscoveredRoomSelection
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
 import com.parlor.networking.room.RoomInputPolicy
+import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.room.RoomMember
 import com.parlor.networking.security.SecureIds
 import com.parlor.networking.transport.ApprovalWait
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -113,13 +116,21 @@ class ProcessPartySessionOwner(private val transport: RoomTransport, private val
         code: String,
         games: Set<PartyGame>,
         invitation: PartyJoinInvitation? = null,
+        discoveredRoom: DiscoveredRoomSelection? = null,
         onApprovalPending: ((ApprovalWait) -> Unit)? = null,
     ): Result<ProcessPartySession, NetError> = open {
         if (!games.hasValidCatalog() || !displayName.isCanonicalDisplayName() || !RoomInputPolicy.isValidRoomCode(code)) {
             return@open Result.Failure(NetError.InvalidInput)
         }
         val target = PartyAdmissionContext(invitation?.partyId, games.protocols().toList())
-        val config = JoinConfig(code, displayName, party = target, partyInvitation = invitation, onApprovalPending = onApprovalPending)
+        val config = JoinConfig(
+            code = code,
+            displayName = displayName,
+            discoveredRoom = discoveredRoom,
+            party = target,
+            partyInvitation = invitation,
+            onApprovalPending = onApprovalPending,
+        )
         installPeer(transport.join(config), displayName, games.protocols())
     }
 
@@ -183,6 +194,21 @@ sealed class ProcessPartySession private constructor(room: LocalRoom) {
         override val match = playing.asStateFlow()
         val approvals = owner.pending
         val lastCompletedGame = completedGame.asStateFlow()
+
+        init {
+            scope.launch {
+                physical.lifecycle.first {
+                    it == RoomLifecycleState.Expired || it == RoomLifecycleState.Closed
+                }
+                transition.withLock {
+                    withContext(NonCancellable) {
+                        playing.value?.closeRuntimeAndScope()
+                        playing.value = null
+                        pendingReturn = null
+                    }
+                }
+            }
+        }
 
         internal suspend fun prepareHosting(): Result<Unit, NetError> = owner.prepareHosting().also {
             if (it is Result.Success) recordPlaylist()
