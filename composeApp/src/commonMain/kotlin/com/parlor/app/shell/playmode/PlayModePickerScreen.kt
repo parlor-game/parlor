@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
@@ -195,7 +196,10 @@ private fun NearbyPlayOptions(
         val action = if (host) onHost else onJoin
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceElevated)
-                .semantics { contentDescription = description }
+                .semantics {
+                    contentDescription = description
+                    onClick { action(); true }
+                }
                 .clickable(role = Role.Button, onClick = action)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

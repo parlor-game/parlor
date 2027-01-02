@@ -4,17 +4,31 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+
+private val DefaultLibraryViewportWidth: State<Dp> = mutableStateOf(Dp.Infinity)
+
+/**
+ * Stable [State] handle holding the enclosing [LibrarySurface] viewport width.
+ * Because the [State] identity never changes, window/layout resizes never
+ * invalidate composition subtrees; [LibraryTypeFit] reads `.value` only during
+ * text layout measurement.
+ */
+internal val LocalLibraryViewportWidth = staticCompositionLocalOf<State<Dp>> { DefaultLibraryViewportWidth }
 
 /** Fit the preferred number of lines on a small phone. At the type floor the complete text wraps. */
 @Composable
@@ -27,6 +41,7 @@ fun LibraryText(
     preferredLines: Int = 1,
     minLines: Int = 1,
 ) {
+    val viewportWidth = LocalLibraryViewportWidth.current
     val hasSpSize = style.fontSize.isSp && style.fontSize.value > 0f
     val size = if (hasSpSize) style.fontSize.value else 0f
     val floor = when {
@@ -40,7 +55,7 @@ fun LibraryText(
             minimum = floor.roundToInt(),
             maximum = size.roundToInt(),
             preferredLines = preferredLines,
-            adaptiveNarrowCeiling = true,
+            viewportWidth = viewportWidth,
         )
     } else {
         null
@@ -70,27 +85,20 @@ internal data class LibraryTypeFit(
     val minimum: Int,
     val maximum: Int,
     val preferredLines: Int,
-    val adaptiveNarrowCeiling: Boolean = false,
+    val viewportWidth: State<Dp> = DefaultLibraryViewportWidth,
 ) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(
         constraints: Constraints,
         text: AnnotatedString,
     ): TextUnit {
-        val effectiveMaximum = if (adaptiveNarrowCeiling && constraints.hasBoundedWidth) {
-            val widthDp = constraints.maxWidth.toDp()
-            if (widthDp < NARROW_VIEWPORT_BREAKPOINT) {
-                val fraction = ((widthDp.value - COMPACT_VIEWPORT_FLOOR_DP) / NARROW_VIEWPORT_SPAN_DP)
-                    .coerceIn(0f, 1f)
-                // A small phone starts halfway down the display ramp, even for a short title.
-                (minimum + (maximum - minimum) * (0.5f + fraction * 0.5f))
-                    .roundToInt()
-                    .coerceIn(minimum, maximum)
-            } else {
-                maximum
-            }
-        } else {
-            maximum
-        }
+        val widthDp = viewportWidth.value
+        if (widthDp >= NARROW_VIEWPORT_BREAKPOINT) return maximum.sp
+        val fraction = ((widthDp.value - COMPACT_VIEWPORT_FLOOR_DP) / NARROW_VIEWPORT_SPAN_DP)
+            .coerceIn(0f, 1f)
+        // A small phone starts halfway down the display ramp, even for a short title.
+        val effectiveMaximum = (minimum + (maximum - minimum) * (0.5f + fraction * 0.5f))
+            .roundToInt()
+            .coerceIn(minimum, maximum)
         return findFittingFontSize(minimum, effectiveMaximum) { candidate ->
             val layout = performLayout(constraints, text, candidate.sp)
             !layout.hasVisualOverflow && layout.lineCount <= preferredLines

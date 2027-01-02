@@ -505,6 +505,12 @@ class ClassicGamesMultiplayerHardeningTest {
                 fixture.assertSynchronized()
             },
             peerSubmitAfterHostLeft = { WhodunitAction.AcknowledgeIntro(it) },
+            assertRestoredProjection = { playerId, before, after ->
+                // Whodunit intentionally engages pause on disconnect and keeps it paused until the host resumes.
+                assertTrue(after.public.paused)
+                assertEquals(before.privatePerPlayer[playerId], after.privatePerPlayer[playerId])
+                assertEquals(before.copy(public = before.public.copy(paused = true)), after)
+            },
             assertGraceExpiry = { fixture, alice, bob ->
                 assertIs<DisconnectedSeatPolicy.ContinueWithout<WhodunitState, WhodunitAction>>(
                     fixture.spec.disconnectedSeatPolicy,
@@ -530,6 +536,7 @@ class ClassicGamesMultiplayerHardeningTest {
         caseId: CaseId = spec.defaultCaseId,
         prepare: suspend (MultiplayerGameFixture<S, A, E>) -> Unit,
         peerSubmitAfterHostLeft: (PlayerId) -> A,
+        assertRestoredProjection: (PlayerId, S, S) -> Unit = { _, before, after -> assertEquals(before, after) },
         assertGraceExpiry: (MultiplayerGameFixture<S, A, E>, PlayerId, PlayerId) -> Unit,
     ) {
         val fixture = MultiplayerGameFixture(this, spec, players, caseId = caseId)
@@ -564,7 +571,9 @@ class ClassicGamesMultiplayerHardeningTest {
             fixture.bus.emitPeerReconnected(alice, "Alice")
             runCurrent()
             assertTrue(spec.disconnected(fixture.session.currentState()).isEmpty())
-            assertEquals(before, fixture.peers.getValue(alice).controller.privateStateFor(alice).value)
+            val reconnectedProjection = fixture.peers.getValue(alice).controller.privateStateFor(alice).value
+            assertEquals(spec.definition.projectionPolicy().toPlayer(fixture.session.currentState(), alice), reconnectedProjection)
+            assertRestoredProjection(alice, before.state, reconnectedProjection.state)
             val replayed = fixture.hostRoom.sent.filter { it.first == SendTarget.Direct(alice) }
                 .mapNotNull { it.second as? HostMessage.SessionStarting }
             assertTrue(replayed.size >= 2)
@@ -590,7 +599,9 @@ class ClassicGamesMultiplayerHardeningTest {
             fixture.hostRoom.releaseSnapshots()
             runCurrent()
             fixture.assertSynchronized()
-            assertEquals(before, replacement.controller.privateStateFor(alice).value)
+            val replacementProjection = replacement.controller.privateStateFor(alice).value
+            assertEquals(spec.definition.projectionPolicy().toPlayer(fixture.session.currentState(), alice), replacementProjection)
+            assertRestoredProjection(alice, before.state, replacementProjection.state)
 
             val epoch = replacement.recoveryEpoch.value
             fixture.bus.emitHostLost()

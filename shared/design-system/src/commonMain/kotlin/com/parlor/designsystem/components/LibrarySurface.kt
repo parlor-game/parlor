@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
@@ -43,7 +44,10 @@ fun LibrarySurface(
             modifier.background(colors.surfaceCanvas).dismissKeyboardOnTap(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            content()
+            val viewportWidth = rememberUpdatedState(maxWidth)
+            CompositionLocalProvider(LocalLibraryViewportWidth provides viewportWidth) {
+                content()
+            }
             SystemBarScrims(
                 canvasColor = colors.surfaceCanvas,
                 drawNavigationBarScrim = drawNavigationBarScrim,
