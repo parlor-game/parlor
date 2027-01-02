@@ -36,10 +36,11 @@ internal class AndroidPublicRecoveryUi(
         awaitObservation {
             // A transition can leave UiAutomation caching the previous tree,
             // even after an initial refresh before the destination renders.
-            // Best-effort cache clear: still inspect the tree if clearCache()
-            // returns false instead of spinning until timeout.
-            instrumentation.uiAutomation.clearCache()
-            findNode(resolveClickOwner = false) { androidRecoveryHeading(it, text) }
+            if (instrumentation.uiAutomation.clearCache()) {
+                findNode(resolveClickOwner = false) { androidRecoveryHeading(it, text) }
+            } else {
+                null
+            }
         }.recycle()
     }
 
