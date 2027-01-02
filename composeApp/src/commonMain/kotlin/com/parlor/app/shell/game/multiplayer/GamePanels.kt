@@ -410,10 +410,14 @@ private fun <S : GameState, A : GameAction, E : GameEvent> evaluateTableSurfaceS
     }
     val missing = eligibleMissing ?: disconnectedPlayers.firstOrNull()
     val roomActive = roomLifecycle == RoomLifecycleState.Active && foregroundReady
+    val roomRecoveringOrActive =
+        (roomLifecycle == RoomLifecycleState.Active || roomLifecycle is RoomLifecycleState.Resuming) &&
+            foregroundReady
     val overlayEnabled = isHost &&
         spec.disconnectPresentationMode == DisconnectPresentationMode.OverlayWithContinueWithout &&
         hasContinueHandler
-    val canOfferContinueWithout = overlayEnabled && roomActive && eligibleMissing != null && !spec.isCompleted(state)
+    val canOfferContinueWithout =
+        overlayEnabled && roomRecoveringOrActive && eligibleMissing != null && !spec.isCompleted(state)
     return TableSurfaceState(
         missing = missing,
         ready = roomActive && missing == null,

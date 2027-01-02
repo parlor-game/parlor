@@ -167,7 +167,7 @@ internal class AppNavigator(initialGameLaunch: GameShellLaunch? = null, restoreP
     }
 
     fun openParty(invitation: PartyJoinInvitation? = null) {
-        if (currentRoute != AppRoute.Home && (currentRoute != AppRoute.Party || isPartyFlowGuarded)) return
+        if (!currentRoute.isTopLevel || (currentRoute == AppRoute.Party && isPartyFlowGuarded)) return
         startupNavigationInteracted = true
         resetGamesStack()
         partyInvitation = invitation

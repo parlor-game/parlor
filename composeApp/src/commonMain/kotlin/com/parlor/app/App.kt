@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.home_resume_open_failed
+import com.parlor.app.resources.invite_update_required
 import com.parlor.app.resources.local_resume_failure_discard_failed
 import com.parlor.app.shell.game.GameShellBackRequest
 import com.parlor.app.shell.game.GameShellRegistry
@@ -185,6 +186,7 @@ internal fun App(
                 LocalPreferredDisplayName provides preferredDisplayName,
             ) {
                 val resumeOpenFailedText = stringResource(Res.string.home_resume_open_failed)
+                val inviteUpdateRequiredText = stringResource(Res.string.invite_update_required)
                 val resumeDiscardFailedText = stringResource(
                     Res.string.local_resume_failure_discard_failed,
                 )
@@ -419,9 +421,13 @@ internal fun App(
                                     onJoinGameRoom = { gameId, displayName, code, selection ->
                                         resumeDeletion.invalidate()
                                         localResumeCoordinator.invalidate()
-                                        gameShellRouter
+                                        val launch = gameShellRouter
                                             .joinDiscoveredRoom(gameId, displayName, code, selection)
-                                            ?.let(navigator::openGame)
+                                        if (launch == null) {
+                                            toastState.show(inviteUpdateRequiredText, ParlorToastSeverity.Warning)
+                                        } else {
+                                            navigator.openGame(launch)
+                                        }
                                     },
                                 )
                             },

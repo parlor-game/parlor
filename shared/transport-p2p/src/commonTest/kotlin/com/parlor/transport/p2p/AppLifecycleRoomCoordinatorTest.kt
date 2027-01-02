@@ -52,6 +52,29 @@ class AppLifecycleRoomCoordinatorTest {
         assertEquals(emptyList(), oldRoom.calls)
         assertEquals(listOf("background"), replacement.calls)
     }
+
+    @Test
+    fun background_time_expiring_forces_immediate_suspension_and_notifies_settled() = runTest {
+        val coordinator = AppLifecycleRoomCoordinator(
+            backgroundScope,
+            nowMillis = { testScheduler.currentTime },
+            elapsedMillis = { testScheduler.currentTime },
+        )
+        var settled = 0
+        coordinator.onBackgroundWorkSettled = { settled++ }
+        val room = RecordingLifecycleRoom()
+        assertFalse(coordinator.hasActiveRoom)
+
+        coordinator.register("active-room", room)
+        kotlin.test.assertTrue(coordinator.hasActiveRoom)
+
+        coordinator.backgroundTimeExpiring(atEpochMillis = 400L)
+        assertEquals(listOf("background"), room.calls)
+        kotlin.test.assertTrue(settled >= 1)
+
+        coordinator.roomClosed("active-room")
+        assertFalse(coordinator.hasActiveRoom)
+    }
 }
 
 private enum class RoomVisibility {

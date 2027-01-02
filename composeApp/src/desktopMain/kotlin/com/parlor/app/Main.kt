@@ -55,6 +55,7 @@ fun main(args: Array<String>) {
                     override fun windowGainedFocus(event: WindowEvent) = lifecycle.notifyActive()
                     override fun windowLostFocus(event: WindowEvent) = lifecycle.notifyInactive()
                     override fun windowIconified(event: WindowEvent) = lifecycle.notifyBackgrounded()
+                    override fun windowDeiconified(event: WindowEvent) = lifecycle.notifyForegrounded()
                 }
                 window.addWindowFocusListener(listener)
                 window.addWindowListener(listener)

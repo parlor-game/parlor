@@ -15,6 +15,8 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_game_error
 import com.parlor.app.resources.room_game_incompatible
 import com.parlor.app.resources.room_game_joining
+import com.parlor.app.resources.room_game_recovery
+import com.parlor.app.resources.room_game_recovery_body
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.InPlaceBackOwner
@@ -27,6 +29,8 @@ import com.parlor.engine.state.GameState
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.networking.room.LocalRoom
 import com.parlor.networking.room.NetError
+import com.parlor.networking.room.RoomInfo
+import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.networking.transport.ApprovalWait
 import com.parlor.networking.transport.HostedGameProtocol
 import com.parlor.networking.transport.JoinConfig
@@ -112,12 +116,19 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
     }
     val statusActionsEnabled = !busy && actionsReady
     val problem = error ?: (start as? GameStartState.Failed)?.error ?: ownerError
+    val roomLifecycle = key(session) { session?.room?.lifecycle?.collectAsState()?.value }
+    val roomInfo = key(session) { session?.room?.info?.collectAsState()?.value }
+    val preStartRecovering = accepted == null && (
+        roomInfo?.status == RoomInfo.Status.Lost ||
+            roomLifecycle is RoomLifecycleState.Resuming ||
+            roomLifecycle is RoomLifecycleState.Suspended
+        )
     ProvideInPlaceBackOwner(inPlaceBack) {
         when {
             confirm -> SessionExitConfirmation(SessionExitKind.Peer, { if (!busy) confirm = false }, leave, busy, true, modifier)
             problem != null -> RoomGameStatus(stringResource(Res.string.room_game_error), leave, modifier,
-                body = roomGameError(problem), onRetry = retry, enabled = statusActionsEnabled,
-                onSettings = onSettings.takeIf { access.needsRecoveryGuidance })
+                body = roomGameError(problem), onRetry = retry.takeIf { problem != NetError.RejoinExpired },
+                enabled = statusActionsEnabled, onSettings = onSettings.takeIf { access.needsRecoveryGuidance })
             lookup != null && checkpoint == null -> RoomGameStatus(stringResource(Res.string.room_game_error), leave, modifier,
                 body = stringResource(Res.string.room_game_incompatible), enabled = statusActionsEnabled)
             session == null && route.resumeExistingSession -> RoomGameStatus(
@@ -127,6 +138,10 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
                 presentation,
                 if (approval != null) RoomOpeningPhase.Approval else RoomOpeningPhase.Discovering,
                 leave, modifier, enabled = statusActionsEnabled, approval = approval,
+            )
+            preStartRecovering -> RoomGameStatus(
+                stringResource(Res.string.room_game_recovery), leave, modifier,
+                body = stringResource(Res.string.room_game_recovery_body), enabled = statusActionsEnabled,
             )
             accepted == null -> RoomOpeningStatus(
                 presentation, RoomOpeningPhase.Admitted, leave, modifier,

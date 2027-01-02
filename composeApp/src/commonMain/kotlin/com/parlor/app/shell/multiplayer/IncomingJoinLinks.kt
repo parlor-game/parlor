@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.parlor.app.AppNavigator
 import com.parlor.app.AppRoute
+import com.parlor.app.isTopLevel
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.invite_busy
 import com.parlor.app.resources.invite_invalid
@@ -52,7 +53,9 @@ internal fun OpenIncomingJoinLink(
         val delivery = pending ?: return@LaunchedEffect
         if (!active || !IncomingJoinLinks.take(delivery)) return@LaunchedEffect
         val decoded = delivery.decoded
-        if (!canOpen || navigator.currentRoute != AppRoute.Home) {
+        val onOpenTopLevel = navigator.currentRoute.isTopLevel &&
+            !(navigator.currentRoute == AppRoute.Party && navigator.isPartyFlowGuarded)
+        if (!canOpen || !onOpenTopLevel) {
             toast.show(busy, ParlorToastSeverity.Warning)
         } else if (delivery.party != null) {
             navigator.openParty(delivery.party)
