@@ -4,6 +4,6 @@
 #
 # Keep annotation and nesting metadata used by kotlinx.serialization and by
 # crash symbolication without retaining application implementation classes.
--keepattributes RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keepattributes InnerClasses,EnclosingMethod
 -keepattributes SourceFile,LineNumberTable

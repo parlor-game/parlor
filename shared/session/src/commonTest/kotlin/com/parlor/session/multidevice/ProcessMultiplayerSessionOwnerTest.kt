@@ -653,6 +653,79 @@ class ProcessMultiplayerSessionOwnerTest {
     }
 
     @Test
+    fun leaveRouteDuringRetryOpeningDiscardsRetainedCredentialAndAllowsFreshJoin() = runTest {
+        val owner = ProcessMultiplayerSessionOwner(backgroundScope)
+        val route = peerRoute()
+        val firstRoom = FakeRoom(isHost = false)
+        val session = (owner.acquire(route) { Result.Success(firstRoom) } as Result.Success).data
+        assertThat(owner.preparePeerRetry(session, NetError.Timeout)).isEqualTo(Result.Success(Unit))
+
+        val resumeStarted = CompletableDeferred<Unit>()
+        val resumeBlocked = CompletableDeferred<Unit>()
+        val resuming = async {
+            owner.acquire(route) { mode ->
+                assertThat(mode).isEqualTo(MultiplayerOpenMode.Resume)
+                resumeStarted.complete(Unit)
+                resumeBlocked.await()
+                Result.Failure(NetError.Timeout)
+            }
+        }
+        resumeStarted.await()
+
+        val leave = owner.leaveRoute(route, SessionEndReason.Cancelled)
+        advanceUntilIdle()
+
+        assertThat(leave).isEqualTo(Result.Success(Unit))
+        assertThat(firstRoom.discardRejoinCalls).isEqualTo(1)
+        assertThat(owner.state.value).isEqualTo(ProcessMultiplayerState.Idle)
+        check(resuming.isCancelled) {
+            "Expected resuming to be cancelled (isCompleted=${resuming.isCompleted}, " +
+                "isActive=${resuming.isActive}, state=${owner.state.value})"
+        }
+
+        // A subsequent fresh Join for the same route must NOT be forced into Resume.
+        val observedModes = mutableListOf<MultiplayerOpenMode>()
+        val freshRoom = FakeRoom(isHost = false)
+        val fresh = owner.acquire(route) { mode ->
+            observedModes += mode
+            Result.Success(freshRoom)
+        }
+        assertThat((fresh as Result.Success).data.room).isSameInstanceAs(freshRoom)
+        assertThat(observedModes).isEqualTo(listOf(MultiplayerOpenMode.Join))
+    }
+
+    @Test
+    fun leaveRouteDuringColdResumeOpeningDiscardsSelectedMembership() = runTest {
+        val selection = object : ResumableSessionSelection {}
+        val discarded = mutableListOf<ResumableSessionSelection>()
+        val owner = ProcessMultiplayerSessionOwner(
+            backgroundScope,
+            discardSelectedMembership = {
+                discarded += it
+                Result.Success(Unit)
+            },
+            discardResumableSession = { error("Must use selected discard") },
+        )
+        val route = MultiplayerSessionRoute.peer(GameId("fixture-game"), "Peer", "", true, selection)
+        val started = CompletableDeferred<Unit>()
+        val opening = async {
+            owner.acquire(route) {
+                started.complete(Unit)
+                CompletableDeferred<Result<LocalRoom, NetError>>().await()
+            }
+        }
+        started.await()
+
+        val leave = owner.leaveRoute(route, SessionEndReason.Cancelled)
+        advanceUntilIdle()
+
+        assertThat(opening.isCancelled).isTrue()
+        assertThat(leave).isEqualTo(Result.Success(Unit))
+        assertThat(discarded).isEqualTo(listOf(selection))
+        assertThat(owner.state.value).isEqualTo(ProcessMultiplayerState.Idle)
+    }
+
+    @Test
     fun unsupported_selected_discard_retains_route_without_unselected_fallback() = runTest {
         val selection = object : ResumableSessionSelection {}
         val owner = ProcessMultiplayerSessionOwner(backgroundScope) { error("Unselected fallback") }

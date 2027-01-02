@@ -60,13 +60,15 @@ ensure_oras() {
   mkdir -p "$dest/bin"
   if [[ ! -x "$dest/bin/oras" ]]; then
     work=$(mktemp -d "$dest/.dl.XXXXXX")
-    trap 'rm -rf -- "${work:-}"' RETURN
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-      --retry 3 --max-time 120 -o "$work/oras.tar.gz" \
-      "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_${platform}.tar.gz"
-    printf '%s  %s\n' "$sha" "$work/oras.tar.gz" | sha256sum -c - >/dev/null
-    tar -xzf "$work/oras.tar.gz" -C "$work" oras
-    install -m 755 "$work/oras" "$dest/bin/oras"
+    (
+      trap 'rm -rf -- "$work"' EXIT
+      curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --retry 3 --max-time 120 -o "$work/oras.tar.gz" \
+        "https://github.com/oras-project/oras/releases/download/v${version}/oras_${version}_${platform}.tar.gz"
+      printf '%s  %s\n' "$sha" "$work/oras.tar.gz" | sha256sum -c - >/dev/null
+      tar -xzf "$work/oras.tar.gz" -C "$work" oras
+      install -m 755 "$work/oras" "$dest/bin/oras"
+    )
   fi
   printf '%s\n' "$dest/bin/oras"
 }
@@ -74,27 +76,56 @@ ensure_oras() {
 validate_archive_members() {
   local archive=$1
   python3 - "$archive" <<'PY'
-import subprocess, sys
+import subprocess
+import sys
+import tarfile
 
 archive = sys.argv[1]
-proc = subprocess.run(["tar", "-I", "zstd -T0", "-tvf", archive], capture_output=True, text=True, check=True)
-for line in proc.stdout.splitlines():
-    if not line:
-        continue
-    mode = line[0]
-    if mode not in ("-", "d"):
-        raise SystemExit(f"forbidden archive entry type {mode!r}: {line}")
-    parts = line.split(None, 5)
-    if len(parts) < 6:
-        raise SystemExit(f"malformed tar listing line: {line}")
-    name = parts[5].lstrip("./")
-    if name.startswith("/") or ".." in name.split("/"):
-        raise SystemExit(f"unsafe archive path: {name}")
-    stripped = name.rstrip("/")
-    if not (stripped in ("caches", "caches/modules-2", "wrapper", "wrapper/dists")
-            or name.startswith("caches/modules-2/")
-            or name.startswith("wrapper/dists/")):
-        raise SystemExit(f"unexpected cache member outside modules-2/wrapper/dists: {name}")
+proc = subprocess.Popen(
+    ["zstd", "-d", "-c", archive],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+)
+try:
+    assert proc.stdout is not None
+    with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
+        for member in tf:
+            if not (member.isfile() or member.isdir()):
+                raise SystemExit(f"forbidden archive entry type {member.type!r}: {member.name}")
+            raw = member.name
+            if "\x00" in raw or "\\" in raw:
+                raise SystemExit(f"unsafe archive path: {raw!r}")
+            name = raw
+            while name.startswith("./"):
+                name = name[2:]
+            if not name or name.startswith("/") or ".." in name.split("/"):
+                raise SystemExit(f"unsafe archive path: {raw}")
+            stripped = name.rstrip("/")
+            if not (
+                stripped in ("caches", "caches/modules-2", "wrapper", "wrapper/dists")
+                or name.startswith("caches/modules-2/")
+                or name.startswith("wrapper/dists/")
+            ):
+                raise SystemExit(f"unexpected cache member outside modules-2/wrapper/dists: {name}")
+    # Drain GNU tar trailing block padding and zstd frame checksum so zstd exits
+    # cleanly instead of receiving SIGPIPE when stdout closes.
+    while proc.stdout.read(65536):
+        pass
+finally:
+    if proc.stdout is not None:
+        proc.stdout.close()
+    stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
+    if proc.stderr is not None:
+        proc.stderr.close()
+    if proc.poll() is None:
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+if proc.returncode != 0:
+    detail = stderr_bytes.decode("utf-8", errors="replace").strip()
+    raise SystemExit(f"zstd decompression failed (exit {proc.returncode}): {detail}")
 PY
 }
 

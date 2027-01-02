@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
@@ -140,7 +141,8 @@ class FileBackedSnapshotStore private constructor(
         }
     }
 
-    private fun fileName(sessionId: SessionId) = "${sessionId.raw}$SUFFIX"
+    private fun fileName(sessionId: SessionId): String =
+        "${sessionId.raw}$SUFFIX".also(::requireSafeSnapshotFileName)
 
     private fun mapToDataError(t: Exception): DataError = when (t) {
         is SnapshotProtectionUnavailableException -> DataError.IoError("snapshot_io")
@@ -169,9 +171,19 @@ internal interface SnapshotEnvelopeCodec {
         }
 }
 
+@Serializable
+private data class SnapshotMetadataHeader(
+    val sessionId: SessionId,
+    val gameId: GameId,
+)
+
 private class JsonSnapshotEnvelopeCodec(
     private val json: Json,
 ) : SnapshotEnvelopeCodec {
+    private val metadataJson: Json = Json(json) {
+        ignoreUnknownKeys = true
+    }
+
     override suspend fun encode(snapshot: GameSnapshot): ByteArray =
         json
             .encodeToString(GameSnapshot.serializer(), snapshot)
@@ -181,21 +193,20 @@ private class JsonSnapshotEnvelopeCodec(
         json.decodeFromString(GameSnapshot.serializer(), bytes.decodeUtf8StrictForSnapshot())
 
     override suspend fun decodeMetadata(bytes: ByteArray): SnapshotMetadata {
-        val root = json.parseToJsonElement(bytes.decodeUtf8StrictForSnapshot())
-            as? kotlinx.serialization.json.JsonObject
-            ?: throw SerializationException("snapshot envelope is not an object")
+        val header = try {
+            metadataJson.decodeFromString(
+                SnapshotMetadataHeader.serializer(),
+                bytes.decodeUtf8StrictForSnapshot(),
+            )
+        } catch (failure: IllegalArgumentException) {
+            throw SerializationException("snapshot metadata contains an invalid identifier", failure)
+        }
         return SnapshotMetadata(
-            sessionId = SessionId(root.requiredString("sessionId")),
-            gameId = GameId(root.requiredString("gameId")),
+            sessionId = header.sessionId,
+            gameId = header.gameId,
         )
     }
 }
-
-private fun kotlinx.serialization.json.JsonObject.requiredString(name: String): String =
-    (this[name] as? kotlinx.serialization.json.JsonPrimitive)
-        ?.takeIf { it.isString }
-        ?.content
-        ?: throw SerializationException("snapshot envelope is missing $name")
 
 private fun ByteArray.decodeUtf8StrictForSnapshot(): String = try {
     // Both complete recovery and Home's metadata scan reach this boundary.

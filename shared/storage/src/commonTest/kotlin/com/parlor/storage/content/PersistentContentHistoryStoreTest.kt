@@ -7,11 +7,15 @@ import com.parlor.storage.settings.SettingsKeyValueBacking
 import com.parlor.storage.settings.SettingsPersistenceException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PersistentContentHistoryStoreTest {
@@ -97,17 +101,64 @@ class PersistentContentHistoryStoreTest {
         assertEquals(setOf(0, 2), PersistentContentHistoryStore(backing).used(pack))
     }
 
+    @Test
+    fun encode_prunes_oldest_packs_to_stay_within_max_length_limit() {
+        val fullOrdinals = (0 until ContentPackMetadata.MAX_ITEMS).toSet()
+        val oversized = LinkedHashMap<String, Set<Int>>()
+        repeat(MAX_PACK_HISTORIES) { index ->
+            val padded = index.toString().padStart(2, '0')
+            oversized["very-long-game-identifier/very-long-pack-identifier-$padded/1"] = fullOrdinals
+        }
+
+        val (retained, encoded) = ContentHistoryJson.encodeBounded(oversized, maxLength = 2_048)
+        assertTrue(encoded.length <= 2_048)
+        assertTrue(retained.size < MAX_PACK_HISTORIES)
+
+        val decoded = ContentHistoryJson.decode(encoded)
+        assertEquals(retained, decoded)
+        assertTrue(decoded.isNotEmpty())
+        val newestKey = oversized.keys.last()
+        val oldestKey = oversized.keys.first()
+        assertEquals(fullOrdinals, decoded[newestKey])
+        assertFalse(oldestKey in decoded)
+    }
+
+    @Test
+    fun persistent_store_keeps_backing_writes_outside_serialization_context() = runTest {
+        val marker = HistorySerializationContext()
+        val backing = Backing(forbiddenContext = marker)
+        val store = PersistentContentHistoryStore(
+            backing = backing,
+            serializationContext = StandardTestDispatcher(testScheduler) + marker,
+        )
+
+        assertTrue(store.record(pack(), "first"))
+        assertEquals(setOf(0), PersistentContentHistoryStore(backing).used(pack()))
+    }
+
     private fun pack(id: String = "built-in", version: Int = 1) = ContentPack(
         ContentPackMetadata(id, version, GameId("test-game"), 1..1, setOf("en"), 2),
         listOf("first", "second"),
     )
 
-    private class Backing(var value: String? = null) : SettingsKeyValueBacking {
+    private class HistorySerializationContext : CoroutineContext.Element {
+        override val key: CoroutineContext.Key<*> = Key
+
+        companion object Key : CoroutineContext.Key<HistorySerializationContext>
+    }
+
+    private class Backing(
+        var value: String? = null,
+        private val forbiddenContext: HistorySerializationContext? = null,
+    ) : SettingsKeyValueBacking {
         var reject = false
         override fun readBoolean(key: String): Boolean? = null
         override fun readString(key: String): String? = value
         override suspend fun writeBoolean(key: String, value: Boolean) = error("Unexpected write")
         override suspend fun writeString(key: String, value: String?) {
+            forbiddenContext?.let {
+                assertNull(currentCoroutineContext()[HistorySerializationContext.Key])
+            }
             if (reject) throw SettingsPersistenceException("Test write failed")
             this.value = value
         }

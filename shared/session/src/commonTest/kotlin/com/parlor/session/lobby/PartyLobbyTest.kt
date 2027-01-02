@@ -25,6 +25,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class PartyLobbyTest {
@@ -242,6 +243,38 @@ class PartyLobbyTest {
         authority.returnToLobby(match).value()
         assertEquals(listOf(match), transport.reopened)
         assertEquals(party.seats.keys, authority.state.value.seats.keys)
+    }
+
+    @Test
+    fun snapshots_for_shares_one_public_lobby_instance_across_all_recipients() = runTest {
+        val party = partyWithPeer().admit(seat(other)).value()
+        val authority = PartyHostCoordinator(party)
+        authority.ready(peer, PartyReadyCommand(party.id, 1L, party.revision, true))
+        var nextId = 0
+        val snapshots = authority.snapshotsFor(listOf(peer, other, PlayerId("unknown"))) {
+            "host-msg-0000000${++nextId}"
+        }
+        assertEquals(2, snapshots.size)
+        val byPlayer = snapshots.toMap()
+        val peerSnap = assertNotNull(byPlayer[peer])
+        val otherSnap = assertNotNull(byPlayer[other])
+        assertSame(peerSnap.lobby, otherSnap.lobby)
+        assertEquals(2L, peerSnap.nextExpectedClientSequence)
+        assertEquals(1L, otherSnap.nextExpectedClientSequence)
+        assertNotEquals(peerSnap.header.messageId, otherSnap.header.messageId)
+    }
+
+    @Test
+    fun admit_enforces_remaining_playlist_seat_limits_and_capabilities() {
+        val party = partyWithPeer().configurePlaylist(listOf(mafia, small)).value()
+        assertEquals(Result.Failure(PartyRejection.IneligibleCount), party.admit(seat(other)))
+
+        val wider = partyWithPeer().configurePlaylist(listOf(mafia, word)).value()
+        assertEquals(
+            Result.Failure(PartyRejection.IncompatibleGame),
+            wider.admit(seat(other, capabilities = setOf(mafia.protocol))),
+        )
+        assertIs<Result.Success<PartyLobby>>(wider.admit(seat(other)))
     }
 
     private class MatchAdmissionFixture(override val partyId: PartyId) : PartyMatchAdmission {

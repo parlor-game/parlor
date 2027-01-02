@@ -38,7 +38,7 @@ class DetektConventionPlugin : Plugin<Project> {
             // package names are controlled by upstream tooling, so analyse the
             // generator inputs and production consumers, not build output.
             exclude("**/build/generated/**", "**/generated/**")
-            val generatedRoot = layout.buildDirectory.get().asFile.toPath().normalize()
+            val generatedRoot: String = layout.buildDirectory.get().asFile.toPath().normalize().toString()
             exclude { element: FileTreeElement ->
                 element.file.toPath().normalize().startsWith(generatedRoot)
             }

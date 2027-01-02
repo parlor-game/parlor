@@ -1,6 +1,8 @@
 package com.parlor.sdk.module
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import com.parlor.designsystem.icons.ParlorArtwork
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.engine.action.GameAction
@@ -20,6 +22,7 @@ enum class GameEntryCapability {
 }
 
 /** Localized catalog presentation supplied by a game plugin. */
+@Immutable
 data class GameCatalogDescriptor(
     val title: String,
     val subtitle: String,
@@ -38,6 +41,7 @@ data class GameCatalogDescriptor(
  * A game implements [ParlorGamePlugin] using only `:shared:game-sdk` and is
  * installed once at the application composition root.
  */
+@Stable
 interface ParlorGamePlugin<S : GameState, A : GameAction, E : GameEvent> {
     val definition: GameDefinition<S, A, E>
     val protocolVersion: Int
@@ -47,14 +51,25 @@ interface ParlorGamePlugin<S : GameState, A : GameAction, E : GameEvent> {
     val party: PartyGameFeature<S, A, E>? get() = multiplayer?.defaultPartyFeature()
 
     val capabilities: Set<GameEntryCapability>
-        get() = buildSet {
-            if (local != null) add(GameEntryCapability.PassAndPlay)
-            if (multiplayer != null) {
-                add(GameEntryCapability.Host)
-                add(GameEntryCapability.Join)
-            }
+        get() = when {
+            local != null && multiplayer != null -> HYBRID_CAPABILITIES
+            local != null -> LOCAL_CAPABILITIES
+            multiplayer != null -> MULTIPLAYER_CAPABILITIES
+            else -> EMPTY_CAPABILITIES
         }
 
     @Composable
     fun catalogDescriptor(): GameCatalogDescriptor
 }
+
+private val EMPTY_CAPABILITIES: Set<GameEntryCapability> = emptySet()
+private val LOCAL_CAPABILITIES: Set<GameEntryCapability> = setOf(GameEntryCapability.PassAndPlay)
+private val MULTIPLAYER_CAPABILITIES: Set<GameEntryCapability> = setOf(
+    GameEntryCapability.Host,
+    GameEntryCapability.Join,
+)
+private val HYBRID_CAPABILITIES: Set<GameEntryCapability> = setOf(
+    GameEntryCapability.PassAndPlay,
+    GameEntryCapability.Host,
+    GameEntryCapability.Join,
+)

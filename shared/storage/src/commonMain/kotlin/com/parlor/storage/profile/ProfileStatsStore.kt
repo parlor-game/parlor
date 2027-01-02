@@ -12,10 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -73,7 +71,11 @@ class PersistentProfileStatsStore(
         if (saved != null) return
         profileIo {
             val bytes = files.readAuthenticated(FILE_NAME)
-            val profile = if (bytes == null) StoredProfile() else decodeProfile(bytes)
+            val profile = if (bytes == null) {
+                StoredProfile()
+            } else {
+                withContext(serializationContext) { decodeProfile(bytes) }
+            }
             if (profile.version != CURRENT_VERSION) {
                 persist(profile.copy(version = CURRENT_VERSION))
             } else {
@@ -84,8 +86,11 @@ class PersistentProfileStatsStore(
 
     private suspend fun persist(profile: StoredProfile): Boolean = withContext(NonCancellable) {
         profileIo {
-            val bytes = Json.encodeToString(profile).encodeToByteArray()
-            check(bytes.size <= MAX_PROFILE_BYTES)
+            val bytes = withContext(serializationContext) {
+                Json.encodeToString(profile).encodeToByteArray().also { encoded ->
+                    check(encoded.size <= MAX_PROFILE_BYTES)
+                }
+            }
             files.write(FILE_NAME, bytes)
             publish(profile)
         }
@@ -102,7 +107,7 @@ class PersistentProfileStatsStore(
 
     private suspend fun profileIo(operation: suspend () -> Unit): Boolean {
         return try {
-            withContext(serializationContext) { operation() }
+            operation()
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -180,24 +185,40 @@ private data class StoredProfile(
         if (id in receipts || receipts.size == MAX_RECEIPTS) this else change(copy(receipts = receipts + id))
 }
 
+@Serializable
+private data class StoredProfileWire(
+    val version: Int,
+    val receipts: Set<String> = emptySet(),
+    val statistics: PlayerStatistics = PlayerStatistics(),
+    val history: List<MatchHistoryRecord> = emptyList(),
+)
+
 private fun decodeProfile(bytes: ByteArray): StoredProfile {
     require(bytes.size <= PersistentProfileStatsStore.MAX_PROFILE_BYTES)
     requireBoundedJsonNesting(bytes)
-    val document = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true))
-    val version = ((document as? JsonObject)?.get("version") as? JsonPrimitive)?.intOrNull
-    return when (version) {
-        CURRENT_VERSION -> Json.decodeFromJsonElement(StoredProfile.serializer(), document)
-        LEGACY_VERSION -> {
-            val legacy = Json.decodeFromJsonElement(LegacyProfile.serializer(), document)
-            require(legacy.matches.size <= MAX_RECEIPTS)
-            val matches = legacy.matches.distinctBy(MatchHistoryRecord::completionId)
-            StoredProfile(
-                version = LEGACY_VERSION,
-                receipts = matches.mapTo(mutableSetOf(), MatchHistoryRecord::completionId),
-                statistics = matches.fold(PlayerStatistics(), PlayerStatistics::withMatch),
-                history = matches.takeLast(MAX_HISTORY),
-            )
-        }
-        else -> throw IllegalArgumentException("Unsupported player profile schema")
+    val raw = bytes.decodeToString(throwOnInvalidSequence = true)
+    val current = try {
+        Json.decodeFromString(StoredProfileWire.serializer(), raw)
+    } catch (_: SerializationException) {
+        null
     }
+    if (current != null) {
+        require(current.version == CURRENT_VERSION) { "Unsupported player profile schema" }
+        return StoredProfile(
+            version = current.version,
+            receipts = current.receipts,
+            statistics = current.statistics,
+            history = current.history,
+        )
+    }
+    val legacy = Json.decodeFromString(LegacyProfile.serializer(), raw)
+    require(legacy.version == LEGACY_VERSION) { "Unsupported player profile schema" }
+    require(legacy.matches.size <= MAX_RECEIPTS)
+    val matches = legacy.matches.distinctBy(MatchHistoryRecord::completionId)
+    return StoredProfile(
+        version = LEGACY_VERSION,
+        receipts = matches.mapTo(mutableSetOf(), MatchHistoryRecord::completionId),
+        statistics = matches.fold(PlayerStatistics(), PlayerStatistics::withMatch),
+        history = matches.takeLast(MAX_HISTORY),
+    )
 }

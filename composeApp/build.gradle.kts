@@ -357,6 +357,10 @@ android {
         }
     }
 
+    androidResources {
+        localeFilters += listOf("en", "ar")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -367,6 +371,9 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "DebugProbesKt.bin"
+            excludes += "/META-INF/versions/9/previous-compilation-data.bin"
+            excludes += "/kotlin-tooling-metadata.json"
         }
     }
     sourceSets {
@@ -588,7 +595,7 @@ val verifyReleaseLintWarnings by tasks.registering {
                 val relativeSource = repositoryRoot.relativize(source)
                     .toString()
                     .replace(File.separatorChar, '/')
-                // Lint 9.1.1 can report the same version-catalog advisory as
+                // Lint 9.4.0 can report the same version-catalog advisory as
                 // either ID across otherwise identical forced runs. Preserve
                 // the exact path, coordinate, and current version while
                 // canonicalizing only those two equivalent detector IDs.

@@ -344,7 +344,13 @@ sealed class ProcessPartySession private constructor(room: LocalRoom) {
             current?.closeRuntimeAndScope()
             val protocol = room?.matchProtocol
             installed.value = if (room != null && protocol != null) {
-                val route = MultiplayerSessionRoute.peer(protocol.gameId, displayName, room.info.value.code)
+                val roomCode = room.info.value.code.takeIf(RoomInputPolicy::isValidRoomCode)
+                val route = MultiplayerSessionRoute.peer(
+                    gameId = protocol.gameId,
+                    displayName = displayName,
+                    roomCode = roomCode.orEmpty(),
+                    resumeExistingSession = roomCode == null,
+                )
                 ProcessMultiplayerSession(route, room, null, scope)
             } else {
                 null

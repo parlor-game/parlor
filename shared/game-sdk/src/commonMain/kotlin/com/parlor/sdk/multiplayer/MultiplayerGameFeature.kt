@@ -1,6 +1,8 @@
 package com.parlor.sdk.multiplayer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
@@ -86,6 +88,7 @@ enum class DisconnectPresentationMode {
 }
 
 /** Live multiplayer session state and callbacks passed to [MultiplayerGameFeature.Table]. */
+@Stable
 data class MultiplayerTableSession<S : GameState, A : GameAction>(
     val state: S,
     val selfPlayerId: PlayerId,
@@ -110,6 +113,7 @@ data class MultiplayerTableSession<S : GameState, A : GameAction>(
  * Only game-owned rules, codecs, lobby settings, and table UI live here;
  * room transport, admission, ordering, rejoin, and recovery remain in the shell.
  */
+@Stable
 interface MultiplayerGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     val supportedPlayerCounts: IntRange
     val defaultModeId: ModeId
@@ -180,6 +184,7 @@ interface MultiplayerGameFeature<S : GameState, A : GameAction, E : GameEvent> {
 }
 
 /** Optional party-playlist customization owned by a multiplayer game plugin. */
+@Stable
 interface PartyGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     @Composable
     fun RulesPreview(playerCount: Int, host: SdkHostServices)
@@ -191,7 +196,8 @@ interface PartyGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     ): GameLobbySelection? = null
 }
 
-private class DefaultPartyGameFeature<S : GameState, A : GameAction, E : GameEvent>(
+@Immutable
+private data class DefaultPartyGameFeature<S : GameState, A : GameAction, E : GameEvent>(
     private val feature: MultiplayerGameFeature<S, A, E>,
 ) : PartyGameFeature<S, A, E> {
     @Composable
@@ -201,7 +207,9 @@ private class DefaultPartyGameFeature<S : GameState, A : GameAction, E : GameEve
             playerCount = playerCount,
             enabled = false,
             host = host,
-            onChange = {},
+            onChange = NO_OP_CASE_CHANGE,
         )
     }
 }
+
+private val NO_OP_CASE_CHANGE: (CaseId) -> Unit = {}

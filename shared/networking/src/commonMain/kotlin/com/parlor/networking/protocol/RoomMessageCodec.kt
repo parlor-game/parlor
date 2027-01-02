@@ -14,12 +14,6 @@ import kotlinx.serialization.encodeToByteArray
  */
 @OptIn(ExperimentalSerializationApi::class)
 class RoomMessageCodec {
-    private val cbor: Cbor = Cbor {
-        encodeDefaults = true
-        ignoreUnknownKeys = false
-        alwaysUseByteString = true
-    }
-
     fun encode(message: RoomMessage): ByteArray {
         val encoded = cbor.encodeToByteArray(RoomMessage.serializer(), message)
         require(encoded.size <= MAX_ROOM_FRAME_BYTES) {
@@ -40,6 +34,14 @@ class RoomMessageCodec {
         } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             // Serializer errors can include untrusted type names or field values.
             throw IllegalArgumentException("Invalid room frame")
+        }
+    }
+
+    private companion object {
+        val cbor: Cbor = Cbor {
+            encodeDefaults = true
+            ignoreUnknownKeys = false
+            alwaysUseByteString = true
         }
     }
 }

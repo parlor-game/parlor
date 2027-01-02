@@ -41,6 +41,7 @@ final class ComposeContainerViewController: UIViewController {
     }
 
     func updateStatusBarStyle(_ style: UIStatusBarStyle) {
+        guard statusBarStyleOverride != style else { return }
         statusBarStyleOverride = style
         applyInterfaceStylesIfAttached()
         setNeedsStatusBarAppearanceUpdate()

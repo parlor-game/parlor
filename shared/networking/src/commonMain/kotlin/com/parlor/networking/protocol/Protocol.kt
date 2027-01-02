@@ -250,6 +250,25 @@ sealed interface HostMessage : RoomMessage {
         val publicPayload: ByteArray,
         val privatePayload: ByteArray,
     ) : HostMessage {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is PlayerSnapshot) return false
+            return header == other.header &&
+                revision == other.revision &&
+                nextExpectedClientSequence == other.nextExpectedClientSequence &&
+                publicPayload.contentEquals(other.publicPayload) &&
+                privatePayload.contentEquals(other.privatePayload)
+        }
+
+        override fun hashCode(): Int {
+            var result = header.hashCode()
+            result = HASH_MULTIPLIER * result + revision.hashCode()
+            result = HASH_MULTIPLIER * result + nextExpectedClientSequence.hashCode()
+            result = HASH_MULTIPLIER * result + publicPayload.contentHashCode()
+            result = HASH_MULTIPLIER * result + privatePayload.contentHashCode()
+            return result
+        }
+
         override fun toString(): String = "PlayerSnapshot(revision=$revision)"
     }
 
@@ -446,6 +465,27 @@ sealed interface PeerMessage : RoomMessage {
         val expectedRevision: Long,
         val payload: ByteArray,
     ) : PeerMessage {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ClientCommand) return false
+            return header == other.header &&
+                actor == other.actor &&
+                commandId == other.commandId &&
+                clientSequence == other.clientSequence &&
+                expectedRevision == other.expectedRevision &&
+                payload.contentEquals(other.payload)
+        }
+
+        override fun hashCode(): Int {
+            var result = header.hashCode()
+            result = HASH_MULTIPLIER * result + actor.hashCode()
+            result = HASH_MULTIPLIER * result + commandId.hashCode()
+            result = HASH_MULTIPLIER * result + clientSequence.hashCode()
+            result = HASH_MULTIPLIER * result + expectedRevision.hashCode()
+            result = HASH_MULTIPLIER * result + payload.contentHashCode()
+            return result
+        }
+
         override fun toString(): String = "ClientCommand(clientSequence=$clientSequence, expectedRevision=$expectedRevision)"
     }
 
@@ -493,3 +533,5 @@ sealed interface PeerMessage : RoomMessage {
     @Serializable
     data object LeaveNotice : PeerMessage
 }
+
+private const val HASH_MULTIPLIER = 31

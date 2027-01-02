@@ -182,10 +182,8 @@ fun HostMessage.SessionStarting.validateFor(expected: SessionProtocol): Protocol
         players.map { it.id }.distinct().size != players.size ||
             players.map { it.seat } != players.indices.toList() ||
             !RoomInputPolicy.areValidDistinctDisplayNames(players.map { it.displayName }) ||
-            players.any {
-                !it.id.raw.isValidWireEntityId() ||
-                    it.seat < 0
-            } -> ProtocolValidation.InvalidSessionStart
+            players.any { !it.id.raw.isValidWireEntityId() } ->
+            ProtocolValidation.InvalidSessionStart
         (caseVersion == null) != (caseDigest == null) ->
             ProtocolValidation.InvalidSessionStart
         caseVersion != null && !caseVersion.isValidCaseVersion() ->

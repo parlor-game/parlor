@@ -1,6 +1,7 @@
 package com.parlor.transport.p2p
 
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,12 +13,10 @@ class AndroidManifestLanPermissionTest {
 
     @Test
     fun android_manifest_declares_only_the_base_lan_permissions() {
-        val manifest = locateRepositoryRoot()
+        val manifestFile = locateRepositoryRoot()
             .resolve("composeApp/src/androidMain/AndroidManifest.xml")
-            .readText()
-        val declaredPermissions = Regex(
-            pattern = """<uses-permission\s+android:name="([^"]+)"\s*/>""",
-        ).findAll(manifest).map { match -> match.groupValues[1] }.toSet()
+        val manifest = manifestFile.readText()
+        val declaredPermissions = declaredManifestPermissions(manifestFile)
 
         assertEquals(
             setOf(
@@ -68,6 +67,22 @@ class AndroidManifestLanPermissionTest {
         val deviceTransfer = requireRuleBlock(modernPolicy, "device-transfer")
         assertEquals(allStorageDomains, excludedDomains(cloudBackup))
         assertEquals(allStorageDomains, excludedDomains(deviceTransfer))
+    }
+
+    private fun declaredManifestPermissions(manifestFile: File): Set<String> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifestFile)
+        return buildSet {
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
+                val elements = document.getElementsByTagName(tag)
+                for (index in 0 until elements.length) {
+                    val name = elements.item(index)
+                        .attributes
+                        ?.getNamedItem("android:name")
+                        ?.nodeValue
+                    if (!name.isNullOrBlank()) add(name)
+                }
+            }
+        }
     }
 
     private fun requireRuleBlock(xml: String, elementName: String): String =

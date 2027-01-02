@@ -1,6 +1,8 @@
 package com.parlor.sdk.host
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import com.parlor.content.pack.ContentPack
 import com.parlor.content.repository.CaseRepository
 import com.parlor.content.repository.CaseUpdate
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Foreground and privacy-cover state reported by the host shell. */
+@Immutable
 data class GameVisibilityState(
     val isForeground: Boolean,
     val privateContentCovered: Boolean,
@@ -25,6 +28,7 @@ data class GameVisibilityState(
 )
 
 /** Public label paired with a compatible offline content pack for selection UI. */
+@Immutable
 data class ContentPackOption(
     val pack: ContentPack,
     val title: String,
@@ -36,6 +40,7 @@ data class ContentPackOption(
  * Game modules never depend on storage directly; they read used item IDs or
  * ordinals and ask the host to record or reset cycles through this port.
  */
+@Stable
 interface ContentPackPort {
     fun used(pack: ContentPack): Set<String>
 
@@ -61,6 +66,7 @@ interface ContentPackPort {
  * Every loaded case passes through the game's [PayloadValidator] before it
  * becomes a [ValidatedCase].
  */
+@Stable
 interface CaseCatalogPort {
     suspend fun listCases(gameId: GameId): Result<List<CaseSummary>, DataError>
 
@@ -102,6 +108,7 @@ fun CaseRepository.asCaseCatalogPort(): CaseCatalogPort = object : CaseCatalogPo
  * Platform and host capabilities injected into game plugins without exposing
  * DI, storage, transport, or session internals.
  */
+@Stable
 interface SdkHostServices {
     val clock: Clock
     fun randomLong(): Long

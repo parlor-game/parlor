@@ -47,6 +47,7 @@ import com.parlor.networking.transport.HostedPartyProtocol
 import com.parlor.networking.transport.JoinConfig
 import dev.p2pkit.core.AppId
 import dev.p2pkit.core.ConnectionState
+import dev.p2pkit.core.FeatureState
 import dev.p2pkit.core.P2pKit
 import dev.p2pkit.core.P2pError
 import dev.p2pkit.core.P2pMessage
@@ -6035,8 +6036,15 @@ internal class FakeP2pKit(
     // Mutable backing for peers — tests push entries here to simulate
     // P2pKit discovery state.
     val peersFlow: MutableStateFlow<List<Peer>> = MutableStateFlow(emptyList())
-    // lastSeen() return values keyed by peer id. Default null means
-    // "never seen" — production code treats that as not-fresh.
+    // Mutable network path and feature state flows for recovery tests.
+    val networkPathStatusFlow: MutableStateFlow<NetworkPathStatus> =
+        MutableStateFlow(NetworkPathStatus.Unknown)
+    val discoveryStateFlow: MutableStateFlow<FeatureState> =
+        MutableStateFlow(FeatureState.Idle)
+    val advertisingStateFlow: MutableStateFlow<FeatureState> =
+        MutableStateFlow(FeatureState.Idle)
+    // lastSeen() return values keyed by peer id. Default null means no
+    // heartbeat timestamp recorded yet — production treats null as fresh.
     val lastSeenByPeer: MutableMap<P2pPeerId, Long> = mutableMapOf()
     // Ordered log of lifecycle calls; tests assert ordering between
     // stopAdvertising and stop (Bonjour goodbye-flush invariant).
@@ -6044,6 +6052,10 @@ internal class FakeP2pKit(
     var stopAdvertisingCalls: Int = 0
         private set
     var startAdvertisingCalls: Int = 0
+        private set
+    var startDiscoveryCalls: Int = 0
+        private set
+    var stopDiscoveryCalls: Int = 0
         private set
     var backgroundCalls: Int = 0
         private set
@@ -6066,12 +6078,14 @@ internal class FakeP2pKit(
     override val localPairingQr: String? = null
     override fun parsePeerPairingQr(value: String): PeerFingerprint? = null
     override val state: StateFlow<P2pState> = MutableStateFlow(P2pState.Running)
+    override val advertisingState: StateFlow<FeatureState> = advertisingStateFlow.asStateFlow()
+    override val discoveryState: StateFlow<FeatureState> = discoveryStateFlow.asStateFlow()
     override val peers: StateFlow<List<Peer>> = peersFlow.asStateFlow()
     override val incomingSessions: SharedFlow<P2pSession> =
         incomingSessionsOverride ?: incomingSessionsFlow.asSharedFlow()
     override val sessions: StateFlow<List<P2pSession>> = MutableStateFlow(emptyList())
     override val networkPathStatus: StateFlow<NetworkPathStatus> =
-        MutableStateFlow(NetworkPathStatus.Unknown)
+        networkPathStatusFlow.asStateFlow()
     override val permissions: P2pPermissionManager = object : P2pPermissionManager {
         override suspend fun requiredPermissions() = emptyList<dev.p2pkit.core.permission.P2pPermission>()
         override suspend fun missingPermissions() = emptyList<dev.p2pkit.core.permission.P2pPermission>()
@@ -6095,9 +6109,13 @@ internal class FakeP2pKit(
     }
     override suspend fun startDiscovery() {
         callLog += "startDiscovery"
+        startDiscoveryCalls += 1
         startDiscoveryHandler?.invoke()
     }
-    override suspend fun stopDiscovery() { callLog += "stopDiscovery" }
+    override suspend fun stopDiscovery() {
+        callLog += "stopDiscovery"
+        stopDiscoveryCalls += 1
+    }
     override suspend fun connect(peer: Peer): P2pSession =
         connectHandler?.invoke(peer)
             ?: error("connect() not exercised by these tests")

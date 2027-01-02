@@ -6,8 +6,13 @@ import androidx.compose.ui.uikit.LocalUIViewController
 import com.parlor.app.shell.results.PlatformShareBridge
 import com.parlor.app.shell.results.PublicSharePayload
 import com.parlor.app.shell.results.ShareResult
+import kotlin.coroutines.resume
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.CoreGraphics.CGRectGetMidX
+import platform.CoreGraphics.CGRectGetMidY
+import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UINavigationController
 import platform.UIKit.UISceneActivationStateForegroundActive
@@ -23,7 +28,7 @@ internal actual fun rememberPlatformShareBridge(): PlatformShareBridge {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-@Suppress("RedundantSuspendModifier") // CompletableDeferred.await is a real suspension point; KMP Detekt false-positive.
+@Suppress("RedundantSuspendModifier") // suspendCancellableCoroutine is a real suspension point; KMP Detekt false-positive.
 private suspend fun presentShare(controller: UIViewController, payload: PublicSharePayload): ShareResult {
     val window = controller.viewIfLoaded?.window ?: return ShareResult.Unavailable
     if (window.windowScene?.activationState != UISceneActivationStateForegroundActive) return ShareResult.Unavailable
@@ -35,15 +40,35 @@ private suspend fun presentShare(controller: UIViewController, payload: PublicSh
     val sheet = UIActivityViewController(activityItems = listOf(payload.text), applicationActivities = null)
     sheet.popoverPresentationController?.apply {
         sourceView = source
-        sourceRect = source.bounds
+        sourceRect = CGRectMake(
+            CGRectGetMidX(source.bounds),
+            CGRectGetMidY(source.bounds),
+            POPOVER_ANCHOR_SIZE,
+            POPOVER_ANCHOR_SIZE,
+        )
+        permittedArrowDirections = NO_POPOVER_ARROW_DIRECTIONS
     }
-    val completion = CompletableDeferred<ShareResult>()
-    sheet.completionWithItemsHandler = { _, _, _, error ->
-        completion.complete(if (error == null) ShareResult.Finished else ShareResult.Unavailable)
+    return suspendCancellableCoroutine { continuation ->
+        sheet.completionWithItemsHandler = { _, _, _, error ->
+            sheet.completionWithItemsHandler = null
+            if (continuation.isActive) {
+                continuation.resume(if (error == null) ShareResult.Finished else ShareResult.Unavailable)
+            }
+        }
+        continuation.invokeOnCancellation {
+            NSOperationQueue.mainQueue.addOperationWithBlock {
+                sheet.completionWithItemsHandler = null
+                if (sheet.presentingViewController != null && !sheet.isBeingDismissed()) {
+                    sheet.dismissViewControllerAnimated(flag = true, completion = null)
+                }
+            }
+        }
+        presenter.presentViewController(sheet, animated = true, completion = null)
+        if (sheet.presentingViewController == null && continuation.isActive) {
+            sheet.completionWithItemsHandler = null
+            continuation.resume(ShareResult.Unavailable)
+        }
     }
-    presenter.presentViewController(sheet, animated = true, completion = null)
-    if (sheet.presentingViewController == null && !completion.isCompleted) return ShareResult.Unavailable
-    return completion.await()
 }
 
 private tailrec fun UIViewController.visiblePresenter(): UIViewController {
@@ -54,3 +79,6 @@ private tailrec fun UIViewController.visiblePresenter(): UIViewController {
     }
     return if (next == null) this else next.visiblePresenter()
 }
+
+private const val POPOVER_ANCHOR_SIZE = 1.0
+private const val NO_POPOVER_ARROW_DIRECTIONS: ULong = 0uL

@@ -12,7 +12,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 actual fun platformStorageModule(): Module = module {
-    single<SnapshotFileSystem> { DesktopSnapshotFileSystem() }
+    single<SnapshotFileSystem> { DesktopSnapshotFileSystem(eagerlyCreateDirectory = false) }
     single<SettingsKeyValueBacking> { DesktopSettingsKeyValueBacking() }
     single<SettingsStore> { PersistentSettingsStore(get()) }
     // Desktop is a development harness, not a shipping target. Resumable

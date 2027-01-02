@@ -7,6 +7,7 @@ import com.parlor.core.ids.SessionId
 import com.parlor.engine.state.Player
 import com.parlor.networking.room.DiscoveredRoom
 import com.parlor.networking.room.RoomInfo
+import com.parlor.networking.transport.HostConfig
 import com.parlor.networking.transport.JoinConfig
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -14,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -350,6 +352,63 @@ class RoomMessageCodecTest {
         frames.forEach { frame ->
             kotlin.test.assertEquals(frame, codec.decode(codec.encode(frame)))
         }
+    }
+
+    @Test
+    fun `byte array frames use structural equality and hashCode while staying redacted`() {
+        val snapshotA = HostMessage.PlayerSnapshot(
+            header = header(),
+            revision = 3L,
+            nextExpectedClientSequence = 4L,
+            publicPayload = byteArrayOf(1, 2, 3),
+            privatePayload = byteArrayOf(9, 8),
+        )
+        val snapshotB = HostMessage.PlayerSnapshot(
+            header = header(),
+            revision = 3L,
+            nextExpectedClientSequence = 4L,
+            publicPayload = byteArrayOf(1, 2, 3),
+            privatePayload = byteArrayOf(9, 8),
+        )
+        val snapshotDifferent = snapshotB.copy(privatePayload = byteArrayOf(9, 7))
+        assertEquals(snapshotA, snapshotB)
+        assertEquals(snapshotA.hashCode(), snapshotB.hashCode())
+        assertNotEquals(snapshotA, snapshotDifferent)
+        assertEquals(snapshotA, codec.decode(codec.encode(snapshotA)))
+        assertEquals("PlayerSnapshot(revision=3)", snapshotA.toString())
+
+        val commandA = PeerMessage.ClientCommand(
+            header = header(),
+            actor = PlayerId("peer-1"),
+            commandId = "cmd-0123456789012345",
+            clientSequence = 1L,
+            expectedRevision = 2L,
+            payload = byteArrayOf(4, 5, 6),
+        )
+        val commandB = PeerMessage.ClientCommand(
+            header = header(),
+            actor = PlayerId("peer-1"),
+            commandId = "cmd-0123456789012345",
+            clientSequence = 1L,
+            expectedRevision = 2L,
+            payload = byteArrayOf(4, 5, 6),
+        )
+        val commandDifferent = commandB.copy(payload = byteArrayOf(4, 5, 7))
+        assertEquals(commandA, commandB)
+        assertEquals(commandA.hashCode(), commandB.hashCode())
+        assertNotEquals(commandA, commandDifferent)
+        assertEquals(commandA, codec.decode(codec.encode(commandA)))
+        assertEquals("ClientCommand(clientSequence=1, expectedRevision=2)", commandA.toString())
+    }
+
+    @Test
+    fun `host config caps remote seats at 15 matching 16-player protocol limit`() {
+        val defaultConfig = HostConfig("Host")
+        assertEquals(HostConfig.MAX_REMOTE_PLAYERS, defaultConfig.maxRemotePlayers)
+        assertEquals(15, defaultConfig.maxRemotePlayers)
+        assertFailsWith<IllegalArgumentException> { HostConfig("Host", maxRemotePlayers = 0) }
+        assertFailsWith<IllegalArgumentException> { HostConfig("Host", maxRemotePlayers = 16) }
+        assertFailsWith<IllegalArgumentException> { HostConfig("Host", maxRemotePlayers = 17) }
     }
 
     private fun header() = SessionEnvelopeHeader(

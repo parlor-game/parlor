@@ -131,4 +131,26 @@ class P2pTrafficPolicyTest {
         assertTrue(limiter.tryAcquire("fresh", now))
         assertEquals(1, limiter.trackedIdentityCount())
     }
+
+    @Test
+    fun clock_rollback_does_not_reset_traffic_violations_or_purge_admission_identities() {
+        val guard = InboundTrafficGuard(
+            maxFrameBytes = P2pTrafficLimits.MAX_PEER_TO_HOST_FRAME_BYTES,
+            nowMillis = 10_000L,
+        )
+        repeat(P2pTrafficLimits.INBOUND_BURST_FRAMES) {
+            assertEquals(InboundTrafficDecision.Accept, guard.inspectFrame(128, 10_000L))
+        }
+        assertEquals(InboundTrafficDecision.Drop, guard.inspectFrame(128, 10_000L))
+        assertEquals(InboundTrafficDecision.Drop, guard.inspectFrame(128, 10_000L))
+        // Rolling the clock backwards must not refill the bucket or clear prior strikes.
+        assertEquals(InboundTrafficDecision.Disconnect, guard.inspectFrame(128, 5_000L))
+
+        val limiter = AdmissionAttemptLimiter(nowMillis = 10_000L)
+        repeat(P2pTrafficLimits.ADMISSION_PER_PEER_BURST) {
+            assertTrue(limiter.tryAcquire("attacker", 10_000L))
+        }
+        assertFalse(limiter.tryAcquire("attacker", 5_000L))
+        assertEquals(1, limiter.trackedIdentityCount())
+    }
 }

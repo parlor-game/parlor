@@ -233,11 +233,13 @@ class PeerConnectionTrackerTest {
 
         // Once expiry owns the deadline, a delayed transport-restored edge
         // cannot revive the logical room while terminal handling is underway.
+        tracker.handle(PeerEvent.SelfOffline)
         tracker.handle(PeerEvent.HostRestored)
-        val hostLostAfterRestore = tracker.state.value.hostLost
+        val stateAfterRestore = tracker.state.value
 
         releaseCallback.complete(Unit)
         tracker.close()
-        assertTrue(hostLostAfterRestore)
+        assertTrue(stateAfterRestore.hostLost)
+        assertTrue(stateAfterRestore.selfOffline)
     }
 }

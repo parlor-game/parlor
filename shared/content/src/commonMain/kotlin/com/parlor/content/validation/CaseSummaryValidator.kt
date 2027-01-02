@@ -28,9 +28,10 @@ class CaseSummaryValidator(
         }
         val definition = gameRegistry.byId(requestedGameId)
             ?: return Result.Failure(ValidationError.UnknownGame(requestedGameId.raw))
+        val declaredModes = definition.supportedModes.mapTo(mutableSetOf()) { it.id.raw }
         val seenIds = mutableSetOf<String>()
         summaries.forEach { summary ->
-            val failure = validateOne(requestedGameId, definition, summary, seenIds)
+            val failure = validateOne(requestedGameId, definition, declaredModes, summary, seenIds)
             if (failure != null) return Result.Failure(failure)
         }
         return Result.Success(summaries)
@@ -47,6 +48,7 @@ class CaseSummaryValidator(
         private const val MAX_DURATION_MINUTES: Int = 24 * 60
         private const val MIN_PLAYER_COUNT: Int = 3
         private const val MAX_PLAYER_COUNT: Int = 16
+        private const val HTTPS_PREFIX: String = "https://"
         private val SAFE_CASE_ID = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
         private val BCP_47 = Regex("[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*")
 
@@ -92,36 +94,7 @@ class CaseSummaryValidator(
             if (!seenIds.add(summary.caseId)) {
                 return ValidationError.MalformedField("caseId", "duplicate identifier")
             }
-            if (summary.title.isBlank() || summary.title.length > MAX_TITLE_LENGTH) {
-                return ValidationError.MalformedField(
-                    "title",
-                    "must be 1..$MAX_TITLE_LENGTH characters",
-                )
-            }
-            if (!AuthoredTextPolicy.isSafeForDisplay(summary.title)) {
-                return ValidationError.MalformedField("title", "contains unsafe characters")
-            }
-            if (summary.subtitle?.length ?: 0 > MAX_SUBTITLE_LENGTH) {
-                return ValidationError.MalformedField(
-                    "subtitle",
-                    "must be <= $MAX_SUBTITLE_LENGTH characters",
-                )
-            }
-            if (summary.subtitle?.let(AuthoredTextPolicy::isSafeForDisplay) == false) {
-                return ValidationError.MalformedField("subtitle", "contains unsafe characters")
-            }
-            if (
-                summary.language.length > MAX_LANGUAGE_LENGTH ||
-                !BCP_47.matches(summary.language)
-            ) {
-                return ValidationError.MalformedField("language", "invalid BCP-47 tag")
-            }
-            if (summary.theme.isBlank() || summary.theme.length > MAX_THEME_LENGTH) {
-                return ValidationError.MalformedField("theme", "must be 1..64 characters")
-            }
-            if (!AuthoredTextPolicy.isSafeForDisplay(summary.theme)) {
-                return ValidationError.MalformedField("theme", "contains unsafe characters")
-            }
+            validateDisplayFields(summary)?.let { return it }
             if (
                 summary.supportedPlayerCounts.min < MIN_PLAYER_COUNT ||
                 summary.supportedPlayerCounts.max > MAX_PLAYER_COUNT
@@ -140,8 +113,8 @@ class CaseSummaryValidator(
                     "must be 1..$MAX_DURATION_MINUTES minutes",
                 )
             }
-            if (summary.coverArtUrl?.length ?: 0 > MAX_COVER_ART_URL_LENGTH) {
-                return ValidationError.MalformedField("coverArtUrl", "too long")
+            summary.coverArtUrl?.let { url ->
+                validateCoverArtUrl(url)?.let { return it }
             }
             if (summary.supportedModes.isEmpty()) {
                 return ValidationError.MalformedField("supportedModes", "empty")
@@ -151,11 +124,72 @@ class CaseSummaryValidator(
             }
             return null
         }
+
+        private fun validateDisplayFields(summary: CaseSummary): ValidationError? {
+            if (summary.title.isBlank() || summary.title.length > MAX_TITLE_LENGTH) {
+                return ValidationError.MalformedField(
+                    "title",
+                    "must be 1..$MAX_TITLE_LENGTH characters",
+                )
+            }
+            if (!AuthoredTextPolicy.isSafeForDisplay(summary.title)) {
+                return ValidationError.MalformedField("title", "contains unsafe characters")
+            }
+            summary.subtitle?.let { subtitle ->
+                if (subtitle.isBlank() || subtitle.length > MAX_SUBTITLE_LENGTH) {
+                    return ValidationError.MalformedField(
+                        "subtitle",
+                        "must be 1..$MAX_SUBTITLE_LENGTH characters",
+                    )
+                }
+                if (!AuthoredTextPolicy.isSafeForDisplay(subtitle)) {
+                    return ValidationError.MalformedField("subtitle", "contains unsafe characters")
+                }
+            }
+            if (
+                summary.language.length > MAX_LANGUAGE_LENGTH ||
+                !BCP_47.matches(summary.language)
+            ) {
+                return ValidationError.MalformedField("language", "invalid BCP-47 tag")
+            }
+            if (summary.theme.isBlank() || summary.theme.length > MAX_THEME_LENGTH) {
+                return ValidationError.MalformedField("theme", "must be 1..64 characters")
+            }
+            if (!AuthoredTextPolicy.isSafeForDisplay(summary.theme)) {
+                return ValidationError.MalformedField("theme", "contains unsafe characters")
+            }
+            return null
+        }
+
+        private fun validateCoverArtUrl(url: String): ValidationError? {
+            if (url.length > MAX_COVER_ART_URL_LENGTH) {
+                return ValidationError.MalformedField("coverArtUrl", "too long")
+            }
+            if (!AuthoredTextPolicy.isSafeForDisplay(url)) {
+                return ValidationError.MalformedField("coverArtUrl", "contains unsafe characters")
+            }
+            if (!isHttpsUrlWithHost(url)) {
+                return ValidationError.MalformedField("coverArtUrl", "must be an https URL")
+            }
+            return null
+        }
+
+        private fun isHttpsUrlWithHost(url: String): Boolean {
+            if (!url.startsWith(HTTPS_PREFIX) || url.any(Char::isWhitespace)) return false
+            val afterScheme = url.substring(HTTPS_PREFIX.length)
+            if (afterScheme.isEmpty()) return false
+            val authorityEnd = afterScheme.indexOfFirst { it == '/' || it == '?' || it == '#' }
+            val authority = if (authorityEnd == -1) afterScheme else afterScheme.substring(0, authorityEnd)
+            if (authority.isEmpty() || '@' in authority) return false
+            val host = authority.substringBefore(':')
+            return host.isNotEmpty() && !host.startsWith('.') && !host.endsWith('.')
+        }
     }
 
     private fun validateOne(
         requestedGameId: GameId,
         definition: com.parlor.engine.definition.GameDefinition<*, *, *>,
+        declaredModes: Set<String>,
         summary: CaseSummary,
         seenIds: MutableSet<String>,
     ): ValidationError? {
@@ -170,7 +204,6 @@ class CaseSummaryValidator(
                 definition.supportedPlayerCounts,
             )
         }
-        val declaredModes = definition.supportedModes.map { it.id.raw }.toSet()
         summary.supportedModes.firstOrNull { it !in declaredModes }?.let { mode ->
             return ValidationError.UnknownMode(mode)
         }

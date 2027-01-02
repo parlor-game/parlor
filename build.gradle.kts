@@ -152,7 +152,7 @@ tasks.register("productionCheck") {
 }
 
 subprojects {
-    // AGP 8.13.2 treats partial lint analysis as relocatable, but lint 9.1.1
+    // AGP 9.4.0 treats partial lint analysis as relocatable, but lint 9.4.0
     // stores root-level Gradle findings as $HOME paths, not project variables.
     // A shared cache can therefore restore another checkout's source paths.
     // Keep caching within this checkout; only lint analysis needs root ownership.
@@ -170,6 +170,19 @@ subprojects {
         dependsOn(tasks.named("detekt"))
     }
 
+    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        extensions.configure<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension> {
+            stabilityConfigurationFiles.add(
+                rootProject.layout.projectDirectory.file("config/compose-stability.conf"),
+            )
+            if (providers.gradleProperty("parlor.composeCompilerReports").orNull == "true") {
+                val composeCompilerDir = layout.buildDirectory.dir("compose_compiler")
+                reportsDestination.set(composeCompilerDir)
+                metricsDestination.set(composeCompilerDir)
+            }
+        }
+    }
+
     pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
         tasks.matching { it.name in hostTypeAwareDetektTasks }.all {
             val sourceSetDetekt = this
@@ -181,14 +194,14 @@ subprojects {
             include("androidInstrumentedTest/**/*.kt", "androidTest/**/*.kt")
         }
         if (!androidInstrumentedSources.isEmpty) {
-            tasks.matching { it.name == androidInstrumentedTypeAwareDetektTask }.all {
+            tasks.matching { it.name == androidInstrumentedTypeAwareDetektTask }.configureEach {
                 val sourceSetDetekt = this
                 rootProject.tasks.named("typeAwareStaticAnalysis").configure {
                     dependsOn(sourceSetDetekt)
                 }
             }
         }
-        tasks.matching { it.name in appleTypeAwareDetektTasks }.all {
+        tasks.matching { it.name in appleTypeAwareDetektTasks }.configureEach {
             val sourceSetDetekt = this
             rootProject.tasks.named("productionAppleStaticAnalysis").configure {
                 dependsOn(sourceSetDetekt)

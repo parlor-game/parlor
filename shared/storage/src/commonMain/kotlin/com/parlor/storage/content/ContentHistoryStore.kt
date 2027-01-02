@@ -3,6 +3,7 @@ package com.parlor.storage.content
 import com.parlor.content.pack.ContentPack
 import com.parlor.content.pack.RepeatHistory
 import com.parlor.storage.settings.SettingsKeyValueBacking
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 abstract class ContentHistoryStore internal constructor(initial: Map<String, Set<Int>>) : RepeatHistory {
     private val lock = Mutex()
@@ -35,18 +37,23 @@ abstract class ContentHistoryStore internal constructor(initial: Map<String, Set
         val used = current[key].orEmpty()
         val updated = change(used) ?: return@withLock false
         if (updated == used) return@withLock true
-        val next = current.toMutableMap()
+        val next = LinkedHashMap(current)
         next.remove(key)
         if (updated.isNotEmpty()) next[key] = updated
-        val bounded = next.entries.toList().takeLast(MAX_PACK_HISTORIES).associate { it.key to it.value }
+        val bounded = next.entries.toList().takeLast(MAX_PACK_HISTORIES)
+            .associateTo(LinkedHashMap()) { it.key to it.value }
+        val (retained, encoded) = preparePersist(bounded)
         withContext(NonCancellable) {
-            persist(bounded)
-            mutableHistory.value = bounded
+            commitPersist(encoded)
+            mutableHistory.value = retained
         }
         true
     }
 
-    protected abstract suspend fun persist(value: Map<String, Set<Int>>)
+    protected open suspend fun preparePersist(value: Map<String, Set<Int>>): Pair<Map<String, Set<Int>>, String?> =
+        value to null
+
+    protected abstract suspend fun commitPersist(encoded: String?)
 
     companion object {
         fun key(pack: ContentPack): String = with(pack.metadata) { "${gameId.raw}/$id/$version" }
@@ -54,14 +61,21 @@ abstract class ContentHistoryStore internal constructor(initial: Map<String, Set
 }
 
 class InMemoryContentHistoryStore : ContentHistoryStore(emptyMap()) {
-    override suspend fun persist(value: Map<String, Set<Int>>) = Unit
+    override suspend fun commitPersist(encoded: String?) = Unit
 }
 
-class PersistentContentHistoryStore(private val backing: SettingsKeyValueBacking) :
-    ContentHistoryStore(ContentHistoryJson.decode(backing.readString(KEY))) {
+class PersistentContentHistoryStore(
+    private val backing: SettingsKeyValueBacking,
+    private val serializationContext: CoroutineContext = Dispatchers.Default,
+) : ContentHistoryStore(ContentHistoryJson.decode(backing.readString(KEY))) {
 
-    override suspend fun persist(value: Map<String, Set<Int>>) {
-        backing.writeString(KEY, ContentHistoryJson.encode(value))
+    override suspend fun preparePersist(value: Map<String, Set<Int>>): Pair<Map<String, Set<Int>>, String?> =
+        withContext(serializationContext) {
+            ContentHistoryJson.encodeBounded(value)
+        }
+
+    override suspend fun commitPersist(encoded: String?) {
+        backing.writeString(KEY, encoded)
     }
 
     companion object {

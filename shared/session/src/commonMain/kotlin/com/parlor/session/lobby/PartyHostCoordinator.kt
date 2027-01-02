@@ -144,6 +144,28 @@ internal class PartyHostCoordinator(
     }
 
     /**
+     * Builds snapshots for all [recipients] under a single lock, computing the
+     * immutable [PublicPartyLobby] once and sharing it across every recipient.
+     */
+    suspend fun snapshotsFor(
+        recipients: Collection<PlayerId>,
+        messageId: () -> String,
+    ): List<Pair<PlayerId, HostMessage.PartySnapshot>> = mutations.withLock {
+        val current = lobby.value
+        val validRecipients = recipients.filter { it in current.seats }
+        if (validRecipients.isEmpty()) return@withLock emptyList()
+        val publicLobby = current.publicLobby()
+        validRecipients.map { actor ->
+            actor to HostMessage.PartySnapshot(
+                header = PartyProtocolHeader(PARTY_WIRE_VERSION, current.id, messageId(), current.revision),
+                revision = current.revision,
+                nextExpectedClientSequence = nextByPlayer[actor] ?: FIRST_SEQUENCE,
+                lobby = publicLobby,
+            )
+        }
+    }
+
+    /**
      * Actor comes from the authenticated transport, never the frame. The single
      * per-seat high-water mark bounds memory and remains stable across reconnects.
      */

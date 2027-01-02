@@ -3,6 +3,8 @@ package com.parlor.sdk.codec
 import com.parlor.core.ids.PlayerId
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.state.GameState
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -12,7 +14,9 @@ import kotlinx.serialization.json.Json
 data class ActionEnvelope<A>(
     val schemaVersion: Int,
     val action: A,
-)
+) {
+    override fun toString(): String = "ActionEnvelope(schemaVersion=$schemaVersion, action=<redacted>)"
+}
 
 /** Wire envelope for public state projections. */
 @Serializable
@@ -40,6 +44,7 @@ data class PrivateEnvelope<PrivatePayload>(
  * unknown keys, mismatched schema versions, mismatched recipients, excessive
  * JSON nesting, and oversized payloads.
  */
+@OptIn(ExperimentalAtomicApi::class)
 class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, PrivatePayload>(
     private val schemaVersion: Int,
     actionSerializer: KSerializer<A>,
@@ -56,11 +61,18 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
     private val maxProjectionBytes: Int = SdkWireBounds.DEFAULT_GAME_PROJECTION_BYTES,
     json: Json = CanonicalJsonWireFormat.json,
 ) : GameWireCodec<S, A> {
-    private val strictFormat: Json =
-        if (json === CanonicalJsonWireFormat.json) CanonicalJsonWireFormat.json else CanonicalJsonWireFormat.strictJson(json)
+    private class PreparedPublic<S>(
+        val sourceState: S,
+        val publicState: S,
+        val encodedBytes: ByteArray?,
+    )
+
+    private val strictFormat: Json = CanonicalJsonWireFormat.resolveStrictFormat(json)
     private val actionEnvelopeSerializer = ActionEnvelope.serializer(actionSerializer)
     private val publicEnvelopeSerializer = PublicEnvelope.serializer(publicSerializer)
     private val privateEnvelopeSerializer = PrivateEnvelope.serializer(privateSerializer)
+    private val lastEncodedPublic = AtomicReference<PreparedPublic<S>?>(null)
+    private val lastDecodedPublic = AtomicReference<S?>(null)
 
     init {
         require(schemaVersion > 0) { "Schema version must be positive" }
@@ -95,15 +107,23 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
     }
 
     override fun encodePublic(state: S): ByteArray {
+        val cached = lastEncodedPublic.load()
+        if (cached != null && cached.sourceState === state && cached.encodedBytes != null) {
+            return cached.encodedBytes.copyOf()
+        }
         val payload = toPublicPayload(state)
         val sanitized = fromPublicPayload(payload)
         require(validatePublicState(sanitized)) { "Invalid public game state" }
-        return CanonicalJsonWireFormat.encodeStrict(
+        val encoded = CanonicalJsonWireFormat.encodeStrict(
             serializer = publicEnvelopeSerializer,
             value = PublicEnvelope(schemaVersion = schemaVersion, state = payload),
             maxBytes = maxProjectionBytes,
             strictFormat = strictFormat,
         )
+        lastEncodedPublic.store(
+            PreparedPublic(sourceState = state, publicState = sanitized, encodedBytes = encoded),
+        )
+        return encoded.copyOf()
     }
 
     override fun decodePublic(bytes: ByteArray): S {
@@ -116,12 +136,22 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
         require(envelope.schemaVersion == schemaVersion) { "Unsupported public projection schema version" }
         val state = fromPublicPayload(envelope.state)
         require(validatePublicState(state)) { "Invalid public game state" }
+        lastDecodedPublic.store(state)
         return state
     }
 
     override fun encodePrivate(state: S, playerId: PlayerId): ByteArray {
-        val publicState = fromPublicPayload(toPublicPayload(state))
-        require(validatePublicState(publicState)) { "Invalid public game state" }
+        val cached = lastEncodedPublic.load()
+        val publicState = if (cached != null && cached.sourceState === state) {
+            cached.publicState
+        } else {
+            val sanitized = fromPublicPayload(toPublicPayload(state))
+            require(validatePublicState(sanitized)) { "Invalid public game state" }
+            lastEncodedPublic.store(
+                PreparedPublic(sourceState = state, publicState = sanitized, encodedBytes = null),
+            )
+            sanitized
+        }
         val payload = toPrivatePayload(state, playerId)
         val playerState = mergePrivatePayload(publicState, playerId, payload)
         require(validatePlayerState(playerState, playerId)) { "Invalid private game state" }
@@ -138,9 +168,11 @@ class VersionedEnvelopeWireCodec<S : GameState, A : GameAction, PublicPayload, P
     }
 
     override fun decodePlayer(publicState: S, privateBytes: ByteArray, playerId: PlayerId): S {
-        require(validatePublicState(publicState)) { "Invalid public projection" }
-        val canonicalPublic = fromPublicPayload(toPublicPayload(publicState))
-        require(publicState == canonicalPublic) { "Public projection required" }
+        if (lastDecodedPublic.load() !== publicState) {
+            require(validatePublicState(publicState)) { "Invalid public projection" }
+            val canonicalPublic = fromPublicPayload(toPublicPayload(publicState))
+            require(publicState == canonicalPublic) { "Public projection required" }
+        }
         val envelope = CanonicalJsonWireFormat.decodeStrict(
             serializer = privateEnvelopeSerializer,
             bytes = privateBytes,

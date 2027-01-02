@@ -221,6 +221,58 @@ class IosStorageSafetyTest {
         }
     }
 
+    @Test
+    fun listExcludesSubdirectoriesInsideProtectedDirectory() = runBlocking {
+        val directoryName = "subdir-${NSUUID.UUID().UUIDString}${FileBackedSnapshotStore.SUFFIX}"
+        val directoryPath = protectedSnapshotPath(directoryName)
+        try {
+            check(
+                fileManager.createDirectoryAtPath(
+                    path = directoryPath,
+                    withIntermediateDirectories = false,
+                    attributes = null,
+                    error = null,
+                ),
+            )
+
+            val listed = IosSnapshotFileSystem().list()
+
+            assertFalse(directoryName in listed)
+        } finally {
+            fileManager.removeItemAtPath(directoryPath, error = null)
+        }
+    }
+
+    @Test
+    fun absentLegacyDirectoryIsMemoizedAcrossRepeatedReads() = runBlocking {
+        val documentsUrl = requireNotNull(
+            fileManager.URLForDirectory(
+                directory = NSDocumentDirectory,
+                inDomain = NSUserDomainMask,
+                appropriateForURL = null,
+                create = false,
+                error = null,
+            ),
+        )
+        val legacyDirectory = "${requireNotNull(documentsUrl.path)}/snapshots"
+        val missingName = "missing-${NSUUID.UUID().UUIDString}${FileBackedSnapshotStore.SUFFIX}"
+        var legacyDirectoryChecks = 0
+        val filesystem = IosSnapshotFileSystem(
+            pathInspector = { path ->
+                if (path == legacyDirectory) {
+                    legacyDirectoryChecks++
+                    false
+                } else {
+                    snapshotItemExists(fileManager, path)
+                }
+            },
+        )
+
+        assertEquals(null, filesystem.read(missingName))
+        assertEquals(null, filesystem.read(missingName))
+        assertEquals(1, legacyDirectoryChecks)
+    }
+
     private fun structurallyValidProtectedRecord(): ByteArray =
         "PARSNAP".encodeToByteArray() +
             byteArrayOf(1, 16) +

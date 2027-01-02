@@ -34,7 +34,7 @@ internal object SavedGameRulesPolicy {
     fun decode(raw: String?): Map<GameId, SavedGameRules> {
         if (raw == null || raw.length > MAX_STORED_CHARS) return emptyMap()
         return try {
-            requireBoundedJsonNesting(raw.encodeToByteArray())
+            requireBoundedJsonNesting(raw)
             val saved = Json.decodeFromString<Map<GameId, SavedGameRules>>(raw)
             if (saved.size <= MAX_GAMES && saved.keys.all { GameId.isCanonical(it.raw) }) saved else emptyMap()
         } catch (_: IllegalArgumentException) {

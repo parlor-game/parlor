@@ -900,7 +900,7 @@ class ProductionVerificationWorkflowContractTest {
             assertContains(rootBuild, task, message = "Apple type-aware analysis must retain $task")
         }
         assertContains(rootBuild, "tasks.named(\"productionAppleStaticAnalysis\")")
-        assertContains(rootBuild, "tasks.matching { it.name in appleTypeAwareDetektTasks }.all")
+        assertContains(rootBuild, "tasks.matching { it.name in appleTypeAwareDetektTasks }.configureEach")
     }
 
     @Test
@@ -1153,6 +1153,7 @@ class ProductionVerificationWorkflowContractTest {
             }
             .toSet()
         val buildScripts = repositoryRoot.walkTopDown()
+            .onEnter { it.name !in setOf(".git", "build", ".gradle") }
             .filter { file ->
                 file.isFile &&
                     file.name.endsWith(".gradle.kts") &&

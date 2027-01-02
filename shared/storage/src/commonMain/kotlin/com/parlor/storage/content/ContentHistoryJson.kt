@@ -19,13 +19,35 @@ internal object ContentHistoryJson {
     @Serializable
     private data class Envelope(val version: Int, val packs: Map<String, List<Int>>)
 
-    fun encode(packs: Map<String, Set<Int>>): String =
-        Json.encodeToString(Envelope(CURRENT_SCHEMA, packs.mapValues { it.value.toList() }))
+    fun encode(packs: Map<String, Set<Int>>): String = encodeBounded(packs).second
+
+    internal fun encodeBounded(
+        packs: Map<String, Set<Int>>,
+        maxLength: Int = MAX_LENGTH,
+    ): Pair<Map<String, Set<Int>>, String> {
+        val retained = LinkedHashMap<String, Set<Int>>(packs.size)
+        for ((key, ordinals) in packs) {
+            retained[key] = ordinals
+        }
+        while (retained.size > MAX_PACK_HISTORIES) {
+            retained.remove(retained.keys.first())
+        }
+        while (true) {
+            val encoded = Json.encodeToString(
+                Envelope(CURRENT_SCHEMA, retained.mapValues { it.value.toList() }),
+            )
+            if (encoded.length <= maxLength || retained.isEmpty()) {
+                return retained to encoded
+            }
+            val oldestKey = retained.keys.first()
+            retained.remove(oldestKey)
+        }
+    }
 
     fun decode(raw: String?): Map<String, Set<Int>> {
         if (raw.isNullOrEmpty() || raw.length > MAX_LENGTH) return emptyMap()
         val envelope = try {
-            requireBoundedJsonNesting(raw.encodeToByteArray())
+            requireBoundedJsonNesting(raw)
             Json.decodeFromString<Envelope>(raw)
         } catch (_: SerializationException) {
             return emptyMap()

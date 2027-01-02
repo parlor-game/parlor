@@ -74,7 +74,7 @@ internal class AppLifecycleRoomCoordinator(
         val observedAt = nowMillis()
         val budget = ConnectionGraceBudget(atEpochMillis, deadline, observedAt, elapsedMillis)
         val connection = if (budget.remaining(observedAt) > 0L) {
-            attemptRetention { owner.room.retainInBackground(atEpochMillis, deadline) }
+            attemptRetention { owner.room.retainInBackground(atEpochMillis, deadline, budget) }
         } else null
         if (connection == null) {
             owner.room.appBackgrounded(atEpochMillis, maxOf(atEpochMillis, budget.observedAt(observedAt)))
@@ -95,21 +95,22 @@ internal class AppLifecycleRoomCoordinator(
 
     /** Forces immediate hard suspension when the OS background budget is about to expire. */
     suspend fun backgroundTimeExpiring(atEpochMillis: Long): Unit = transitionMutex.withLock {
-        val (owner, pending, wasBackgrounded) = stateMutex.withLock {
-            val previouslyBackgrounded = appIsBackgrounded
-            if (!previouslyBackgrounded) {
-                appIsBackgrounded = true
-                lastBackgroundedAt = atEpochMillis
+        val (owner, pending, isBackgrounded) = stateMutex.withLock {
+            if (!appIsBackgrounded) {
+                Triple(null, null, false)
+            } else {
+                Triple(activeRoom, retention.also { retention = null }, true)
             }
-            Triple(activeRoom, retention.also { retention = null }, previouslyBackgrounded)
+        }
+        if (!isBackgrounded) {
+            notifyBackgroundSettled()
+            return
         }
         pending?.job?.cancel()
         try {
             if (owner != null && pending != null && pending.owner === owner) {
                 val observedAt = pending.budget.observedAt(maxOf(atEpochMillis, nowMillis()))
                 owner.room.appBackgrounded(pending.startedAt, observedAt)
-            } else if (owner != null && !wasBackgrounded) {
-                owner.room.appBackgrounded(atEpochMillis, maxOf(atEpochMillis, nowMillis()))
             }
         } finally {
             notifyBackgroundSettled()
@@ -128,8 +129,7 @@ internal class AppLifecycleRoomCoordinator(
         val observedAt = maxOf(atEpochMillis, nowMillis())
         if (pending != null && pending.owner === owner) {
             val restored = pending.budget.remaining(observedAt) > 0L &&
-                attemptRetention { room.resumeRetainedConnection(observedAt) } == true &&
-                pending.budget.remaining(nowMillis()) > 0L
+                attemptRetention { room.resumeRetainedConnection(observedAt) } == true
             if (restored) return
             val recoveryObservedAt = pending.budget.observedAt(maxOf(observedAt, nowMillis()))
             room.appBackgrounded(pending.startedAt, recoveryObservedAt)

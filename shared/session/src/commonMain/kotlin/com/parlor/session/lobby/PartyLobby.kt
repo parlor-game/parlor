@@ -41,7 +41,7 @@ internal data class PartySeat(
     }
 
     companion object {
-        private const val MAX_CAPABILITIES = 16
+        internal const val MAX_CAPABILITIES = 16
     }
 }
 
@@ -86,11 +86,15 @@ internal data class PartyLobby private constructor(
 ) {
     fun admit(seat: PartySeat): Result<PartyLobby, PartyRejection> {
         val player = seat.member.playerId
+        val remaining = playlist?.let { it.games.drop(it.results.size) }.orEmpty()
+        val nextSize = seats.size + 1
         return when {
             phase != PartyPhase.Lobby -> Result.Failure(PartyRejection.InvalidPhase)
             player in seats -> Result.Failure(PartyRejection.DuplicatePlayer)
-            seats.size >= game.playerCounts.last -> Result.Failure(PartyRejection.IneligibleCount)
-            game.protocol !in seat.capabilities -> Result.Failure(PartyRejection.IncompatibleGame)
+            nextSize > game.playerCounts.last || remaining.any { nextSize > it.playerCounts.last } ->
+                Result.Failure(PartyRejection.IneligibleCount)
+            game.protocol !in seat.capabilities || remaining.any { it.protocol !in seat.capabilities } ->
+                Result.Failure(PartyRejection.IncompatibleGame)
             else -> Result.Success(copy(
                 seats = seats + (player to seat.copy(capabilities = seat.capabilities.toSet(), ready = false)),
                 revision = revision + 1,

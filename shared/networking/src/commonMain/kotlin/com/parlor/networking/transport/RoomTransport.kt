@@ -205,7 +205,7 @@ data class HostConfig(
     val hostDisplayName: String,
     val visible: Boolean = true,
     /** Product seat limit excluding the host; enforced atomically by the transport. */
-    val maxRemotePlayers: Int = 17,
+    val maxRemotePlayers: Int = MAX_REMOTE_PLAYERS,
     /** Shipping game identity persisted into resumable membership credentials. */
     val gameProtocol: HostedGameProtocol? = null,
     /** A group is a separate room scope. Its initial selection does not identify the group. */
@@ -216,7 +216,13 @@ data class HostConfig(
         require((partyProtocol?.initialSeatLimit ?: maxRemotePlayers + 1) in 2..(maxRemotePlayers + 1)) {
             "Party capacity must fit the physical room"
         }
-        require(maxRemotePlayers in 1..17) { "maxRemotePlayers must be in 1..17" }
+        require(maxRemotePlayers in 1..MAX_REMOTE_PLAYERS) {
+            "maxRemotePlayers must be in 1..$MAX_REMOTE_PLAYERS"
+        }
+    }
+
+    companion object {
+        const val MAX_REMOTE_PLAYERS: Int = 15
     }
 }
 

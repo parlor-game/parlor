@@ -4,7 +4,9 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -218,26 +220,73 @@ class PersistentSettingsStoreTest {
         assertTrue(PersistentSettingsStore(backing).savedGameRules.value.isEmpty())
     }
 
+    @Test
+    fun no_op_scalar_writes_are_short_circuited() = runTest {
+        val backing = FakeBacking()
+        val store = PersistentSettingsStore(backing)
+
+        store.setReducedMotion(false)
+        store.setLanguageOverride(null)
+        store.setThemeMode("SYSTEM")
+        store.setPreferredDisplayName(null)
+        assertEquals(0, backing.booleanWrites)
+        assertEquals(0, backing.stringWrites)
+
+        store.setReducedMotion(true)
+        store.setReducedMotion(true)
+        store.setLanguageOverride("en")
+        store.setLanguageOverride("EN")
+        store.setThemeMode("dark")
+        store.setThemeMode("DARK")
+        store.setPreferredDisplayName("Nour")
+        store.setPreferredDisplayName("  Nour  ")
+        assertEquals(1, backing.booleanWrites)
+        assertEquals(3, backing.stringWrites)
+    }
+
+    @Test
+    fun cancellation_after_disk_commit_still_publishes_committed_setting() = runTest {
+        val backing = FakeBacking()
+        val store = PersistentSettingsStore(backing)
+        val job = launch { store.setThemeMode("dark") }
+        backing.afterCommit = {
+            job.cancel()
+            yield()
+        }
+        job.join()
+        backing.afterCommit = {}
+
+        assertTrue(job.isCancelled)
+        assertEquals("dark", backing.strings["theme_mode"])
+        assertEquals("dark", store.themeMode.value)
+    }
+
     private class FakeBacking(
         private val writeFailure: Throwable? = null,
     ) : SettingsKeyValueBacking {
         val booleans = mutableMapOf<String, Boolean>()
         val strings = mutableMapOf<String, String>()
+        var booleanWrites = 0
+            private set
         var stringWrites = 0
             private set
+        var afterCommit: suspend () -> Unit = {}
 
         override fun readBoolean(key: String): Boolean? = booleans[key]
         override fun readString(key: String): String? = strings[key]
 
         override suspend fun writeBoolean(key: String, value: Boolean) {
             writeFailure?.let { throw it }
+            booleanWrites++
             booleans[key] = value
+            afterCommit()
         }
 
         override suspend fun writeString(key: String, value: String?) {
             writeFailure?.let { throw it }
             stringWrites++
             if (value == null) strings.remove(key) else strings[key] = value
+            afterCommit()
         }
     }
 }

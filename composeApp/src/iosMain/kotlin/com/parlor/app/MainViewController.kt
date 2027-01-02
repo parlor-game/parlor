@@ -2,6 +2,7 @@ package com.parlor.app
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
@@ -19,6 +20,7 @@ import kotlin.concurrent.Volatile
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSLock
 import platform.UIKit.UIScreen
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
@@ -58,7 +60,16 @@ private fun createMainViewController(
             IosInterfaceStyleOverride.Light -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
             IosInterfaceStyleOverride.Unspecified -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
         }
+        val lastApplied = remember { LastAppliedIosSystemBars() }
         App(settings) { isLight, isForcedDark ->
+            val currentBars = AppliedIosSystemBars(
+                themeMode = themeMode,
+                isLight = isLight,
+                isForcedDark = isForcedDark,
+            )
+            if (lastApplied.bars == currentBars) return@App
+            lastApplied.bars = currentBars
+
             val statusBarStyle = resolveIosStatusBarStyle(
                 isLightStatusBar = isLight,
                 themeMode = themeMode,
@@ -73,25 +84,64 @@ private fun createMainViewController(
             } else {
                 themeInterfaceStyle
             }
-            val windowStyle = if (isForcedDark) {
-                UIUserInterfaceStyle.UIUserInterfaceStyleDark
-            } else {
-                themeInterfaceStyle
-            }
             if (controller.overrideUserInterfaceStyle != contentStyle) {
                 controller.overrideUserInterfaceStyle = contentStyle
             }
-            controller.parentViewController?.let { parent ->
-                if (parent.overrideUserInterfaceStyle != contentStyle) {
-                    parent.overrideUserInterfaceStyle = contentStyle
+            val statusBarTag = statusBarStyle.iosStyleTag()
+            if (onStatusBarStyleChange != null) {
+                if (lastApplied.statusBarTag != statusBarTag) {
+                    lastApplied.statusBarTag = statusBarTag
+                    onStatusBarStyleChange.invoke(statusBarTag)
+                } else {
+                    syncHostInterfaceStyles(
+                        controller = controller,
+                        contentStyle = contentStyle,
+                        isForcedDark = isForcedDark,
+                        themeInterfaceStyle = themeInterfaceStyle,
+                    )
                 }
+            } else {
+                syncHostInterfaceStyles(
+                    controller = controller,
+                    contentStyle = contentStyle,
+                    isForcedDark = isForcedDark,
+                    themeInterfaceStyle = themeInterfaceStyle,
+                )
             }
-            controller.viewIfLoaded?.window?.let { window ->
-                if (window.overrideUserInterfaceStyle != windowStyle) {
-                    window.overrideUserInterfaceStyle = windowStyle
-                }
-            }
-            onStatusBarStyleChange?.invoke(statusBarStyle.iosStyleTag())
+        }
+    }
+}
+
+private data class AppliedIosSystemBars(
+    val themeMode: ThemeMode,
+    val isLight: Boolean,
+    val isForcedDark: Boolean,
+)
+
+private class LastAppliedIosSystemBars {
+    var bars: AppliedIosSystemBars? = null
+    var statusBarTag: String? = null
+}
+
+private fun syncHostInterfaceStyles(
+    controller: UIViewController,
+    contentStyle: UIUserInterfaceStyle,
+    isForcedDark: Boolean,
+    themeInterfaceStyle: UIUserInterfaceStyle,
+) {
+    val windowStyle = if (isForcedDark) {
+        UIUserInterfaceStyle.UIUserInterfaceStyleDark
+    } else {
+        themeInterfaceStyle
+    }
+    controller.parentViewController?.let { parent ->
+        if (parent.overrideUserInterfaceStyle != contentStyle) {
+            parent.overrideUserInterfaceStyle = contentStyle
+        }
+    }
+    controller.viewIfLoaded?.window?.let { window ->
+        if (window.overrideUserInterfaceStyle != windowStyle) {
+            window.overrideUserInterfaceStyle = windowStyle
         }
     }
 }
@@ -102,13 +152,21 @@ private fun IosStatusBarStyleOverride.iosStyleTag(): String = when (this) {
     IosStatusBarStyleOverride.DarkContent -> "dark"
 }
 
+private val koinStartLock = NSLock()
+
 @Volatile
 private var koinStarted: Boolean = false
 
 private fun startKoinOnce() {
     if (koinStarted) return
-    startKoin { modules(allModules) }
-    koinStarted = true
+    koinStartLock.lock()
+    try {
+        if (koinStarted) return
+        startKoin { modules(allModules) }
+        koinStarted = true
+    } finally {
+        koinStartLock.unlock()
+    }
 }
 
 /** SwiftUI scenePhase bridge; lifecycle policy remains common Kotlin code. */

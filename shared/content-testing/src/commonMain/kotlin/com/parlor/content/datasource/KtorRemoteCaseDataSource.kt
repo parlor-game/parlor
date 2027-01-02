@@ -6,11 +6,12 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.NetworkError
 import com.parlor.core.result.Result
+import com.parlor.core.serialization.requireBoundedJsonNesting
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -34,28 +35,36 @@ const val MAX_CASE_RESPONSE_BYTES: Int = 512 * 1024
  */
 class KtorRemoteCaseDataSource(
     private val client: HttpClient,
-    private val baseUrl: String,
+    baseUrl: String,
     private val json: Json = DEFAULT_JSON,
     private val decodeContext: CoroutineContext = Dispatchers.Default,
 ) : RemoteCaseDataSource {
 
+    private val normalizedBaseUrl: String = normalizeBaseUrl(baseUrl)
+
     override suspend fun listCases(gameId: GameId): Result<List<CaseSummary>, NetworkError> = try {
         if (!SAFE_CONTENT_ID.matches(gameId.raw)) {
-            return Result.Failure(NetworkError.Serialization("invalid game id"))
+            Result.Failure(NetworkError.Serialization("invalid game id"))
+        } else {
+            client.prepareGet("$normalizedBaseUrl/games/${gameId.raw}/cases").execute { response ->
+                // Explicit status check: the injected client does NOT set expectSuccess,
+                // so Ktor never throws ClientRequestException/ServerResponseException —
+                // a non-2xx would otherwise reach decoding and look like corrupt JSON.
+                if (!response.status.isSuccess()) {
+                    response.bodyAsChannel().cancel(null)
+                    return@execute Result.Failure(statusToError(response.status))
+                }
+                val bytes = when (val body = response.readBounded(MAX_CASE_LIST_RESPONSE_BYTES)) {
+                    is Result.Success -> body.data
+                    is Result.Failure -> return@execute body
+                }
+                val summaries = withContext(decodeContext) {
+                    bytes.requireBoundedJsonForContent()
+                    json.decodeFromString<List<CaseSummary>>(bytes.decodeUtf8StrictForContent())
+                }
+                Result.Success(summaries)
+            }
         }
-        val response = client.get("$baseUrl/games/${gameId.raw}/cases")
-        // Explicit status check: the injected client does NOT set expectSuccess,
-        // so Ktor never throws ClientRequestException/ServerResponseException —
-        // a non-2xx would otherwise reach decoding and look like corrupt JSON.
-        if (!response.status.isSuccess()) return Result.Failure(statusToError(response.status))
-        val bytes = when (val body = response.readBounded(MAX_CASE_LIST_RESPONSE_BYTES)) {
-            is Result.Success -> body.data
-            is Result.Failure -> return body
-        }
-        val summaries = withContext(decodeContext) {
-            json.decodeFromString<List<CaseSummary>>(bytes.decodeUtf8StrictForContent())
-        }
-        Result.Success(summaries)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -64,18 +73,24 @@ class KtorRemoteCaseDataSource(
 
     override suspend fun fetchCase(id: CaseId): Result<CaseEnvelope, NetworkError> = try {
         if (!SAFE_CONTENT_ID.matches(id.raw)) {
-            return Result.Failure(NetworkError.Serialization("invalid case id"))
+            Result.Failure(NetworkError.Serialization("invalid case id"))
+        } else {
+            client.prepareGet("$normalizedBaseUrl/cases/${id.raw}").execute { response ->
+                if (!response.status.isSuccess()) {
+                    response.bodyAsChannel().cancel(null)
+                    return@execute Result.Failure(statusToError(response.status))
+                }
+                val bytes = when (val body = response.readBounded(MAX_CASE_RESPONSE_BYTES)) {
+                    is Result.Success -> body.data
+                    is Result.Failure -> return@execute body
+                }
+                val envelope = withContext(decodeContext) {
+                    bytes.requireBoundedJsonForContent()
+                    json.decodeFromString(CaseEnvelope.serializer(), bytes.decodeUtf8StrictForContent())
+                }
+                Result.Success(envelope)
+            }
         }
-        val response = client.get("$baseUrl/cases/${id.raw}")
-        if (!response.status.isSuccess()) return Result.Failure(statusToError(response.status))
-        val bytes = when (val body = response.readBounded(MAX_CASE_RESPONSE_BYTES)) {
-            is Result.Success -> body.data
-            is Result.Failure -> return body
-        }
-        val envelope = withContext(decodeContext) {
-            json.decodeFromString(CaseEnvelope.serializer(), bytes.decodeUtf8StrictForContent())
-        }
-        Result.Success(envelope)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -86,18 +101,21 @@ class KtorRemoteCaseDataSource(
         maximumBytes: Int,
     ): Result<ByteArray, NetworkError> {
         val declaredLength = headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        val channel = bodyAsChannel()
         if (declaredLength != null && declaredLength > maximumBytes) {
+            channel.cancel(null)
             return Result.Failure(NetworkError.Serialization("response exceeds byte limit"))
         }
         // Read one byte beyond the policy limit so chunked/misreported bodies
         // cannot bypass the Content-Length precheck. The channel remains
         // streaming; the whole untrusted response is never accumulated.
-        val bytes = bodyAsChannel()
+        val bytes = channel
             .readRemaining(maximumBytes.toLong() + 1L)
             .readByteArray()
         return if (bytes.size <= maximumBytes) {
             Result.Success(bytes)
         } else {
+            channel.cancel(null)
             bytes.fill(0)
             Result.Failure(NetworkError.Serialization("response exceeds byte limit"))
         }
@@ -123,12 +141,42 @@ class KtorRemoteCaseDataSource(
     }
 
     private companion object {
+        const val HTTPS_PREFIX = "https://"
         val SAFE_CONTENT_ID = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
         val DEFAULT_JSON = Json {
             ignoreUnknownKeys = false
             isLenient = false
             encodeDefaults = true
         }
+
+        fun normalizeBaseUrl(raw: String): String {
+            val normalized = raw.trimEnd('/')
+            require(
+                normalized.startsWith(HTTPS_PREFIX) &&
+                    normalized.none(Char::isWhitespace) &&
+                    normalized.length > HTTPS_PREFIX.length,
+            ) { "baseUrl must be a valid https URL" }
+            val afterScheme = normalized.substring(HTTPS_PREFIX.length)
+            val authorityEnd = afterScheme.indexOfFirst { it == '/' || it == '?' || it == '#' }
+            val authority = if (authorityEnd == -1) afterScheme else afterScheme.substring(0, authorityEnd)
+            val host = authority.substringBefore(':')
+            require(
+                authority.isNotEmpty() &&
+                    '@' !in authority &&
+                    host.isNotEmpty() &&
+                    !host.startsWith('.') &&
+                    !host.endsWith('.'),
+            ) { "baseUrl must include a valid host" }
+            return normalized
+        }
+    }
+}
+
+private fun ByteArray.requireBoundedJsonForContent() {
+    try {
+        requireBoundedJsonNesting(this)
+    } catch (failure: IllegalArgumentException) {
+        throw SerializationException("response exceeds JSON nesting limit", failure)
     }
 }
 

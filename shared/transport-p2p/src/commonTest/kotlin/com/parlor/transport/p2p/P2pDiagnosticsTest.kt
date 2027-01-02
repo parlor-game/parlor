@@ -113,6 +113,42 @@ class P2pDiagnosticsTest {
     }
 
     @Test
+    fun ring_buffer_handles_partial_exact_and_multi_wrap_capacity_semantics() = runTest {
+        val singleSlot = BoundedP2pDiagnostics(
+            scope = backgroundScope,
+            writer = P2pDiagnosticWriter {},
+            capacity = 1,
+            outputIntervalMillis = 0L,
+        )
+        assertEquals(emptyList(), singleSlot.snapshot())
+        assertEquals("", singleSlot.export())
+        repeat(3) {
+            singleSlot.record(P2pDiagnosticEvent(P2pDiagnosticEventName.COMMAND_SENT))
+        }
+        assertEquals(listOf(3L), singleSlot.snapshot().map { it.sequence })
+
+        val ring = BoundedP2pDiagnostics(
+            scope = backgroundScope,
+            writer = P2pDiagnosticWriter {},
+            capacity = 4,
+            outputIntervalMillis = 0L,
+        )
+        repeat(2) { ring.record(P2pDiagnosticEvent(P2pDiagnosticEventName.COMMAND_RECEIVED)) }
+        assertEquals(listOf(1L, 2L), ring.snapshot().map { it.sequence })
+
+        repeat(2) { ring.record(P2pDiagnosticEvent(P2pDiagnosticEventName.COMMAND_ACCEPTED)) }
+        assertEquals(listOf(1L, 2L, 3L, 4L), ring.snapshot().map { it.sequence })
+
+        repeat(5) { ring.record(P2pDiagnosticEvent(P2pDiagnosticEventName.SNAPSHOT_SENT)) }
+        val beforeExtra = ring.snapshot()
+        assertEquals(listOf(6L, 7L, 8L, 9L), beforeExtra.map { it.sequence })
+
+        ring.record(P2pDiagnosticEvent(P2pDiagnosticEventName.SNAPSHOT_RECEIVED))
+        assertEquals(listOf(6L, 7L, 8L, 9L), beforeExtra.map { it.sequence })
+        assertEquals(listOf(7L, 8L, 9L, 10L), ring.snapshot().map { it.sequence })
+    }
+
+    @Test
     fun count_buckets_disclose_only_coarse_cardinality() {
         assertEquals(P2pDiagnosticCountBucket.ZERO, diagnosticCount(0))
         assertEquals(P2pDiagnosticCountBucket.ONE, diagnosticCount(1))

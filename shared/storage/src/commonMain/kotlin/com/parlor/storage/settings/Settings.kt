@@ -1,7 +1,6 @@
 package com.parlor.storage.settings
 
 import com.parlor.core.ids.GameId
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** A platform preference store rejected or could not apply a requested value. */
@@ -11,16 +10,16 @@ class SettingsPersistenceException(
 ) : Exception(message, cause)
 
 /**
- * User preferences. Read as a [Flow] so the UI reacts to changes without
- * a custom subscription protocol.
+ * User preferences. Read as [StateFlow]s so the UI reacts to changes without
+ * a custom subscription protocol or dummy initial values.
  *
  * Defaults are accessibility safe: reduced motion off and system
  * language/theme. Controls are exposed only for behavior implemented by the
  * shipping application.
  */
 interface SettingsStore {
-    val reducedMotion: Flow<Boolean>
-    val languageOverride: Flow<String?>
+    val reducedMotion: StateFlow<Boolean>
+    val languageOverride: StateFlow<String?>
     val preferredDisplayName: StateFlow<String?>
 
     /**
@@ -28,8 +27,8 @@ interface SettingsStore {
      * string so the storage layer does not depend on the design system.
      * Defaults to `"system"`.
      */
-    val themeMode: Flow<String>
-    val partyPlaylistPresets: Flow<List<PartyPlaylistPreset>>
+    val themeMode: StateFlow<String>
+    val partyPlaylistPresets: StateFlow<List<PartyPlaylistPreset>>
     val savedGameRules: StateFlow<Map<GameId, SavedGameRules>>
 
     suspend fun setReducedMotion(enabled: Boolean)

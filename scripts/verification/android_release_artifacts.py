@@ -31,7 +31,8 @@ MAX_TOOL_OUTPUT = 128 * 1024 * 1024
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 NATIVE = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86": (1, 3), "x86_64": (2, 62)}
 NATIVE_LIBRARIES = frozenset({"libandroidx.graphics.path.so", "libp2pkit_lan_sockets.so"})
-FORBIDDEN = ("com.parlor.app.debug.", "com.parlor.engine.testing.", "com.parlor.networking.testing.",
+FORBIDDEN = ("com.parlor.app.debug.", "com.parlor.content.testing.", "com.parlor.engine.testing.",
+             "com.parlor.networking.testing.", "com.parlor.sdk.testing.",
              "org.junit.", "junit.", "org.opentest4j.", "io.ktor.client.engine.mock.",
              "kotlinx.coroutines.test.", "app.cash.turbine.", "com.lemonappdev.konsist.")
 METADATA = {"BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb",

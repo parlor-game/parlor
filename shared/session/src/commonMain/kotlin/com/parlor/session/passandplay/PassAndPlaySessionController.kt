@@ -18,20 +18,21 @@ import com.parlor.session.SubmissionReceipt
 import com.parlor.session.ViewerContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Pass-and-play implementation: full state lives on this device. The UI advances
@@ -66,12 +67,10 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     override val activeViewer: StateFlow<ViewerContext> = _activeViewer.asStateFlow()
 
     override val publicState: StateFlow<PublicProjection<S>> =
-        state.map { policy.toPublic(it) }
-            .stateIn(scope, SharingStarted.Eagerly, policy.toPublic(state.value))
+        DerivedStateFlow(canonicalState, policy::toPublic)
 
     override val hostState: StateFlow<HostProjection<S>> =
-        state.map { policy.toHost(it) }
-            .stateIn(scope, SharingStarted.Eagerly, policy.toHost(state.value))
+        DerivedStateFlow(canonicalState, policy::toHost)
 
     private val _events = MutableSharedFlow<E>(extraBufferCapacity = 64)
     override val events: SharedFlow<E> = _events.asSharedFlow()
@@ -83,15 +82,15 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
         if (restoredState != null && publishCompletion != null) {
             scope.launch { publishCompletion.invoke(restoredState) }
         }
-        // Pre-seed the private-flow cache for every known player so
-        // privateStateFor is a read-only lookup on the hot path. The player set
-        // is fixed for a session, so this removes the unsynchronized getOrPut
-        // first-touch race (concurrent first calls on a multithreaded dispatcher
-        // could install a duplicate eagerly-started flow or corrupt the map).
-        // See PROBLEMS_PARLOR.md → session-02.
+        // Pre-seed the private-flow map for every known player so
+        // privateStateFor is a read-only lookup on the hot path. Each flow
+        // computes its projection lazily on read/collection and memoizes by
+        // canonical state reference, avoiding background coroutines per player.
         config.players.forEach { player ->
-            privateFlows[player.id] = state.map { policy.toPlayer(it, player.id) }
-                .stateIn(scope, SharingStarted.Eagerly, policy.toPlayer(state.value, player.id))
+            val playerId = player.id
+            privateFlows[playerId] = DerivedStateFlow(canonicalState) { current ->
+                policy.toPlayer(current, playerId)
+            }
         }
     }
 
@@ -103,11 +102,8 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
     /**
      * Returns the canonical reducer state synchronously.
      *
-     * Projection flows are intentionally asynchronous and are suitable for
-     * rendering, but protocol authorities must not read them immediately
-     * after [submit] to decide whether a command changed state. The reducer
-     * commits [state] before [submit] returns, so this read provides that
-     * ordering guarantee to host-side game bridges.
+     * The reducer commits [state] before [submit] returns, so this read
+     * provides direct canonical state access to host-side game bridges.
      */
     fun currentState(): S = state.value
 
@@ -129,10 +125,13 @@ class PassAndPlaySessionController<S : GameState, A : GameAction, E : GameEvent>
                 if (beforeCommit?.invoke(current, reduction.newState) == false) {
                     return Result.Failure(SubmitError.RejectedByReducer("Local content history is unavailable"))
                 }
+                // Commit canonical state before durable completion recording so
+                // cancellation unwinding out of NonCancellable persistence can
+                // never leave state.value stuck in a pre-terminal state.
+                state.value = reduction.newState
                 publishCompletion?.invoke(reduction.newState)
             }
             val turn = reduction.events.takeIf { it.isNotEmpty() }?.let(eventQueue::reserve)
-            if (changed) state.value = reduction.newState
             changed to turn
         }
         if (eventTurn != null) eventQueue.emit(eventTurn, _events::emit)
@@ -188,5 +187,51 @@ internal class OrderedEventEmissionQueue<E>(
 
     private companion object {
         const val MAX_PENDING_BATCHES = 64
+    }
+}
+
+/**
+ * Lightweight, synchronous, memoized [StateFlow] derived from [source].
+ *
+ * Launches zero background coroutines: projections are computed lazily on
+ * [value] reads or collector emissions and memoized by [source] reference
+ * identity so repeated reads of the same canonical state incur O(1) cost.
+ */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class, ExperimentalAtomicApi::class)
+private class DerivedStateFlow<S, T>(
+    private val source: StateFlow<S>,
+    private val transform: (S) -> T,
+) : StateFlow<T> {
+    private class Cached<S, T>(val source: S, val projected: T)
+
+    private val cache = AtomicReference<Cached<S, T>?>(null)
+
+    override val value: T
+        get() = project(source.value)
+
+    override val replayCache: List<T>
+        get() = listOf(value)
+
+    override suspend fun collect(collector: FlowCollector<T>): Nothing {
+        var lastEmitted: Any? = UNSET
+        source.collect { current ->
+            val projected = project(current)
+            if (lastEmitted === UNSET || lastEmitted != projected) {
+                lastEmitted = projected
+                collector.emit(projected)
+            }
+        }
+    }
+
+    private fun project(current: S): T {
+        val existing = cache.load()
+        if (existing != null && existing.source === current) return existing.projected
+        val computed = transform(current)
+        cache.store(Cached(current, computed))
+        return computed
+    }
+
+    private companion object {
+        val UNSET = Any()
     }
 }

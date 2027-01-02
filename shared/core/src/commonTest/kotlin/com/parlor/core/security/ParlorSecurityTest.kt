@@ -80,5 +80,19 @@ class ParlorSecurityTest {
         assertFailsWith<IllegalArgumentException> {
             ParlorRandomIds.randomCharacters(length = 4, alphabet = "A")
         }
+        assertFailsWith<IllegalArgumentException> {
+            ParlorRandomIds.randomCharacters(length = 4, alphabet = "ABCA")
+        }
+    }
+
+    @Test
+    fun repeated_sha256_calls_reset_digest_state_cleanly() {
+        val abcExpected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val emptyExpected = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+        repeat(4) {
+            assertThat(ParlorHashes.sha256Utf8Hex("abc")).isEqualTo(abcExpected)
+            assertThat(ParlorHashes.sha256Utf8Hex("")).isEqualTo(emptyExpected)
+        }
     }
 }

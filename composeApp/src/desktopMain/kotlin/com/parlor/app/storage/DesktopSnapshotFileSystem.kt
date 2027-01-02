@@ -1,8 +1,8 @@
 package com.parlor.app.storage
 
+import com.parlor.storage.snapshot.SnapshotFileSystem
 import com.parlor.storage.snapshot.SnapshotProtectionException
 import com.parlor.storage.snapshot.SnapshotProtectionUnavailableException
-import com.parlor.storage.snapshot.SnapshotFileSystem
 import com.parlor.storage.snapshot.isSafeSnapshotFileName
 import com.parlor.storage.snapshot.requireSafeSnapshotFileName
 import kotlinx.coroutines.CancellationException
@@ -10,18 +10,22 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
+import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -32,20 +36,32 @@ import javax.crypto.spec.SecretKeySpec
  * Desktop development snapshot storage.
  *
  * Snapshots use AES-256-GCM with a random per-install key kept outside the
- * snapshot directory. On POSIX filesystems the key is owner-readable/writable
- * only. Desktop is not a first-release target: without an OS credential-store
- * integration, another process running as the same user can still read the
- * key. This is materially safer than plaintext but not equivalent to Android
- * Keystore or iOS Keychain.
+ * snapshot directory. On POSIX filesystems the key, lockfile, and snapshot
+ * directories are owner-accessible only. Desktop is not a first-release target:
+ * without an OS credential-store integration, another process running as the
+ * same user can still read the key. This is materially safer than plaintext but
+ * not equivalent to Android Keystore or iOS Keychain.
  */
 class DesktopSnapshotFileSystem(
     private val baseDir: Path = Path.of(System.getProperty("user.home"), ".parlor", "snapshots"),
     private val keyPath: Path = baseDir.resolveSibling(KEY_FILE_NAME),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    eagerlyCreateDirectory: Boolean = true,
 ) : SnapshotFileSystem {
 
+    private data class CachedDesktopKey(
+        val key: SecretKey,
+        val lastModifiedMillis: Long,
+        val size: Long,
+    )
+
+    @Volatile
+    private var cachedKey: CachedDesktopKey? = null
+
     init {
-        Files.createDirectories(baseDir)
+        if (eagerlyCreateDirectory) {
+            ensureOwnerOnlyDirectory(baseDir)
+        }
     }
 
     override suspend fun read(name: String): ByteArray? = withContext(ioDispatcher) {
@@ -100,6 +116,7 @@ class DesktopSnapshotFileSystem(
         if (!Files.isDirectory(baseDir)) return@withContext emptyList()
         Files.list(baseDir).use { stream ->
             stream
+                .filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
                 .map { it.fileName.toString() }
                 .filter(::isSafeSnapshotFileName)
                 .filter { !it.endsWith(".tmp") }
@@ -169,24 +186,45 @@ class DesktopSnapshotFileSystem(
         }
     }
 
-    @Synchronized
     private fun snapshotKey(): SecretKey {
-        if (Files.exists(keyPath)) return keyFromDisk()
+        val current = cachedKey
+        if (current != null && isCachedKeyFresh(current)) {
+            return current.key
+        }
+        return loadOrRefreshSnapshotKey()
+    }
 
-        keyPath.parent?.let { Files.createDirectories(it) }
+    private fun isCachedKeyFresh(cached: CachedDesktopKey): Boolean = try {
+        val attributes = Files.readAttributes(keyPath, BasicFileAttributes::class.java)
+        attributes.isRegularFile &&
+            attributes.size() == cached.size &&
+            attributes.lastModifiedTime().toMillis() == cached.lastModifiedMillis
+    } catch (_: IOException) {
+        false
+    }
+
+    @Synchronized
+    private fun loadOrRefreshSnapshotKey(): SecretKey {
+        val existing = cachedKey
+        if (existing != null && isCachedKeyFresh(existing)) {
+            return existing.key
+        }
+        if (Files.exists(keyPath)) return keyFromDiskAndCache()
+
+        keyPath.parent?.let(::ensureOwnerOnlyDirectory)
         val lockPath = keyPath.resolveSibling("$KEY_FILE_NAME.lock")
-        FileChannel.open(lockPath, CREATE, WRITE).use { channel ->
+        openOwnerOnlyLockChannel(lockPath).use { channel ->
             channel.lock().use {
-                if (Files.exists(keyPath)) return keyFromDisk()
+                if (Files.exists(keyPath)) return keyFromDiskAndCache()
                 createSnapshotKey()
             }
         }
-        return keyFromDisk()
+        return keyFromDiskAndCache()
     }
 
     private fun createSnapshotKey() {
         val keyBytes = ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes)
-        val temporaryKey = keyPath.resolveSibling("$KEY_FILE_NAME.tmp")
+        val temporaryKey = keyPath.resolveSibling("$KEY_FILE_NAME.${UUID.randomUUID()}.tmp")
         try {
             createOwnerOnlyFile(temporaryKey)
             FileOutputStream(temporaryKey.toFile()).use { output ->
@@ -204,34 +242,68 @@ class DesktopSnapshotFileSystem(
         }
     }
 
-    private fun keyFromDisk(): SecretKey {
+    private fun keyFromDiskAndCache(): SecretKey {
+        val attributes = Files.readAttributes(keyPath, BasicFileAttributes::class.java)
         val keyBytes = Files.readAllBytes(keyPath)
-        if (keyBytes.size != KEY_BYTES) throw SnapshotProtectionException()
+        if (keyBytes.size != KEY_BYTES) {
+            keyBytes.fill(0)
+            cachedKey = null
+            throw SnapshotProtectionException()
+        }
         return try {
-            SecretKeySpec(keyBytes, "AES")
+            val secretKey = SecretKeySpec(keyBytes, "AES")
+            cachedKey = CachedDesktopKey(
+                key = secretKey,
+                lastModifiedMillis = attributes.lastModifiedTime().toMillis(),
+                size = attributes.size(),
+            )
+            secretKey
         } finally {
             keyBytes.fill(0)
         }
     }
 
+    private fun ensureOwnerOnlyDirectory(directory: Path) {
+        if (Files.isDirectory(directory)) return
+        if (isPosixFileSystem()) {
+            Files.createDirectories(
+                directory,
+                PosixFilePermissions.asFileAttribute(OWNER_ONLY_DIR_PERMISSIONS),
+            )
+        } else {
+            Files.createDirectories(directory)
+        }
+    }
+
+    private fun openOwnerOnlyLockChannel(lockPath: Path): FileChannel =
+        if (isPosixFileSystem()) {
+            FileChannel.open(
+                lockPath,
+                setOf(CREATE, WRITE),
+                PosixFilePermissions.asFileAttribute(OWNER_ONLY_FILE_PERMISSIONS),
+            )
+        } else {
+            FileChannel.open(lockPath, CREATE, WRITE)
+        }
+
     private fun createOwnerOnlyFile(path: Path) {
         Files.deleteIfExists(path)
-        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            val permissions = setOf(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-            )
-            Files.createFile(path, PosixFilePermissions.asFileAttribute(permissions))
+        if (isPosixFileSystem()) {
+            Files.createFile(path, PosixFilePermissions.asFileAttribute(OWNER_ONLY_FILE_PERMISSIONS))
         } else {
             Files.createFile(path)
         }
     }
 
+    private fun isPosixFileSystem(): Boolean =
+        FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
+
     private fun aad(name: String): ByteArray =
         MAGIC + name.toByteArray(StandardCharsets.UTF_8)
 
     private fun atomicWrite(target: Path, protectedBytes: ByteArray) {
-        val tmp = baseDir.resolve("${target.fileName}.tmp")
+        ensureOwnerOnlyDirectory(baseDir)
+        val tmp = baseDir.resolve("${target.fileName}.${UUID.randomUUID()}.tmp")
         try {
             createOwnerOnlyFile(tmp)
             FileOutputStream(tmp.toFile()).use { output ->
@@ -272,5 +344,14 @@ class DesktopSnapshotFileSystem(
         const val FORMAT_VERSION: Byte = 1
 
         val MAGIC: ByteArray = "PARSNAP".toByteArray(StandardCharsets.US_ASCII)
+        val OWNER_ONLY_FILE_PERMISSIONS: Set<PosixFilePermission> = setOf(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.OWNER_WRITE,
+        )
+        val OWNER_ONLY_DIR_PERMISSIONS: Set<PosixFilePermission> = setOf(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.OWNER_WRITE,
+            PosixFilePermission.OWNER_EXECUTE,
+        )
     }
 }

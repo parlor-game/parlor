@@ -34,6 +34,9 @@ interface BundledFallbackCaseDataSource {
 interface CachedCaseDataSource {
     suspend fun get(id: CaseId): CaseEnvelope?
     suspend fun put(envelope: CaseEnvelope)
+    suspend fun put(envelope: CaseEnvelope, coverArtUrl: String?) {
+        put(envelope)
+    }
     suspend fun invalidate(id: CaseId)
     suspend fun listSummaries(gameId: GameId): List<CaseSummary>
 }

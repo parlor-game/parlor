@@ -15,11 +15,15 @@ import com.parlor.app.lifecycle.ProcessVisibilityTracker
  * also safe if another Activity is added later.
  */
 internal class AndroidProcessLifecycleCallbacks(
-    private val coordinator: AppLifecycleCoordinator,
+    coordinatorProvider: () -> AppLifecycleCoordinator,
 ) : Application.ActivityLifecycleCallbacks {
+    private val coordinator: AppLifecycleCoordinator by lazy(
+        mode = LazyThreadSafetyMode.NONE,
+        initializer = coordinatorProvider,
+    )
     private val processVisibility = ProcessVisibilityTracker<Activity>(
-        onProcessForegrounded = coordinator::notifyForegrounded,
-        onProcessBackgrounded = coordinator::notifyBackgrounded,
+        onProcessForegrounded = { coordinator.notifyForegrounded() },
+        onProcessBackgrounded = { coordinator.notifyBackgrounded() },
     )
 
     override fun onActivityStarted(activity: Activity) {

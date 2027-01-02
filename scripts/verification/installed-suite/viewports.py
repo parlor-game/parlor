@@ -1,5 +1,6 @@
 """Provision and retire the owned devices used by visual-review."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,18 @@ IOS = {
     ),
 }
 NATIVE_ERRORS = (OSError, SubprocessError)
+MAX_X86SIM_SLUG = 24
+
+
+def ios_device_name(viewport, run_id, run_attempt):
+    if not (re.fullmatch(r"[a-z0-9]+", run_id) and re.fullmatch(r"[a-z0-9]+", run_attempt)):
+        raise RuntimeError("The owned x86sim phone name does not fit the x86sim folder slug")
+    candidate = f"pv-{viewport}-{run_id}-{run_attempt}"
+    if len(candidate) <= MAX_X86SIM_SLUG:
+        return candidate
+    prefix = f"pv-{viewport}-"
+    digest = hashlib.sha256(f"{viewport}-{run_id}-{run_attempt}".encode("ascii")).hexdigest()
+    return prefix + digest[:MAX_X86SIM_SLUG - len(prefix)]
 
 
 def write_json(path, value):
@@ -118,8 +131,8 @@ def device_exists(name):
 def ios_create(viewport, work, output):
     runtime = os.environ["IOS_RUNTIME_BUILD"]
     # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
-    name = f"pv-{viewport}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
-    if len(name) > 24 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+    name = ios_device_name(viewport, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"])
+    if len(name) > MAX_X86SIM_SLUG or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
         raise RuntimeError("The owned x86sim phone name does not fit the x86sim folder slug")
     # Claim the name before create so always() retires even a half-created phone.
     write_json(work / "parlor-visual-simulator.json", {"name": name, "runtime": runtime})

@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class VersionedEnvelopeWireCodecTest {
     @Serializable
@@ -163,6 +164,82 @@ class VersionedEnvelopeWireCodecTest {
             .encodeToByteArray()
         assertFailsWith<SerializationException> {
             codec.decodePublic(unknownFieldPublic)
+        }
+    }
+
+    @Test
+    fun actionEnvelopeRedactsActionInToString() {
+        val envelope = ActionEnvelope(schemaVersion = 2, action = TestAction.SubmitMove(p1, 7))
+        val diagnostic = envelope.toString()
+        assertFalse("SubmitMove" in diagnostic)
+        assertFalse("seat-0" in diagnostic)
+        assertTrue("action=<redacted>" in diagnostic)
+    }
+
+    @Test
+    fun reusesPreparedPublicProjectionAcrossHostFanOutAndPeerDecode() {
+        var publicProjections = 0
+        var publicValidations = 0
+        val countingCodec = VersionedEnvelopeWireCodec<TestState, TestAction, TestPublicPayload, TestPrivatePayload>(
+            schemaVersion = 2,
+            actionSerializer = TestAction.serializer(),
+            publicSerializer = TestPublicPayload.serializer(),
+            privateSerializer = TestPrivatePayload.serializer(),
+            toPublicPayload = { state ->
+                publicProjections += 1
+                TestPublicPayload(state.round, state.phase, state.players)
+            },
+            fromPublicPayload = { payload ->
+                TestState(
+                    round = payload.round,
+                    phase = payload.phase,
+                    players = payload.players,
+                )
+            },
+            toPrivatePayload = { state, playerId ->
+                requireNotNull(state.privateByPlayer[playerId]) { "Missing private state for $playerId" }
+            },
+            mergePrivatePayload = { publicState, playerId, payload ->
+                publicState.copy(privateByPlayer = mapOf(playerId to payload))
+            },
+            validatePublicState = {
+                publicValidations += 1
+                it.round >= 1 && it.players.size == 2
+            },
+            validatePlayerState = { state, playerId ->
+                state.privateByPlayer.keys == setOf(playerId) &&
+                    state.privateByPlayer.getValue(playerId).secretCard.isNotBlank()
+            },
+            maxCommandBytes = 256,
+            maxProjectionBytes = 1024,
+        )
+
+        val hostState = canonicalHostState()
+        val publicBytes1 = countingCodec.encodePublic(hostState)
+        val p1Bytes = countingCodec.encodePrivate(hostState, p1)
+        val publicBytes2 = countingCodec.encodePublic(hostState)
+        val p2Bytes = countingCodec.encodePrivate(hostState, p2)
+
+        assertEquals(1, publicProjections)
+        assertEquals(1, publicValidations)
+        assertEquals(publicBytes1.decodeToString(), publicBytes2.decodeToString())
+
+        // Mutating caller-owned copy must not corrupt cached wire bytes.
+        publicBytes1.fill(0)
+        assertEquals(publicBytes2.decodeToString(), countingCodec.encodePublic(hostState).decodeToString())
+
+        val decodedPublic = countingCodec.decodePublic(publicBytes2)
+        val validationsBeforeDecodePlayer = publicValidations
+        val projectionsBeforeDecodePlayer = publicProjections
+        val p1State = countingCodec.decodePlayer(decodedPublic, p1Bytes, p1)
+        assertEquals("ACE-SECRET-P1", p1State.privateByPlayer[p1]?.secretCard)
+        assertEquals("KING-SECRET-P2", countingCodec.decodePlayer(decodedPublic, p2Bytes, p2).privateByPlayer[p2]?.secretCard)
+        assertEquals(validationsBeforeDecodePlayer, publicValidations)
+        assertEquals(projectionsBeforeDecodePlayer, publicProjections)
+
+        // Passing hostState directly to decodePlayer must still fail closed.
+        assertFailsWith<IllegalArgumentException> {
+            countingCodec.decodePlayer(hostState, p1Bytes, p1)
         }
     }
 }
