@@ -33,7 +33,7 @@ internal object PartyPlaylistPresetPolicy {
     fun decode(raw: String?): List<PartyPlaylistPreset> {
         if (raw == null || raw.length > MAX_STORED_CHARS) return emptyList()
         return try {
-            requireBoundedJsonNesting(raw.encodeToByteArray())
+            requireBoundedJsonNesting(raw)
             val saved = Json.decodeFromString<List<PartyPlaylistPreset>>(raw)
             if (saved.size <= PartyPlaylistPreset.MAX_SAVED && saved.size == saved.toSet().size) saved else emptyList()
         } catch (_: IllegalArgumentException) {

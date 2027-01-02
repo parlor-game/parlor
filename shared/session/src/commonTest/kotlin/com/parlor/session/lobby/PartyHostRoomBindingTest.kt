@@ -50,6 +50,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -442,6 +443,160 @@ class PartyHostRoomBindingTest {
         assertNull(reopened.savedCheckpoint)
     }
 
+    @Test
+    fun overlapping_approvals_enforce_playlist_seat_cap_before_transport_member_commits() = runTest {
+        val room = HostRoom().apply { deferApprovedMemberCommit = true }
+        val narrowGame = word.copy(playerCounts = 2..3)
+        val host = ProcessPartySession.Host(room, mafia, setOf(mafia, narrowGame), backgroundScope, roomName = null)
+        val guest = PlayerId("guest-1")
+        val extra = PlayerId("guest-2")
+        try {
+            room.members.value = listOf(RoomMember(playerId, "Peer", true, games.toList()))
+            assertEquals(Result.Success(Unit), host.configurePlaylist(listOf(mafia, narrowGame)))
+            room.pendingAdmissions.value = listOf(
+                PendingAdmission(guest, "Guest", false, games.toList()),
+                PendingAdmission(extra, "Extra", false, games.toList()),
+            )
+            // First approval succeeds before `guest` enters `room.members`.
+            assertEquals(Result.Success(Unit), host.approve(guest))
+            assertEquals(listOf(playerId), room.members.value.map { it.playerId })
+            // Overlapping approval must still respect the narrow playlist cap of 3 seats.
+            assertEquals(Result.Failure(NetError.RoomFull), host.approve(extra))
+        } finally {
+            host.leave()
+        }
+    }
+
+    @Test
+    fun malformed_member_capabilities_do_not_kill_members_reconciliation_collector() = runTest {
+        val room = HostRoom()
+        val host = PartyHostRoomBinding(room, mafia, games, backgroundScope)
+        val malformed = PlayerId("bad-peer")
+        try {
+            val duplicateGameIds = listOf(
+                GameProtocolRef(GameId("mafia"), 1),
+                GameProtocolRef(GameId("mafia"), 2),
+            )
+            room.members.value = listOf(
+                RoomMember(malformed, "Bad", connected = true, partySupportedGames = duplicateGameIds),
+            )
+            runCurrent()
+            assertEquals(setOf(hostId), host.state.value.seats.keys)
+
+            // Collector must still be alive and admit subsequent valid members.
+            room.members.value = listOf(
+                RoomMember(malformed, "Bad", connected = true, partySupportedGames = duplicateGameIds),
+                RoomMember(playerId, "Peer", connected = true, partySupportedGames = games.toList()),
+            )
+            runCurrent()
+            assertEquals(setOf(hostId, playerId), host.state.value.seats.keys)
+        } finally {
+            host.leave()
+        }
+    }
+
+    @Test
+    fun slow_peer_does_not_head_of_line_block_another_peers_readiness_or_leave() = runTest {
+        val slowPeer = PlayerId("slow-peer")
+        val fastPeer = PlayerId("fast-peer")
+        val room = HostRoom()
+        val slowEntered = CompletableDeferred<Unit>()
+        val releaseSlow = CompletableDeferred<Unit>()
+        room.beforeSendTo = { target, _ ->
+            if (target == SendTarget.Direct(slowPeer)) {
+                slowEntered.complete(Unit)
+                releaseSlow.await()
+            }
+        }
+        val host = PartyHostRoomBinding(room, mafia, games, backgroundScope)
+        try {
+            room.members.value = listOf(
+                RoomMember(slowPeer, "Slow", connected = true, partySupportedGames = games.toList()),
+                RoomMember(fastPeer, "Fast", connected = true, partySupportedGames = games.toList()),
+            )
+            runCurrent()
+            slowEntered.await()
+
+            val revision = host.state.value.revision
+            room.messages.send(
+                PeerMessage.PartySetReady(
+                    PartyProtocolHeader(PARTY_WIRE_VERSION, party, "fast-ready-000001", 0),
+                    fastPeer,
+                    1L,
+                    revision,
+                    ready = true,
+                ),
+            )
+            runCurrent()
+
+            assertTrue(host.state.value.seats.getValue(fastPeer).ready)
+            assertTrue(
+                room.sentTargets.any { (target, msg) ->
+                    target == SendTarget.Direct(fastPeer) && msg is HostMessage.PartyCommandResult
+                },
+            )
+            // Leave must not block behind the stalled peer send.
+            val leaving = async { host.leave() }
+            runCurrent()
+            assertEquals(Result.Success(Unit), leaving.await())
+        } finally {
+            releaseSlow.complete(Unit)
+        }
+    }
+
+    @Test
+    fun peer_party_session_attaches_match_room_when_resumed_room_code_is_blank() = runTest {
+        val peerRoom = object : LocalRoom {
+            override val info = MutableStateFlow(
+                RoomInfo(
+                    code = "",
+                    hostDisplayName = "Host",
+                    hostPlayerId = hostId,
+                    status = RoomInfo.Status.Joined,
+                    partyId = party,
+                ),
+            )
+            override val members = MutableStateFlow(listOf(RoomMember(playerId, "Peer", true, games.toList())))
+            override val selfPlayerId = playerId
+            override val isHost = false
+            val wire = Channel<RoomMessage>(16)
+            override val incoming = wire.receiveAsFlow()
+            override suspend fun send(target: SendTarget, message: HostMessage): Result<Unit, NetError> =
+                Result.Failure(NetError.Unauthorized)
+            override suspend fun sendToHost(message: PeerMessage): Result<Unit, NetError> = Result.Success(Unit)
+            override suspend fun leave() = Unit
+        }
+        val peerSession = ProcessPartySession.Peer(peerRoom, "Peer", games, backgroundScope)
+        try {
+            val matchId = SessionId("${party.raw}-2")
+            peerRoom.wire.send(
+                HostMessage.PartySnapshot(
+                    header = PartyProtocolHeader(PARTY_WIRE_VERSION, party, "host-snap-0000001", 2),
+                    revision = 2,
+                    nextExpectedClientSequence = 1,
+                    lobby = com.parlor.networking.protocol.PublicPartyLobby(
+                        phase = PartyLobbyPhase.MatchStarting,
+                        selectedGame = mafia.protocol,
+                        members = listOf(
+                            com.parlor.networking.protocol.PublicPartySeat(hostId, "Host", true, false, true),
+                            com.parlor.networking.protocol.PublicPartySeat(playerId, "Peer", true, true, true),
+                        ),
+                        seatLimit = 4,
+                        activeMatchId = matchId,
+                        matchOrdinal = 0,
+                    ),
+                ),
+            )
+            runCurrent()
+            val attached = assertNotNull(peerSession.match.value)
+            assertEquals(mafia.protocol.gameId, attached.route.gameId)
+            assertTrue(attached.route.resumeExistingSession)
+            assertNull(attached.route.roomCode)
+        } finally {
+            peerSession.leave()
+        }
+    }
+
     private class CompletionRuntime : RetainedMultiplayerRuntime {
         override val runtimeKind = "completion-test"
         override var isMatchCompleted = false
@@ -478,7 +633,10 @@ class PartyHostRoomBindingTest {
         val events = MutableSharedFlow<PeerEvent>(extraBufferCapacity = 16)
         override val peerEvents = events
         val sent = mutableListOf<HostMessage>()
+        val sentTargets = mutableListOf<Pair<SendTarget, HostMessage>>()
         var beforeSend: suspend (HostMessage) -> Unit = {}
+        var beforeSendTo: suspend (SendTarget, HostMessage) -> Unit = { _, _ -> }
+        var deferApprovedMemberCommit = false
         var selected = mafia.protocol
         var frozen: SessionId? = null
         var leaveCount = 0
@@ -489,7 +647,9 @@ class PartyHostRoomBindingTest {
         override suspend fun approveAdmission(playerId: PlayerId): Result<Unit, NetError> {
             val pending = pendingAdmissions.value.singleOrNull { it.playerId == playerId }
                 ?: return Result.Failure(NetError.NotConnected)
-            members.value += RoomMember(playerId, pending.displayName, true, pending.partySupportedGames)
+            if (!deferApprovedMemberCommit) {
+                members.value += RoomMember(playerId, pending.displayName, true, pending.partySupportedGames)
+            }
             pendingAdmissions.value -= pending
             return Result.Success(Unit)
         }
@@ -541,8 +701,10 @@ class PartyHostRoomBindingTest {
 
         override suspend fun send(target: SendTarget, message: HostMessage): Result<Unit, NetError> {
             assertTrue(members.value.any { SendTarget.Direct(it.playerId) == target })
+            beforeSendTo(target, message)
             beforeSend(message)
             sent += message
+            sentTargets += target to message
             return Result.Success(Unit)
         }
 

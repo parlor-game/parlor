@@ -97,10 +97,17 @@ data class IntRangePair(val min: Int, val max: Int) {
                     "IntRangePair expected a JSON array of two integers; got $element",
                 )
             }
-            val min = (element[0] as? JsonPrimitive)?.intOrNull
+            val min = (element[0] as? JsonPrimitive)
+                ?.takeIf { !it.isString }
+                ?.intOrNull
                 ?: throw SerializationException("IntRangePair[0] is not an integer")
-            val max = (element[1] as? JsonPrimitive)?.intOrNull
+            val max = (element[1] as? JsonPrimitive)
+                ?.takeIf { !it.isString }
+                ?.intOrNull
                 ?: throw SerializationException("IntRangePair[1] is not an integer")
+            if (min > max) {
+                throw SerializationException("IntRangePair min ($min) must be <= max ($max)")
+            }
             return IntRangePair(min, max)
         }
     }

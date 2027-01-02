@@ -14,7 +14,6 @@ import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.DataError
 import com.parlor.core.result.Result
-import com.parlor.core.result.flatMap
 import com.parlor.core.result.mapError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,10 +35,12 @@ class DefaultCaseRepository(
     private val cache: CachedCaseDataSource,
     private val bundled: BundledFallbackCaseDataSource,
     private val validator: CaseValidator,
-    private val json: Json,
+    @Suppress("UNUSED_PARAMETER") json: Json = DefaultRepositoryJson,
 ) : CaseRepository {
 
-    private val cacheUpdates = MutableSharedFlow<CaseUpdate>(extraBufferCapacity = 16)
+    private val cacheUpdates = MutableSharedFlow<CaseUpdate>(
+        extraBufferCapacity = CACHE_UPDATE_BUFFER_CAPACITY,
+    )
 
     override suspend fun listCases(gameId: GameId): Result<List<CaseSummary>, DataError> {
         // Prefer remote so the library reflects the latest catalog; fall back to
@@ -94,7 +95,13 @@ class DefaultCaseRepository(
             }
         }
 
-        bundled.loadBundled(id)?.let { return validate(id, it, payloadValidator) }
+        bundled.loadBundled(id)?.let { bundledEnvelope ->
+            return validate(id, bundledEnvelope, payloadValidator).also { validated ->
+                if (validated is Result.Success) {
+                    cache.put(validated.data.envelope)
+                }
+            }
+        }
         return Result.Failure(remoteValidationFailure ?: DataError.NotFound)
     }
 
@@ -113,6 +120,15 @@ class DefaultCaseRepository(
                 val summaries = when (val validated = validator.validateSummaries(gameId, r.data)) {
                     is Result.Success -> validated.data
                     is Result.Failure -> return Result.Failure(DataError.CorruptedData)
+                }
+                val advertisedIds = summaries.mapTo(mutableSetOf()) { it.caseId }
+                val previouslyCachedIds = cache.listSummaries(gameId).map { it.caseId }
+                for (cachedId in previouslyCachedIds) {
+                    if (cachedId !in advertisedIds) {
+                        val removedId = CaseId(cachedId)
+                        cache.invalidate(removedId)
+                        cacheUpdates.tryEmit(CaseUpdate.CaseRemoved(removedId))
+                    }
                 }
                 // Pull each case through its game-owned validator before
                 // caching. A partial refresh may retain earlier valid cases,
@@ -156,7 +172,7 @@ class DefaultCaseRepository(
                         if (validatedEnvelope.toSummary() != summary.copy(coverArtUrl = null)) {
                             Result.Failure(DataError.CorruptedData)
                         } else {
-                            cache.put(validatedEnvelope)
+                            cache.put(validatedEnvelope, summary.coverArtUrl)
                             cacheUpdates.tryEmit(CaseUpdate.CaseRevised(summary))
                             Result.Success(Unit)
                         }
@@ -174,8 +190,12 @@ class DefaultCaseRepository(
         if (envelope.caseId != expectedId.raw) {
             return Result.Failure(DataError.CorruptedData)
         }
-        val raw = json.encodeToString(CaseEnvelope.serializer(), envelope)
-        return validator.validate(raw, payloadValidator).flatMap { Result.Success(it) }
+        return validator.validateEnvelope(envelope, payloadValidator)
             .mapError { DataError.CorruptedData }
+    }
+
+    private companion object {
+        const val CACHE_UPDATE_BUFFER_CAPACITY: Int = 256
+        val DefaultRepositoryJson: Json = Json { encodeDefaults = true }
     }
 }

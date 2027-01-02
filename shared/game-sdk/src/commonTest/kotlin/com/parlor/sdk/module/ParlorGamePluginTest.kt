@@ -45,6 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ParlorGamePluginTest {
@@ -184,7 +185,9 @@ class ParlorGamePluginTest {
             )
         }
         assertEquals(setOf(GameEntryCapability.Host, GameEntryCapability.Join), multiplayerOnly.capabilities)
+        assertSame(multiplayerOnly.capabilities, multiplayerOnly.capabilities)
         assertNotNull(multiplayerOnly.party)
+        assertEquals(multiplayerOnly.party, multiplayerOnly.party)
 
         val localOnly = object : ParlorGamePlugin<StubState, StubAction, StubEvent> {
             override val definition = stubDefinition

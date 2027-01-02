@@ -75,24 +75,73 @@ class AppLifecycleRoomCoordinatorTest {
         now = 1_400L
         coordinator.backgroundTimeExpiring(atEpochMillis = now)
         assertEquals(listOf("background"), room.calls)
+        assertEquals(listOf(400L to 1_400L), room.backgroundEvents)
         kotlin.test.assertTrue(settled >= 1)
 
         coordinator.roomClosed("active-room")
         assertFalse(coordinator.hasActiveRoom)
     }
+
+    @Test
+    fun background_time_expiring_after_foregrounded_does_not_suspend_active_room() = runTest {
+        var now = 400L
+        val coordinator = AppLifecycleRoomCoordinator(
+            backgroundScope,
+            nowMillis = { now },
+            elapsedMillis = { now },
+        )
+        var settled = 0
+        coordinator.onBackgroundWorkSettled = { settled++ }
+        val room = RetainableLifecycleRoom()
+        coordinator.register("active-room", room)
+
+        coordinator.backgrounded(atEpochMillis = now)
+        now = 900L
+        coordinator.foregrounded(atEpochMillis = now)
+        assertEquals(1, room.validations)
+        assertEquals(emptyList(), room.calls)
+
+        val settledBeforeStaleExpiry = settled
+        now = 1_400L
+        coordinator.backgroundTimeExpiring(atEpochMillis = now)
+        assertEquals(emptyList(), room.calls)
+        assertEquals(emptyList(), room.backgroundEvents)
+        kotlin.test.assertTrue(settled > settledBeforeStaleExpiry)
+
+        // Confirm coordinator remains foregrounded and can still retain a subsequent background.
+        now = 2_000L
+        coordinator.backgrounded(atEpochMillis = now)
+        assertEquals(2, room.retentions)
+        assertEquals(emptyList(), room.calls)
+    }
 }
 
 private class RetainableLifecycleRoom : AppLifecycleAwareRoom, RetainedRoomConnection {
     val calls = mutableListOf<String>()
+    val backgroundEvents = mutableListOf<Pair<Long, Long>>()
+    var retentions = 0
+    var validations = 0
     override val health = kotlinx.coroutines.flow.MutableStateFlow(true)
 
     override suspend fun retainInBackground(
         atEpochMillis: Long,
         deadlineEpochMillis: Long,
-    ): RetainedRoomConnection = this
+    ): RetainedRoomConnection {
+        retentions += 1
+        return this
+    }
 
-    override suspend fun appBackgrounded(atEpochMillis: Long) {
+    override suspend fun resumeRetainedConnection(atEpochMillis: Long): Boolean {
+        validations += 1
+        return true
+    }
+
+    override suspend fun appBackgrounded(atEpochMillis: Long) =
+        appBackgrounded(atEpochMillis, atEpochMillis)
+
+    override suspend fun appBackgrounded(atEpochMillis: Long, observedAtEpochMillis: Long) {
         calls += "background"
+        backgroundEvents += atEpochMillis to observedAtEpochMillis
     }
 
     override suspend fun appForegrounded(atEpochMillis: Long) {

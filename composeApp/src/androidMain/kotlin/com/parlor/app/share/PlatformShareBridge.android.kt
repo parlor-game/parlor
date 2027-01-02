@@ -39,12 +39,13 @@ internal actual fun rememberPlatformShareBridge(): PlatformShareBridge {
             key,
             ActivityResultContracts.StartActivityForResult(),
         ) {
-            pending.completion?.complete(Unit)
+            pending.completeCurrent(ShareResult.Finished)
         }
         launcherHolder[0] = launcher
         onDispose {
             launcherHolder[0] = null
             launcher.unregister()
+            pending.cancelPending()
         }
     }
     return remember(activity, registryOwner, pending) {
@@ -72,23 +73,35 @@ private tailrec fun Context.findActivity(): Activity? {
     return if (base == null || base === this) null else base.findActivity()
 }
 
-private class AndroidShareResult {
-    var completion: CompletableDeferred<Unit>? = null
-        private set
+internal class AndroidShareResult {
+    private var activeCompletion: CompletableDeferred<ShareResult>? = null
+
+    fun completeCurrent(result: ShareResult) {
+        activeCompletion?.complete(result)
+    }
+
+    fun cancelPending() {
+        val current = activeCompletion
+        activeCompletion = null
+        current?.complete(ShareResult.Unavailable)
+    }
 
     @Suppress("RedundantSuspendModifier") // CompletableDeferred.await is a real suspension point; KMP Detekt false-positive.
     suspend fun launch(openChooser: () -> Unit): ShareResult {
-        val result = CompletableDeferred<Unit>()
-        completion = result
+        val result = CompletableDeferred<ShareResult>()
+        val superseded = activeCompletion
+        activeCompletion = result
+        superseded?.complete(ShareResult.Unavailable)
         return try {
             if (tryOpen(openChooser)) {
                 result.await()
-                ShareResult.Finished
             } else {
                 ShareResult.Unavailable
             }
         } finally {
-            completion = null
+            if (activeCompletion === result) {
+                activeCompletion = null
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.security.MessageDigest
 import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
@@ -27,22 +28,28 @@ gradle.projectsEvaluated {
         inputs.property("projectPaths", buildFiles.map { it.first })
         outputs.file(index)
         doLast {
+            val digest = MessageDigest.getInstance("SHA-256")
             val records = (
                 buildFiles.filter { it.second.isFile }.map { Triple('B', it.first, it.second) } +
                     mainSources.flatMap { (owner, sources) -> sources.files.map { Triple('S', owner, it) } }
                 ).map { (kind, owner, file) ->
-                Triple(kind, owner, file.relativeTo(checkout).invariantSeparatorsPath)
-            }.distinct().sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
+                Triple(kind, owner, file.relativeTo(checkout).invariantSeparatorsPath) to file
+            }.distinctBy { it.first }
+                .sortedWith(compareBy({ it.first.first }, { it.first.second }, { it.first.third }))
             check(records.size in 1..20_000) { "Declared architecture input count exceeds bound" }
             val bytes = ByteArrayOutputStream()
             DataOutputStream(bytes).use { stream ->
                 stream.writeInt(0x50535243)
-                stream.writeInt(1)
+                stream.writeInt(2)
                 stream.writeInt(records.size)
-                records.forEach { (kind, owner, relative) ->
+                records.forEach { (key, file) ->
+                    val (kind, owner, relative) = key
                     stream.writeChar(kind.code)
                     stream.writeUTF(owner)
                     stream.writeUTF(relative)
+                    val hash = digest.digest(file.readBytes())
+                    check(hash.size == 32) { "Unexpected SHA-256 digest length" }
+                    stream.write(hash)
                 }
             }
             check(bytes.size() <= 1_048_576) { "Declared architecture input bytes exceed bound" }
@@ -51,7 +58,7 @@ gradle.projectsEvaluated {
             output.writeBytes(bytes.toByteArray())
         }
     }
-    tasks.withType<Test>().configureEach {
+    tasks.named<Test>("desktopTest") {
         dependsOn(export)
         inputs.file(index).withPropertyName("declaredArchitectureIndex")
         systemProperty("parlor.contract.sourceIndex", index.get().asFile.absolutePath)
@@ -108,11 +115,27 @@ tasks.named("desktopTest") {
         },
         rootProject.file("gradle.properties"),
         rootProject.file("scripts/ci/android_lint_repository.py"),
+        rootProject.file("scripts/release/normalize_embedded_apple_framework.sh"),
         rootProject.file("config/android-lint-accepted-warnings.txt"),
-        rootProject.fileTree(".") {
-            include("**/build.gradle.kts")
-            exclude("**/build/**")
+        rootProject.file("build-logic/convention/build.gradle.kts"),
+        rootProject.allprojects.map { it.buildFile }.filter { it.exists() },
+        rootProject.fileTree("game-modes/mafia/src") {
+            include("**/*.kt", "**/*.xml")
         },
+        rootProject.fileTree("game-modes/whodunit/src") {
+            include("**/*.kt", "**/*.xml")
+        },
+        rootProject.file("shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ParlorIconButton.kt"),
+        rootProject.file("shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ScreenHeader.kt"),
+        rootProject.file("shared/design-system/src/commonMain/kotlin/com/parlor/designsystem/components/ParlorBottomTabBar.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/App.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/AppNavigationHost.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/di/ContentModule.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/shell/home/HomeScreen.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/shell/home/HomeCatalogScrollState.kt"),
+        rootProject.file("composeApp/src/commonMain/kotlin/com/parlor/app/shell/playmode/PlayModePickerScreen.kt"),
+        rootProject.file("composeApp/src/desktopTest/kotlin/com/parlor/app/shell/home/HomeCatalogRestorationTest.kt"),
+        rootProject.file("composeApp/src/desktopTest/kotlin/com/parlor/app/shell/home/HomeCatalogColdRestorationTest.kt"),
         rootProject.fileTree("shared/session/src/commonMain") {
             include("**/*.kt")
         },

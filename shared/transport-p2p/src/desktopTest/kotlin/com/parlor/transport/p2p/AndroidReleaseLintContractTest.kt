@@ -306,7 +306,8 @@ class AndroidReleaseLintContractTest {
                         file.extension in setOf("kt", "xml") &&
                             "/src/commonTest/" !in file.invariantSeparatorsPath &&
                             "/src/desktopTest/" !in file.invariantSeparatorsPath &&
-                            "/src/androidUnitTest/" !in file.invariantSeparatorsPath
+                            "/src/androidUnitTest/" !in file.invariantSeparatorsPath &&
+                            "/src/iosTest/" !in file.invariantSeparatorsPath
                     }
                     .forEach { appendLine(it.readText()) }
             }

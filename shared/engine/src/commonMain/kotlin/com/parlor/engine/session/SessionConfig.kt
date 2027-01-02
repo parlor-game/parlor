@@ -16,4 +16,8 @@ data class SessionConfig(
     val modeId: ModeId,
     val players: List<Player>,
     val randomSeed: Long,
-)
+) {
+    override fun toString(): String =
+        "SessionConfig(sessionId=$sessionId, caseId=$caseId, modeId=$modeId, " +
+            "playerCount=${players.size}, randomSeed=<redacted>)"
+}

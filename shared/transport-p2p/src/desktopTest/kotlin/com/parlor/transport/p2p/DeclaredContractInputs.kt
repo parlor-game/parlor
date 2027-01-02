@@ -17,14 +17,16 @@ internal fun readDeclaredContractInputs(root: File, index: File): List<DeclaredC
     val bytes = index.inputStream().use { it.readNBytes(1_048_577) }
     require(bytes.size <= 1_048_576) { "Architecture input index grew beyond its bound" }
     return DataInputStream(ByteArrayInputStream(bytes)).use { stream ->
-        require(stream.readInt() == 0x50535243 && stream.readInt() == 1) { "Unknown architecture input index" }
+        require(stream.readInt() == 0x50535243 && stream.readInt() == 2) { "Unknown architecture input index" }
         val count = stream.readInt()
         require(count in 1..20_000) { "Architecture input count exceeds bound" }
         val keys = mutableSetOf<Triple<Char, String, String>>()
+        val digest = ByteArray(32)
         val entries = List(count) {
             val kind = stream.readChar()
             val module = stream.readUTF()
             val relative = stream.readUTF()
+            stream.readFully(digest)
             require(kind in setOf('B', 'S') && module.matches(Regex(":(?:[A-Za-z0-9_-]+:)*[A-Za-z0-9_-]*"))) {
                 "Unknown architecture input kind or project"
             }

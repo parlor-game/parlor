@@ -1153,6 +1153,7 @@ class ProductionVerificationWorkflowContractTest {
             }
             .toSet()
         val buildScripts = repositoryRoot.walkTopDown()
+            .onEnter { it.name !in setOf(".git", "build", ".gradle") }
             .filter { file ->
                 file.isFile &&
                     file.name.endsWith(".gradle.kts") &&

@@ -15,6 +15,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import platform.CoreFoundation.CFDataCreate
 import platform.CoreFoundation.CFDataGetBytes
@@ -28,6 +29,7 @@ import platform.CoreFoundation.CFGetTypeID
 import platform.CoreFoundation.CFRangeMake
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFStringCreateWithCString
+import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFAllocatorDefault
 import platform.CoreFoundation.kCFBooleanFalse
@@ -62,7 +64,7 @@ import platform.Security.kSecValueData
  * onto another device. No secret is mirrored into preferences or app files.
  */
 internal class IosSecureKeyValueBacking(
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SecureKeyValueBacking {
 
     override suspend fun put(key: String, value: ByteArray) = withContext(dispatcher) {
@@ -149,10 +151,12 @@ internal class IosSecureKeyValueBacking(
         block: (CFDictionaryRef) -> T,
     ): T {
         val dictionary = newDictionary()
-        val service = createString(KEYCHAIN_SERVICE)
-        val account = createString(key)
+        var service: CFStringRef? = null
+        var account: CFStringRef? = null
         var data: CFDataRef? = null
         try {
+            service = createString(KEYCHAIN_SERVICE)
+            account = createString(key)
             CFDictionarySetValue(dictionary, kSecClass, kSecClassGenericPassword)
             CFDictionarySetValue(dictionary, kSecAttrService, service)
             CFDictionarySetValue(dictionary, kSecAttrAccount, account)
@@ -173,8 +177,8 @@ internal class IosSecureKeyValueBacking(
             return block(dictionary)
         } finally {
             data?.let(::CFRelease)
-            CFRelease(account)
-            CFRelease(service)
+            account?.let(::CFRelease)
+            service?.let(::CFRelease)
             CFRelease(dictionary)
         }
     }
@@ -184,8 +188,9 @@ internal class IosSecureKeyValueBacking(
         block: (CFDictionaryRef) -> T,
     ): T {
         val dictionary = newDictionary()
-        val data = createKeychainData(value)
+        var data: CFDataRef? = null
         try {
+            data = createKeychainData(value)
             CFDictionarySetValue(dictionary, kSecValueData, data)
             CFDictionarySetValue(
                 dictionary,
@@ -194,7 +199,7 @@ internal class IosSecureKeyValueBacking(
             )
             return block(dictionary)
         } finally {
-            CFRelease(data)
+            data?.let(::CFRelease)
             CFRelease(dictionary)
         }
     }
@@ -206,7 +211,7 @@ internal class IosSecureKeyValueBacking(
         valueCallBacks = kCFTypeDictionaryValueCallBacks.ptr,
     ) ?: error("Couldn't allocate Keychain query")
 
-    private fun createString(value: String) = CFStringCreateWithCString(
+    private fun createString(value: String): CFStringRef = CFStringCreateWithCString(
         alloc = kCFAllocatorDefault,
         cStr = value,
         encoding = kCFStringEncodingUTF8,

@@ -7,14 +7,19 @@ import com.parlor.storage.snapshot.FileBackedSnapshotStore
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ProfileStatsStoreTest {
@@ -112,6 +117,7 @@ class ProfileStatsStoreTest {
     fun corrupt_future_and_oversized_payloads_fail_closed_until_explicit_reset() = runTest {
         val invalidBlobs = listOf(
             """{"version":99}""",
+            """{"receipts":[]}""",
             """{"version":2,"history":[[[]}""",
             "[".repeat(100),
             " ".repeat(PersistentProfileStatsStore.MAX_PROFILE_BYTES + 1),
@@ -221,6 +227,29 @@ class ProfileStatsStoreTest {
         assertEquals(Result.Success(listOf(SessionId("saved"))), snapshots.listUnfinished())
     }
 
+    @Test
+    fun filesystem_operations_stay_outside_serialization_context_and_ledger_properties_are_memoized() = runTest {
+        val marker = ProfileSerializationContext()
+        val files = ProfileFiles(forbiddenContext = marker)
+        val store = PersistentProfileStatsStore(
+            files = files,
+            serializationContext = StandardTestDispatcher(testScheduler) + marker,
+        )
+
+        store.recordMatch(record(0))
+        val ledger = store.ledger.value
+        assertEquals(1, ledger.statistics.matchesPlayed)
+        assertSame(ledger.achievements, ledger.achievements)
+        assertSame(ledger.leaderboard, ledger.leaderboard)
+
+        val reloaded = PersistentProfileStatsStore(
+            files = files,
+            serializationContext = StandardTestDispatcher(testScheduler) + marker,
+        )
+        reloaded.load()
+        assertEquals(1, reloaded.ledger.value.statistics.matchesPlayed)
+    }
+
     private fun record(id: Int, game: String = "last-light", standing: MatchStanding = MatchStanding.Win): MatchHistoryRecord {
         val opponent = when (standing) {
             MatchStanding.Win -> MatchStanding.Loss
@@ -233,7 +262,15 @@ class ProfileStatsStoreTest {
     }
 }
 
-private class ProfileFiles : SnapshotFileSystem {
+private class ProfileSerializationContext : CoroutineContext.Element {
+    override val key: CoroutineContext.Key<*> = Key
+
+    companion object Key : CoroutineContext.Key<ProfileSerializationContext>
+}
+
+private class ProfileFiles(
+    private val forbiddenContext: ProfileSerializationContext? = null,
+) : SnapshotFileSystem {
     val data = mutableMapOf<String, ByteArray>()
     var failWrites = false
     var afterCommit: suspend () -> Unit = {}
@@ -243,9 +280,16 @@ private class ProfileFiles : SnapshotFileSystem {
             if (value != null) data[PersistentProfileStatsStore.FILE_NAME] = value.encodeToByteArray()
             else data.remove(PersistentProfileStatsStore.FILE_NAME)
         }
-    override suspend fun read(name: String): ByteArray? = data[name]
-    override suspend fun readAuthenticated(name: String): ByteArray? = data[name]
+    override suspend fun read(name: String): ByteArray? {
+        forbiddenContext?.let { assertNull(currentCoroutineContext()[ProfileSerializationContext.Key]) }
+        return data[name]
+    }
+    override suspend fun readAuthenticated(name: String): ByteArray? {
+        forbiddenContext?.let { assertNull(currentCoroutineContext()[ProfileSerializationContext.Key]) }
+        return data[name]
+    }
     override suspend fun write(name: String, bytes: ByteArray) {
+        forbiddenContext?.let { assertNull(currentCoroutineContext()[ProfileSerializationContext.Key]) }
         check(!failWrites)
         data[name] = bytes
         afterCommit()

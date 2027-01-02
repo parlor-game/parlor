@@ -4,6 +4,7 @@ import com.parlor.core.ids.PlayerId
 import com.parlor.core.result.Result
 import com.parlor.networking.protocol.CommandStatus
 import com.parlor.networking.protocol.HostMessage
+import com.parlor.networking.protocol.MAX_SNAPSHOT_PAYLOAD_BYTES
 import com.parlor.networking.protocol.PeerMessage
 import com.parlor.networking.protocol.ProtocolValidation
 import com.parlor.networking.protocol.SessionEnvelopeHeader
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedSendChannelException
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
@@ -56,6 +59,19 @@ data class PlayerSnapshotPayload(
     val publicPayload: ByteArray,
     val privatePayload: ByteArray,
 ) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PlayerSnapshotPayload) return false
+        return publicPayload.contentEquals(other.publicPayload) &&
+            privatePayload.contentEquals(other.privatePayload)
+    }
+
+    override fun hashCode(): Int {
+        var result = publicPayload.contentHashCode()
+        result = HASH_MULTIPLIER * result + privatePayload.contentHashCode()
+        return result
+    }
+
     override fun toString(): String = "PlayerSnapshotPayload(redacted)"
 }
 
@@ -98,6 +114,8 @@ class HostAuthoritativeSessionCoordinator(
     private val requireStartHandshake: Boolean = true,
     private val startSendTimeoutMs: Long = DEFAULT_START_FRAME_SEND_TIMEOUT_MS,
     private val outboundSendTimeoutMs: Long = DEFAULT_OUTBOUND_SEND_TIMEOUT_MS,
+    private val publicSnapshotFor: (suspend () -> ByteArray)? = null,
+    private val privateSnapshotFor: (suspend (PlayerId) -> ByteArray)? = null,
 ) {
     // Authorization, start barriers, and outbound lanes must use the same
     // frozen seats even if the caller later reuses its mutable input set.
@@ -148,47 +166,19 @@ class HostAuthoritativeSessionCoordinator(
         ) : Work
         data object Heartbeat : Work
         data class ForegroundProbe(val id: String) : Work
+        data object IncomingFailed : Work
     }
-
-    private enum class StartPhase { AwaitingReady, AwaitingCommitAck }
-
-    private data class StartAttempt(
-        val offer: HostMessage.SessionStarting,
-        val commit: HostMessage.SessionStartCommitted,
-        val completion: CompletableDeferred<Result<HostMessage.SessionStarting, NetError>>,
-        val initialRetryMs: Long,
-        val maxRetryMs: Long,
-        val deadlineMs: Long,
-        var nextRetryMs: Long,
-        val awaiting: MutableSet<PlayerId>,
-        var phase: StartPhase = StartPhase.AwaitingReady,
-        var retryJob: Job? = null,
-        var deadlineJob: Job? = null,
-        var sendJob: Job? = null,
-    )
-
-    /** One reconnecting seat's replay of the already-committed start barrier. */
-    private data class ResendStartAttempt(
-        val playerId: PlayerId,
-        val offer: HostMessage.SessionStarting,
-        val commit: HostMessage.SessionStartCommitted,
-        val completion: CompletableDeferred<Result<Unit, NetError>>,
-        val initialRetryMs: Long,
-        val maxRetryMs: Long,
-        val readyDeadlineMs: Long,
-        val commitAckDeadlineMs: Long,
-        var nextRetryMs: Long = initialRetryMs,
-        var phase: StartPhase = StartPhase.AwaitingReady,
-        var retryJob: Job? = null,
-        var deadlineJob: Job? = null,
-        var sendJob: Job? = null,
-    )
 
     private val mailbox = Channel<Work>(HOST_MAILBOX_CAPACITY)
     private val nextClientSequence = mutableMapOf<PlayerId, Long>()
     private val commandResultsByActor =
         mutableMapOf<PlayerId, LinkedHashMap<String, HostMessage.CommandResult>>()
     private var hostSequence: Long = 0L
+    private val snapshotCache = HostSnapshotPayloadCache(
+        snapshotFor = snapshotFor,
+        publicSnapshotFor = publicSnapshotFor,
+        privateSnapshotFor = privateSnapshotFor,
+    )
     private var startAttempt: StartAttempt? = null
     private var completedStart: Pair<HostMessage.SessionStarting, HostMessage.SessionStartCommitted>? = null
     private val resendStartAttempts = mutableMapOf<PlayerId, ResendStartAttempt>()
@@ -224,8 +214,7 @@ class HostAuthoritativeSessionCoordinator(
             val players = room.members.value.filter { it.connected && it.playerId in remotePlayerIds }
                 .map { it.playerId }.toSet()
             val replies = foregroundProbe.check(players) { id ->
-                mailbox.send(Work.ForegroundProbe(id))
-                true
+                sendToMailbox(Work.ForegroundProbe(id))
             }
             return replies != null && ready
         }
@@ -234,59 +223,78 @@ class HostAuthoritativeSessionCoordinator(
     init {
         require(startSendTimeoutMs > 0L) { "startSendTimeoutMs must be positive" }
         require(outboundSendTimeoutMs > 0L) { "outboundSendTimeoutMs must be positive" }
+        require((publicSnapshotFor == null) == (privateSnapshotFor == null)) {
+            "publicSnapshotFor and privateSnapshotFor must either both be provided or both be null"
+        }
         coordinatorJob.invokeOnCompletion {
             detachForegroundValidator()
             mailbox.close()
             drainPendingWork(CancellationException("Host coordinator parent scope closed"))
         }
-        jobs += coordinatorScope.launch {
-            room.incoming.collect { message ->
-                if (message is PeerMessage) mailbox.send(Work.Incoming(message))
+        jobs += coordinatorScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                for (work in mailbox) {
+                    try {
+                        when (work) {
+                            is Work.Incoming -> processIncoming(work.message)
+                            is Work.Publish -> {
+                                if (canProcessGameTraffic()) publishSnapshots(work.incrementRevision)
+                            }
+                            is Work.HostMutation -> processHostMutation(work)
+                            is Work.End -> processEnd(work)
+                            is Work.BeginStart -> processBeginStart(work)
+                            is Work.RetryStart -> processStartRetry(work.startId)
+                            is Work.StartDeadline -> processStartDeadline(work.startId, work.phase)
+                            is Work.AbortStart -> processStartAbort(work.startId)
+                            is Work.ResendStart -> processStartResend(work)
+                            is Work.RetryResendStart -> processResendStartRetry(work)
+                            is Work.ResendStartDeadline -> processResendStartDeadline(work)
+                            is Work.AbortResendStart -> processResendStartAbort(work)
+                            Work.Heartbeat -> {
+                                if (canProcessGameTraffic()) sendHeartbeat()
+                            }
+                            is Work.ForegroundProbe -> {
+                                if (canProcessGameTraffic()) sendHeartbeat(work.id, isProbe = true)
+                            }
+                            Work.IncomingFailed -> processIncomingFailure()
+                        }
+                    } catch (cancelled: CancellationException) {
+                        cancelCompletion(work, cancelled)
+                        throw cancelled
+                    } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                        // A malformed/failed operation must not kill the sole
+                        // mailbox worker and strand every later command. Work with
+                        // a caller-visible completion receives the exact failure;
+                        // fire-and-forget publication/inbound work is isolated and
+                        // the next authoritative item remains processable.
+                        failCompletion(work, failure)
+                    }
+                }
+            } finally {
+                val workerStopped = CancellationException("Host coordinator closed")
+                cancelStartAttempt(workerStopped)
+                cancelResendStartAttempts(workerStopped)
+                drainPendingWork(workerStopped)
             }
         }
         jobs += coordinatorScope.launch {
-            for (work in mailbox) {
-                try {
-                    when (work) {
-                        is Work.Incoming -> processIncoming(work.message)
-                        is Work.Publish -> {
-                            if (canProcessGameTraffic()) publishSnapshots(work.incrementRevision)
-                        }
-                        is Work.HostMutation -> processHostMutation(work)
-                        is Work.End -> processEnd(work)
-                        is Work.BeginStart -> processBeginStart(work)
-                        is Work.RetryStart -> processStartRetry(work.startId)
-                        is Work.StartDeadline -> processStartDeadline(work.startId, work.phase)
-                        is Work.AbortStart -> processStartAbort(work.startId)
-                        is Work.ResendStart -> processStartResend(work)
-                        is Work.RetryResendStart -> processResendStartRetry(work)
-                        is Work.ResendStartDeadline -> processResendStartDeadline(work)
-                        is Work.AbortResendStart -> processResendStartAbort(work)
-                        Work.Heartbeat -> {
-                            if (canProcessGameTraffic()) sendHeartbeat()
-                        }
-                        is Work.ForegroundProbe -> {
-                            if (canProcessGameTraffic()) sendHeartbeat(work.id, isProbe = true)
-                        }
+            try {
+                room.incoming.collect { message ->
+                    if (message is PeerMessage && !sendToMailbox(Work.Incoming(message))) {
+                        cancel(CancellationException("Host mailbox closed"))
                     }
-                } catch (cancelled: CancellationException) {
-                    cancelCompletion(work, cancelled)
-                    throw cancelled
-                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                    // A malformed/failed operation must not kill the sole
-                    // mailbox worker and strand every later command. Work with
-                    // a caller-visible completion receives the exact failure;
-                    // fire-and-forget publication/inbound work is isolated and
-                    // the next authoritative item remains processable.
-                    failCompletion(work, failure)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                sendToMailbox(Work.IncomingFailed)
             }
         }
         if (heartbeatIntervalMs > 0L) {
             jobs += coordinatorScope.launch {
                 while (true) {
                     delay(heartbeatIntervalMs)
-                    mailbox.send(Work.Heartbeat)
+                    if (!sendToMailbox(Work.Heartbeat)) break
                 }
             }
         }
@@ -297,7 +305,7 @@ class HostAuthoritativeSessionCoordinator(
      * the default increment; initial startup uses `false` at revision zero.
      */
     suspend fun publishState(incrementRevision: Boolean = true) {
-        mailbox.send(Work.Publish(incrementRevision))
+        sendToMailbox(Work.Publish(incrementRevision))
     }
 
     /**
@@ -475,19 +483,26 @@ class HostAuthoritativeSessionCoordinator(
         closed = true
         detachForegroundValidator()
         foregroundProbe.close()
-        // Seal producers first and resolve every queued waiter before joining
-        // children. Returning only after all outboxes/collectors have stopped
-        // prevents a retired session from publishing into its replacement.
-        mailbox.close()
-        _startState.value = HostSessionStartState.Failed
         val cancellation = CancellationException("Host coordinator closed")
-        cancelStartAttempt(cancellation)
-        cancelResendStartAttempts(cancellation)
-        outboundByPlayer.values.forEach { it.close() }
+        _startState.value = HostSessionStartState.Failed
+        // Stop producers and the mailbox worker before closing the mailbox so
+        // no concurrent producer races channel closure and worker-owned start
+        // state is cleaned up exclusively by the worker's finally block.
         coordinatorJob.cancel(cancellation)
+        mailbox.close()
+        withContext(NonCancellable) {
+            outboundByPlayer.values.forEach { it.close() }
+            coordinatorJob.join()
+        }
         drainPendingWork(cancellation)
-        withContext(NonCancellable) { coordinatorJob.join() }
         jobs.clear()
+    }
+
+    private suspend fun sendToMailbox(work: Work): Boolean = try {
+        mailbox.send(work)
+        true
+    } catch (_: ClosedSendChannelException) {
+        false
     }
 
     private fun drainPendingWork(cancelled: CancellationException) {
@@ -497,18 +512,43 @@ class HostAuthoritativeSessionCoordinator(
         }
     }
 
+    private suspend fun processIncomingFailure() {
+        if (ended) return
+        ended = true
+        _startState.value = HostSessionStartState.Failed
+        failActiveStart(NetError.NotConnected)
+        failResendStartAttempts(NetError.NotConnected)
+        detachForegroundValidator()
+        foregroundProbe.close()
+    }
+
     private suspend fun processIncoming(message: PeerMessage) {
         when (message) {
             is PeerMessage.SessionStartReady -> processStartReady(message)
             is PeerMessage.SessionStartCommitAck -> processStartCommitAck(message)
             is PeerMessage.ClientCommand -> {
-                if (canProcessGameTraffic()) processCommand(message)
-                else sendResult(
-                    message.actor,
-                    message.commandId,
-                    CommandStatus.SessionSuspended,
-                    remember = false,
-                )
+                val validation = message.validateFor(protocol)
+                when {
+                    validation != ProtocolValidation.Valid -> sendResult(
+                        message.actor,
+                        message.commandId,
+                        validationFailureStatus(validation),
+                        remember = false,
+                    )
+                    message.actor !in remotePlayerIds -> sendResult(
+                        message.actor,
+                        message.commandId,
+                        CommandStatus.Unauthorized,
+                        remember = false,
+                    )
+                    !canProcessGameTraffic() -> sendResult(
+                        message.actor,
+                        message.commandId,
+                        CommandStatus.SessionSuspended,
+                        remember = false,
+                    )
+                    else -> processCommand(message)
+                }
             }
             is PeerMessage.SnapshotRequest -> {
                 if (
@@ -516,7 +556,7 @@ class HostAuthoritativeSessionCoordinator(
                     message.actor in remotePlayerIds &&
                     message.validateFor(protocol) == ProtocolValidation.Valid
                 ) {
-                    sendSnapshot(message.actor)
+                    sendSnapshot(message.actor, allowDeduplicate = true)
                 }
             }
             is PeerMessage.SessionHeartbeat -> {
@@ -526,7 +566,9 @@ class HostAuthoritativeSessionCoordinator(
                     message.validateFor(protocol) == ProtocolValidation.Valid
                 ) {
                     foregroundProbe.accept(message.actor, message.header.messageId, message.lastAppliedRevision)
-                    if (message.lastAppliedRevision < _revision.value) sendSnapshot(message.actor)
+                    if (message.lastAppliedRevision < _revision.value) {
+                        sendSnapshot(message.actor, allowDeduplicate = true)
+                    }
                 }
             }
             is PeerMessage.CommandOutcomeRequest -> {
@@ -608,6 +650,7 @@ class HostAuthoritativeSessionCoordinator(
             is Work.ResendStartDeadline,
             is Work.AbortResendStart,
             is Work.ForegroundProbe,
+            Work.IncomingFailed,
             Work.Heartbeat -> Unit
         }
     }
@@ -627,6 +670,7 @@ class HostAuthoritativeSessionCoordinator(
             is Work.ResendStartDeadline,
             is Work.AbortResendStart,
             is Work.ForegroundProbe,
+            Work.IncomingFailed,
             Work.Heartbeat -> Unit
         }
     }
@@ -901,7 +945,7 @@ class HostAuthoritativeSessionCoordinator(
         val delayMs = attempt.nextRetryMs
         attempt.retryJob = coordinatorScope.launch {
             delay(delayMs)
-            mailbox.send(Work.RetryStart(attempt.offer.startId))
+            sendToMailbox(Work.RetryStart(attempt.offer.startId))
         }
     }
 
@@ -909,7 +953,7 @@ class HostAuthoritativeSessionCoordinator(
         attempt.deadlineJob?.cancel()
         attempt.deadlineJob = coordinatorScope.launch {
             delay(attempt.deadlineMs)
-            mailbox.send(Work.StartDeadline(attempt.offer.startId, phase))
+            sendToMailbox(Work.StartDeadline(attempt.offer.startId, phase))
         }
     }
 
@@ -918,7 +962,7 @@ class HostAuthoritativeSessionCoordinator(
         val delayMs = attempt.nextRetryMs
         attempt.retryJob = coordinatorScope.launch {
             delay(delayMs)
-            mailbox.send(
+            sendToMailbox(
                 Work.RetryResendStart(
                     playerId = attempt.playerId,
                     completion = attempt.completion,
@@ -936,7 +980,7 @@ class HostAuthoritativeSessionCoordinator(
         }
         attempt.deadlineJob = coordinatorScope.launch {
             delay(delayMs)
-            mailbox.send(
+            sendToMailbox(
                 Work.ResendStartDeadline(
                     playerId = attempt.playerId,
                     phase = phase,
@@ -1136,27 +1180,19 @@ class HostAuthoritativeSessionCoordinator(
         }
     }
 
+    private fun validationFailureStatus(validation: ProtocolValidation): CommandStatus = when (validation) {
+        ProtocolValidation.IncompatibleProtocol,
+        ProtocolValidation.IncompatibleGameVersion,
+        ProtocolValidation.WrongGame,
+        ProtocolValidation.WrongSession -> CommandStatus.IncompatibleVersion
+        ProtocolValidation.CommandPayloadTooLarge -> CommandStatus.PayloadTooLarge
+        else -> CommandStatus.InvalidAction
+    }
+
     private suspend fun processCommand(command: PeerMessage.ClientCommand) {
         val actor = command.actor
         if (!room.acceptsRemoteGameCommands) {
             sendResult(actor, command.commandId, CommandStatus.SessionSuspended, remember = false)
-            return
-        }
-        val validation = command.validateFor(protocol)
-        if (validation != ProtocolValidation.Valid) {
-            val status = when (validation) {
-                ProtocolValidation.IncompatibleProtocol,
-                ProtocolValidation.IncompatibleGameVersion,
-                ProtocolValidation.WrongGame,
-                ProtocolValidation.WrongSession -> CommandStatus.IncompatibleVersion
-                ProtocolValidation.CommandPayloadTooLarge -> CommandStatus.PayloadTooLarge
-                else -> CommandStatus.InvalidAction
-            }
-            sendResult(actor, command.commandId, status, remember = false)
-            return
-        }
-        if (actor !in remotePlayerIds) {
-            sendResult(actor, command.commandId, CommandStatus.Unauthorized, remember = false)
             return
         }
 
@@ -1181,14 +1217,14 @@ class HostAuthoritativeSessionCoordinator(
                 CommandStatus.SequenceGap
             }
             sendResult(actor, command.commandId, status, remember = false)
-            sendSnapshot(actor)
+            sendSnapshot(actor, allowDeduplicate = true)
             return
         }
         nextClientSequence[actor] = expectedSequence + 1L
 
         if (command.expectedRevision != _revision.value) {
             sendResult(actor, command.commandId, CommandStatus.StaleRevision, remember = true)
-            sendSnapshot(actor)
+            sendSnapshot(actor, allowDeduplicate = true)
             return
         }
 
@@ -1207,32 +1243,30 @@ class HostAuthoritativeSessionCoordinator(
 
     private suspend fun publishSnapshots(incrementRevision: Boolean) {
         if (incrementRevision) _revision.value += 1L
-        remotePlayerIds.forEach { playerId -> sendSnapshot(playerId) }
+        snapshotCache.invalidate()
+        remotePlayerIds.forEach { playerId -> sendSnapshot(playerId, allowDeduplicate = false) }
     }
 
-    private suspend fun sendSnapshot(playerId: PlayerId) {
+    private suspend fun sendSnapshot(playerId: PlayerId, allowDeduplicate: Boolean = false) {
         if (playerId !in remotePlayerIds) return
-        val snapshot = snapshotFor(playerId)
+        val outbox = outboundByPlayer[playerId] ?: return
+        val currentRevision = _revision.value
+        val expectedSequence = nextClientSequence[playerId] ?: 1L
+        if (allowDeduplicate && outbox.hasUnsentSnapshot(currentRevision, expectedSequence)) {
+            return
+        }
+        val (ownedPublic, ownedPrivate) = snapshotCache.resolve(playerId)
         val message = HostMessage.PlayerSnapshot(
             header = nextHeader(),
-            revision = _revision.value,
-            nextExpectedClientSequence = nextClientSequence[playerId] ?: 1L,
-            publicPayload = snapshot.publicPayload,
-            privatePayload = snapshot.privatePayload,
+            revision = currentRevision,
+            nextExpectedClientSequence = expectedSequence,
+            publicPayload = ownedPublic,
+            privatePayload = ownedPrivate,
         )
         check(message.validateFor(protocol) == ProtocolValidation.Valid) {
             "Snapshot exceeds the protocol limit or has invalid metadata"
         }
-        // Outboxes may serialize after the next recipient's snapshot callback
-        // runs. Own these bytes before that handoff: a reused producer buffer
-        // must never change a queued recipient's secret or revision contents.
-        // Validate first so an oversized callback cannot force an oversized copy.
-        outboundByPlayer[playerId]?.enqueue(
-            message.copy(
-                publicPayload = message.publicPayload.copyOf(),
-                privatePayload = message.privatePayload.copyOf(),
-            ),
-        )
+        outbox.enqueue(message)
     }
 
     private suspend fun sendResult(
@@ -1321,7 +1355,7 @@ class HostAuthoritativeSessionCoordinator(
         const val DEFAULT_MAX_START_RETRY_MS = 2_000L
         const val DEFAULT_START_DEADLINE_MS = 20_000L
         const val DEFAULT_OUTBOUND_SEND_TIMEOUT_MS = 2_000L
-        const val HOST_MAILBOX_CAPACITY = 8
+        const val HOST_MAILBOX_CAPACITY = 32
         const val MAX_REMEMBERED_COMMANDS_PER_PEER = 256
     }
 }
@@ -1437,6 +1471,8 @@ class PeerAuthoritativeSessionCoordinator(
     private var lastInstalledSnapshotRevision = -1L
     private var terminalAccepted = false
     private var closed = false
+    private var incomingFailed = false
+    private val _validationClosed = MutableStateFlow(false)
     private val seenHostMessageIds = mutableSetOf<String>()
     private val seenHostMessageOrder = ArrayDeque<String>()
     private val stateMutex = Mutex()
@@ -1447,10 +1483,16 @@ class PeerAuthoritativeSessionCoordinator(
     private var pendingOutcomeJob: Job? = null
     private val peerJob = SupervisorJob(scope.coroutineContext[Job])
     private val peerScope = CoroutineScope(scope.coroutineContext + peerJob)
+    private val bestEffortOutbox = PeerBestEffortOutbox(
+        scope = peerScope,
+        sendFrame = ::sendPeerFrame,
+        requestSnapshot = ::requestSnapshot,
+    )
     private val foregroundProbe = ForegroundConnectionProbe(idGenerator)
     private val detachForegroundValidator = room.registerForegroundValidator(object : ForegroundConnectionValidator {
         override val ready: Boolean
-            get() = peerJob.isActive && !closed && !terminalAccepted && _hasAuthoritativeSnapshot.value
+            get() = peerJob.isActive && !closed && !terminalAccepted && !incomingFailed &&
+                _hasAuthoritativeSnapshot.value
 
         override suspend fun validate(): Boolean {
             if (!ready) return false
@@ -1459,9 +1501,8 @@ class PeerAuthoritativeSessionCoordinator(
                 requestCommandOutcome(id) is Result.Success
             } ?: return false
             val authoritativeRevision = replies.getValue(hostId)
-            if (_revision.value < authoritativeRevision) {
-                requestSnapshot()
-                _revision.first { it >= authoritativeRevision }
+            if (_revision.value < authoritativeRevision && !awaitAuthoritativeRevision(authoritativeRevision)) {
+                return false
             }
             if (!ready) return false
             return requestPendingOutcomes() is Result.Success && ready
@@ -1470,7 +1511,10 @@ class PeerAuthoritativeSessionCoordinator(
 
     init {
         require(initialSnapshotRetryMs > 0L) { "initialSnapshotRetryMs must be positive" }
-        peerJob.invokeOnCompletion { detachForegroundValidator() }
+        peerJob.invokeOnCompletion {
+            detachForegroundValidator()
+            _validationClosed.value = true
+        }
         require(maxInitialSnapshotRetryMs >= initialSnapshotRetryMs) {
             "maxInitialSnapshotRetryMs must be at least initialSnapshotRetryMs"
         }
@@ -1495,16 +1539,22 @@ class PeerAuthoritativeSessionCoordinator(
             "acceptedStartOffer must be the valid offer identified by acceptedStartId"
         }
         jobs += peerScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            room.incoming.collect { message ->
-                when (message) {
-                    is HostMessage.PlayerSnapshot -> acceptSnapshot(message)
-                    is HostMessage.CommandResult -> acceptResult(message)
-                    is HostMessage.Heartbeat -> acceptHeartbeat(message)
-                    is HostMessage.SessionEnded -> acceptSessionEnded(message)
-                    is HostMessage.SessionStarting -> acknowledgeDuplicateStartOffer(message)
-                    is HostMessage.SessionStartCommitted -> acknowledgeDuplicateStartCommit(message)
-                    else -> Unit
+            try {
+                room.incoming.collect { message ->
+                    when (message) {
+                        is HostMessage.PlayerSnapshot -> acceptSnapshot(message)
+                        is HostMessage.CommandResult -> acceptResult(message)
+                        is HostMessage.Heartbeat -> acceptHeartbeat(message)
+                        is HostMessage.SessionEnded -> acceptSessionEnded(message)
+                        is HostMessage.SessionStarting -> acknowledgeDuplicateStartOffer(message)
+                        is HostMessage.SessionStartCommitted -> acknowledgeDuplicateStartCommit(message)
+                        else -> Unit
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                handleIncomingStreamFailure()
             }
         }
         // The start commit may precede game-specific content/controller
@@ -1647,21 +1697,62 @@ class PeerAuthoritativeSessionCoordinator(
         }
     }
 
+    private suspend fun awaitAuthoritativeRevision(authoritativeRevision: Long): Boolean {
+        if (_revision.value >= authoritativeRevision) return true
+        return withTimeoutOrNull(initialSnapshotDeadlineMs) {
+            coroutineScope {
+                val retryJob = launch {
+                    var retryMs = initialSnapshotRetryMs
+                    while (_revision.value < authoritativeRevision && !_validationClosed.value) {
+                        requestSnapshot()
+                        if (_revision.value >= authoritativeRevision || _validationClosed.value) break
+                        delay(retryMs)
+                        retryMs = doubledRetryDelay(retryMs, maxInitialSnapshotRetryMs)
+                    }
+                }
+                try {
+                    val settled = combine(_revision, _validationClosed) { rev, stopped ->
+                        rev >= authoritativeRevision || stopped
+                    }.first { it }
+                    settled && _revision.value >= authoritativeRevision && !_validationClosed.value
+                } finally {
+                    retryJob.cancel()
+                }
+            }
+        } ?: false
+    }
+
+    private suspend fun handleIncomingStreamFailure() {
+        detachForegroundValidator()
+        foregroundProbe.close()
+        bestEffortOutbox.close()
+        stateMutex.withLock {
+            incomingFailed = true
+            _validationClosed.value = true
+            if (!_hasAuthoritativeSnapshot.value && _initialSnapshotError.value == null) {
+                _initialSnapshotError.value = NetError.NotConnected
+            }
+        }
+        cancelOutcomeReconciliation()
+    }
+
     suspend fun close() {
         detachForegroundValidator()
         foregroundProbe.close()
         submitMutex.withLock {
             stateMutex.withLock {
                 closed = true
+                _validationClosed.value = true
                 pending.values.forEach { it.payload.fill(0) }
                 pending.clear()
                 acknowledgedResolvedCommandId = null
                 _commandProgress.value = PeerCommandProgress.Idle
             }
         }
+        bestEffortOutbox.close()
         cancelOutcomeReconciliation()
         peerJob.cancelAndJoin()
-        pendingOutcomeJob = null
+        outcomeJobMutex.withLock { pendingOutcomeJob = null }
         jobs.clear()
     }
 
@@ -1685,8 +1776,8 @@ class PeerAuthoritativeSessionCoordinator(
         val installed = try {
             onSnapshot(
                 PlayerSnapshotPayload(
-                    publicPayload = snapshot.publicPayload.copyOf(),
-                    privatePayload = snapshot.privatePayload.copyOf(),
+                    publicPayload = snapshot.publicPayload,
+                    privatePayload = snapshot.privatePayload,
                 ),
                 snapshot.revision,
             )
@@ -1701,24 +1792,34 @@ class PeerAuthoritativeSessionCoordinator(
             onProtocolViolation(ProtocolValidation.SnapshotPayloadInvalid)
             return
         }
-        stateMutex.withLock {
-            rememberHostMessage(snapshot.header.messageId)
-            lastInstalledSnapshotRevision = snapshot.revision
-            _revision.value = snapshot.revision
-            nextClientSequence = maxOf(nextClientSequence, snapshot.nextExpectedClientSequence)
-            _hasAuthoritativeSnapshot.value = true
-            _initialSnapshotError.value = null
-            val resolved = _commandProgress.value as? PeerCommandProgress.Resolved
+        val committed = stateMutex.withLock {
             if (
-                resolved != null &&
-                acknowledgedResolvedCommandId == resolved.outcome.commandId &&
-                resolved.outcome.authoritativeRevision <= snapshot.revision
+                closed ||
+                terminalAccepted ||
+                snapshot.header.messageId in seenHostMessageIds ||
+                snapshot.revision <= lastInstalledSnapshotRevision
             ) {
-                acknowledgedResolvedCommandId = null
-                _commandProgress.value = PeerCommandProgress.Idle
+                false
+            } else {
+                rememberHostMessage(snapshot.header.messageId)
+                lastInstalledSnapshotRevision = snapshot.revision
+                _revision.value = snapshot.revision
+                nextClientSequence = maxOf(nextClientSequence, snapshot.nextExpectedClientSequence)
+                _hasAuthoritativeSnapshot.value = true
+                _initialSnapshotError.value = null
+                val resolved = _commandProgress.value as? PeerCommandProgress.Resolved
+                if (
+                    resolved != null &&
+                    acknowledgedResolvedCommandId == resolved.outcome.commandId &&
+                    resolved.outcome.authoritativeRevision <= snapshot.revision
+                ) {
+                    acknowledgedResolvedCommandId = null
+                    _commandProgress.value = PeerCommandProgress.Idle
+                }
+                true
             }
         }
-        restartTimedOutOutcomeReconciliationIfNeeded()
+        if (committed) restartTimedOutOutcomeReconciliationIfNeeded()
     }
 
     private suspend fun acceptResult(result: HostMessage.CommandResult) {
@@ -1765,7 +1866,7 @@ class PeerAuthoritativeSessionCoordinator(
             result.status == CommandStatus.StaleRevision ||
             result.authoritativeRevision > _revision.value
         ) {
-            requestSnapshot()
+            bestEffortOutbox.enqueueSnapshotRequest()
         }
     }
 
@@ -1789,9 +1890,9 @@ class PeerAuthoritativeSessionCoordinator(
             }
         }
         if (heartbeatAccepted == null) return
-        // Echo this authenticated, unique heartbeat id. Older peers may omit
-        // the echo; the host then conservatively uses full secure recovery.
-        sendPeerFrame(
+        // Echo this authenticated, unique heartbeat id asynchronously so an
+        // outbound write stall never freezes inbound frame processing.
+        bestEffortOutbox.enqueueHeartbeatEcho(
             PeerMessage.SessionHeartbeat(
                 header = peerHeader(heartbeat.header.messageId),
                 actor = selfPlayerId,
@@ -1799,7 +1900,7 @@ class PeerAuthoritativeSessionCoordinator(
             ),
         )
         restartTimedOutOutcomeReconciliationIfNeeded()
-        if (heartbeatAccepted) requestSnapshot()
+        if (heartbeatAccepted) bestEffortOutbox.enqueueSnapshotRequest()
     }
 
     private suspend fun acceptSessionEnded(ended: HostMessage.SessionEnded) {
@@ -1845,6 +1946,7 @@ class PeerAuthoritativeSessionCoordinator(
                 false
             } else {
                 terminalAccepted = true
+                _validationClosed.value = true
                 _revision.value = ended.finalRevision
                 pending.keys.singleOrNull()?.let { commandId ->
                     _commandProgress.value = PeerCommandProgress.Resolved(
@@ -1877,19 +1979,13 @@ class PeerAuthoritativeSessionCoordinator(
             onProtocolViolation(ProtocolValidation.InvalidSessionStart)
             return
         }
-        try {
-            sendPeerFrame(
-                PeerMessage.SessionStartReady(
-                    header = peerStartHeader(protocol, idGenerator()),
-                    actor = selfPlayerId,
-                    startId = accepted.startId,
-                ),
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            // Best effort: the host retries the stable immutable offer.
-        }
+        bestEffortOutbox.enqueueStartReady(
+            PeerMessage.SessionStartReady(
+                header = peerStartHeader(protocol, idGenerator()),
+                actor = selfPlayerId,
+                startId = accepted.startId,
+            ),
+        )
     }
 
     private suspend fun acknowledgeDuplicateStartCommit(
@@ -1905,19 +2001,13 @@ class PeerAuthoritativeSessionCoordinator(
             onProtocolViolation(ProtocolValidation.InvalidSessionStart)
             return
         }
-        try {
-            sendPeerFrame(
-                PeerMessage.SessionStartCommitAck(
-                    header = peerStartHeader(protocol, idGenerator()),
-                    actor = selfPlayerId,
-                    startId = startId,
-                ),
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            // Best effort: the host will retry the stable commit frame.
-        }
+        bestEffortOutbox.enqueueStartCommitAck(
+            PeerMessage.SessionStartCommitAck(
+                header = peerStartHeader(protocol, idGenerator()),
+                actor = selfPlayerId,
+                startId = startId,
+            ),
+        )
     }
 
     /**
@@ -1973,6 +2063,10 @@ class PeerAuthoritativeSessionCoordinator(
             }
         }
         val previous = outcomeJobMutex.withLock {
+            if (_validationClosed.value) {
+                replacement.cancel()
+                return
+            }
             pendingOutcomeJob.also { pendingOutcomeJob = replacement }
         }
         previous?.cancel()
@@ -2064,3 +2158,209 @@ class PeerAuthoritativeSessionCoordinator(
         const val DEFAULT_OUTCOME_DEADLINE_MS = 20_000L
     }
 }
+
+/**
+ * Conflated best-effort peer outbound lane decoupled from `room.incoming.collect`.
+ *
+ * Ensures a stalled outbound write for a heartbeat echo, snapshot resync, or
+ * duplicate start acknowledgement never freezes inbound snapshot, result, or
+ * terminal frame processing.
+ */
+private class PeerBestEffortOutbox(
+    scope: CoroutineScope,
+    private val sendFrame: suspend (PeerMessage) -> Result<Unit, NetError>,
+    private val requestSnapshot: suspend () -> Result<Unit, NetError>,
+) {
+    private sealed interface NextReply {
+        data class Frame(val message: PeerMessage) : NextReply
+        data object Snapshot : NextReply
+    }
+
+    private val lock = Mutex()
+    private val wakeUp = Channel<Unit>(Channel.CONFLATED)
+    private var pendingStartReady: PeerMessage.SessionStartReady? = null
+    private var pendingStartCommitAck: PeerMessage.SessionStartCommitAck? = null
+    private val pendingHeartbeatEchoes = ArrayDeque<PeerMessage.SessionHeartbeat>()
+    private var pendingSnapshotRequest = false
+    private var closed = false
+
+    init {
+        scope.launch {
+            for (ignored in wakeUp) {
+                while (true) {
+                    val reply = lock.withLock { takeNextLocked() } ?: break
+                    when (reply) {
+                        is NextReply.Frame -> sendFrame(reply.message)
+                        NextReply.Snapshot -> requestSnapshot()
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun enqueueStartReady(message: PeerMessage.SessionStartReady) = lock.withLock {
+        if (closed) return@withLock
+        pendingStartReady = message
+        wakeUp.trySend(Unit)
+    }
+
+    suspend fun enqueueStartCommitAck(message: PeerMessage.SessionStartCommitAck) = lock.withLock {
+        if (closed) return@withLock
+        pendingStartCommitAck = message
+        wakeUp.trySend(Unit)
+    }
+
+    suspend fun enqueueHeartbeatEcho(message: PeerMessage.SessionHeartbeat) = lock.withLock {
+        if (closed) return@withLock
+        if (pendingHeartbeatEchoes.size >= MAX_HEARTBEAT_ECHOES) {
+            pendingHeartbeatEchoes.removeFirst()
+        }
+        pendingHeartbeatEchoes.addLast(message)
+        wakeUp.trySend(Unit)
+    }
+
+    suspend fun enqueueSnapshotRequest() = lock.withLock {
+        if (closed) return@withLock
+        pendingSnapshotRequest = true
+        wakeUp.trySend(Unit)
+    }
+
+    suspend fun close() = lock.withLock {
+        closed = true
+        pendingStartReady = null
+        pendingStartCommitAck = null
+        pendingHeartbeatEchoes.clear()
+        pendingSnapshotRequest = false
+        wakeUp.close()
+    }
+
+    private fun takeNextLocked(): NextReply? {
+        if (closed) return null
+        pendingStartReady?.let {
+            pendingStartReady = null
+            return NextReply.Frame(it)
+        }
+        pendingStartCommitAck?.let {
+            pendingStartCommitAck = null
+            return NextReply.Frame(it)
+        }
+        if (pendingHeartbeatEchoes.isNotEmpty()) {
+            return NextReply.Frame(pendingHeartbeatEchoes.removeFirst())
+        }
+        if (pendingSnapshotRequest) {
+            pendingSnapshotRequest = false
+            return NextReply.Snapshot
+        }
+        return null
+    }
+
+    private companion object {
+        const val MAX_HEARTBEAT_ECHOES = 4
+    }
+}
+
+private enum class StartPhase { AwaitingReady, AwaitingCommitAck }
+
+private data class StartAttempt(
+    val offer: HostMessage.SessionStarting,
+    val commit: HostMessage.SessionStartCommitted,
+    val completion: CompletableDeferred<Result<HostMessage.SessionStarting, NetError>>,
+    val initialRetryMs: Long,
+    val maxRetryMs: Long,
+    val deadlineMs: Long,
+    var nextRetryMs: Long,
+    val awaiting: MutableSet<PlayerId>,
+    var phase: StartPhase = StartPhase.AwaitingReady,
+    var retryJob: Job? = null,
+    var deadlineJob: Job? = null,
+    var sendJob: Job? = null,
+)
+
+/** One reconnecting seat's replay of the already-committed start barrier. */
+private data class ResendStartAttempt(
+    val playerId: PlayerId,
+    val offer: HostMessage.SessionStarting,
+    val commit: HostMessage.SessionStartCommitted,
+    val completion: CompletableDeferred<Result<Unit, NetError>>,
+    val initialRetryMs: Long,
+    val maxRetryMs: Long,
+    val readyDeadlineMs: Long,
+    val commitAckDeadlineMs: Long,
+    var nextRetryMs: Long = initialRetryMs,
+    var phase: StartPhase = StartPhase.AwaitingReady,
+    var retryJob: Job? = null,
+    var deadlineJob: Job? = null,
+    var sendJob: Job? = null,
+)
+
+/**
+ * Owns single-writer per-publication snapshot byte caching for the host.
+ *
+ * Copies and caches the shared immutable public payload bytes once per
+ * publication epoch so all N remote peers and resync requests reuse one
+ * defensively owned array while keeping each peer's private slice isolated.
+ */
+private class HostSnapshotPayloadCache(
+    private val snapshotFor: suspend (PlayerId) -> PlayerSnapshotPayload,
+    private val publicSnapshotFor: (suspend () -> ByteArray)?,
+    private val privateSnapshotFor: (suspend (PlayerId) -> ByteArray)?,
+) {
+    private var epoch: Long = 0L
+    private var cachedEpoch: Long = -1L
+    private var cachedPublic: ByteArray? = null
+
+    fun invalidate() {
+        epoch += 1L
+        cachedEpoch = -1L
+        cachedPublic = null
+    }
+
+    suspend fun resolve(playerId: PlayerId): Pair<ByteArray, ByteArray> {
+        val publicProvider = publicSnapshotFor
+        val privateProvider = privateSnapshotFor
+        if (publicProvider != null && privateProvider != null) {
+            val ownedPublic = if (cachedEpoch == epoch && cachedPublic != null) {
+                checkNotNull(cachedPublic)
+            } else {
+                val rawPublic = publicProvider()
+                check(rawPublic.size <= MAX_SNAPSHOT_PAYLOAD_BYTES) {
+                    "Snapshot exceeds the protocol limit or has invalid metadata"
+                }
+                rawPublic.copyOf().also {
+                    cachedPublic = it
+                    cachedEpoch = epoch
+                }
+            }
+            val rawPrivate = privateProvider(playerId)
+            check(ownedPublic.size.toLong() + rawPrivate.size.toLong() <= MAX_SNAPSHOT_PAYLOAD_BYTES.toLong()) {
+                "Snapshot exceeds the protocol limit or has invalid metadata"
+            }
+            return ownedPublic to rawPrivate.copyOf()
+        }
+        val snapshot = snapshotFor(playerId)
+        check(
+            snapshot.publicPayload.size.toLong() + snapshot.privatePayload.size.toLong() <=
+                MAX_SNAPSHOT_PAYLOAD_BYTES.toLong(),
+        ) {
+            "Snapshot exceeds the protocol limit or has invalid metadata"
+        }
+        val cached = cachedPublic
+        val ownedPublic = if (
+            cachedEpoch == epoch &&
+            cached != null &&
+            snapshot.publicPayload.contentEquals(cached)
+        ) {
+            cached
+        } else {
+            snapshot.publicPayload.copyOf().also { copied ->
+                if (cachedEpoch != epoch) {
+                    cachedPublic = copied
+                    cachedEpoch = epoch
+                }
+            }
+        }
+        return ownedPublic to snapshot.privatePayload.copyOf()
+    }
+}
+
+private const val HASH_MULTIPLIER = 31

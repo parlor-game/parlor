@@ -4,12 +4,26 @@ import dev.p2pkit.transport.lan.IosLanDebug
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import platform.Foundation.NSLock
 import platform.Foundation.NSLog
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
 internal actual fun platformP2pDiagnosticWriter(): P2pDiagnosticWriter =
     P2pDiagnosticWriter { line -> NSLog("ParlorP2p %@", line) }
+
+internal actual fun createDiagnosticLock(): DiagnosticLock = object : DiagnosticLock {
+    private val lock = NSLock()
+
+    override fun <T> withLock(block: () -> T): T {
+        lock.lock()
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+}
 
 @OptIn(ExperimentalNativeApi::class)
 internal fun observeNativeLanStates(scope: CoroutineScope, diagnostics: P2pDiagnostics) {

@@ -86,8 +86,8 @@ data class PlayerProfileLedger(
     val recentMatches: List<MatchHistoryRecord> = emptyList(),
     val status: ProfileHistoryStatus = ProfileHistoryStatus.Ready,
 ) {
-    val achievements: List<AchievementProgress>
-        get() = AchievementId.entries.map { id ->
+    val achievements: List<AchievementProgress> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        AchievementId.entries.map { id ->
             val current = when (id) {
                 AchievementId.FirstMatch -> statistics.matchesPlayed
                 AchievementId.FirstWin -> statistics.wins
@@ -96,16 +96,20 @@ data class PlayerProfileLedger(
             }
             AchievementProgress(id, minOf(current, id.target))
         }
+    }
 
-    val leaderboard: List<LocalLeaderboardEntry>
-        get() = recentMatches.flatMap { match ->
+    val leaderboard: List<LocalLeaderboardEntry> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        recentMatches.flatMap { match ->
             match.participants.filterIndexed { index, _ -> index != match.localSeatIndex }
                 .groupBy(MatchParticipant::displayName)
                 .map { (name, seats) -> name to seats.any { it.standing == MatchStanding.Win } }
         }.groupBy({ it.first }, { it.second }).map { (name, wins) ->
             LocalLeaderboardEntry(name, wins.size, wins.count { it })
-        }.sortedWith(compareByDescending<LocalLeaderboardEntry> { it.wins }
-            .thenByDescending { it.matchesPlayed }.thenBy { it.displayName })
+        }.sortedWith(
+            compareByDescending<LocalLeaderboardEntry> { it.wins }
+                .thenByDescending { it.matchesPlayed }.thenBy { it.displayName },
+        )
+    }
 }
 
 internal const val MATCH_PREFIX = "match:"

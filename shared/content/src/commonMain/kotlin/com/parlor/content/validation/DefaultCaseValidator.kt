@@ -6,10 +6,15 @@ import com.parlor.content.schema.toSummary
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.Result
 import com.parlor.core.result.ValidationError
+import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.GameRegistry
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Strict envelope validator per docs/CONTENT_SCHEMA.md §2.3. Checks fire in
@@ -34,7 +39,12 @@ class DefaultCaseValidator(
         rawJson: String,
         payloadValidator: PayloadValidator<TPayload>,
     ): Result<ValidatedCase<TPayload>, ValidationError> {
-        // 1. Parseable JSON.
+        // 1. Bounded nesting + parseable JSON.
+        try {
+            requireBoundedJsonNesting(rawJson)
+        } catch (_: IllegalArgumentException) {
+            return Result.Failure(ValidationError.MalformedJson)
+        }
         val envelope: CaseEnvelope = try {
             json.decodeFromString(CaseEnvelope.serializer(), rawJson)
         } catch (_: SerializationException) {
@@ -43,6 +53,13 @@ class DefaultCaseValidator(
             return Result.Failure(ValidationError.MalformedField("envelope", e.message ?: "invalid"))
         }
 
+        return validateEnvelope(envelope, payloadValidator)
+    }
+
+    override fun <TPayload> validateEnvelope(
+        envelope: CaseEnvelope,
+        payloadValidator: PayloadValidator<TPayload>,
+    ): Result<ValidatedCase<TPayload>, ValidationError> {
         // 2. Schema version known.
         if (envelope.schemaVersion > knownSchemaVersion) {
             return Result.Failure(ValidationError.UnsupportedSchema(envelope.schemaVersion))
@@ -96,10 +113,70 @@ class DefaultCaseValidator(
             is Result.Failure -> return Result.Failure(summary.error)
         }
 
+        // 5.5 Metadata and payload structural bounds.
+        envelope.metadata?.let { metadata ->
+            validateMetadata(metadata)?.let { return Result.Failure(it) }
+        }
+        try {
+            requireBoundedJsonNesting(envelope.payload)
+        } catch (_: IllegalArgumentException) {
+            return Result.Failure(ValidationError.MalformedJson)
+        }
+
         // 6. Payload validation.
         return when (val payload = payloadValidator.validate(envelope)) {
             is Result.Success -> Result.Success(ValidatedCase(envelope, payload.data))
             is Result.Failure -> Result.Failure(payload.error)
         }
+    }
+
+    private fun validateMetadata(metadata: JsonElement): ValidationError? {
+        try {
+            requireBoundedJsonNesting(metadata, MAX_METADATA_NESTING_DEPTH)
+        } catch (_: IllegalArgumentException) {
+            return ValidationError.MalformedField("metadata", "nesting exceeds supported limit")
+        }
+        val queue = ArrayDeque<JsonElement>()
+        queue.addLast(metadata)
+        var nodeCount = 0
+        var charCount = 0
+        while (queue.isNotEmpty()) {
+            nodeCount++
+            if (nodeCount > MAX_METADATA_NODES) {
+                return ValidationError.MalformedField("metadata", "exceeds maximum node count")
+            }
+            when (val node = queue.removeLast()) {
+                is JsonObject -> {
+                    for ((key, value) in node) {
+                        charCount += key.length
+                        if (charCount > MAX_METADATA_CHARS) {
+                            return ValidationError.MalformedField("metadata", "exceeds maximum size")
+                        }
+                        if (!AuthoredTextPolicy.isSafeForDisplay(key)) {
+                            return ValidationError.MalformedField("metadata", "contains unsafe characters")
+                        }
+                        queue.addLast(value)
+                    }
+                }
+                is JsonArray -> node.forEach(queue::addLast)
+                is JsonPrimitive -> {
+                    val content = node.content
+                    charCount += content.length
+                    if (charCount > MAX_METADATA_CHARS) {
+                        return ValidationError.MalformedField("metadata", "exceeds maximum size")
+                    }
+                    if (node.isString && !AuthoredTextPolicy.isSafeForDisplay(content)) {
+                        return ValidationError.MalformedField("metadata", "contains unsafe characters")
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private companion object {
+        const val MAX_METADATA_NESTING_DEPTH: Int = 8
+        const val MAX_METADATA_NODES: Int = 128
+        const val MAX_METADATA_CHARS: Int = 8_192
     }
 }

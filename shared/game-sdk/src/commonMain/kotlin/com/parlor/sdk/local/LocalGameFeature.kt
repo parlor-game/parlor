@@ -1,6 +1,7 @@
 package com.parlor.sdk.local
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
 import com.parlor.core.versioning.SemVer
@@ -52,6 +53,7 @@ sealed interface SnapshotRecoveryValidation<S : GameState> {
 }
 
 /** Live local session state and callbacks passed to [LocalGameFeature.Table]. */
+@Stable
 data class LocalTableSession<S : GameState, A : GameAction>(
     val state: S,
     val hostState: S,
@@ -78,6 +80,7 @@ data class LocalTableSession<S : GameState, A : GameAction>(
  * Snapshot storage, encryption, and session orchestration stay in the host
  * shell; the game supplies setup UI, table UI, and recovery validation.
  */
+@Stable
 interface LocalGameFeature<S : GameState, A : GameAction, E : GameEvent> {
     val snapshotEngineVersion: Int
     val snapshotEngineSemVer: SemVer get() = SemVer(snapshotEngineVersion, 0, 0)

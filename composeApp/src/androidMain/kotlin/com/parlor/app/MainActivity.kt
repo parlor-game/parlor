@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -51,6 +52,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prewarmer = (application as? ParlorApplication)?.settingsPrewarmer
+        val settingsLoad = if (prewarmer?.loadedOrNull() == null) {
+            prewarmer?.startOrJoin { getKoin().get<SettingsStore>() }
+        } else {
+            null
+        }
         if (savedInstanceState == null) acceptInvitation(intent)
         // Roles and private actions are visible in the app. Android 13 added a
         // dedicated Recents-thumbnail control, which preserves the player's
@@ -66,12 +73,17 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        // Install Compose synchronously. While settings initialize off the UI
-        // dispatcher, the Activity owns an explicit first-frame surface.
+        // Install Compose synchronously. Warm starts and Activity recreations
+        // read the already-loaded store immediately; cold starts overlap
+        // disk I/O with view setup and draw an explicit first-frame surface
+        // without blocking the UI thread.
         setContent {
-            val settings by produceState<SettingsStore?>(initialValue = null) {
-                value = loadSettingsForFirstComposition {
-                    getKoin().get<SettingsStore>()
+            val settings by produceState<SettingsStore?>(
+                initialValue = prewarmer?.loadedOrNull(),
+            ) {
+                if (value == null) {
+                    value = settingsLoad?.await()
+                        ?: loadSettingsForFirstComposition { getKoin().get<SettingsStore>() }
                 }
             }
             val loadedSettings = settings
@@ -84,14 +96,24 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             } else {
+                val insetsController = remember(window) {
+                    WindowCompat.getInsetsController(window, window.decorView)
+                }
+                val lastAppliedSystemBars = remember(window) { LastAppliedAndroidSystemBars() }
                 App(loadedSettings) { isLight, _ ->
-                    val insets = WindowCompat.getInsetsController(window, window.decorView)
-                    insets.isAppearanceLightStatusBars = isLight
-                    insets.isAppearanceLightNavigationBars = isLight
+                    if (lastAppliedSystemBars.isLight != isLight) {
+                        lastAppliedSystemBars.isLight = isLight
+                        insetsController.isAppearanceLightStatusBars = isLight
+                        insetsController.isAppearanceLightNavigationBars = isLight
+                    }
                 }
             }
         }
     }
+}
+
+private class LastAppliedAndroidSystemBars {
+    var isLight: Boolean? = null
 }
 
 /** Keeps the first disk-backed preference load outside Android's UI dispatcher. */

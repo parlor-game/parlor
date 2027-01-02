@@ -292,6 +292,30 @@ class FileBackedSnapshotStoreTest {
         requireSafeSnapshotFileName("session-123.snapshot.json")
     }
 
+    @Test
+    fun metadata_decoder_rejects_malformed_headers_and_unsafe_session_ids_never_reach_filesystem() = runTest {
+        val invalidHeaders = listOf(
+            """[]""",
+            """{"sessionId":"snapshot-test"}""",
+            """{"gameId":"whodunit"}""",
+            """{"sessionId":123,"gameId":"whodunit"}""",
+            """{"sessionId":"","gameId":"whodunit"}""",
+            """{"sessionId":"snapshot-test","gameId":"   "}""",
+        )
+        for (raw in invalidHeaders) {
+            val files = MemoryFileSystem().apply {
+                put("${sessionId.raw}${FileBackedSnapshotStore.SUFFIX}", raw.encodeToByteArray())
+            }
+            val store = FileBackedSnapshotStore(files, json)
+            assertEquals(Result.Failure(DataError.CorruptedData), store.loadMetadata(sessionId))
+        }
+
+        val untouchedFiles = MemoryFileSystem()
+        val store = FileBackedSnapshotStore(untouchedFiles, json)
+        assertEquals(Result.Failure(DataError.IoError("snapshot_io")), store.load(SessionId("../escape")))
+        assertEquals(0, untouchedFiles.operations)
+    }
+
     private fun validSnapshot() = GameSnapshot(
         sessionId = sessionId,
         gameId = GameId("whodunit"),

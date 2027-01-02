@@ -62,12 +62,19 @@ internal class BackgroundConnectionRetention(
     }
 
     /** Called under the room's membership lock, only for an otherwise healthy room. */
-    suspend fun retain(startedAt: Long, deadline: Long, sessions: List<P2pSession>): RetainedRoomConnection? = transitionMutex.withLock {
+    suspend fun retain(
+        startedAt: Long,
+        deadline: Long,
+        sessions: List<P2pSession>,
+        budget: ConnectionGraceBudget? = null,
+    ): RetainedRoomConnection? = transitionMutex.withLock {
         suspendLocked()
         val owner = registration.value?.takeIf { it.validator.ready } ?: return@withLock null
         if (sessions.isEmpty()) return@withLock null
         val retained = Retained(
-            ConnectionGraceBudget(startedAt, deadline, nowMillis(), elapsedMillis), sessions.toList(), owner,
+            budget ?: ConnectionGraceBudget(startedAt, deadline, nowMillis(), elapsedMillis),
+            sessions.toList(),
+            owner,
         )
         if (!eligible(retained, nowMillis())) return@withLock null
         presence.value = retained

@@ -46,7 +46,13 @@ boot_ios() {
     device=$(cat "$devices")
   else
     # x86sim cuts a phone's folder slug to 24 characters; an owned name must fit it exactly.
+    [[ "$GITHUB_RUN_ID" =~ ^[a-z0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[a-z0-9]+$ ]]
     device="parlor-i-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+    if (( ${#device} > 24 )); then
+      local hash
+      hash=$(printf '%s-%s' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | sha256sum | cut -c1-15)
+      device="parlor-i-$hash"
+    fi
     [[ ${#device} -le 24 && "$device" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
     # Record ownership before create so cleanup also retires a half-created phone.
     printf '%s\n' "$device" > "$devices"

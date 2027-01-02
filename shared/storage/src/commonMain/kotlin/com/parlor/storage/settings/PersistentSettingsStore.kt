@@ -2,10 +2,14 @@ package com.parlor.storage.settings
 
 import com.parlor.core.ids.GameId
 import com.parlor.core.text.DisplayNamePolicy
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -62,32 +66,48 @@ class PersistentSettingsStore(
 
     override suspend fun setReducedMotion(enabled: Boolean) {
         writes.withLock {
-            backing.writeBoolean(KEY_REDUCED_MOTION, enabled)
-            _reducedMotion.value = enabled
+            if (enabled == _reducedMotion.value) return
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                backing.writeBoolean(KEY_REDUCED_MOTION, enabled)
+                _reducedMotion.value = enabled
+            }
         }
     }
 
     override suspend fun setLanguageOverride(language: String?) {
         val canonical = SettingsPolicy.requireCanonicalLanguage(language)
         writes.withLock {
-            backing.writeString(KEY_LANGUAGE, canonical)
-            _language.value = canonical
+            if (canonical == _language.value) return
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                backing.writeString(KEY_LANGUAGE, canonical)
+                _language.value = canonical
+            }
         }
     }
 
     override suspend fun setThemeMode(tag: String) {
         val canonical = SettingsPolicy.requireCanonicalTheme(tag)
         writes.withLock {
-            backing.writeString(KEY_THEME, canonical)
-            _themeMode.value = canonical
+            if (canonical == _themeMode.value) return
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                backing.writeString(KEY_THEME, canonical)
+                _themeMode.value = canonical
+            }
         }
     }
 
     override suspend fun setPreferredDisplayName(name: String?) {
         val canonical = SettingsPolicy.requireCanonicalDisplayName(name)
         writes.withLock {
-            backing.writeString(KEY_DISPLAY_NAME, canonical)
-            _preferredDisplayName.value = canonical
+            if (canonical == _preferredDisplayName.value) return
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                backing.writeString(KEY_DISPLAY_NAME, canonical)
+                _preferredDisplayName.value = canonical
+            }
         }
     }
 
@@ -102,8 +122,12 @@ class PersistentSettingsStore(
             val current = _partyPlaylistPresets.value
             val updated = change(current)
             if (updated != current) {
-                backing.writeString(KEY_PARTY_PLAYLIST_PRESETS, updated.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) })
-                _partyPlaylistPresets.value = updated
+                currentCoroutineContext().ensureActive()
+                val encoded = updated.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+                withContext(NonCancellable) {
+                    backing.writeString(KEY_PARTY_PLAYLIST_PRESETS, encoded)
+                    _partyPlaylistPresets.value = updated
+                }
             }
         }
     }
@@ -113,8 +137,12 @@ class PersistentSettingsStore(
             val current = _savedGameRules.value
             val updated = SavedGameRulesPolicy.update(current, gameId, rules)
             if (updated != current) {
-                backing.writeString(KEY_SAVED_GAME_RULES, updated.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) })
-                _savedGameRules.value = updated
+                currentCoroutineContext().ensureActive()
+                val encoded = updated.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+                withContext(NonCancellable) {
+                    backing.writeString(KEY_SAVED_GAME_RULES, encoded)
+                    _savedGameRules.value = updated
+                }
             }
         }
     }

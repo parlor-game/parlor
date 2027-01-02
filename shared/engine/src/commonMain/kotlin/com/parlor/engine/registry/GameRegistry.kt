@@ -18,7 +18,7 @@ interface GameRegistry {
  * effectively immutable thereafter for the session.
  */
 class DefaultGameRegistry(
-    private val definitions: List<GameDefinition<*, *, *>>,
+    definitions: List<GameDefinition<*, *, *>>,
 ) : GameRegistry {
     override val all: List<GameDefinition<*, *, *>> = definitions.toList()
 

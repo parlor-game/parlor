@@ -107,16 +107,18 @@ class PeerConnectionTracker(
                     }
                 }
                 PeerEvent.HostRestored -> {
-                    if (!hostLossExpired && _state.value.hostLost) {
-                        _state.value = _state.value.copy(hostLost = false)
-                        emitted += PeerEvent.HostRestored
-                        hostLossGeneration++
-                        hostLossJob?.cancel()
-                        hostLossJob = null
-                    }
-                    if (_state.value.selfOffline) {
-                        _state.value = _state.value.copy(selfOffline = false)
-                        emitted += PeerEvent.SelfOnline
+                    if (!hostLossExpired) {
+                        if (_state.value.hostLost) {
+                            _state.value = _state.value.copy(hostLost = false)
+                            emitted += PeerEvent.HostRestored
+                            hostLossGeneration++
+                            hostLossJob?.cancel()
+                            hostLossJob = null
+                        }
+                        if (_state.value.selfOffline) {
+                            _state.value = _state.value.copy(selfOffline = false)
+                            emitted += PeerEvent.SelfOnline
+                        }
                     }
                 }
                 PeerEvent.SelfOffline -> {

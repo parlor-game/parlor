@@ -38,17 +38,20 @@ class ContentPack(
     itemIds: List<String>,
 ) {
     private val items = itemIds.toList()
+    private val ordinalById: Map<String, Int> = buildMap(items.size) {
+        items.forEachIndexed { index, id -> put(id, index) }
+    }
 
     init {
-        require(items.size == metadata.itemCount && items.distinct().size == items.size)
+        require(items.size == metadata.itemCount && ordinalById.size == items.size)
         require(items.all(ContentPackMetadata::isCanonicalId))
     }
 
-    fun ordinal(itemId: String): Int? = items.indexOf(itemId).takeIf { it >= 0 }
+    fun ordinal(itemId: String): Int? = ordinalById[itemId]
 
     fun available(used: Set<Int>, eligible: Set<String>? = null): List<String> {
         val candidates = candidates(eligible)
-        return candidates.filter { ordinal(it) !in used }.ifEmpty { candidates }
+        return candidates.filter { ordinalById[it] !in used }.ifEmpty { candidates }
     }
 
     fun draw(used: Set<Int>, random: RandomSource, eligible: Set<String>? = null): String? =
@@ -56,12 +59,12 @@ class ContentPack(
 
     /** Records only new items. At exhaustion the next item starts a fresh cycle. */
     fun record(used: Set<Int>, itemId: String, eligible: Set<String>? = null): Set<Int> {
-        val item = requireNotNull(ordinal(itemId))
+        val item = requireNotNull(ordinalById[itemId])
+        require(eligible == null || itemId in eligible)
         val candidates = candidates(eligible)
-        require(itemId in candidates)
         val valid = used.filterTo(mutableSetOf()) { it in items.indices }
-        val candidateOrdinals = candidates.mapNotNull(::ordinal)
-        if (valid.containsAll(candidateOrdinals)) valid.removeAll(candidateOrdinals.toSet())
+        val candidateOrdinals = candidates.mapNotNullTo(mutableSetOf(), ordinalById::get)
+        if (valid.containsAll(candidateOrdinals)) valid.removeAll(candidateOrdinals)
         valid += item
         return valid
     }

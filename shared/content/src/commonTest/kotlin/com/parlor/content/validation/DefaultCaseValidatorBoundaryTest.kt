@@ -10,7 +10,10 @@ import com.parlor.core.versioning.SemVer
 import com.parlor.engine.registry.DefaultGameRegistry
 import com.parlor.engine.testing.fakes.RoundRobinAnnounceGame
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 
 class DefaultCaseValidatorBoundaryTest {
@@ -138,5 +141,66 @@ class DefaultCaseValidatorBoundaryTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun deeply_nested_raw_json_is_rejected_before_decoding() {
+        val definition = RoundRobinAnnounceGame()
+        val validator = DefaultCaseValidator(
+            json = json,
+            knownSchemaVersion = 1,
+            installedAppVersion = SemVer(1, 0, 0),
+            gameRegistry = DefaultGameRegistry(listOf(definition)),
+        )
+        val payloadValidator = object : PayloadValidator<Unit> {
+            override val gameId: String = definition.id.raw
+            override fun validate(envelope: CaseEnvelope) = Result.Success(Unit)
+        }
+        val hostile = "[".repeat(4_096) + "0" + "]".repeat(4_096)
+
+        assertThat(validator.validate(hostile, payloadValidator))
+            .isEqualTo(Result.Failure(ValidationError.MalformedJson))
+    }
+
+    @Test
+    fun metadata_bounds_reject_deep_nesting_oversized_content_and_unsafe_text() {
+        val definition = RoundRobinAnnounceGame()
+        val valid = CaseEnvelope(
+            schemaVersion = 1,
+            caseId = "meta-case",
+            title = "Meta Case",
+            version = SemVer(1, 0, 0),
+            minimumAppVersion = SemVer(1, 0, 0),
+            gameId = definition.id.raw,
+            supportedPlayerCounts = IntRangePair(3, 3),
+            supportedModes = listOf("round-robin"),
+            language = "en",
+            theme = "test",
+            estimatedDuration = IntRangePair(1, 1),
+            payload = JsonObject(emptyMap()),
+        )
+        val validator = DefaultCaseValidator(
+            json = json,
+            knownSchemaVersion = 1,
+            installedAppVersion = SemVer(1, 0, 0),
+            gameRegistry = DefaultGameRegistry(listOf(definition)),
+        )
+        val payloadValidator = object : PayloadValidator<Unit> {
+            override val gameId: String = definition.id.raw
+            override fun validate(envelope: CaseEnvelope) = Result.Success(Unit)
+        }
+
+        var deepMetadata: JsonElement = JsonPrimitive("leaf")
+        repeat(10) { deepMetadata = JsonArray(listOf(deepMetadata)) }
+        assertThat(validator.validateEnvelope(valid.copy(metadata = deepMetadata), payloadValidator))
+            .isEqualTo(Result.Failure(ValidationError.MalformedField("metadata", "nesting exceeds supported limit")))
+
+        val oversized = JsonObject(mapOf("notes" to JsonPrimitive("a".repeat(8_200))))
+        assertThat(validator.validateEnvelope(valid.copy(metadata = oversized), payloadValidator))
+            .isEqualTo(Result.Failure(ValidationError.MalformedField("metadata", "exceeds maximum size")))
+
+        val unsafe = JsonObject(mapOf("notes" to JsonPrimitive("bad\u202Etext")))
+        assertThat(validator.validateEnvelope(valid.copy(metadata = unsafe), payloadValidator))
+            .isEqualTo(Result.Failure(ValidationError.MalformedField("metadata", "contains unsafe characters")))
     }
 }

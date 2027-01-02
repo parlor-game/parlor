@@ -91,14 +91,14 @@ internal class InboundTrafficGuard(
 
     private fun violation(nowMillis: Long): InboundTrafficDecision {
         val previous = lastViolationAtMillis
+        val effectiveNow = if (previous != null && nowMillis < previous) previous else nowMillis
         if (
             previous == null ||
-            nowMillis - previous >= P2pTrafficLimits.TRAFFIC_VIOLATION_COOLDOWN_MS ||
-            nowMillis < previous
+            effectiveNow - previous >= P2pTrafficLimits.TRAFFIC_VIOLATION_COOLDOWN_MS
         ) {
             violations = 0
         }
-        lastViolationAtMillis = nowMillis
+        lastViolationAtMillis = effectiveNow
         violations += 1
         return if (violations >= P2pTrafficLimits.MAX_TRAFFIC_VIOLATIONS) {
             InboundTrafficDecision.Disconnect
@@ -126,9 +126,12 @@ internal class AdmissionAttemptLimiter(nowMillis: Long) {
         nowMillis = nowMillis,
     )
     private val peers = mutableMapOf<String, PeerBudget>()
+    private var highWaterMillis: Long = nowMillis
 
     fun tryAcquire(peerKey: String, nowMillis: Long): Boolean {
-        prune(nowMillis)
+        val effectiveNow = maxOf(nowMillis, highWaterMillis)
+        highWaterMillis = effectiveNow
+        prune(effectiveNow)
         val existing = peers[peerKey]
         if (
             existing == null &&
@@ -141,16 +144,16 @@ internal class AdmissionAttemptLimiter(nowMillis: Long) {
                 capacity = P2pTrafficLimits.ADMISSION_PER_PEER_BURST,
                 refillTokens = 1,
                 refillPeriodMs = P2pTrafficLimits.ADMISSION_PER_PEER_REFILL_MS,
-                nowMillis = nowMillis,
+                nowMillis = effectiveNow,
             ),
-            lastSeenAtMillis = nowMillis,
+            lastSeenAtMillis = effectiveNow,
         )
-        budget.lastSeenAtMillis = nowMillis
+        budget.lastSeenAtMillis = effectiveNow
         // Admission is one transaction across both budgets. Consuming the
         // room-wide token before discovering that this identity is exhausted
         // lets one attacker drain every global token with requests that could
         // never be accepted. Refill/check both first, then commit both takes.
-        if (!budget.bucket.canTake(nowMillis) || !global.canTake(nowMillis)) {
+        if (!budget.bucket.canTake(effectiveNow) || !global.canTake(effectiveNow)) {
             return false
         }
         budget.bucket.take()
@@ -163,8 +166,7 @@ internal class AdmissionAttemptLimiter(nowMillis: Long) {
 
     private fun prune(nowMillis: Long) {
         peers.entries.removeAll { (_, budget) ->
-            nowMillis < budget.lastSeenAtMillis ||
-                nowMillis - budget.lastSeenAtMillis >=
+            nowMillis - budget.lastSeenAtMillis >=
                 P2pTrafficLimits.ADMISSION_IDENTITY_RETENTION_MS
         }
     }
@@ -198,12 +200,7 @@ private class TokenBucket(
     }
 
     private fun refill(nowMillis: Long) {
-        if (nowMillis < lastRefillAtMillis) {
-            availableUnits = capacityUnits
-            lastRefillAtMillis = nowMillis
-            return
-        }
-        val elapsed = nowMillis - lastRefillAtMillis
+        val elapsed = (nowMillis - lastRefillAtMillis).coerceAtLeast(0L)
         if (elapsed == 0L) return
         val replenishedUnits = if (elapsed > capacityUnits / refillTokens) {
             capacityUnits

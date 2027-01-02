@@ -104,6 +104,8 @@ def source_set_for(path: str) -> str:
         return match.group(1)
     if ".lproj/" in path:
         return "ios-localized-resource"
+    if path.startswith("iosApp/iosAppUITests/") and path.endswith(".swift"):
+        return "ios-ui-test"
     if path.startswith("iosApp/") and path.endswith(".swift"):
         return "ios-app"
     if "/Assets.xcassets/" in path:
@@ -134,6 +136,8 @@ def classification_for(path: str, source_set: str) -> str:
         return "build-logic-source"
     if path.startswith("iosApp/iosApp/Preview Content/"):
         return "ios-preview-resource"
+    if path.startswith("iosApp/iosAppUITests/") and suffix == ".swift":
+        return "test-source"
     if path.startswith("iosApp/") and suffix == ".swift":
         return "production-source"
     if source_set.lower().endswith("test"):

@@ -4,8 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
@@ -49,9 +47,19 @@ internal enum class P2pDiagnosticEventName {
     CLEANUP_FAILED,
     FRAME_DROPPED,
     PEER_RATE_LIMITED,
+    ;
+
+    val wireLabel: String = name.lowercase()
 }
 
-internal enum class P2pDiagnosticRole { NONE, HOST, PEER }
+internal enum class P2pDiagnosticRole {
+    NONE,
+    HOST,
+    PEER,
+    ;
+
+    val wireLabel: String = name.lowercase()
+}
 
 internal enum class P2pDiagnosticResult {
     NONE,
@@ -61,6 +69,9 @@ internal enum class P2pDiagnosticResult {
     CANCELLED,
     REJECTED,
     DUPLICATE,
+    ;
+
+    val wireLabel: String = name.lowercase()
 }
 
 internal enum class P2pDiagnosticReason {
@@ -93,9 +104,23 @@ internal enum class P2pDiagnosticReason {
     DISCONNECTED,
     LIFECYCLE,
     INTERNAL,
+    ;
+
+    val wireLabel: String = name.lowercase()
 }
 
-internal enum class P2pDiagnosticCountBucket { NONE, ZERO, ONE, TWO_TO_FOUR, FIVE_TO_EIGHT, NINE_TO_SEVENTEEN, OVER_LIMIT }
+internal enum class P2pDiagnosticCountBucket {
+    NONE,
+    ZERO,
+    ONE,
+    TWO_TO_FOUR,
+    FIVE_TO_EIGHT,
+    NINE_TO_SEVENTEEN,
+    OVER_LIMIT,
+    ;
+
+    val wireLabel: String = name.lowercase()
+}
 
 internal data class P2pDiagnosticEvent(
     val name: P2pDiagnosticEventName,
@@ -114,11 +139,11 @@ internal data class P2pDiagnosticRecord(
     fun exportLine(): String = buildString {
         append("seq=").append(sequence)
         append(" elapsed_ms=").append(elapsedMillis)
-        append(" event=").append(event.name.name.lowercase())
-        append(" role=").append(event.role.name.lowercase())
-        append(" result=").append(event.result.name.lowercase())
-        append(" reason=").append(event.reason.name.lowercase())
-        append(" count=").append(event.count.name.lowercase())
+        append(" event=").append(event.name.wireLabel)
+        append(" role=").append(event.role.wireLabel)
+        append(" result=").append(event.result.wireLabel)
+        append(" reason=").append(event.reason.wireLabel)
+        append(" count=").append(event.count.wireLabel)
     }
 }
 
@@ -152,7 +177,11 @@ internal class BoundedP2pDiagnostics(
     private val outputIntervalMillis: Long = DEFAULT_OUTPUT_INTERVAL_MS,
 ) : P2pDiagnostics {
     private val startedAt = TimeSource.Monotonic.markNow()
-    private val records = MutableStateFlow<List<P2pDiagnosticRecord>>(emptyList())
+    private val lock = createDiagnosticLock()
+    private val ring: Array<P2pDiagnosticRecord?>
+    private var head: Int = 0
+    private var count: Int = 0
+    private var nextSequence: Long = 0L
     private val output = Channel<P2pDiagnosticRecord>(
         capacity = OUTPUT_QUEUE_CAPACITY,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -161,6 +190,7 @@ internal class BoundedP2pDiagnostics(
     init {
         require(capacity > 0) { "capacity must be positive" }
         require(outputIntervalMillis >= 0L) { "outputIntervalMillis must not be negative" }
+        ring = arrayOfNulls(capacity)
         scope.launch {
             for (record in output) {
                 writer.write(record.exportLine())
@@ -170,20 +200,33 @@ internal class BoundedP2pDiagnostics(
     }
 
     override fun record(event: P2pDiagnosticEvent) {
-        var stored: P2pDiagnosticRecord? = null
-        records.update { current ->
-            val next = P2pDiagnosticRecord(
-                sequence = (current.lastOrNull()?.sequence ?: 0L) + 1L,
+        val stored = lock.withLock {
+            val sequence = ++nextSequence
+            val record = P2pDiagnosticRecord(
+                sequence = sequence,
                 elapsedMillis = startedAt.elapsedNow().inWholeMilliseconds.coerceAtLeast(0L),
                 event = event,
             )
-            stored = next
-            if (current.size < capacity) current + next else current.drop(1) + next
+            if (count < capacity) {
+                ring[(head + count) % capacity] = record
+                count += 1
+            } else {
+                ring[head] = record
+                head = (head + 1) % capacity
+            }
+            record
         }
-        stored?.let(output::trySend)
+        output.trySend(stored)
     }
 
-    override fun snapshot(): List<P2pDiagnosticRecord> = records.value.toList()
+    override fun snapshot(): List<P2pDiagnosticRecord> = lock.withLock {
+        if (count == 0) return@withLock emptyList()
+        ArrayList<P2pDiagnosticRecord>(count).apply {
+            for (offset in 0 until count) {
+                add(checkNotNull(ring[(head + offset) % capacity]))
+            }
+        }
+    }
 
     override fun export(): String = snapshot().joinToString(separator = "\n") {
         it.exportLine()
@@ -195,6 +238,12 @@ internal class BoundedP2pDiagnostics(
         const val DEFAULT_OUTPUT_INTERVAL_MS: Long = 100L
     }
 }
+
+internal interface DiagnosticLock {
+    fun <T> withLock(block: () -> T): T
+}
+
+internal expect fun createDiagnosticLock(): DiagnosticLock
 
 internal fun diagnosticCount(value: Int): P2pDiagnosticCountBucket = when (value) {
     0 -> P2pDiagnosticCountBucket.ZERO

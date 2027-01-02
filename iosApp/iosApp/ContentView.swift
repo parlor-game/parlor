@@ -34,9 +34,10 @@ struct ContentView: View {
             MainViewControllerKt.AcceptJoinLink(url: url.absoluteString)
         }
         .onAppear {
-            MainViewControllerKt.RegisterBackgroundWorkSettledCallback {
+            let keeper = backgroundTask
+            MainViewControllerKt.RegisterBackgroundWorkSettledCallback { [weak keeper] in
                 DispatchQueue.main.async {
-                    backgroundTask.endIfActive()
+                    keeper?.endIfActive()
                 }
             }
             reportScenePhase(scenePhase)
@@ -91,15 +92,22 @@ private struct ScenePhaseObserverModifier: ViewModifier {
 private final class BackgroundTaskKeeper: ObservableObject {
     private var taskId: UIBackgroundTaskIdentifier = .invalid
     private var generation: UInt64 = 0
-    private var expiryFallbackWork: DispatchWorkItem?
 
     func beginForGrace() {
         guard taskId == .invalid else { return }
         generation &+= 1
         let currentGeneration = generation
         let id = UIApplication.shared.beginBackgroundTask(withName: "me.parlor.p2p.background-grace") { [weak self] in
-            DispatchQueue.main.async {
-                self?.handleExpiration(for: currentGeneration)
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.handleExpiration(for: currentGeneration)
+                }
+            } else {
+                DispatchQueue.main.sync {
+                    MainActor.assumeIsolated {
+                        self?.handleExpiration(for: currentGeneration)
+                    }
+                }
             }
         }
         taskId = id
@@ -107,20 +115,16 @@ private final class BackgroundTaskKeeper: ObservableObject {
 
     private func handleExpiration(for expectedGeneration: UInt64) {
         guard taskId != .invalid, generation == expectedGeneration else { return }
+        let expiredTaskId = taskId
+        taskId = .invalid
         MainViewControllerKt.NotifyAppBackgroundTimeExpiring()
-        let fallback = DispatchWorkItem { [weak self] in
-            self?.endIfActive(matching: expectedGeneration)
-        }
-        expiryFallbackWork?.cancel()
-        expiryFallbackWork = fallback
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: fallback)
+        // UIKit requires endBackgroundTask synchronously before the expiration
+        // handler returns; deferring it risks Watchdog termination (0x8badf00d).
+        UIApplication.shared.endBackgroundTask(expiredTaskId)
     }
 
-    func endIfActive(matching expectedGeneration: UInt64? = nil) {
+    func endIfActive() {
         guard taskId != .invalid else { return }
-        if let expectedGeneration, generation != expectedGeneration { return }
-        expiryFallbackWork?.cancel()
-        expiryFallbackWork = nil
         let ending = taskId
         taskId = .invalid
         UIApplication.shared.endBackgroundTask(ending)

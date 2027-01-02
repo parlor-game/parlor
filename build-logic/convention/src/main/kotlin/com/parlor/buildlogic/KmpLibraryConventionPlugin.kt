@@ -35,12 +35,8 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                     jvmTarget.set(JvmTarget.JVM_21)
                 }
             }
-            listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
-                iosTarget.binaries.framework {
-                    baseName = project.name
-                    isStatic = true
-                }
-            }
+            iosArm64()
+            iosSimulatorArm64()
 
             applyDefaultHierarchyTemplate()
         }

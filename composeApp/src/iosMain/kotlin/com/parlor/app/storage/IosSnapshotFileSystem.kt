@@ -11,6 +11,7 @@ import com.parlor.storage.snapshot.SnapshotProtectionUnavailableException
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import com.parlor.storage.snapshot.isSafeSnapshotFileName
 import com.parlor.storage.snapshot.requireSafeSnapshotFileName
+import kotlin.concurrent.Volatile
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.ULongVar
 import kotlinx.cinterop.addressOf
@@ -22,6 +23,7 @@ import kotlinx.cinterop.value
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import platform.CoreCrypto.CCCrypt
 import platform.CoreCrypto.CCHmac
@@ -43,6 +45,8 @@ import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionComplete
 import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeDirectory
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
@@ -64,11 +68,14 @@ import platform.posix.memcpy
 internal class IosSnapshotFileSystem(
     private val keychain: IosSnapshotKeychain = IosSnapshotKeychain(),
     private val fileManager: NSFileManager = NSFileManager.defaultManager,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val snapshotKeyReader: () -> ByteArray? = keychain::readExisting,
     private val backupExcluder: (NSURL) -> Unit = ::excludeSnapshotFromBackup,
     private val pathInspector: (String) -> Boolean = { path -> snapshotItemExists(fileManager, path) },
 ) : SnapshotFileSystem {
+
+    @Volatile
+    private var legacyDirectoryConfirmedAbsent: Boolean = false
 
     /** Resolve the location without creating or qualifying the snapshots directory. */
     private val snapshotDirectoryPath: String by lazy {
@@ -165,11 +172,14 @@ internal class IosSnapshotFileSystem(
         // Failed migrations remain available for Retry/Discard, but their old
         // plaintext must not retain Documents' default backup eligibility.
         // Protection failure is not an isolated corrupt-record failure.
-        excludeLegacyDirectoryFromBackup()
+        val hasLegacyDirectory = legacyDirectoryExists()
+        if (hasLegacyDirectory) {
+            backupExcluder(NSURL.fileURLWithPath(legacyBasePath, isDirectory = true))
+        }
         // listUnfinished() runs on cold start, so upgrade old plaintext even
         // if the user does not open its resume tile. Migrate independently so
         // one damaged legacy record cannot hide every healthy saved game.
-        val legacyNames = if (pathInspector(legacyBasePath)) {
+        val legacyNames = if (hasLegacyDirectory) {
             listDirectory(legacyBasePath)
                 .asSequence()
                 .filter(::isSafeSnapshotFileName)
@@ -197,7 +207,7 @@ internal class IosSnapshotFileSystem(
                 // Keep the already backup-excluded copy on failure/cancellation
                 // until a successful read or an explicit Discard can remove it.
                 val plaintext = decrypt(name, protectedBytes)
-                if (allowLegacy) deleteLegacy(name)
+                if (allowLegacy && !legacyDirectoryConfirmedAbsent) deleteLegacy(name)
                 plaintext
             }
             allowLegacy && protectedBytes.looksLikeLegacyJson() -> {
@@ -205,7 +215,7 @@ internal class IosSnapshotFileSystem(
                     throw SnapshotProtectionException()
                 }
                 writeProtected(name, encrypt(name, protectedBytes))
-                deleteLegacy(name)
+                if (!legacyDirectoryConfirmedAbsent) deleteLegacy(name)
                 protectedBytes
             }
             else -> throw SnapshotProtectionException()
@@ -219,6 +229,7 @@ internal class IosSnapshotFileSystem(
      * complete Data Protection has been atomically installed.
      */
     private fun migrateLegacy(name: String): ByteArray? {
+        if (!legacyDirectoryExists()) return null
         val legacyPath = "$legacyBasePath/$name"
         if (!pathInspector(legacyPath)) return null
         val plaintext = readBytes(legacyPath, MAX_PLAINTEXT_SNAPSHOT_BYTES)
@@ -232,10 +243,18 @@ internal class IosSnapshotFileSystem(
         deletePathIfPresent("$legacyBasePath/$name")
     }
 
+    private fun legacyDirectoryExists(): Boolean {
+        if (legacyDirectoryConfirmedAbsent) return false
+        val exists = pathInspector(legacyBasePath)
+        if (!exists) legacyDirectoryConfirmedAbsent = true
+        return exists
+    }
+
     private fun excludeLegacyDirectoryFromBackup() {
-        // Reapply on every access: filesystem operations can recreate the
-        // directory or reset its exclusion bit after this instance was made.
-        if (pathInspector(legacyBasePath)) {
+        // Reapply on every access while the legacy directory still exists:
+        // filesystem operations can recreate the directory or reset its
+        // exclusion bit after this instance was made.
+        if (legacyDirectoryExists()) {
             backupExcluder(NSURL.fileURLWithPath(legacyBasePath, isDirectory = true))
         }
     }
@@ -253,7 +272,18 @@ internal class IosSnapshotFileSystem(
             contents
                 .mapNotNull { it as? String }
                 .filterNot { it.endsWith(".tmp") }
+                .filterNot { name -> isDirectoryItem("$path/$name") }
         }
+
+    private fun isDirectoryItem(path: String): Boolean = memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        error.value = null
+        val attributes = fileManager.attributesOfItemAtPath(path, error.ptr) ?: return false
+        if (error.value != null) return false
+        val fileTypeKey = NSFileType ?: return false
+        val directoryType = NSFileTypeDirectory ?: return false
+        attributes[fileTypeKey] == directoryType
+    }
 
     private fun deletePathIfPresent(path: String) {
         removeSnapshotItemIfPresent(fileManager, path)
@@ -368,6 +398,8 @@ internal class IosSnapshotFileSystem(
         }
 
     private fun writeProtected(name: String, protectedBytes: ByteArray) {
+        // filePath(name) ensures basePath is created and verified as excluded
+        // from backup; iOS inherits NSURLIsExcludedFromBackupKey from basePath.
         val path = filePath(name)
         val data = protectedBytes.toNSData()
         memScoped {
@@ -378,7 +410,6 @@ internal class IosSnapshotFileSystem(
                 throw IllegalStateException("Couldn't atomically write protected snapshot")
             }
         }
-        backupExcluder(NSURL.fileURLWithPath(path))
     }
 
     private fun filePath(name: String): String = "$basePath/$name"

@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -25,7 +26,8 @@ class DeclaredContractInputsTest {
         writeText("public synthetic source")
     }
 
-    private fun index(root: File, records: List<Triple<Char, String, String>>, version: Int = 1): File {
+    private fun index(root: File, records: List<Triple<Char, String, String>>, version: Int = 2): File {
+        val digest = MessageDigest.getInstance("SHA-256")
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { stream ->
             stream.writeInt(0x50535243)
@@ -35,6 +37,9 @@ class DeclaredContractInputsTest {
                 stream.writeChar(kind.code)
                 stream.writeUTF(module)
                 stream.writeUTF(path)
+                val target = root.resolve(path)
+                val hash = if (target.isFile) digest.digest(target.readBytes()) else ByteArray(32)
+                stream.write(hash)
             }
         }
         return root.resolve("index.bin").apply { writeBytes(bytes.toByteArray()) }
@@ -111,7 +116,8 @@ class DeclaredContractInputsTest {
         }
         source(root, "Live.kt")
         val records = listOf(Triple('S', ":core", "Live.kt"))
-        assertFailsWith<IllegalArgumentException> { readDeclaredContractInputs(root, index(root, records, version = 2)) }
+        assertFailsWith<IllegalArgumentException> { readDeclaredContractInputs(root, index(root, records, version = 1)) }
+        assertFailsWith<IllegalArgumentException> { readDeclaredContractInputs(root, index(root, records, version = 3)) }
         val valid = index(root, records).readBytes()
         path.writeBytes(valid.copyOf(valid.size - 1))
         assertFails { readDeclaredContractInputs(root, path) }
@@ -123,7 +129,7 @@ class DeclaredContractInputsTest {
     fun record_count_is_bounded_before_materializing_entries() = withCheckout { root ->
         for (count in listOf(-1, 0, 20_001, Int.MAX_VALUE)) {
             val bytes = ByteArrayOutputStream()
-            DataOutputStream(bytes).use { it.writeInt(0x50535243); it.writeInt(1); it.writeInt(count) }
+            DataOutputStream(bytes).use { it.writeInt(0x50535243); it.writeInt(2); it.writeInt(count) }
             val path = root.resolve("index.bin").apply { writeBytes(bytes.toByteArray()) }
             assertFailsWith<IllegalArgumentException> { readDeclaredContractInputs(root, path) }
         }

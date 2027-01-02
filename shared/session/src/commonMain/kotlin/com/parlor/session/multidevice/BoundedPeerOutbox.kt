@@ -133,6 +133,19 @@ internal class BoundedPeerOutbox(
         true
     }
 
+    /**
+     * Returns true when an unsent snapshot for the exact `(revision, nextExpectedClientSequence)`
+     * is already queued, avoiding redundant snapshot serialization on burst resync requests.
+     */
+    suspend fun hasUnsentSnapshot(
+        revision: Long,
+        nextExpectedClientSequence: Long,
+    ): Boolean = mutex.withLock {
+        val pending = latestSnapshot ?: return@withLock false
+        pending.revision == revision &&
+            pending.nextExpectedClientSequence == nextExpectedClientSequence
+    }
+
     /** Heartbeats are hints; retaining more than the latest has no value. */
     suspend fun enqueue(heartbeat: HostMessage.Heartbeat): Boolean = mutex.withLock {
         if (!worker.isActive || lifecycle.load() !is Lifecycle.Open) return@withLock false

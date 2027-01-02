@@ -35,7 +35,7 @@ object CanonicalJsonWireFormat {
         maxBytes: Int,
         format: Json = json,
     ): ByteArray {
-        val strict = if (format === json) json else strictJson(format)
+        val strict = resolveStrictFormat(format)
         return encodeStrict(serializer, value, maxBytes, strict)
     }
 
@@ -45,9 +45,12 @@ object CanonicalJsonWireFormat {
         maxBytes: Int,
         format: Json = json,
     ): T {
-        val strict = if (format === json) json else strictJson(format)
+        val strict = resolveStrictFormat(format)
         return decodeStrict(serializer, bytes, maxBytes, strict)
     }
+
+    internal fun resolveStrictFormat(format: Json): Json =
+        if (format === json || format === Json) json else strictJson(format)
 
     internal fun <T> encodeStrict(
         serializer: KSerializer<T>,
@@ -70,12 +73,10 @@ object CanonicalJsonWireFormat {
         require(maxBytes > 0) { "Maximum payload size must be positive" }
         requireBounded(bytes, maxBytes)
         requireBoundedJsonNesting(bytes)
-        val decoded = strictFormat.decodeFromString(
-            serializer,
-            bytes.decodeToString(throwOnInvalidSequence = true),
-        )
-        val canonical = strictFormat.encodeToString(serializer, decoded).encodeToByteArray()
-        require(bytes.contentEquals(canonical)) { "Payload is not canonical JSON" }
+        val raw = bytes.decodeToString(throwOnInvalidSequence = true)
+        val decoded = strictFormat.decodeFromString(serializer, raw)
+        val canonical = strictFormat.encodeToString(serializer, decoded)
+        require(raw == canonical) { "Payload is not canonical JSON" }
         return decoded
     }
 

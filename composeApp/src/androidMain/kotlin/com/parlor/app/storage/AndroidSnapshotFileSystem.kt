@@ -13,9 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** A failed directory read is unavailable storage, not an empty snapshot inventory. */
@@ -32,12 +32,13 @@ internal fun requireSnapshotDirectoryListing(files: Array<File>?): Array<File> =
  * `allowBackup=false` manifest policy.
  */
 class AndroidSnapshotFileSystem(
-    private val context: Context,
+    context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SnapshotFileSystem {
+    private val applicationContext: Context = context.applicationContext
 
     private val baseDir: File by lazy {
-        File(context.noBackupFilesDir, DIRECTORY).also { directory ->
+        File(applicationContext.noBackupFilesDir, DIRECTORY).also { directory ->
             if (!directory.exists() && !directory.mkdirs()) {
                 throw IllegalStateException("Couldn't create protected snapshot directory")
             }
@@ -47,7 +48,7 @@ class AndroidSnapshotFileSystem(
 
     /** Location used by builds before authenticated storage shipped. */
     private val legacyDir: File
-        get() = File(context.filesDir, DIRECTORY)
+        get() = File(applicationContext.filesDir, DIRECTORY)
 
     override suspend fun read(name: String): ByteArray? = withContext(ioDispatcher) {
         requireSafeSnapshotFileName(name)
@@ -169,11 +170,13 @@ class AndroidSnapshotFileSystem(
 
     private fun encrypt(name: String, plaintext: ByteArray): ByteArray {
         try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, snapshotKey())
-            cipher.updateAAD(aad(name))
-            val ciphertext = cipher.doFinal(plaintext)
-            val iv = cipher.iv
+            val (iv, ciphertext) = withCachedAesGcmKey(KEY_ALIAS, keyLock) { key ->
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.ENCRYPT_MODE, key)
+                cipher.updateAAD(aad(name))
+                val encrypted = cipher.doFinal(plaintext)
+                cipher.iv to encrypted
+            }
             check(iv.size == GCM_IV_BYTES)
             return ByteArray(MAGIC.size + HEADER_BYTES + iv.size + ciphertext.size).also { result ->
                 var offset = 0
@@ -214,10 +217,13 @@ class AndroidSnapshotFileSystem(
             val iv = protectedBytes.copyOfRange(offset, offset + ivSize)
             offset += ivSize
             val ciphertext = protectedBytes.copyOfRange(offset, protectedBytes.size)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, snapshotKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(aad(name))
-            return enforceSnapshotPlaintextLimit(cipher.doFinal(ciphertext))
+            val plaintext = withCachedAesGcmKey(KEY_ALIAS, keyLock) { key ->
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+                cipher.updateAAD(aad(name))
+                cipher.doFinal(ciphertext)
+            }
+            return enforceSnapshotPlaintextLimit(plaintext)
         } catch (failure: AEADBadTagException) {
             throw SnapshotProtectionException(cause = failure)
         } catch (cancelled: CancellationException) {
@@ -229,13 +235,12 @@ class AndroidSnapshotFileSystem(
         }
     }
 
-    private fun snapshotKey(): SecretKey = loadOrCreateAesGcmKey(KEY_ALIAS, keyLock)
-
     private fun aad(name: String): ByteArray =
         MAGIC + name.toByteArray(StandardCharsets.UTF_8)
 
     private fun atomicWrite(target: File, protectedBytes: ByteArray) {
-        atomicWriteFile(File(baseDir, "${target.name}.tmp"), target, protectedBytes)
+        val temporary = File(baseDir, "${target.name}.${UUID.randomUUID()}.tmp")
+        atomicWriteFile(temporary, target, protectedBytes)
     }
 
     private fun ByteArray.hasMagic(): Boolean =

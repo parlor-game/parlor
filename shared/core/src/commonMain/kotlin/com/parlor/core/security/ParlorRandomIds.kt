@@ -5,7 +5,14 @@ internal expect fun secureRandomBytes(size: Int): ByteArray
 
 object ParlorRandomIds {
     /** 128-bit identifier suitable for sessions, commands, and messages. */
-    fun id128(): String = secureRandomBytes(ID_128_BYTES).toLowerHex()
+    fun id128(): String {
+        val bytes = secureRandomBytes(ID_128_BYTES)
+        return try {
+            bytes.toLowerHex()
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     /**
      * Uniform 64-bit value from the platform CSPRNG.
@@ -14,10 +21,24 @@ object ParlorRandomIds {
      * retained only in host state and must never be substituted with a public
      * room code, start nonce, or other peer-observable value.
      */
-    fun randomLong(): Long = secureRandomBytes(Long.SIZE_BYTES).toLongBigEndian()
+    fun randomLong(): Long {
+        val bytes = secureRandomBytes(Long.SIZE_BYTES)
+        return try {
+            bytes.toLongBigEndian()
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     /** 256-bit bearer capability used only for same-host rejoin. */
-    fun rejoinToken256(): String = secureRandomBytes(TOKEN_256_BYTES).toLowerHex()
+    fun rejoinToken256(): String {
+        val bytes = secureRandomBytes(TOKEN_256_BYTES)
+        return try {
+            bytes.toLowerHex()
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     /** Uniform CSPRNG-backed characters, without modulo bias. */
     fun randomCharacters(length: Int, alphabet: String): String {
@@ -25,20 +46,35 @@ object ParlorRandomIds {
         require(alphabet.length in MIN_ALPHABET_SIZE..MAX_ALPHABET_SIZE) {
             "alphabet must contain $MIN_ALPHABET_SIZE..$MAX_ALPHABET_SIZE characters"
         }
-        require(alphabet.toSet().size == alphabet.length) {
+        require(hasUniqueCharacters(alphabet)) {
             "alphabet must not contain duplicate characters"
         }
         val acceptedRange = BYTE_VALUE_COUNT - (BYTE_VALUE_COUNT % alphabet.length)
-        return buildString(length) {
-            while (this.length < length) {
-                secureRandomBytes(length).forEach { byte ->
+        val builder = StringBuilder(length)
+        while (builder.length < length) {
+            val bytes = secureRandomBytes(length - builder.length)
+            try {
+                for (byte in bytes) {
                     val value = byte.toInt() and UNSIGNED_BYTE_MASK
-                    if (value < acceptedRange && this.length < length) {
-                        append(alphabet[value % alphabet.length])
+                    if (value < acceptedRange && builder.length < length) {
+                        builder.append(alphabet[value % alphabet.length])
                     }
                 }
+            } finally {
+                bytes.fill(0)
             }
         }
+        return builder.toString()
+    }
+
+    private fun hasUniqueCharacters(alphabet: String): Boolean {
+        for (index in 0 until alphabet.length) {
+            val current = alphabet[index]
+            for (other in index + 1 until alphabet.length) {
+                if (alphabet[other] == current) return false
+            }
+        }
+        return true
     }
 
     private const val ID_128_BYTES = 16

@@ -5,6 +5,7 @@ import com.parlor.content.schema.CaseSummary
 import com.parlor.core.ids.GameId
 import com.parlor.core.result.Result
 import com.parlor.core.result.ValidationError
+import kotlinx.serialization.json.Json
 
 /**
  * Strict, ordered validation boundary for every content source. Production
@@ -20,12 +21,27 @@ interface CaseValidator {
         payloadValidator: PayloadValidator<TPayload>,
     ): Result<ValidatedCase<TPayload>, ValidationError>
 
+    /**
+     * Validates an already-decoded [CaseEnvelope] without re-encoding it to raw
+     * JSON. Custom implementations that only override [validate] automatically
+     * fall back through the default serializer.
+     */
+    fun <TPayload> validateEnvelope(
+        envelope: CaseEnvelope,
+        payloadValidator: PayloadValidator<TPayload>,
+    ): Result<ValidatedCase<TPayload>, ValidationError> =
+        validate(CaseValidatorDefaults.json.encodeToString(CaseEnvelope.serializer(), envelope), payloadValidator)
+
     /** Validate the reduced list payload before it becomes a UI/cache model. */
     fun validateSummaries(
         requestedGameId: GameId,
         summaries: List<CaseSummary>,
     ): Result<List<CaseSummary>, ValidationError> =
         CaseSummaryValidator.validateShape(requestedGameId, summaries)
+}
+
+private object CaseValidatorDefaults {
+    val json: Json = Json { encodeDefaults = true }
 }
 
 /**

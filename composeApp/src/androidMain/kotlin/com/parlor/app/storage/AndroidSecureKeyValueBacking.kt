@@ -8,9 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -70,11 +70,13 @@ internal class AndroidSecureKeyValueBacking(
     private fun temporaryFileFor(key: String): File = File(baseDir, "$key.tmp")
 
     private fun encrypt(key: String, plaintext: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
-        cipher.updateAAD(associatedData(key))
-        val ciphertext = cipher.doFinal(plaintext)
-        val nonce = cipher.iv
+        val (nonce, ciphertext) = withCachedAesGcmKey(KEY_ALIAS, keyLock) { secretKey ->
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+            cipher.updateAAD(associatedData(key))
+            val encrypted = cipher.doFinal(plaintext)
+            cipher.iv to encrypted
+        }
         check(nonce.size == GCM_NONCE_BYTES)
         return ByteArray(MAGIC.size + HEADER_BYTES + nonce.size + ciphertext.size).also { output ->
             var offset = 0
@@ -107,14 +109,17 @@ internal class AndroidSecureKeyValueBacking(
             val nonce = protectedBytes.copyOfRange(offset, offset + nonceSize)
             offset += nonceSize
             val ciphertext = protectedBytes.copyOfRange(offset, protectedBytes.size)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                encryptionKey(),
-                GCMParameterSpec(GCM_TAG_BITS, nonce),
-            )
-            cipher.updateAAD(associatedData(key))
-            return cipher.doFinal(ciphertext).also {
+            val plaintext = withCachedAesGcmKey(KEY_ALIAS, keyLock) { secretKey ->
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    secretKey,
+                    GCMParameterSpec(GCM_TAG_BITS, nonce),
+                )
+                cipher.updateAAD(associatedData(key))
+                cipher.doFinal(ciphertext)
+            }
+            return plaintext.also {
                 require(it.size <= MAX_VALUE_BYTES)
             }
         } catch (failure: AEADBadTagException) {
@@ -128,10 +133,9 @@ internal class AndroidSecureKeyValueBacking(
         }
     }
 
-    private fun encryptionKey(): SecretKey = loadOrCreateAesGcmKey(KEY_ALIAS, keyLock)
-
     private fun atomicWrite(target: File, bytes: ByteArray) {
-        atomicWriteFile(temporaryFileFor(target.name.removeSuffix(".bin")), target, bytes)
+        val temporary = File(baseDir, "${target.name}.${UUID.randomUUID()}.tmp")
+        atomicWriteFile(temporary, target, bytes)
     }
 
     private fun associatedData(key: String): ByteArray =

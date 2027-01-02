@@ -154,7 +154,7 @@ internal class DiscoveryCandidateScheduler(
                     state.totalAttempts < maxAttemptsPerCandidate &&
                     state.nextEligibleAtMs <= nowMs
             }
-            .sortedWith(
+            .minWithOrNull(
                 // Candidates that have consumed less of their retry budget go
                 // first. A late correct room therefore pre-empts an older wrong
                 // or unreachable room without starving either candidate.
@@ -162,7 +162,6 @@ internal class DiscoveryCandidateScheduler(
                     .thenBy { it.value.nextEligibleAtMs }
                     .thenBy { it.key },
             )
-            .firstOrNull()
             ?: return null
         selected.value.totalAttempts += 1
         val remainingMs = totalDeadlineMs - nowMs

@@ -2,6 +2,7 @@ package com.parlor.content.repository
 
 import com.parlor.content.datasource.BundledFallbackCaseDataSource
 import com.parlor.content.datasource.CachedCaseDataSource
+import com.parlor.content.datasource.InMemoryCachedCaseDataSource
 import com.parlor.content.datasource.RemoteCaseDataSource
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
@@ -16,12 +17,17 @@ import com.parlor.core.result.NetworkError
 import com.parlor.core.result.Result
 import com.parlor.core.result.ValidationError
 import com.parlor.core.versioning.SemVer
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class DefaultCaseRepositoryTest {
     private val json = Json { encodeDefaults = true }
@@ -130,7 +136,8 @@ class DefaultCaseRepositoryTest {
 
         val loaded = assertIs<Result.Success<ValidatedCase<Unit>>>(result)
         assertEquals(envelope, loaded.data.envelope)
-        assertEquals(0, cache.putCount)
+        assertEquals(1, cache.putCount)
+        assertEquals(envelope, cache.value)
     }
 
     @Test
@@ -172,6 +179,88 @@ class DefaultCaseRepositoryTest {
 
         assertEquals(Result.Failure(DataError.IoError("network")), result)
         assertEquals(0, cache.putCount)
+    }
+
+    @Test
+    fun refresh_preserves_cover_art_url_and_emits_case_removed_for_vanished_entries() = runTest {
+        val cache = InMemoryCachedCaseDataSource()
+        val vanished = envelope.copy(caseId = "old-case")
+        cache.put(vanished)
+        val coveredSummary = summary.copy(coverArtUrl = "https://cdn.parlor.me/cases/last-dinner.png")
+        val repository = DefaultCaseRepository(
+            remote = StubRemote(
+                listResult = Result.Success(listOf(coveredSummary)),
+                fetchResult = Result.Success(envelope),
+            ),
+            cache = cache,
+            bundled = EmptyBundled,
+            validator = AcceptingValidator(),
+            json = json,
+        )
+
+        val updates = mutableListOf<CaseUpdate>()
+        val collector = launch {
+            repository.observeCacheUpdates().take(2).toList(updates)
+        }
+        testScheduler.runCurrent()
+
+        assertEquals(Result.Success(Unit), repository.refresh(gameId, UnitPayloadValidator))
+        collector.join()
+
+        assertEquals(
+            listOf(
+                CaseUpdate.CaseRemoved(CaseId("old-case")),
+                CaseUpdate.CaseRevised(coveredSummary),
+            ),
+            updates,
+        )
+        assertNull(cache.get(CaseId("old-case")))
+        assertEquals(listOf(coveredSummary), cache.listSummaries(gameId))
+    }
+
+    @Test
+    fun in_memory_cache_evicts_least_recently_used_entries_at_capacity() = runTest {
+        val cache = InMemoryCachedCaseDataSource(maxEntries = 2)
+        val first = envelope.copy(caseId = "case-1")
+        val second = envelope.copy(caseId = "case-2")
+        val third = envelope.copy(caseId = "case-3")
+
+        cache.put(first)
+        cache.put(second)
+        assertNotNull(cache.get(CaseId("case-1"))) // touches case-1 so case-2 becomes LRU
+        cache.put(third)
+
+        assertNotNull(cache.get(CaseId("case-1")))
+        assertNull(cache.get(CaseId("case-2")))
+        assertNotNull(cache.get(CaseId("case-3")))
+    }
+
+    @Test
+    fun repository_validates_envelopes_directly_without_reencoding_json() = runTest {
+        val cache = RecordingCache()
+        var directEnvelopeCalls = 0
+        val directOnlyValidator = object : CaseValidator {
+            override fun <TPayload> validate(
+                rawJson: String,
+                payloadValidator: PayloadValidator<TPayload>,
+            ): Result<ValidatedCase<TPayload>, ValidationError> =
+                error("validate(rawJson) must not be called when validating decoded envelopes")
+
+            override fun <TPayload> validateEnvelope(
+                envelope: CaseEnvelope,
+                payloadValidator: PayloadValidator<TPayload>,
+            ): Result<ValidatedCase<TPayload>, ValidationError> {
+                directEnvelopeCalls += 1
+                return when (val payload = payloadValidator.validate(envelope)) {
+                    is Result.Success -> Result.Success(ValidatedCase(envelope, payload.data))
+                    is Result.Failure -> payload
+                }
+            }
+        }
+        val repository = repository(cache = cache, validator = directOnlyValidator)
+
+        assertIs<Result.Success<ValidatedCase<Unit>>>(repository.loadCase(caseId, UnitPayloadValidator))
+        assertEquals(1, directEnvelopeCalls)
     }
 
     private fun repository(

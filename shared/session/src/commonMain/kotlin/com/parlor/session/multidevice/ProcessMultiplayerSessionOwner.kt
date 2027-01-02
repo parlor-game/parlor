@@ -753,31 +753,7 @@ class ProcessMultiplayerSessionOwner(
                     LeaveSnapshot.Conflict
                 }
                 is ProcessMultiplayerState.Opening -> if (current.route == route) {
-                    val attempt = opening
-                    opening = null
-                    val result = CompletableDeferred<Result<Unit, NetError>>()
-                    val closeAttempt = ClosingAttempt(
-                        route = route,
-                        session = null,
-                        finalExit = true,
-                        completion = result,
-                    )
-                    closing = closeAttempt
-                    _state.value = ProcessMultiplayerState.Closing(route)
-                    processScope.launch {
-                        attempt?.completion?.cancel()
-                        val cleanup = withContext(NonCancellable) {
-                            attempt?.job?.cancelAndJoin()
-                            attempt?.cleanupCompletion?.await() ?: Result.Success(Unit)
-                        }
-                        mutex.withLock {
-                            if (closing === closeAttempt) {
-                                closing = null
-                                _state.value = ProcessMultiplayerState.Idle
-                            }
-                        }
-                        result.complete(cleanup)
-                    }
+                    val result = startLeaveDuringOpeningLocked(route, current.mode)
                     LeaveSnapshot.Closing(result, finalExit = true)
                 } else {
                     LeaveSnapshot.Conflict
@@ -836,6 +812,76 @@ class ProcessMultiplayerSessionOwner(
             }
             Result.Success(Unit)
         }
+    }
+
+    private fun startLeaveDuringOpeningLocked(
+        route: MultiplayerSessionRoute,
+        mode: MultiplayerOpenMode,
+    ): CompletableDeferred<Result<Unit, NetError>> {
+        val attempt = opening
+        opening = null
+        val retained = retainedRetryRoom?.takeIf { it.route == route }
+        val needsCredentialDiscard = retained != null ||
+            (mode == MultiplayerOpenMode.Resume && route.role == MultiplayerSessionRole.Peer)
+        val result = CompletableDeferred<Result<Unit, NetError>>()
+        val closeAttempt = ClosingAttempt(
+            route = route,
+            session = null,
+            finalExit = true,
+            completion = result,
+        )
+        closing = closeAttempt
+        _state.value = ProcessMultiplayerState.Closing(route)
+        processScope.launch {
+            attempt?.completion?.cancel()
+            val cleanup = withContext(NonCancellable) {
+                attempt?.job?.cancelAndJoin()
+                attempt?.cleanupCompletion?.await() ?: Result.Success(Unit)
+            }
+            var cancellation: CancellationException? = null
+            val discarded = if (needsCredentialDiscard) {
+                try {
+                    retained?.room?.discardRejoinCapability()
+                        ?: route.resumeSelection?.let { discardSelectedMembership(it) }
+                        ?: discardResumableSession()
+                } catch (cancelled: CancellationException) {
+                    cancellation = cancelled
+                    Result.Failure(NetError.SessionSuspended)
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                    Result.Failure(NetError.TransportFailure("membership discard failed"))
+                }
+            } else {
+                Result.Success(Unit)
+            }
+            val outcome = if (discarded is Result.Failure) discarded else cleanup
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    if (closing !== closeAttempt) return@withLock
+                    closing = null
+                    if (discarded is Result.Success) {
+                        clearRetainedRetryRoomLocked(route)
+                        _state.value = ProcessMultiplayerState.Idle
+                    } else {
+                        _state.value = ProcessMultiplayerState.Failed(
+                            route = route,
+                            error = (discarded as Result.Failure).error,
+                            retryMode = MultiplayerOpenMode.Resume,
+                        )
+                    }
+                }
+                if (cancellation == null) {
+                    result.complete(outcome)
+                } else {
+                    result.cancel(cancellation)
+                }
+            }
+            cancellation?.let { throw it }
+        }
+        return result
+    }
+
+    private fun clearRetainedRetryRoomLocked(route: MultiplayerSessionRoute) {
+        if (retainedRetryRoom?.route == route) retainedRetryRoom = null
     }
 
     private suspend fun closeActive(
@@ -1009,12 +1055,14 @@ class ProcessMultiplayerSessionOwner(
                 }
                 orphan?.let { room ->
                     orphanCleanupAttempted = true
+                    cleanupResult = Result.Failure(NetError.SessionSuspended)
                     cleanupResult = closeOrphanRoom(room)
                 }
             } catch (cancelled: CancellationException) {
                 val orphan = (opened as? Result.Success)?.data
                 if (orphan != null && !orphanCleanupAttempted) {
                     orphanCleanupAttempted = true
+                    cleanupResult = Result.Failure(NetError.SessionSuspended)
                     cleanupResult = closeOrphanRoom(orphan)
                 }
                 withContext(NonCancellable) {
@@ -1061,8 +1109,8 @@ class ProcessMultiplayerSessionOwner(
             try {
                 room.leave()
                 Result.Success(Unit)
-            } catch (_: CancellationException) {
-                Result.Failure(NetError.SessionSuspended)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
                 Result.Failure(NetError.TransportFailure("orphan room close failed"))
             }

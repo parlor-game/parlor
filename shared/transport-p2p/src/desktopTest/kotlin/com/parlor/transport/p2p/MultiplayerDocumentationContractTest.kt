@@ -301,6 +301,7 @@ class MultiplayerDocumentationContractTest {
     @Test
     fun production_source_comments_do_not_claim_historical_delivery_phases() {
         val productionFiles = repositoryRoot.walkTopDown()
+            .onEnter { it.name !in setOf(".git", "build", ".gradle") }
             .filter(File::isFile)
             .filter { file -> file.extension == "kt" || file.extension == "kts" }
             .filter { file ->

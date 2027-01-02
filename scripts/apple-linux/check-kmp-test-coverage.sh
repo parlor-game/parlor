@@ -5,13 +5,29 @@
 set -euo pipefail
 root=$1
 cd "$root"
-expected=$(find . -path ./.deps -prune -o -path ./scripts -prune -o -type d \
-  \( -path '*/src/commonTest' -o -path '*/src/iosTest' -o -path '*/src/iosSimulatorArm64Test' \) -print |
+count_lines() {
+  local text=$1
+  if [[ -z $text ]]; then
+    printf '0'
+  else
+    wc -l <<<"$text" | tr -d ' '
+  fi
+}
+
+expected=$(find . \
+  \( -path ./.deps -o -path ./.git -o -path ./.gradle -o -path ./scripts \
+     -o -path ./remediation-runs -o -path ./docs/archives -o -path '*/build' \) -prune \
+  -o -type d \( -path '*/src/commonTest' -o -path '*/src/iosTest' -o -path '*/src/iosSimulatorArm64Test' \) -print |
   sed -E 's#^\./##; s#/src/[^/]+$##' | sort -u)
-actual=$(find . -path ./.deps -prune -o -path '*/build/bin/iosSimulatorArm64/debugTest/test.kexe' -type f -print |
+actual=$(find . \
+  \( -path ./.deps -o -path ./.git -o -path ./.gradle -o -path ./scripts \
+     -o -path ./remediation-runs -o -path ./docs/archives \) -prune \
+  -o -path '*/build/bin/iosSimulatorArm64/debugTest/test.kexe' -type f -print |
   sed -E 's#^\./##; s#/build/bin/.*$##' | sort -u)
-missing=$(comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$actual"))
-printf 'modules with tests: %s\ntest executables: %s\n' "$(wc -l <<<"$expected")" "$(wc -l <<<"$actual")"
+missing=$(comm -23 \
+  <(if [[ -n $expected ]]; then printf '%s\n' "$expected"; fi) \
+  <(if [[ -n $actual ]]; then printf '%s\n' "$actual"; fi))
+printf 'modules with tests: %s\ntest executables: %s\n' "$(count_lines "$expected")" "$(count_lines "$actual")"
 if [[ -n $missing ]]; then
   echo "::error::No iosSimulatorArm64 test executable for: $(tr '\n' ' ' <<<"$missing")"
   exit 1

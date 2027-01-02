@@ -145,4 +145,55 @@ class ReplaySnapshotCodecTest {
             codec.decode(tooLongHistory)
         }
     }
+
+    @Test
+    fun incrementalReplayMemoReplaysOnlyTailActionsAndFallsBackOnMismatch() {
+        var applyCalls = 0
+        val countingCodec = ReplaySnapshotCodec(
+            schemaVersion = 1,
+            configSerializer = CounterConfig.serializer(),
+            actionSerializer = CounterAction.serializer(),
+            extractConfig = { it.config },
+            extractHistory = { it.history },
+            createInitialState = ::initial,
+            applyAction = { state, action ->
+                applyCalls += 1
+                reduce(state, action)
+            },
+            validateConfig = { it.target > 0 && it.players.isNotEmpty() },
+            validateState = { it.total >= 0 },
+            maxHistory = 32,
+        )
+        val config = sampleConfig.copy(target = 100)
+        var state = initial(config)
+        repeat(10) {
+            state = reduce(state, CounterAction.Add(1))
+            val encoded = countingCodec.encode(state)
+            assertEquals(state, codec.decode(encoded))
+        }
+        // Without incremental memo, 10 saves would invoke applyAction 1+2+...+10 = 55 times.
+        assertEquals(10, applyCalls)
+
+        // Encoding the exact same state again requires zero reducer invocations.
+        countingCodec.encode(state)
+        assertEquals(10, applyCalls)
+
+        // Tampered state after a warm memo still fails closed.
+        assertFailsWith<IllegalArgumentException> {
+            countingCodec.encode(state.copy(total = 999))
+        }
+
+        // Diverged history falls back cleanly to full replay and updates the memo.
+        var diverged = initial(config)
+        diverged = reduce(diverged, CounterAction.Add(5))
+        diverged = reduce(diverged, CounterAction.Add(2))
+        val divergedBytes = countingCodec.encode(diverged)
+        assertEquals(diverged, codec.decode(divergedBytes))
+
+        val beforeNext = applyCalls
+        val extended = reduce(diverged, CounterAction.Add(3))
+        val extendedBytes = countingCodec.encode(extended)
+        assertEquals(extended, codec.decode(extendedBytes))
+        assertEquals(beforeNext + 1, applyCalls)
+    }
 }

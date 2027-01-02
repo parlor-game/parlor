@@ -7,6 +7,8 @@ import com.parlor.engine.action.GameAction
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.snapshot.SnapshotCodec
 import com.parlor.engine.state.GameState
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -27,10 +29,12 @@ data class ReplaySnapshotPayload<Config, A>(
  * Deterministic history-replay [SnapshotCodec] for authority persistence.
  *
  * Persists only the schema version, initial configuration, and applied action
- * history. Both [encode] and [decode] replay the history from scratch and fail
- * closed on reducer-impossible states, no-op history entries, excessive history
- * length, or non-canonical JSON payloads.
+ * history. [decode] always replays untrusted bytes from scratch; [encode]
+ * maintains a single-slot verified replay memo so incremental saves replay only
+ * the newly appended tail actions and fall back to a full replay on any
+ * mismatch, preserving identical fail-closed semantics and wire format.
  */
+@OptIn(ExperimentalAtomicApi::class)
 class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
     private val schemaVersion: Int,
     configSerializer: KSerializer<Config>,
@@ -45,9 +49,15 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
     private val maxBytes: Int = SdkWireBounds.DEFAULT_AUTHORITY_SNAPSHOT_BYTES,
     json: Json = CanonicalJsonWireFormat.json,
 ) : SnapshotCodec<S> {
-    private val strictFormat: Json =
-        if (json === CanonicalJsonWireFormat.json) CanonicalJsonWireFormat.json else CanonicalJsonWireFormat.strictJson(json)
+    private class VerifiedReplay<S, A, Config>(
+        val config: Config,
+        val history: List<A>,
+        val state: S,
+    )
+
+    private val strictFormat: Json = CanonicalJsonWireFormat.resolveStrictFormat(json)
     private val payloadSerializer = ReplaySnapshotPayload.serializer(configSerializer, actionSerializer)
+    private val lastVerified = AtomicReference<VerifiedReplay<S, A, Config>?>(null)
 
     init {
         require(schemaVersion > 0) { "Schema version must be positive" }
@@ -58,14 +68,16 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
     override fun encode(state: S): ByteArray {
         val config = extractConfig(state)
         val history = extractHistory(state)
-        val replayed = replay(config, history)
+        val replayed = replayForEncode(config, history, state)
         require(replayed == state) { "Authority state does not match its deterministic replay proof" }
+        val snapshotHistory = history.toList()
+        lastVerified.store(VerifiedReplay(config = config, history = snapshotHistory, state = replayed))
         return CanonicalJsonWireFormat.encodeStrict(
             serializer = payloadSerializer,
             value = ReplaySnapshotPayload(
                 schemaVersion = schemaVersion,
                 config = config,
-                history = history,
+                history = snapshotHistory,
             ),
             maxBytes = maxBytes,
             strictFormat = strictFormat,
@@ -80,7 +92,15 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
             strictFormat = strictFormat,
         )
         require(decoded.schemaVersion == schemaVersion) { "Unsupported snapshot schema version" }
-        return replay(decoded.config, decoded.history)
+        val replayed = replay(decoded.config, decoded.history)
+        lastVerified.store(
+            VerifiedReplay(
+                config = decoded.config,
+                history = decoded.history.toList(),
+                state = replayed,
+            ),
+        )
+        return replayed
     }
 
     /** Wraps the canonical replay payload in an engine [GameSnapshot] envelope. */
@@ -100,6 +120,40 @@ class ReplaySnapshotCodec<S : GameState, A : GameAction, Config>(
         payload = encode(state),
         metadata = metadata,
     )
+
+    private fun replayForEncode(config: Config, history: List<A>, expectedState: S): S {
+        require(validateConfig(config)) { "Invalid authority snapshot config" }
+        require(history.size <= maxHistory) { "Authority snapshot history exceeds maximum length" }
+        val cached = lastVerified.load()
+        if (cached != null && cached.config == config && isPrefix(cached.history, history)) {
+            val incremental = tryReplayTail(cached.state, history, cached.history.size)
+            if (incremental != null && incremental == expectedState) {
+                return incremental
+            }
+        }
+        return replay(config, history)
+    }
+
+    private fun tryReplayTail(baseState: S, history: List<A>, startIndex: Int): S? {
+        var current = baseState
+        for (index in startIndex until history.size) {
+            val next = applyAction(current, history[index])
+            if (next == current) return null
+            current = next
+        }
+        return if (validateState(current)) current else null
+    }
+
+    private fun isPrefix(prefix: List<A>, full: List<A>): Boolean {
+        if (prefix === full) return true
+        if (prefix.size > full.size) return false
+        for (index in prefix.indices) {
+            val expected = prefix[index]
+            val actual = full[index]
+            if (expected !== actual && expected != actual) return false
+        }
+        return true
+    }
 
     private fun replay(config: Config, history: List<A>): S {
         require(validateConfig(config)) { "Invalid authority snapshot config" }
