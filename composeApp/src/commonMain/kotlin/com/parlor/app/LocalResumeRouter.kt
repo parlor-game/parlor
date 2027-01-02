@@ -6,6 +6,7 @@ import com.parlor.core.result.Result
 import com.parlor.app.shell.game.GameShellLaunch
 import com.parlor.app.shell.game.GameShellRouter
 import com.parlor.storage.snapshot.SnapshotStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -60,7 +61,14 @@ internal class LocalResumeCoordinator(
         if (origin != AppRoute.Home && origin != AppRoute.LocalResumeFailure(sessionId)) return
 
         launchOperation(replaceActive = true) { requestGeneration ->
-            val result = resolveLocalResumeDestination(store, router, sessionId)
+            val result = try {
+                resolveLocalResumeDestination(store, router, sessionId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Storage implementations normally return Result; never leak platform exception text.
+                Result.Failure(DataError.CorruptedData)
+            }
             if (gate.isCurrent(requestGeneration) && currentRoute() == origin) {
                 navigate(localResumeResultDestination(sessionId, result))
             }
@@ -77,18 +85,16 @@ internal class LocalResumeCoordinator(
         if (currentRoute() != origin || activeJob != null) return
 
         launchOperation(replaceActive = false) { requestGeneration ->
-            when (store.delete(sessionId)) {
-                is Result.Success -> if (
-                    gate.isCurrent(requestGeneration) && currentRoute() == origin
-                ) {
-                    onDiscarded()
-                }
-
-                is Result.Failure -> if (
-                    gate.isCurrent(requestGeneration) && currentRoute() == origin
-                ) {
-                    onFailure()
-                }
+            val deleted = try {
+                store.delete(sessionId) is Result.Success
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Storage implementations normally return Result; never leak platform exception text.
+                false
+            }
+            if (gate.isCurrent(requestGeneration) && currentRoute() == origin) {
+                if (deleted) onDiscarded() else onFailure()
             }
         }
     }

@@ -27,4 +27,27 @@ class AppLanguageSelectionTest {
             resolveAppLanguage(languageOverride = null, systemLanguageTag = "fr-FR"),
         )
     }
+
+    @Test
+    fun three_letter_iso639_codes_starting_with_ar_or_en_are_not_misclassified() {
+        listOf("arc", "arg", "arn", "arz-EG", "enm", "enm-GB").forEach { tag ->
+            assertEquals(
+                AppLanguage.Default,
+                AppLanguage.fromTag(tag),
+                "Expected $tag to fall back to default language",
+            )
+        }
+    }
+
+    @Test
+    fun bcp47_subtag_separators_and_case_resolve_correctly() {
+        listOf("ar", "AR", "ar-EG", "ar_SA", " ar-LB ").forEach { tag ->
+            assertEquals(AppLanguage.Arabic, AppLanguage.fromTag(tag), "Expected Arabic for $tag")
+        }
+        listOf("en", "EN", "en-US", "en_GB", " en ").forEach { tag ->
+            assertEquals(AppLanguage.English, AppLanguage.fromTag(tag), "Expected English for $tag")
+        }
+        assertEquals(AppLanguage.Default, AppLanguage.fromTag(""))
+        assertEquals(AppLanguage.Default, AppLanguage.fromTag(null))
+    }
 }

@@ -16,19 +16,12 @@ fun AmbientBackdrop(
     drawNavigationBarScrim: Boolean = true,
     content: @Composable () -> Unit = {},
 ) {
-    val colors = ParlorTheme.colors
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.surfaceCanvas)
-            .dismissKeyboardOnTap(),
-    ) {
-        content()
-        SystemBarScrims(
-            canvasColor = colors.surfaceCanvas,
-            drawNavigationBarScrim = drawNavigationBarScrim,
-        )
-    }
+    AmbientBackdropContainer(
+        modifier = modifier,
+        print = null,
+        drawNavigationBarScrim = drawNavigationBarScrim,
+        content = content,
+    )
 }
 
 /**
@@ -42,11 +35,38 @@ fun HeroBackdrop(
     drawNavigationBarScrim: Boolean = true,
     content: @Composable () -> Unit = {},
 ) {
-    AmbientBackdrop(
+    AmbientBackdropContainer(
         modifier = modifier,
+        print = print,
         drawNavigationBarScrim = drawNavigationBarScrim,
+        content = content,
+    )
+}
+
+@Composable
+private fun AmbientBackdropContainer(
+    modifier: Modifier,
+    print: TablePrint?,
+    drawNavigationBarScrim: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val colors = ParlorTheme.colors
+    val sceneModifier = if (print != null) {
+        Modifier.tableScene(print, colors.accentEmber)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.surfaceCanvas)
+            .then(sceneModifier)
+            .dismissKeyboardOnTap(),
     ) {
-        if (print != null) Box(Modifier.fillMaxSize().tableScene(print, ParlorTheme.colors.accentEmber))
         content()
+        SystemBarScrims(
+            canvasColor = colors.surfaceCanvas,
+            drawNavigationBarScrim = drawNavigationBarScrim,
+        )
     }
 }

@@ -343,6 +343,51 @@ class PartyLobbyRenderingTest {
         }
     }
 
+    @Test
+    fun tapping_active_room_from_create_tab_switches_to_join_without_focus_crash() = runTest {
+        val game = PartyGame(GameProtocolRef(GameId("mafia"), 1), 5..16)
+        val gameSelection = object : DiscoveredRoomSelection {}
+        val rooms = listOf(
+            DiscoveredRoom("", "M4AB", roomTag = "M4AB", selection = gameSelection, gameId = GameId("mafia")),
+        )
+        val transport = LobbyTransport(PlayerId("host"), PlayerId("player"), discoveredRooms = rooms)
+        val owner = ProcessPartySessionOwner(transport, backgroundScope)
+        var joinedGame: Triple<GameId, String, String>? = null
+        runComposeUiTest {
+            setContent {
+                ProvideAppLanguage(AppLanguage.English) {
+                    ParlorTheme(reducedMotion = true) {
+                        CompositionLocalProvider(LocalPreferredDisplayName provides "Nour") {
+                            Box(Modifier.size(390.dp, 820.dp)) {
+                                PartyEntry(
+                                    owner = owner,
+                                    transport = transport,
+                                    titles = mapOf(game to "Mafia"),
+                                    invitation = null,
+                                    backRequest = 0L,
+                                    onExit = {},
+                                    showAsMainTab = true,
+                                    gameTitles = mapOf(GameId("mafia") to "Mafia"),
+                                    onJoinGameRoom = { id, name, code, _ -> joinedGame = Triple(id, name, code) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            onNodeWithText("Host party").performClick()
+            onNodeWithText("Room code").assertDoesNotExist()
+            onNodeWithText("Room name (optional)").assertIsDisplayed()
+
+            onNodeWithText("M4AB", substring = true).assertIsDisplayed().performClick()
+            onNodeWithText("Room name (optional)").assertDoesNotExist()
+            onNodeWithText("Joining", substring = true).assertIsDisplayed()
+            onNode(hasSetTextAction() and hasText("Room code")).assertIsDisplayed().performTextInput("ABCDEF")
+            onNodeWithText("Request to join").performScrollTo().assertIsEnabled().performClick()
+            runOnIdle { assertEquals(Triple(GameId("mafia"), "Nour", "ABCDEF"), joinedGame) }
+        }
+    }
+
     private fun lobby(game: PartyGame, host: PlayerId, peer: PlayerId, ready: Boolean) = PublicPartyLobby(
         PartyLobbyPhase.Lobby, game.protocol,
         listOf(

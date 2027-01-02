@@ -17,6 +17,7 @@ import com.parlor.storage.secure.SecureStorage
 import com.parlor.storage.settings.SettingsStore
 import com.parlor.storage.snapshot.SnapshotStore
 import com.parlor.storage.snapshot.FileBackedSnapshotStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.getKoin
@@ -141,6 +142,8 @@ class AndroidResumeUiRuntimeTest : InstrumentationTestCase() {
             activity = launchHome()
             try {
                 ui.awaitDescription(discardDescription(arabic, game, total = 1))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: IllegalStateException) {
                 // Exact public alternatives and booleans only. No tree, screenshot,
                 // player, snapshot bytes, credential, or arbitrary exception export.

@@ -89,7 +89,14 @@ internal class HostedGameRuntime<S : GameState, A : GameAction, E : GameEvent>(
             }.distinctUntilChanged().collectLatest { ready ->
                 if (ready) {
                     raw.canonicalState.collect { state ->
-                        spec.nextAutomaticHostAction(state)?.let { action ->
+                        val nextAction = try {
+                            spec.nextAutomaticHostAction(state)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                            null
+                        }
+                        nextAction?.let { action ->
                             bridge.submitAutomaticHostAction(action)
                         }
                     }

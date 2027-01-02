@@ -29,9 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
@@ -89,7 +92,6 @@ fun ParlorOptionChipRow(
     optionEnabled: (Int) -> Boolean = { true },
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(24.dp)
     FlowRow(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -99,11 +101,11 @@ fun ParlorOptionChipRow(
             val available = enabled && optionEnabled(index)
             val selected = index == selectedIndex
             Row(
-                Modifier.libraryFocusOutline(shape)
+                Modifier.libraryFocusOutline(OptionChipShape, verticalInset = 6.dp)
                     .selectable(selected = selected, enabled = available, role = Role.RadioButton) { onSelect(index) }
                     .padding(vertical = 6.dp)
-                    .background(if (selected) colors.accentEmber.copy(alpha = 0.13f) else colors.surfaceInset, shape)
-                    .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, shape)
+                    .background(if (selected) colors.accentEmber.copy(alpha = 0.13f) else colors.surfaceInset, OptionChipShape)
+                    .border(1.dp, if (selected) colors.accentEmber else colors.borderSubtle, OptionChipShape)
                     .heightIn(min = 36.dp).widthIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -137,7 +139,10 @@ fun ParlorStepperRow(
             CompactStepperButton(ParlorIcons.Remove, decreaseDescription, enabled && value > range.first) { onChange(value - 1) }
             Text(
                 text = valueLabel,
-                modifier = Modifier.widthIn(min = 24.dp),
+                modifier = Modifier.widthIn(min = 24.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    stateDescription = valueLabel
+                },
                 color = colors.textPrimary,
                 style = ParlorTheme.typography.headingMedium,
                 textAlign = TextAlign.Center,
@@ -174,7 +179,7 @@ fun ParlorRulesPreview(
 ) {
     var guide by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    AdaptiveCardGrid(listOf(true, false)) { quick ->
+    AdaptiveCardGrid(RulesPreviewModes) { quick ->
         val active = if (quick) guide else expanded
         val label = if (active) hideLabel else if (quick) title else showLabel
         ParlorButton(label, {
@@ -190,23 +195,32 @@ fun ParlorRulesPreview(
 @Composable
 fun ParlorNumberSegments(options: List<String>, selectedIndex: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.fillMaxWidth().background(colors.surfaceInset, shape).border(1.dp, colors.borderSubtle, shape)
+        Modifier.fillMaxWidth().background(colors.surfaceInset, OptionChipShape).border(1.dp, colors.borderSubtle, OptionChipShape)
             .padding(horizontal = 5.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            val segmentBackground = when {
+                selected && enabled -> colors.actionFill
+                selected -> colors.surfaceHigher
+                else -> colors.surfaceInset
+            }
+            val segmentInk = when {
+                !enabled -> colors.textTertiary
+                selected -> colors.actionInk
+                else -> colors.textPrimary
+            }
             Box(
-                Modifier.weight(1f).libraryFocusOutline(shape)
+                Modifier.weight(1f).libraryFocusOutline(SegmentInnerShape, verticalInset = 6.dp)
                     .selectable(selected, enabled, role = Role.RadioButton) { onSelect(index) }
                     .padding(vertical = 6.dp)
-                    .background(if (selected) colors.actionFill else colors.surfaceInset, RoundedCornerShape(9.dp))
+                    .background(segmentBackground, SegmentInnerShape)
                     .heightIn(min = 36.dp).padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (selected) colors.actionInk else colors.textPrimary,
+                Text(label, color = segmentInk,
                     style = ParlorTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
         }
@@ -225,6 +239,9 @@ fun ParlorTabs(
     if (options.isEmpty()) return
     val colors = ParlorTheme.colors
     val clampedIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val tabItems = remember(options, enabled) {
+        options.map { AdaptiveTabItem(label = it, enabled = enabled) }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth / LocalDensity.current.fontScale
         val required = options.size * (options.maxOf { it.length } * 8 + 32)
@@ -233,7 +250,7 @@ fun ParlorTabs(
         } else {
             AdaptiveTabRow(
                 selectedTabIndex = clampedIndex,
-                tabs = options.map { AdaptiveTabItem(label = it, enabled = enabled) },
+                tabs = tabItems,
                 onTabSelected = onSelect,
                 modifier = Modifier.fillMaxWidth().selectableGroup(),
                 equalWidth = true,
@@ -245,3 +262,7 @@ fun ParlorTabs(
         }
     }
 }
+
+private val OptionChipShape = RoundedCornerShape(24.dp)
+private val SegmentInnerShape = RoundedCornerShape(9.dp)
+private val RulesPreviewModes = listOf(true, false)

@@ -29,9 +29,11 @@ internal fun <T> visibleEntriesForBack(
     guardedParty: Boolean = false,
     busyRecovery: Boolean = false,
 ): List<T> = if (
-    route is AppRoute.Game ||
-    (route == AppRoute.Party && guardedParty) ||
-    (route is AppRoute.LocalResumeFailure && busyRecovery)
+    entries.size > 1 && (
+        route is AppRoute.Game ||
+            (route == AppRoute.Party && guardedParty) ||
+            (route is AppRoute.LocalResumeFailure && busyRecovery)
+        )
 ) {
     entries.takeLast(1)
 } else {

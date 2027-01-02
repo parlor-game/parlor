@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 actual fun rememberGameFeedbackHost(clips: List<GameSoundClip>): GameFeedbackHost {
     val context = LocalContext.current.applicationContext
     val view = LocalView.current
-    val clipKey = clips.map { Triple(it.id, it.durationMillis, it.haptic) }
+    val clipKey = remember(clips) { clips.map { Triple(it.id, it.durationMillis, it.haptic) } }
     val host = remember(context, clipKey) { AndroidGameFeedbackHost(context, clips) }
     DisposableEffect(host, view) {
         host.attachView(view)
@@ -59,17 +59,19 @@ actual fun rememberGameFeedbackHost(clips: List<GameSoundClip>): GameFeedbackHos
     return host
 }
 
-/** Native playback and haptics stay on main; only bundled sample reads run on IO. */
+/** Native playback and haptics stay on main; SoundPool construction, loading, pruning, and release run on IO. */
 private class AndroidGameFeedbackHost(
     context: Context,
     clips: List<GameSoundClip>,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : GameFeedbackHost {
     private val applicationContext = context.applicationContext
     private val clipList = clips.toList()
     private val clipMap = clipList.associateBy(GameSoundClip::id)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val soundPoolDispatcher = ioDispatcher.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val releaseScope = CoroutineScope(SupervisorJob() + soundPoolDispatcher)
     private val audioManager = applicationContext.getSystemService(AudioManager::class.java)
     private val audioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_GAME)
@@ -85,6 +87,8 @@ private class AndroidGameFeedbackHost(
     private val loadedSamples = mutableSetOf<Int>()
     private val streams = ArrayDeque<Int>(MAX_STREAMS)
     private var prepared = false
+    private var preparing = false
+    @Volatile
     private var closed = false
     private var foreground = false
     private var hasAudioFocus = false
@@ -103,42 +107,84 @@ private class AndroidGameFeedbackHost(
     }
 
     override fun prepare() {
-        if (prepared || closed) return
-        prepared = true
+        if (prepared || preparing || closed) return
+        preparing = true
         scope.launch {
-            val pool = try {
-                SoundPool.Builder().setMaxStreams(MAX_STREAMS).setAudioAttributes(audioAttributes).build()
-            } catch (@Suppress("TooGenericExceptionCaught") failure: RuntimeException) {
-                // Optional native audio may be unavailable on a device; no suspension occurs in this boundary.
-                Log.w(TAG, "Game sound effects are unavailable", failure)
+            val pool = buildSoundPool() ?: return@launch
+            if (closed) {
+                preparing = false
+                releasePoolAsync(pool)
                 return@launch
             }
+            preparing = false
+            prepared = true
             soundPool = pool
             pool.setOnLoadCompleteListener { completedPool, sampleId, status ->
                 mainHandler.post {
                     if (!closed && soundPool === completedPool && status == 0) loadedSamples.add(sampleId)
                 }
             }
-            for (clip in clipList) {
-                if (!loadClip(pool, clip)) return@launch
-            }
+            loadAllClips(pool)
         }
     }
 
-    private suspend fun loadClip(pool: SoundPool, clip: GameSoundClip): Boolean {
-        return try {
-            val file = withContext(ioDispatcher) { writeClipToCache(clip) }
-            if (closed) return false
-            if (file != null) {
-                pool.load(file.absolutePath, 1).takeIf { it != 0 }?.let { sampleIds[clip.id] = it }
+    private suspend fun buildSoundPool(): SoundPool? = try {
+        withContext(soundPoolDispatcher) {
+            if (closed) return@withContext null
+            val pool = SoundPool.Builder().setMaxStreams(MAX_STREAMS).setAudioAttributes(audioAttributes).build()
+            if (closed) {
+                pool.release()
+                null
+            } else {
+                pool
             }
-            true
+        }
+    } catch (cancelled: CancellationException) {
+        preparing = false
+        throw cancelled
+    } catch (@Suppress("TooGenericExceptionCaught") failure: RuntimeException) {
+        // Optional native audio may be unavailable transiently; leave prepared false so a later retry can recover.
+        preparing = false
+        Log.w(TAG, "Game sound effects are unavailable", failure)
+        null
+    }
+
+    private suspend fun loadAllClips(pool: SoundPool) {
+        val activeFileNames = mutableSetOf<String>()
+        var allClipsProcessed = true
+        for (clip in clipList) {
+            when (val result = loadClip(pool, clip)) {
+                is LoadClipResult.Cached -> activeFileNames.add(result.fileName)
+                LoadClipResult.Empty -> Unit
+                LoadClipResult.Failed -> allClipsProcessed = false
+                LoadClipResult.Aborted -> return
+            }
+        }
+        if (allClipsProcessed && !closed) {
+            withContext(soundPoolDispatcher) { pruneAudioCache(activeFileNames) }
+        }
+    }
+
+    private suspend fun loadClip(pool: SoundPool, clip: GameSoundClip): LoadClipResult {
+        return try {
+            val loaded = withContext(soundPoolDispatcher) {
+                if (closed) return@withContext null
+                val file = writeClipToCache(clip) ?: return@withContext null
+                if (closed) return@withContext null
+                val sampleId = pool.load(file.absolutePath, 1)
+                file.name to sampleId
+            }
+            if (closed) return LoadClipResult.Aborted
+            if (loaded == null) return LoadClipResult.Empty
+            val (fileName, sampleId) = loaded
+            if (sampleId != 0) sampleIds[clip.id] = sampleId
+            LoadClipResult.Cached(fileName)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             // Resource/decoder failure disables only this optional clip; cancellation remains observable.
             Log.w(TAG, "A game sound effect could not be prepared", failure)
-            true
+            LoadClipResult.Failed
         }
     }
 
@@ -147,7 +193,7 @@ private class AndroidGameFeedbackHost(
         if (bytes.isEmpty()) return null
         val directory = File(applicationContext.cacheDir, AUDIO_CACHE_DIR)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Audio cache unavailable")
-        val target = File(directory, "${ParlorHashes.sha256Hex(bytes)}.wav")
+        val target = File(directory, "${ParlorHashes.sha256Hex(bytes)}$AUDIO_CACHE_SUFFIX")
         if (!target.isFile || target.length() != bytes.size.toLong()) {
             val temp = File.createTempFile(TEMP_CLIP_PREFIX, TEMP_CLIP_SUFFIX, directory)
             var committed = false
@@ -162,6 +208,19 @@ private class AndroidGameFeedbackHost(
             }
         }
         return target
+    }
+
+    private fun pruneAudioCache(activeFileNames: Set<String>) {
+        val directory = File(applicationContext.cacheDir, AUDIO_CACHE_DIR)
+        val entries = directory.listFiles() ?: return
+        for (entry in entries) {
+            if (!entry.isFile) continue
+            val name = entry.name
+            val managed = name.endsWith(AUDIO_CACHE_SUFFIX) || name.endsWith(TEMP_CLIP_SUFFIX)
+            if (managed && name !in activeFileNames) {
+                entry.delete()
+            }
+        }
     }
 
     override fun play(clipId: String, haptic: GameHapticPattern, settings: GameFeedbackSettings) {
@@ -202,11 +261,27 @@ private class AndroidGameFeedbackHost(
         scope.cancel()
         stopSound()
         viewReference.clear()
-        soundPool?.setOnLoadCompleteListener(null)
-        soundPool?.release()
+        val poolToRelease = soundPool
         soundPool = null
         sampleIds.clear()
         loadedSamples.clear()
+        if (poolToRelease != null) {
+            releasePoolAsync(poolToRelease)
+        }
+    }
+
+    private fun releasePoolAsync(pool: SoundPool) {
+        pool.setOnLoadCompleteListener(null)
+        releaseScope.launch {
+            pool.release()
+        }
+    }
+
+    private sealed interface LoadClipResult {
+        data class Cached(val fileName: String) : LoadClipResult
+        data object Empty : LoadClipResult
+        data object Failed : LoadClipResult
+        data object Aborted : LoadClipResult
     }
 
     private fun playSound(clipId: String) {
@@ -257,6 +332,7 @@ private class AndroidGameFeedbackHost(
     private companion object {
         const val TAG = "ParlorGameFeedback"
         const val AUDIO_CACHE_DIR = "parlor_game_audio"
+        const val AUDIO_CACHE_SUFFIX = ".wav"
         const val TEMP_CLIP_PREFIX = "clip_"
         const val TEMP_CLIP_SUFFIX = ".wav.tmp"
         const val MAX_STREAMS = 4

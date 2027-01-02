@@ -274,4 +274,44 @@ class SystemBarAppearanceTest {
         assertEquals(IosInterfaceStyleOverride.Light, observedInterfaceStyles.last())
         assertEquals(IosStatusBarStyleOverride.DarkContent, observedStatusBarStyles.last())
     }
+
+    @Test
+    fun nested_dark_status_bar_transitions_do_not_recompose_forced_dark_observers() = runComposeUiTest {
+        val controller = DarkStatusBarController()
+        var observerRecompositions = 0
+        var latestForcedDark = false
+
+        setContent {
+            latestForcedDark = controller.isForcedDark
+            observerRecompositions += 1
+        }
+
+        waitForIdle()
+        assertEquals(1, observerRecompositions)
+        assertFalse(latestForcedDark)
+
+        runOnIdle { controller.acquire() }
+        waitForIdle()
+        assertEquals(2, observerRecompositions)
+        assertTrue(latestForcedDark)
+        assertEquals(1, controller.activeCount)
+
+        runOnIdle { controller.acquire() }
+        waitForIdle()
+        assertEquals(2, observerRecompositions)
+        assertTrue(latestForcedDark)
+        assertEquals(2, controller.activeCount)
+
+        runOnIdle { controller.release() }
+        waitForIdle()
+        assertEquals(2, observerRecompositions)
+        assertTrue(latestForcedDark)
+        assertEquals(1, controller.activeCount)
+
+        runOnIdle { controller.release() }
+        waitForIdle()
+        assertEquals(3, observerRecompositions)
+        assertFalse(latestForcedDark)
+        assertEquals(0, controller.activeCount)
+    }
 }

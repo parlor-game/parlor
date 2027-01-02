@@ -36,11 +36,10 @@ internal class AndroidPublicRecoveryUi(
         awaitObservation {
             // A transition can leave UiAutomation caching the previous tree,
             // even after an initial refresh before the destination renders.
-            if (instrumentation.uiAutomation.clearCache()) {
-                findNode(resolveClickOwner = false) { androidRecoveryHeading(it, text) }
-            } else {
-                null
-            }
+            // Best-effort cache clear: still inspect the tree if clearCache()
+            // returns false instead of spinning until timeout.
+            instrumentation.uiAutomation.clearCache()
+            findNode(resolveClickOwner = false) { androidRecoveryHeading(it, text) }
         }.recycle()
     }
 
@@ -84,7 +83,7 @@ internal class AndroidPublicRecoveryUi(
         // settling. Keep observing the actual target; one early absent/disabled
         // sample must not commit us to waiting only for a backward action.
         val choice = awaitObservation {
-            if (!instrumentation.uiAutomation.clearCache()) return@awaitObservation null
+            instrumentation.uiAutomation.clearCache()
             androidRecoveryRevealObservation(
                 target = { findNode(resolveClickOwner = true) { it.contentDescription?.toString() == description } },
                 scroll = {
@@ -121,11 +120,9 @@ internal class AndroidPublicRecoveryUi(
     ): AccessibilityNodeInfo = awaitObservation {
         // Mirror awaitHeading: route transitions can leave UiAutomation caching the
         // previous accessibility tree even after Compose renders the new destination.
-        if (instrumentation.uiAutomation.clearCache()) {
-            findNode(resolveClickOwner, matchesExpected)
-        } else {
-            null
-        }
+        // Still inspect the tree if clearCache() returns false instead of spinning.
+        instrumentation.uiAutomation.clearCache()
+        findNode(resolveClickOwner, matchesExpected)
     }
 
     private fun <T : Any> awaitObservation(observe: () -> T?): T {

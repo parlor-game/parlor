@@ -26,6 +26,8 @@ data class ParlorMotion(
     val easingDeflate: Easing = CubicBezierEasing(0.4f, 0.0f, 0.6f, 1.0f),
 )
 
+val DefaultParlorMotion: ParlorMotion = ParlorMotion()
+
 /** App preference and platform accessibility preference are both authoritative. */
 fun shouldReduceMotion(appPreference: Boolean, systemPreference: Boolean): Boolean =
     appPreference || systemPreference

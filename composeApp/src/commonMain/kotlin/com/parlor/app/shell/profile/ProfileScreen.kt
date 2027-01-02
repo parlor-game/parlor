@@ -25,11 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,7 +96,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
 
 /** A device preference for the editable seat label, independent of authenticated room identity. */
-internal val LocalPreferredDisplayName = staticCompositionLocalOf<String?> { null }
+internal val LocalPreferredDisplayName = compositionLocalOf<String?> { null }
 
 @Composable
 internal fun OpenProfileButton(onClick: () -> Unit) {
@@ -111,10 +111,13 @@ internal fun OpenProfileButton(onClick: () -> Unit) {
 
 @Composable
 internal fun ProfileRoute(settings: SettingsStore, scope: CoroutineScope, games: GameShellRegistry, modifier: Modifier) {
-    val titles = buildMap {
-        for (binding in games.all) put(binding.definition.id, binding.catalogPresentation().title)
+    val koin = getKoin()
+    val profileStats = remember(koin) { koin.getOrNull<ProfileStatsStore>() }
+    val resolvedTitles = games.all.map { it.catalogPresentation().title }
+    val titles = remember(games.all, resolvedTitles) {
+        games.all.indices.associate { index -> games.all[index].definition.id to resolvedTitles[index] }
     }
-    ProfileScreen(settings, scope, modifier, getKoin().getOrNull<ProfileStatsStore>(), titles)
+    ProfileScreen(settings, scope, modifier, profileStats, titles)
 }
 
 @Composable
@@ -130,6 +133,13 @@ internal fun ProfileScreen(
     LaunchedEffect(stats) { stats.load() }
     val saved by settings.preferredDisplayName.collectAsState()
     var editing by remember { mutableStateOf(saved == null) }
+    var previousSaved by remember { mutableStateOf(saved) }
+    LaunchedEffect(saved) {
+        if (previousSaved == null && saved != null) {
+            editing = false
+        }
+        previousSaved = saved
+    }
     val guest = stringResource(Res.string.home_guest)
     val caption = stringResource(if (saved == null) Res.string.profile_guest_help else Res.string.profile_subtitle)
     val focusManager = LocalFocusManager.current

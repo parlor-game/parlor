@@ -18,6 +18,8 @@ import com.parlor.networking.transport.RoomTransport
 import com.parlor.session.multidevice.ProcessMultiplayerSessionOwner
 import com.parlor.session.lobby.ProcessPartySessionOwner
 import com.parlor.session.profile.MatchCompletionObserver
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,8 +74,15 @@ val coreModule: Module = module {
 
 private fun createMultiplayerSessionScope(
     recorder: MatchCompletionObserver,
-    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
-): CoroutineScope = CoroutineScope(dispatcher + SupervisorJob() + recorder)
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): CoroutineScope {
+    val exceptionHandler = CoroutineExceptionHandler { _, _ ->
+        // Prevent uncaught background observer failures from terminating the process
+        // and never log exception messages that could contain private session data.
+        Unit
+    }
+    return CoroutineScope(dispatcher + SupervisorJob() + exceptionHandler + recorder)
+}
 
 /** Production-only entropy boundary for hidden-role and role-order fairness. */
 internal object SecureSessionSeedSource : SessionSeedSource {

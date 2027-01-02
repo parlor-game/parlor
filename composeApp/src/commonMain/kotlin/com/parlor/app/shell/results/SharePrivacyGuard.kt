@@ -19,15 +19,19 @@ internal class PublicSharePayload private constructor(val text: String) {
 private object SharePrivacyGuard {
     private const val MAX_TEXT_LENGTH = 32_768
     private const val MAX_WORD_LENGTH = 32
-    private const val SEPARATORS = " ,،"
+    // Exclude '.', ':', '/', and '=' so IPv4/IPv6 addresses, hostnames, URLs, and key=value pairs remain rejected.
+    private const val ALLOWED_PUNCTUATION = " ,،-'’!?—–"
 
     fun accepts(lines: List<String>): Boolean =
         lines.isNotEmpty() && lines.sumOf { it.length.toLong() + 1 } - 1 <= MAX_TEXT_LENGTH &&
             lines.all { line ->
                 line.isNotBlank() &&
-                    line.all { it.isLetterOrDigit() || it in SEPARATORS } &&
-                    line.splitToSequence(' ', ',', '،').none { word ->
+                    line.all(::isAllowedChar) &&
+                    line.splitToSequence(' ', ',', '،', '-', '—', '–', '!', '?').none { word ->
                         word.length > MAX_WORD_LENGTH || RoomInputPolicy.isValidRoomCode(word)
                     }
             }
+
+    private fun isAllowedChar(ch: Char): Boolean =
+        ch.isLetterOrDigit() || ch.category == CharCategory.NON_SPACING_MARK || ch in ALLOWED_PUNCTUATION
 }

@@ -237,6 +237,7 @@ class AppNavigationTest {
         val json = Json { classDiscriminator = "route" }
         val routes = listOf<AppRoute>(
             AppRoute.Home,
+            AppRoute.Party,
             AppRoute.Game(gameId, entryId = 9L),
             AppRoute.LocalResumeFailure(SessionId("saved-game")),
             AppRoute.Settings,

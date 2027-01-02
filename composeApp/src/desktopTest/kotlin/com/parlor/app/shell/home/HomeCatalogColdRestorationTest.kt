@@ -155,7 +155,6 @@ class HomeCatalogColdRestorationTest {
         runOnIdle { loading.value = false }
         waitForIdle()
         val after = card.getUnclippedBoundsInRoot()
-        println("Public root restoration: language=${language.tag}, before=$before, after=$after")
         assertEquals(before, after, "A recreated root must not reinterpret the saved catalog index")
         card.assertIsDisplayed()
     }

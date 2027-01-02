@@ -1,8 +1,9 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -29,30 +30,38 @@ fun ParlorActivityIndicator(
         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
     }
     if (ParlorTheme.reducedMotion) {
-        Canvas(modifier = semanticModifier) {
-            val stroke = strokeWidth.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(width = size.width - stroke, height = size.height - stroke)
-            val style = Stroke(width = stroke)
-            drawArc(
-                color = trackColor,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = style,
-            )
-            drawArc(
-                color = color,
-                startAngle = -90f,
-                sweepAngle = STATIC_ACTIVITY_SWEEP_DEGREES,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = style,
-            )
-        }
+        Spacer(
+            modifier = semanticModifier.drawWithCache {
+                val stroke = strokeWidth.toPx()
+                val inset = stroke / 2f
+                val arcSize = Size(
+                    width = (size.width - stroke).coerceAtLeast(0f),
+                    height = (size.height - stroke).coerceAtLeast(0f),
+                )
+                val style = Stroke(width = stroke)
+                val topLeft = Offset(inset, inset)
+                onDrawBehind {
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = style,
+                    )
+                    drawArc(
+                        color = color,
+                        startAngle = -90f,
+                        sweepAngle = STATIC_ACTIVITY_SWEEP_DEGREES,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = style,
+                    )
+                }
+            },
+        )
     } else {
         AdaptiveCircularProgressIndicator(
             modifier = semanticModifier,

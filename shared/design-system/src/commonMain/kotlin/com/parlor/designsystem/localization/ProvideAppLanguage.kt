@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.parlor.designsystem.tokens.CozyNoirPalette
 import com.parlor.designsystem.tokens.LightCozyNoirPalette
@@ -20,6 +21,8 @@ import com.parlor.designsystem.tokens.LightCozyNoirPalette
  *    navigation, sessions, or screen-local state
  *
  * Pass the persisted override, or `null` to follow the platform language.
+ * Pass [loadingCanvas] when the persisted theme canvas is known before first
+ * frame to avoid a dark/light startup flash while the locale effect commits.
  *
  * **Sources used:**
  *  - *Localizing strings | Kotlin Multiplatform Documentation*
@@ -29,6 +32,7 @@ import com.parlor.designsystem.tokens.LightCozyNoirPalette
 @Composable
 fun ProvideAppLanguage(
     language: AppLanguage?,
+    loadingCanvas: Color? = null,
     content: @Composable () -> Unit,
 ) {
     ProvideAppLanguage(
@@ -36,7 +40,8 @@ fun ProvideAppLanguage(
         loading = {
             // Before the first platform locale effect commits, do not render
             // resource-bearing content against the process default.
-            val canvas = if (isSystemInDarkTheme()) CozyNoirPalette.surfaceCanvas else LightCozyNoirPalette.surfaceCanvas
+            val canvas = loadingCanvas
+                ?: if (isSystemInDarkTheme()) CozyNoirPalette.surfaceCanvas else LightCozyNoirPalette.surfaceCanvas
             Surface(modifier = Modifier.fillMaxSize(), color = canvas) {}
         },
         content = content,

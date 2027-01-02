@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,8 +50,8 @@ fun ContextRibbon(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            Modifier.background(marker.copy(alpha = 0.10f), CircleShape)
-                .border(1.dp, marker.copy(alpha = 0.28f), CircleShape)
+            Modifier.background(marker.copy(alpha = 0.10f), RibbonShape)
+                .border(1.dp, marker.copy(alpha = 0.28f), RibbonShape)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -66,3 +66,5 @@ fun ContextRibbon(
         }
     }
 }
+
+private val RibbonShape = RoundedCornerShape(20.dp)

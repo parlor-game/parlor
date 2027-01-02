@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,8 @@ import com.parlor.app.resources.join_seat_label
 import com.parlor.app.resources.join_steps_approval
 import com.parlor.app.resources.join_steps_network
 import com.parlor.app.resources.join_title
+import com.parlor.app.resources.room_game_private_cover
+import com.parlor.app.shell.game.multiplayer.RoomGameStatus
 import com.parlor.app.shell.game.multiplayer.RoomPass
 import com.parlor.app.shell.profile.SeatIdentityCard
 import com.parlor.designsystem.components.LibrarySurface
@@ -87,6 +90,7 @@ import org.jetbrains.compose.resources.stringResource
  * [onConfirm] hands the validated code to the app shell, which starts the
  * authoritative join/resume and acknowledged-session-start workflow.
  */
+@Suppress("LongParameterList")
 @Composable
 internal fun JoinPromptScreen(
     onConfirm: (code: String, room: DiscoveredRoomSelection?) -> Unit,
@@ -97,9 +101,18 @@ internal fun JoinPromptScreen(
     onChangeName: (() -> Unit)? = null,
     transport: RoomTransport? = null,
     game: HostedGameProtocol? = null,
+    privateContentCovered: Boolean = false,
 ) {
-    var code by remember { mutableStateOf("") }
-    var selection by remember(game) { mutableStateOf<DiscoveredRoomSelection?>(null) }
+    if (privateContentCovered) {
+        RoomGameStatus(
+            title = stringResource(Res.string.room_game_private_cover),
+            onLeave = onCancel,
+            modifier = modifier,
+        )
+        return
+    }
+    val codeState = remember { mutableStateOf("") }
+    val selectionState = remember(game) { mutableStateOf<DiscoveredRoomSelection?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -126,30 +139,7 @@ internal fun JoinPromptScreen(
                         backContentDescription = stringResource(Res.string.join_cancel_description),
                     )
 
-                    RoomPass {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            RoomCodeInput(
-                                code = code,
-                                onChange = { code = it },
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    },
-                                ),
-                            )
-                            Text(
-                                text = stringResource(Res.string.join_code_help),
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                            )
-                            Text(
-                                text = stringResource(Res.string.join_steps_approval),
-                                style = ParlorTheme.typography.bodySmall,
-                                color = ParlorTheme.colors.textSecondary,
-                            )
-                        }
-                    }
+                    RoomCodePassCard(codeState = codeState)
                     if (seatName != null) {
                         SeatIdentityCard(seatName, stringResource(Res.string.join_seat_label)) {
                             if (onChangeName != null) {
@@ -170,30 +160,86 @@ internal fun JoinPromptScreen(
                         }
                     }
                     if (transport?.capability?.supportsDiscovery == true && game != null) {
-                        NearbyRoomsPanel(transport, game, selection) { selection = it }
+                        NearbyRoomsSelector(transport, game, selectionState)
                     }
                 }
             },
             actions = {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ParlorButton(
-                        label = stringResource(Res.string.join_confirm),
-                        contentDescription = stringResource(Res.string.join_confirm_description),
-                        onClick = {
-                            // An enabled callback can outlive the draft it was rendered for.
-                            val currentCode = code
-                            if (RoomInputPolicy.isValidRoomCode(currentCode)) {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                onConfirm(currentCode, selection)
-                            }
-                        },
-                        modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
-                        enabled = RoomInputPolicy.isValidRoomCode(code),
-                        illuminated = true,
-                    )
+                JoinConfirmAction(
+                    codeState = codeState,
+                    selectionState = selectionState,
+                    onConfirm = { confirmedCode, confirmedSelection ->
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        onConfirm(confirmedCode, confirmedSelection)
+                    },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun RoomCodePassCard(
+    codeState: MutableState<String>,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    RoomPass {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RoomCodeInput(
+                code = codeState.value,
+                onChange = { codeState.value = it },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                ),
+            )
+            Text(
+                text = stringResource(Res.string.join_code_help),
+                style = ParlorTheme.typography.bodySmall,
+                color = ParlorTheme.colors.textSecondary,
+            )
+            Text(
+                text = stringResource(Res.string.join_steps_approval),
+                style = ParlorTheme.typography.bodySmall,
+                color = ParlorTheme.colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NearbyRoomsSelector(
+    transport: RoomTransport,
+    game: HostedGameProtocol,
+    selectionState: MutableState<DiscoveredRoomSelection?>,
+) {
+    NearbyRoomsPanel(transport, game, selectionState.value) { selectionState.value = it }
+}
+
+@Composable
+private fun JoinConfirmAction(
+    codeState: MutableState<String>,
+    selectionState: MutableState<DiscoveredRoomSelection?>,
+    onConfirm: (String, DiscoveredRoomSelection?) -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        ParlorButton(
+            label = stringResource(Res.string.join_confirm),
+            contentDescription = stringResource(Res.string.join_confirm_description),
+            onClick = {
+                // An enabled callback can outlive the draft it was rendered for.
+                val currentCode = codeState.value
+                if (RoomInputPolicy.isValidRoomCode(currentCode)) {
+                    onConfirm(currentCode, selectionState.value)
                 }
             },
+            modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
+            enabled = RoomInputPolicy.isValidRoomCode(codeState.value),
+            illuminated = true,
         )
     }
 }
@@ -204,6 +250,16 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
     val label = stringResource(Res.string.join_code_field)
     var focused by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
+    val fieldValue = remember(code) { TextFieldValue(code, TextRange(code.length)) }
+    val baseStyle = ParlorTheme.typography.timerMedium
+    val editorTextStyle = remember(baseStyle) {
+        baseStyle.copy(
+            textDirection = TextDirection.Ltr,
+            fontFamily = FontFamily.Monospace,
+            fontSize = RoomCodeGlyphSize,
+            lineHeight = RoomCodeEditorLineHeight,
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             feedback ?: label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
@@ -216,7 +272,7 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicTextField(
-            value = TextFieldValue(code, TextRange(code.length)),
+            value = fieldValue,
             onValueChange = {
                 feedback = null
                 onChange(RoomInputPolicy.normalizeRoomCode(it.text))
@@ -231,9 +287,7 @@ private fun RoomCodeInput(code: String, onChange: (String) -> Unit, keyboardActi
                 imeAction = ImeAction.Done,
             ),
             keyboardActions = keyboardActions,
-            textStyle = ParlorTheme.typography.timerMedium.copy(
-                textDirection = TextDirection.Ltr, fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 19.sp,
-            ),
+            textStyle = editorTextStyle,
             decorationBox = { editor ->
                 Box(contentAlignment = Alignment.Center) {
                     // Keep native editing, IME and one complete accessible text layout. Cells supply the visible glyphs.
@@ -260,10 +314,17 @@ private fun PasteCodeButton(onPaste: (String, String) -> Unit) {
 @Composable
 private fun RoomCodeSlots(code: String, focused: Boolean) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(12.dp)
     val compactScale = LocalDensity.current.fontScale > ROOM_CODE_COMPACT_FONT_SCALE
     val glyphSize = if (compactScale) RoomCodeCompactGlyphSize else RoomCodeGlyphSize
     val glyphLineHeight = if (compactScale) RoomCodeCompactGlyphLineHeight else RoomCodeGlyphLineHeight
+    val baseStyle = ParlorTheme.typography.timerMedium
+    val slotStyle = remember(baseStyle, glyphSize, glyphLineHeight) {
+        baseStyle.copy(
+            fontFamily = FontFamily.Monospace,
+            fontSize = glyphSize,
+            lineHeight = glyphLineHeight,
+        )
+    }
     Row(
         modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -274,11 +335,11 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = RoomCodeSlotMinHeight)
-                    .background(if (active) colors.surfaceHero else colors.surfaceInset, shape)
+                    .background(if (active) colors.surfaceHero else colors.surfaceInset, RoomCodeSlotShape)
                     .border(
                         width = if (active) 2.dp else 1.dp,
                         color = if (active) colors.accentEmber else colors.borderElevated,
-                        shape = shape,
+                        shape = RoomCodeSlotShape,
                     )
                     .padding(vertical = RoomCodeSlotVerticalPadding),
                 contentAlignment = Alignment.Center,
@@ -288,11 +349,7 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
                     color = colors.textPrimary,
                     maxLines = 1,
                     softWrap = false,
-                    style = ParlorTheme.typography.timerMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = glyphSize,
-                        lineHeight = glyphLineHeight,
-                    ),
+                    style = slotStyle,
                 )
             }
         }
@@ -300,9 +357,11 @@ private fun RoomCodeSlots(code: String, focused: Boolean) {
 }
 
 private const val ROOM_CODE_COMPACT_FONT_SCALE = 1.25f
+private val RoomCodeSlotShape = RoundedCornerShape(12.dp)
 private val RoomCodeSlotMinHeight = 48.dp
 private val RoomCodeSlotVerticalPadding = 4.dp
 private val RoomCodeGlyphSize = 18.sp
+private val RoomCodeEditorLineHeight = 19.sp
 private val RoomCodeCompactGlyphSize = 16.sp
 private val RoomCodeGlyphLineHeight = 24.sp
 private val RoomCodeCompactGlyphLineHeight = 22.sp

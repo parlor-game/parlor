@@ -15,6 +15,7 @@ import com.parlor.session.multidevice.RetainedSessionOperation
 import com.parlor.session.multidevice.ValidatedSessionStart
 import com.parlor.session.multidevice.asNetError
 import com.parlor.session.multidevice.awaitAuthoritativeSessionStart
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -47,9 +48,19 @@ internal class GameHostSetupCheckpoint(
         if (current.starting || current.frozen || !_state.compareAndSet(current, updated)) return
         // Completion belongs to the physical room, not the screen that pressed Start.
         session.scope.launch {
-            when (val result = session.freezeAdmissions()) {
-                is Result.Success -> _state.update { it.copy(starting = false, frozen = true) }
-                is Result.Failure -> _state.update { it.copy(starting = false, error = result.error) }
+            try {
+                when (val result = session.freezeAdmissions()) {
+                    is Result.Success -> _state.update { it.copy(starting = false, frozen = true) }
+                    is Result.Failure -> _state.update { it.copy(starting = false, error = result.error) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                _state.update {
+                    it.copy(starting = false, error = NetError.TransportFailure("freeze admissions failed"))
+                }
+            } finally {
+                _state.update { if (it.starting) it.copy(starting = false) else it }
             }
         }
     }

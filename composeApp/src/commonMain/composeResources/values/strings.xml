@@ -23,7 +23,7 @@
 
     <!-- Play-mode labels used by the registry-driven setup screen. -->
     <string name="playmode_solo_title">Solo</string>
-    <string name="playmode_solo_body">Just me on this phone. Skip the hand-off ceremony and walk through every player's dossier back-to-back. Best for testing or reading the case alone.</string>
+    <string name="playmode_solo_body">Just me on this phone. Skip the hand-off steps and move through every player’s turn back-to-back. Best for practicing or exploring the game alone.</string>
     <string name="playmode_solo_choose_description">Start a solo run on this device with no hand-off.</string>
     <string name="playmode_passandplay_title">Pass and Play</string>
     <string name="playmode_passandplay_body">Pass the phone between turns.</string>
@@ -129,7 +129,7 @@
     <string name="local_resume_failure_back_description">Keep the saved game and return to the game library.</string>
     <string name="local_resume_failure_discard_failed">We couldn’t discard this saved game. Try again.</string>
 
-    <!-- Last Light catalog -->
+    <!-- Multiplayer room and lobby chrome -->
     <string name="room_game_local">Same Wi-Fi · private devices</string>
     <string name="room_game_code">ROOM CODE</string>
     <string name="room_game_host">Hosted by %1$s</string>
@@ -208,7 +208,7 @@
     <string name="lobby_player_host">Host · you</string>
     <string name="lobby_setup_heading">Make it your game</string>
     <string name="settings_language_help">Choose the language for every game and screen.</string>
-    <string name="settings_appearance_help">Follow your device, or choose your favourite look.</string>
+    <string name="settings_appearance_help">Follow your device, or choose your favorite look.</string>
     <string name="settings_accessibility_help">Make play more comfortable for you.</string>
     <string name="resume_delete_description">Remove: %1$s</string>
     <string name="resume_delete_title">Remove saved session?</string>

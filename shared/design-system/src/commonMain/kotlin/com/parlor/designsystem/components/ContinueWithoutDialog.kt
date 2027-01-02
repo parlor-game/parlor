@@ -14,9 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -51,6 +54,8 @@ fun ContinueWithoutDialog(
 ) {
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
+    val elevatedRadius = ParlorTheme.radii.elevated
+    val cardShape = remember(elevatedRadius) { RoundedCornerShape(elevatedRadius) }
     val fontScale = LocalDensity.current.fontScale
     val dialogPadding = if (fontScale >= DIALOG_LARGE_TEXT_SCALE) {
         ParlorTheme.spacing.m
@@ -61,14 +66,29 @@ fun ContinueWithoutDialog(
         modifier = modifier
             .fillMaxSize()
             .background(colors.coverScreen)
-            .semantics { paneTitle = title }
-            .parlorSafeContentPadding(dialogPadding),
+            .semantics { paneTitle = title },
         contentAlignment = Alignment.Center,
     ) {
+        // Consume backdrop pointer events so taps outside the confirmation card
+        // cannot pass through to underlying UI while the modal is open.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                                .changes
+                                .forEach { change -> change.consume() }
+                        }
+                    }
+                },
+        )
         Column(
             modifier = Modifier
+                .parlorSafeContentPadding(dialogPadding)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(ParlorTheme.radii.elevated))
+                .clip(cardShape)
                 .background(colors.surfaceElevated)
                 .verticalScroll(rememberScrollState())
                 .padding(dialogPadding),

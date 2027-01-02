@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 actual fun rememberGameFeedbackHost(clips: List<GameSoundClip>): GameFeedbackHost {
-    val clipKey = clips.map { Triple(it.id, it.durationMillis, it.haptic) }
+    val clipKey = remember(clips) { clips.map { Triple(it.id, it.durationMillis, it.haptic) } }
     return remember(clipKey) { DesktopGameFeedbackHost(clips) }
 }
 
@@ -26,8 +26,11 @@ private class DesktopGameFeedbackHost(
 ) : GameFeedbackHost {
     private val clipList = clips.toList()
     private val lock = Any()
-    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val audioDispatcher = ioDispatcher.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + audioDispatcher)
+    private val releaseScope = CoroutineScope(SupervisorJob() + audioDispatcher)
     private val loadedClips = mutableMapOf<String, Clip>()
+    private var activeClip: Clip? = null
     private var prepared = false
     private var closed = false
     private var foreground = false
@@ -39,23 +42,32 @@ private class DesktopGameFeedbackHost(
         }
         scope.launch {
             for (soundClip in clipList) {
+                if (isClosed()) return@launch
                 loadClip(soundClip)
             }
         }
     }
 
     private suspend fun loadClip(soundClip: GameSoundClip) {
+        if (isClosed()) return
         var clip: Clip? = null
         try {
             val bytes = soundClip.loadBytes()
-            if (bytes.isEmpty()) return
+            if (bytes.isEmpty() || isClosed()) return
             val loadedClip = AudioSystem.getClip()
             clip = loadedClip
             AudioSystem.getAudioInputStream(bytes.inputStream()).use { loadedClip.open(it) }
-            synchronized(lock) {
-                if (closed) loadedClip.close() else loadedClips[soundClip.id] = loadedClip
+            val accepted = synchronized(lock) {
+                if (closed) {
+                    false
+                } else {
+                    loadedClips[soundClip.id] = loadedClip
+                    true
+                }
             }
-            clip = null
+            if (accepted) {
+                clip = null
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
@@ -66,40 +78,55 @@ private class DesktopGameFeedbackHost(
     }
 
     override fun play(clipId: String, haptic: GameHapticPattern, settings: GameFeedbackSettings) {
-        synchronized(lock) {
+        val clip = synchronized(lock) {
             if (closed || !foreground || !settings.soundEnabled) return
-            val clip = loadedClips[clipId] ?: return
-            stopClips()
+            loadedClips[clipId] ?: return
+        }
+        scope.launch {
+            if (isClosed()) return@launch
+            activeClip?.stop()
             clip.framePosition = 0
             clip.start()
+            activeClip = clip
         }
     }
 
     override fun setForeground(value: Boolean) {
-        synchronized(lock) {
+        val shouldStop = synchronized(lock) {
             if (closed) return
             foreground = value
-            if (!value) stopClips()
+            !value
         }
+        if (shouldStop) stopSound()
     }
 
     override fun stopSound() {
-        synchronized(lock) { stopClips() }
-    }
-
-    override fun close() {
-        synchronized(lock) {
-            if (closed) return
-            closed = true
-            foreground = false
-            scope.cancel()
-            stopClips()
-            loadedClips.values.forEach(Clip::close)
-            loadedClips.clear()
+        if (isClosed()) return
+        releaseScope.launch {
+            activeClip?.stop()
+            activeClip = null
         }
     }
 
-    private fun stopClips() {
-        loadedClips.values.forEach(Clip::stop)
+    override fun close() {
+        val clipsToClose = synchronized(lock) {
+            if (closed) return
+            closed = true
+            foreground = false
+            val snapshot = loadedClips.values.toList()
+            loadedClips.clear()
+            snapshot
+        }
+        scope.cancel()
+        releaseScope.launch {
+            activeClip?.stop()
+            activeClip = null
+            clipsToClose.forEach { clip ->
+                clip.stop()
+                clip.close()
+            }
+        }
     }
+
+    private fun isClosed(): Boolean = synchronized(lock) { closed }
 }

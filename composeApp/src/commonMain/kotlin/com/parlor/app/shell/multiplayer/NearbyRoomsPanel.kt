@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -111,16 +112,18 @@ private fun NearbyRoomResults(
                 val tag = room.roomTag
                 val target = room.selection
                 if (tag != null && target != null) {
-                    val label = stringResource(Res.string.nearby_room, tag.asBidiArgument())
-                    ParlorButton(
-                        label = label,
-                        icon = if (target == selection) ParlorIcons.Check else ParlorIcons.Wifi,
-                        contentDescription = label,
-                        onClick = { onSelect(tag, target) },
-                        enabled = target != selection,
-                        variant = ParlorButtonVariant.Secondary,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    key(target) {
+                        val label = stringResource(Res.string.nearby_room, tag.asBidiArgument())
+                        ParlorButton(
+                            label = label,
+                            icon = if (target == selection) ParlorIcons.Check else ParlorIcons.Wifi,
+                            contentDescription = label,
+                            onClick = { onSelect(tag, target) },
+                            enabled = target != selection,
+                            variant = ParlorButtonVariant.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

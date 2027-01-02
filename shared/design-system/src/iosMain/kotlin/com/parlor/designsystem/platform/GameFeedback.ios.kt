@@ -13,10 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.AVFAudio.AVAudioPlayer
@@ -28,7 +26,6 @@ import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
-import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.setActive
 import platform.Foundation.NSData
 import platform.Foundation.NSLog
@@ -48,14 +45,20 @@ import platform.UIKit.UINotificationFeedbackGenerator
 import platform.UIKit.UINotificationFeedbackType.UINotificationFeedbackTypeSuccess
 import platform.UIKit.UINotificationFeedbackType.UINotificationFeedbackTypeWarning
 import platform.UIKit.UISelectionFeedbackGenerator
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_queue_create
+import platform.darwin.dispatch_queue_t
 
 @Composable
 actual fun rememberGameFeedbackHost(clips: List<GameSoundClip>): GameFeedbackHost {
-    val clipKey = clips.map { Triple(it.id, it.durationMillis, it.haptic) }
+    val clipKey = remember(clips) { clips.map { Triple(it.id, it.durationMillis, it.haptic) } }
     return remember(clipKey) { IosGameFeedbackHost(clips) }
 }
 
-/** Bundled samples decode off-main. Playback, UIKit feedback and notification handling are main-thread only. */
+/**
+ * UIKit feedback and notification observers stay on main; all AVAudioSession and AVAudioPlayer
+ * operations run on a dedicated serial background queue to avoid main-thread XPC stalls.
+ */
 private class IosGameFeedbackHost(
     clips: List<GameSoundClip>,
     private val preloadDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -63,33 +66,57 @@ private class IosGameFeedbackHost(
     private val clipList = clips.toList()
     private val clipMap = clipList.associateBy(GameSoundClip::id)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val audioQueue: dispatch_queue_t = dispatch_queue_create(AUDIO_QUEUE_LABEL, null)
     private val session = AVAudioSession.sharedInstance()
-    private val selection = UISelectionFeedbackGenerator()
-    private val lightImpact = UIImpactFeedbackGenerator(style = UIImpactFeedbackStyleLight)
-    private val mediumImpact = UIImpactFeedbackGenerator(style = UIImpactFeedbackStyleMedium)
-    private val notification = UINotificationFeedbackGenerator()
-    private val players = mutableMapOf<String, AVAudioPlayer>()
+    private val selection by lazy(LazyThreadSafetyMode.NONE) {
+        UISelectionFeedbackGenerator().apply { prepare() }
+    }
+    private val lightImpact by lazy(LazyThreadSafetyMode.NONE) {
+        UIImpactFeedbackGenerator(style = UIImpactFeedbackStyleLight).apply { prepare() }
+    }
+    private val mediumImpact by lazy(LazyThreadSafetyMode.NONE) {
+        UIImpactFeedbackGenerator(style = UIImpactFeedbackStyleMedium).apply { prepare() }
+    }
+    private val notification by lazy(LazyThreadSafetyMode.NONE) {
+        UINotificationFeedbackGenerator().apply { prepare() }
+    }
     private val removeObservers = mutableListOf<() -> Unit>()
     private var prepared = false
     private var foreground = false
     private var closed = false
     private var interrupted = false
-    private var audioActive = false
+
+    // Accessed exclusively on audioQueue.
+    private val audioPlayers = mutableMapOf<String, AVAudioPlayer>()
+    private var activePlayer: AVAudioPlayer? = null
     private var categoryConfigured = false
-    private var audioTail: Job? = null
+    private var audioActive = false
+    private var audioClosed = false
+    private var audioSessionAllowed = false
 
     override fun prepare() {
         if (prepared || closed) return
         prepared = true
-        observe(UIApplicationWillResignActiveNotification) { stopSound() }
+        observe(UIApplicationWillResignActiveNotification) { deactivateAudioSession() }
         observe(UIApplicationDidBecomeActiveNotification) {
             // Returning to active clears any stale interruption latch without auto-resuming stopped sound.
             interrupted = false
+            if (foreground) {
+                dispatch_async(audioQueue) {
+                    if (!audioClosed) audioSessionAllowed = true
+                }
+            }
         }
         observe(AVAudioSessionInterruptionNotification) { notice ->
             val type = (notice?.userInfo?.get(AVAudioSessionInterruptionTypeKey) as? NSNumber)?.unsignedLongLongValue
             interrupted = type == null || type == AVAudioSessionInterruptionTypeBegan
-            if (interrupted) stopSound()
+            if (interrupted) {
+                deactivateAudioSession()
+            } else if (foreground) {
+                dispatch_async(audioQueue) {
+                    if (!audioClosed) audioSessionAllowed = true
+                }
+            }
             // Ending an interruption never resumes a finished or interrupted cue.
         }
         observe(AVAudioSessionRouteChangeNotification) { notice ->
@@ -103,31 +130,28 @@ private class IosGameFeedbackHost(
         val active = UIApplication.sharedApplication.applicationState == UIApplicationStateActive
         if (closed || !foreground || !active) return
         if (settings.hapticsEnabled) playHaptic(haptic)
-        if (settings.soundEnabled && !interrupted) playSound(clipId)
+        if (settings.soundEnabled && !interrupted && clipMap.containsKey(clipId)) {
+            dispatch_async(audioQueue) { playSoundOnAudioQueue(clipId) }
+        }
     }
 
     override fun setForeground(value: Boolean) {
         if (closed) return
         foreground = value
         if (!value) {
-            stopSound()
-        } else if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
-            interrupted = false
+            deactivateAudioSession()
+        } else {
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+                interrupted = false
+            }
+            dispatch_async(audioQueue) {
+                if (!audioClosed) audioSessionAllowed = true
+            }
         }
     }
 
     override fun stopSound() {
-        audioTail?.cancel()
-        audioTail = null
-        stopPlayers()
-        if (audioActive) {
-            audioActive = false
-            session.setActive(
-                false,
-                withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation,
-                error = null,
-            )
-        }
+        dispatch_async(audioQueue) { stopActivePlayerOnAudioQueue() }
     }
 
     override fun close() {
@@ -137,8 +161,21 @@ private class IosGameFeedbackHost(
         scope.cancel()
         removeObservers.forEach { it() }
         removeObservers.clear()
-        stopSound()
-        players.clear()
+        dispatch_async(audioQueue) {
+            audioClosed = true
+            audioSessionAllowed = false
+            stopActivePlayerOnAudioQueue()
+            audioPlayers.clear()
+            deactivateSessionOnAudioQueue()
+        }
+    }
+
+    private fun deactivateAudioSession() {
+        dispatch_async(audioQueue) {
+            audioSessionAllowed = false
+            stopActivePlayerOnAudioQueue()
+            deactivateSessionOnAudioQueue()
+        }
     }
 
     private fun preload() {
@@ -153,11 +190,20 @@ private class IosGameFeedbackHost(
         return try {
             val player = withContext(preloadDispatcher) { decodePlayer(clip) }
             if (closed) {
-                player?.stop()
+                if (player != null) {
+                    dispatch_async(audioQueue) { player.stop() }
+                }
                 return false
             }
             if (player != null) {
-                players[clip.id] = player
+                dispatch_async(audioQueue) {
+                    if (audioClosed) {
+                        player.stop()
+                    } else {
+                        player.prepareToPlay()
+                        audioPlayers[clip.id] = player
+                    }
+                }
             }
             true
         } catch (cancelled: CancellationException) {
@@ -175,9 +221,9 @@ private class IosGameFeedbackHost(
         return AVAudioPlayer(data = bytes.toNSData(), error = null).apply { numberOfLoops = 0 }
     }
 
-    private fun playSound(clipId: String) {
-        val clip = clipMap[clipId] ?: return
-        val player = players[clipId] ?: return
+    private fun playSoundOnAudioQueue(clipId: String) {
+        if (audioClosed || !audioSessionAllowed) return
+        val player = audioPlayers[clipId] ?: return
         if (!categoryConfigured) {
             // Ambient effects respect the silent switch and mix with the user's existing audio.
             categoryConfigured = session.setCategory(AVAudioSessionCategoryAmbient, error = null)
@@ -185,36 +231,51 @@ private class IosGameFeedbackHost(
         if (!categoryConfigured) return
         if (!audioActive) audioActive = session.setActive(true, error = null)
         if (!audioActive) return
-        audioTail?.cancel()
-        stopPlayers()
+        stopActivePlayerOnAudioQueue()
         player.currentTime = 0.0
-        if (!player.prepareToPlay() || !player.play()) {
-            stopSound()
-            return
+        val started = player.play() || (player.prepareToPlay() && player.play())
+        if (started) {
+            activePlayer = player
+        } else {
+            stopActivePlayerOnAudioQueue()
         }
-        // One audible cue at a time; release the session after the known bundled duration.
-        audioTail = scope.launch {
-            delay(clip.durationMillis + AUDIO_TAIL_MILLIS)
-            stopSound()
+    }
+
+    private fun stopActivePlayerOnAudioQueue() {
+        val current = activePlayer ?: return
+        activePlayer = null
+        current.stop()
+        current.currentTime = 0.0
+    }
+
+    private fun deactivateSessionOnAudioQueue() {
+        if (audioActive && (session.setActive(false, error = null) || audioClosed)) {
+            audioActive = false
         }
     }
 
     private fun playHaptic(haptic: GameHapticPattern) {
         when (haptic) {
-            GameHapticPattern.Tap -> selection.selectionChanged()
-            GameHapticPattern.SoftImpact -> lightImpact.impactOccurred()
-            GameHapticPattern.Emphasis -> mediumImpact.impactOccurred()
-            GameHapticPattern.Warning -> notification.notificationOccurred(UINotificationFeedbackTypeWarning)
+            GameHapticPattern.Tap -> {
+                selection.selectionChanged()
+                selection.prepare()
+            }
+            GameHapticPattern.SoftImpact -> {
+                lightImpact.impactOccurred()
+                lightImpact.prepare()
+            }
+            GameHapticPattern.Emphasis -> {
+                mediumImpact.impactOccurred()
+                mediumImpact.prepare()
+            }
+            GameHapticPattern.Warning -> {
+                notification.notificationOccurred(UINotificationFeedbackTypeWarning)
+                notification.prepare()
+            }
             GameHapticPattern.Confirm, GameHapticPattern.Celebration -> {
                 notification.notificationOccurred(UINotificationFeedbackTypeSuccess)
+                notification.prepare()
             }
-        }
-    }
-
-    private fun stopPlayers() {
-        players.values.forEach {
-            it.stop()
-            it.currentTime = 0.0
         }
     }
 
@@ -233,7 +294,7 @@ private class IosGameFeedbackHost(
     }
 
     private companion object {
-        const val AUDIO_TAIL_MILLIS = 40L
+        const val AUDIO_QUEUE_LABEL = "com.parlor.game.feedback.audio"
     }
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import com.parlor.designsystem.components.ScreenHeader
 import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,12 +73,13 @@ fun P2pPermissionRationaleScreen(
 ) {
     val status by gate.status.collectAsState()
     val scope = rememberCoroutineScope()
+    val currentOnContinue by rememberUpdatedState(onContinue)
     var requesting by remember(gate) { mutableStateOf(false) }
     var continued by remember(gate) { mutableStateOf(false) }
     val continueOnce: () -> Unit = {
         if (!continued) {
             continued = true
-            onContinue()
+            currentOnContinue()
         }
     }
 
@@ -140,7 +143,13 @@ fun P2pPermissionRationaleScreen(
                                 requesting = true
                                 scope.launch {
                                     try {
-                                        val next = gate.request()
+                                        val next = try {
+                                            gate.request()
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                                            PermissionStatus.FailureUnclassified
+                                        }
                                         if (next.mayAttemptNetwork) continueOnce()
                                     } finally {
                                         requesting = false

@@ -23,8 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,6 +96,7 @@ import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.protocol.PartyLobbyPhase
 import com.parlor.networking.protocol.PublicPartyLobby
+import com.parlor.networking.room.PendingAdmission
 import com.parlor.networking.room.RoomInfo
 import com.parlor.networking.room.RoomLifecycleState
 import com.parlor.session.lobby.PartyGame
@@ -101,6 +104,7 @@ import com.parlor.session.lobby.ProcessPartySession
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+@Immutable
 internal class PartyLobbyCommands(
     val selectGame: (PartyGame) -> Unit,
     val start: () -> Unit,
@@ -112,6 +116,7 @@ internal class PartyLobbyCommands(
     val editPlaylist: () -> Unit,
 )
 
+@Suppress("LongParameterList")
 @Composable
 internal fun PartyLobbyContent(
     session: ProcessPartySession,
@@ -122,23 +127,28 @@ internal fun PartyLobbyContent(
     onLeave: () -> Unit,
     onViewMatch: () -> Unit,
     commands: PartyLobbyCommands,
+    catalogIndex: PartyCatalogIndex? = null,
+    observedLifecycle: RoomLifecycleState? = null,
+    observedHasMatch: Boolean? = null,
 ) {
     val info by session.roomInfo.collectAsState()
-    val lifecycle by session.lifecycle.collectAsState()
-    val match by session.match.collectAsState()
+    val lifecycle = observedLifecycle ?: session.lifecycle.collectAsState().value
+    val hasMatch = observedHasMatch ?: (session.match.collectAsState().value != null)
     val foregroundReady by session.foregroundReady.collectAsState()
     val ended = lobby?.phase == PartyLobbyPhase.Ended || lifecycle == RoomLifecycleState.Expired ||
         lifecycle == RoomLifecycleState.Closed
     val connected = lifecycle == RoomLifecycleState.Active && foregroundReady && !ended
-    val selected = titles.keys.firstOrNull { it.protocol == lobby?.selectedGame }
+    val selected = lobby?.selectedGame?.let { protocol ->
+        catalogIndex?.byProtocol?.get(protocol) ?: titles.keys.firstOrNull { it.protocol == protocol }
+    }
     PartyScaffold {
         PartyLobbyHeader(session, lobby, info, connected, ended, commands.invite)
         if (!ended && selected != null) {
             PartySelectedGameBanner(selected, titles)
         }
-        if (match != null && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
+        if (hasMatch && !ended) PartyButton(Res.string.party_view_match, onClick = onViewMatch)
         if (!ended) {
-            PartyActiveLobbyBody(session, lobby, info, titles, selected, connected && !waiting, commands)
+            PartyActiveLobbyBody(session, lobby, info, titles, catalogIndex, selected, connected && !waiting, commands)
         }
         error?.let { PartyError(it) }
         PartyLobbyFooterActions(
@@ -153,9 +163,10 @@ internal fun PartyLobbyContent(
 @Composable
 private fun PartySelectedGameBanner(selected: PartyGame, titles: Map<PartyGame, String>) {
     val artwork = LocalCatalogArt.current[selected.protocol.gameId]
+    val title = titles[selected] ?: selected.protocol.gameId.raw
     CatalogBanner(artwork, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp))) { ink ->
         Text(
-            stringResource(Res.string.party_game_selected, titles.getValue(selected)),
+            stringResource(Res.string.party_game_selected, title),
             color = ink,
             style = ParlorTheme.typography.headingMedium,
             modifier = Modifier.padding(12.dp).semantics { heading() },
@@ -163,12 +174,14 @@ private fun PartySelectedGameBanner(selected: PartyGame, titles: Map<PartyGame, 
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun PartyActiveLobbyBody(
     session: ProcessPartySession,
     lobby: PublicPartyLobby?,
     info: RoomInfo,
     titles: Map<PartyGame, String>,
+    catalogIndex: PartyCatalogIndex?,
     selected: PartyGame?,
     controlsEnabled: Boolean,
     commands: PartyLobbyCommands,
@@ -178,12 +191,13 @@ private fun PartyActiveLobbyBody(
         return
     }
     if (lobby.phase == PartyLobbyPhase.Lobby) {
-        lobby.playlist?.let { PartyPlaylistScoreboard(it, titles) }
+        lobby.playlist?.let { PartyPlaylistScoreboard(it, titles, catalogIndex) }
         when (session) {
             is ProcessPartySession.Host -> {
-                PartyAdmissions(session, controlsEnabled, commands)
-                HostPartyStart(session, lobby, titles, selected, controlsEnabled, commands)
-                HostPartyControls(session, lobby, titles, selected, controlsEnabled, commands)
+                val pending by session.approvals.collectAsState()
+                PartyAdmissions(pending, controlsEnabled, commands)
+                HostPartyStart(session, lobby, info.hostPlayerId, pending, titles, catalogIndex, selected, controlsEnabled, commands)
+                HostPartyControls(session, lobby, pending, titles, selected, controlsEnabled, commands)
             }
             is ProcessPartySession.Peer ->
                 PartyReadyButton(lobby, session.selfPlayerId, controlsEnabled, commands.setReady)
@@ -200,7 +214,7 @@ private fun PartyLobbyFooterActions(
     onViewRules: () -> Unit,
 ) {
     if (showRules) {
-        AdaptiveCardGrid(listOf(Res.string.party_rules_view, Res.string.party_leave)) { action ->
+        AdaptiveCardGrid(FOOTER_ACTIONS) { action ->
             val leave = action == Res.string.party_leave
             PartyButton(
                 action,
@@ -254,20 +268,21 @@ private fun PartySeats(lobby: PublicPartyLobby, host: PlayerId) {
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun HostPartyStart(
     host: ProcessPartySession.Host,
     lobby: PublicPartyLobby,
+    hostPlayerId: PlayerId,
+    pending: List<PendingAdmission>,
     titles: Map<PartyGame, String>,
+    catalogIndex: PartyCatalogIndex?,
     selected: PartyGame?,
     enabled: Boolean,
     commands: PartyLobbyCommands,
 ) {
-    val info by host.roomInfo.collectAsState()
-    val pending by host.approvals.collectAsState()
-
     val playerCount = lobby.members.count { it.connected }
-    val needsReady = lobby.members.any { it.playerId != info.hostPlayerId && it.connected && !it.ready }
+    val needsReady = lobby.members.any { it.playerId != hostPlayerId && it.connected && !it.ready }
     val supportsCount = selected?.playerCounts?.contains(playerCount) == true
     val completedGame by host.lastCompletedGame.collectAsState()
     val playlist = lobby.playlist
@@ -282,7 +297,10 @@ private fun HostPartyStart(
     if (canStartSelected) {
         PartyButton(start, enabled = canChange && supportsCount && !needsReady, onClick = commands.start)
     } else {
-        titles.keys.firstOrNull { it.protocol == next }?.let { game ->
+        val nextGame = next?.let { protocol ->
+            catalogIndex?.byProtocol?.get(protocol) ?: titles.keys.firstOrNull { it.protocol == protocol }
+        }
+        nextGame?.let { game ->
             PartyButton(Res.string.party_playlist_choose_next, enabled = canChange) { commands.selectGame(game) }
         }
     }
@@ -303,18 +321,19 @@ private fun HostPartyStart(
 }
 
 @Composable
-private fun PartyAdmissions(host: ProcessPartySession.Host, enabled: Boolean, commands: PartyLobbyCommands) {
-    val pending by host.approvals.collectAsState()
+private fun PartyAdmissions(pending: List<PendingAdmission>, enabled: Boolean, commands: PartyLobbyCommands) {
     if (pending.isNotEmpty()) {
         PartyHeading(stringResource(Res.string.party_pending))
         pending.forEach { request ->
-            ParlorCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
-                    PartyDetail(request.displayName.asBidiArgument())
-                    AdmissionCountdown(request.approvalDeadline)
-                    PartyButton(Res.string.party_approve, enabled = enabled) { commands.approve(request.playerId) }
-                    PartyButton(Res.string.party_decline, enabled = enabled, variant = ParlorButtonVariant.Secondary) {
-                        commands.reject(request.playerId)
+            key(request.playerId) {
+                ParlorCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
+                        PartyDetail(request.displayName.asBidiArgument())
+                        AdmissionCountdown(request.approvalDeadline)
+                        PartyButton(Res.string.party_approve, enabled = enabled) { commands.approve(request.playerId) }
+                        PartyButton(Res.string.party_decline, enabled = enabled, variant = ParlorButtonVariant.Secondary) {
+                            commands.reject(request.playerId)
+                        }
                     }
                 }
             }
@@ -322,23 +341,23 @@ private fun PartyAdmissions(host: ProcessPartySession.Host, enabled: Boolean, co
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun HostPartyControls(
     host: ProcessPartySession.Host,
     lobby: PublicPartyLobby,
+    pending: List<PendingAdmission>,
     titles: Map<PartyGame, String>,
     selected: PartyGame?,
     enabled: Boolean,
     commands: PartyLobbyCommands,
 ) {
-    val pending by host.approvals.collectAsState()
-
     val playlist = lobby.playlist
     val next = playlist?.nextGame
     val canChange = enabled && pending.isEmpty()
     if (next == null) {
         var choosing by remember(host, selected) { mutableStateOf(false) }
-        AdaptiveCardGrid(listOf(Res.string.party_playlist_editor, Res.string.party_change_game)) { action ->
+        AdaptiveCardGrid(HOST_CONTROL_ACTIONS) { action ->
             PartyButton(action, enabled = canChange, variant = ParlorButtonVariant.Ghost) {
                 if (action == Res.string.party_change_game) choosing = !choosing else commands.editPlaylist()
             }
@@ -362,8 +381,9 @@ internal fun PartyGameOptions(
     enabled: Boolean,
     onSelect: (PartyGame) -> Unit,
 ) {
+    val entries = remember(titles) { titles.entries.toList() }
     Box(Modifier.fillMaxWidth().selectableGroup()) {
-        AdaptiveCardGrid(titles.entries.toList()) { (game, title) ->
+        AdaptiveCardGrid(entries) { (game, title) ->
             val isSelected = selected == game
             PartyGameOptionTile(
                 artwork = LocalCatalogArt.current[game.protocol.gameId],
@@ -514,8 +534,10 @@ private fun PartyLobbyHeader(
 ) {
     val name = lobby?.roomName?.asBidiArgument() ?: stringResource(Res.string.party_open)
     if (session is ProcessPartySession.Host && lobby?.phase == PartyLobbyPhase.Lobby && !ended) {
-        LobbyInvitation(info.code, info.hostDisplayName, info.roomTag, session::createInvitation,
-            party = PartyBanner(name, connected, invite))
+        LobbyInvitation(
+            info.code, info.hostDisplayName, info.roomTag, session::createInvitation,
+            party = PartyBanner(name, connected, invite), linkOwnerKey = session,
+        )
     } else {
         PartyHeading(name)
         val status = when {
@@ -527,6 +549,8 @@ private fun PartyLobbyHeader(
     }
 }
 
+private val FOOTER_ACTIONS = listOf(Res.string.party_rules_view, Res.string.party_leave)
+private val HOST_CONTROL_ACTIONS = listOf(Res.string.party_playlist_editor, Res.string.party_change_game)
 private const val SELECTED_GAME_TINT_ALPHA = 0.10f
 private val GameOptionMinHeight = 52.dp
 private val GameOptionCornerRadius = 14.dp

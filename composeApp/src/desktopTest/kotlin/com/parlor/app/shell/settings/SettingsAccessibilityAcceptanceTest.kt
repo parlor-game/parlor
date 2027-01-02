@@ -30,8 +30,7 @@ import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.settings.SettingsStore
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
+import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,10 +52,9 @@ class SettingsAccessibilityAcceptanceTest {
 
     private fun verifySettings(language: AppLanguage, theme: ThemeMode) {
         val settings = InMemorySettingsStore(initialLanguageOverride = language.tag, initialThemeMode = theme.tag)
-        startKoin { modules(module { single<SettingsStore> { settings } }) }
-        try {
-            runComposeUiTest {
-                setContent {
+        runComposeUiTest {
+            setContent {
+                KoinApplication(application = { modules(module { single<SettingsStore> { settings } }) }) {
                     // Match App's live bindings: choices must update both resources and theme in place.
                     val languageTag by settings.languageOverride.collectAsState()
                     val themeTag by settings.themeMode.collectAsState()
@@ -66,25 +64,23 @@ class SettingsAccessibilityAcceptanceTest {
                         }
                     }
                 }
-                verifyLanguageChoices(settings, language)
-                captureShellAcceptance("settings-language-${language.tag}-${theme.tag}-2.0")
-                verifyAppearanceChoices(settings, language, theme)
-                captureShellAcceptance("settings-appearance-${language.tag}-${theme.tag}-2.0")
-                val reduceMotion = if (language == AppLanguage.Arabic) "تقليل الحركة" else "Reduce motion"
-                onNodeWithText(reduceMotion).performScrollTo().assertIsOff()
-                onNodeWithText(reduceMotion).assertPhoneTouchTarget()
-                assertReadableToggle(reduceMotion)
-                onNodeWithText(reduceMotion).performClick()
-                waitUntil { settings.reducedMotion.value }
-                onNodeWithText(reduceMotion).assertIsOn()
-                captureShellAcceptance("settings-accessibility-${language.tag}-${theme.tag}-2.0")
-                onNodeWithText(reduceMotion).performClick()
-                waitUntil { !settings.reducedMotion.value }
-                onNodeWithText(reduceMotion).assertIsOff()
-                runOnIdle { assertEquals(language.tag, settings.languageOverride.value) }
             }
-        } finally {
-            stopKoin()
+            verifyLanguageChoices(settings, language)
+            captureShellAcceptance("settings-language-${language.tag}-${theme.tag}-2.0")
+            verifyAppearanceChoices(settings, language, theme)
+            captureShellAcceptance("settings-appearance-${language.tag}-${theme.tag}-2.0")
+            val reduceMotion = if (language == AppLanguage.Arabic) "تقليل الحركة" else "Reduce motion"
+            onNodeWithText(reduceMotion).performScrollTo().assertIsOff()
+            onNodeWithText(reduceMotion).assertPhoneTouchTarget()
+            assertReadableToggle(reduceMotion)
+            onNodeWithText(reduceMotion).performClick()
+            waitUntil { settings.reducedMotion.value }
+            onNodeWithText(reduceMotion).assertIsOn()
+            captureShellAcceptance("settings-accessibility-${language.tag}-${theme.tag}-2.0")
+            onNodeWithText(reduceMotion).performClick()
+            waitUntil { !settings.reducedMotion.value }
+            onNodeWithText(reduceMotion).assertIsOff()
+            runOnIdle { assertEquals(language.tag, settings.languageOverride.value) }
         }
     }
 

@@ -1,6 +1,5 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +35,9 @@ private val PortraitStock = listOf(
     Color(0xFFDAA6C4), Color(0xFF90C6C7), Color(0xFFE5A395), Color(0xFFE2CF91),
 )
 private val PortraitInk = Color(0xFF191633)
+private val AvatarCircleShape = RoundedCornerShape(percent = 50)
+private val AvatarSquircleShape = RoundedCornerShape(percent = 34)
+private val SeatStatusShape = RoundedCornerShape(12.dp)
 
 /** A decorative face derived solely from the public display label. */
 @Composable
@@ -41,22 +46,41 @@ fun PlayerAvatar(name: String, modifier: Modifier = Modifier) {
     val color = PortraitStock[seed.mod(PortraitStock.size)]
     val wink = seed.mod(3) == 0
     val round = seed.mod(5) < 2
-    val frame = RoundedCornerShape(percent = if (round) 50 else 34)
-    Canvas(modifier.size(40.dp).clip(frame).background(color)) {
-        val u = size.minDimension / 40f
-        fun point(x: Int, y: Int) = Offset(x * u, y * u)
-        drawCircle(PortraitInk, 2.5f * u, point(13, 16))
-        if (wink) {
-            drawLine(PortraitInk, point(23, 17), point(29, 15), 2.5f * u)
-        } else {
-            drawCircle(PortraitInk, 2.5f * u, point(27, 16))
-        }
-        drawArc(
-            PortraitInk, 15f, 150f, false, point(12, 17),
-            androidx.compose.ui.geometry.Size(16 * u, 12 * u),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * u),
-        )
-    }
+    val frame = if (round) AvatarCircleShape else AvatarSquircleShape
+    Spacer(
+        modifier
+            .size(40.dp)
+            .clip(frame)
+            .background(color)
+            .drawWithCache {
+                val u = size.minDimension / 40f
+                val leftEye = Offset(13f * u, 16f * u)
+                val rightEye = Offset(27f * u, 16f * u)
+                val winkStart = Offset(23f * u, 17f * u)
+                val winkEnd = Offset(29f * u, 15f * u)
+                val smileTopLeft = Offset(12f * u, 17f * u)
+                val smileSize = Size(16f * u, 12f * u)
+                val eyeRadius = 2.5f * u
+                val smileStroke = Stroke(eyeRadius)
+                onDrawBehind {
+                    drawCircle(PortraitInk, eyeRadius, leftEye)
+                    if (wink) {
+                        drawLine(PortraitInk, winkStart, winkEnd, eyeRadius)
+                    } else {
+                        drawCircle(PortraitInk, eyeRadius, rightEye)
+                    }
+                    drawArc(
+                        PortraitInk,
+                        15f,
+                        150f,
+                        false,
+                        smileTopLeft,
+                        smileSize,
+                        style = smileStroke,
+                    )
+                }
+            },
+    )
 }
 
 @Composable
@@ -88,6 +112,7 @@ private const val GRID_REFLOW = 1.5f
 @Composable
 fun PlayerSeat(name: String, status: String, modifier: Modifier = Modifier) {
     val colors = ParlorTheme.colors
+    val largeText = LocalDensity.current.fontScale >= GRID_REFLOW
     ParlorCard(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         contentPadding = ParlorTheme.spacing.s,
@@ -109,11 +134,11 @@ fun PlayerSeat(name: String, status: String, modifier: Modifier = Modifier) {
                     text = status,
                     color = colors.textSecondary,
                     style = ParlorTheme.typography.bodySmall,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = if (largeText) 2 else 1,
+                    softWrap = largeText,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .background(colors.surfaceHigher, RoundedCornerShape(12.dp))
+                        .background(colors.surfaceHigher, SeatStatusShape)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }

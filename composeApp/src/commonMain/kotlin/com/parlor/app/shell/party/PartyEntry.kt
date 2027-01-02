@@ -16,8 +16,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,15 +135,14 @@ internal fun PartyEntry(
     var hosted by remember { mutableStateOf<PartyId?>(null) }
     var recoveryRefresh by remember { mutableIntStateOf(0) }
     var selectedRoom by remember(invitation) { mutableStateOf<DiscoveredRoom?>(null) }
+    var pendingCodeFocus by remember(invitation) { mutableStateOf(false) }
     val preferredName = LocalPreferredDisplayName.current
-    var name by remember { mutableStateOf(preferredName.orEmpty()) }
-    var roomName by remember { mutableStateOf("") }
-    var code by remember(invitation) { mutableStateOf(invitation?.code.orEmpty()) }
-    val first = titles.keys.firstOrNull()
-    var selected by remember(first) { mutableStateOf(first) }
-    val catalog = titles.keys.toSet()
-    val displayName = RoomInputPolicy.normalizeDisplayName(name)
-    val validName = RoomInputPolicy.isValidDisplayName(displayName)
+    val nameState = remember { mutableStateOf(preferredName.orEmpty()) }
+    val roomNameState = remember { mutableStateOf("") }
+    val codeState = remember(invitation) { mutableStateOf(invitation?.code.orEmpty()) }
+    var selected by remember { mutableStateOf(titles.keys.firstOrNull()) }
+    val effectiveSelected = selected?.takeIf { it in titles } ?: titles.keys.firstOrNull()
+    val catalog = remember(titles) { titles.keys.toSet() }
     val codeFocusRequester = remember { FocusRequester() }
     val leave = { job?.cancel(); onExit() }
     val open: (suspend () -> Result<ProcessPartySession, NetError>) -> Unit = { operation ->
@@ -175,6 +176,12 @@ internal fun PartyEntry(
             if (!privateContentCovered) leave()
         }
     }
+    LaunchedEffect(pendingCodeFocus, creating, privateContentCovered) {
+        if (pendingCodeFocus && !creating && !privateContentCovered) {
+            pendingCodeFocus = false
+            codeFocusRequester.requestFocus()
+        }
+    }
     if (privateContentCovered) {
         PartyPrivacyCover()
         return
@@ -200,14 +207,17 @@ internal fun PartyEntry(
                     selectedRoom = room
                     creating = false
                     problem = null
-                    codeFocusRequester.requestFocus()
+                    pendingCodeFocus = true
                 },
             )
         }
         if (invitation == null) {
             PartyModeTabs(creating = creating, waiting = waiting) { isCreating ->
                 creating = isCreating
-                if (isCreating) selectedRoom = null
+                if (isCreating) {
+                    selectedRoom = null
+                    pendingCodeFocus = false
+                }
                 problem = null
             }
             PartyResumableActions(
@@ -220,45 +230,41 @@ internal fun PartyEntry(
         }
         if (!creating) {
             PartyJoinCodeCard(
-                code = code,
+                codeState = codeState,
                 editable = !waiting && invitation == null,
                 selectedRoom = selectedRoom,
                 gameTitles = gameTitles,
                 focusRequester = codeFocusRequester,
-                onCodeChange = { code = RoomInputPolicy.normalizeRoomCode(it) },
                 onClearSelection = { selectedRoom = null },
             )
         } else {
-            ParlorTextField(
-                value = roomName,
-                onValueChange = { if (!waiting) roomName = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-                label = stringResource(Res.string.party_room_name),
-                placeholder = stringResource(Res.string.party_room_name_placeholder),
-            )
+            PartyRoomNameInput(roomNameState = roomNameState, editable = !waiting)
         }
-        ParlorTextField(
-            value = name,
-            onValueChange = { if (!waiting) name = RoomInputPolicy.sanitizeDisplayNameInput(it) },
-            label = stringResource(Res.string.party_name),
-            placeholder = stringResource(Res.string.party_name_placeholder),
-        )
+        PartyDisplayNameInput(nameState = nameState, editable = !waiting)
+        if (creating) {
+            PartyHeading(stringResource(Res.string.party_settings_game))
+            PartyGameOptions(titles, effectiveSelected, !waiting) { selected = it }
+        }
         PartyPrimaryEntryAction(
             creating = creating,
             waiting = waiting,
-            validName = validName,
-            code = code,
-            titles = titles,
-            selected = selected,
-            onSelectGame = { selected = it },
+            nameState = nameState,
+            codeState = codeState,
+            hasSelectedGame = effectiveSelected != null,
             onJoin = {
+                val displayName = RoomInputPolicy.normalizeDisplayName(nameState.value)
+                val currentCode = codeState.value
+                if (!RoomInputPolicy.isValidDisplayName(displayName) || !RoomInputPolicy.isValidRoomCode(currentCode)) {
+                    return@PartyPrimaryEntryAction
+                }
                 val targetGameId = selectedRoom?.gameId
                 if (targetGameId != null && onJoinGameRoom != null) {
-                    onJoinGameRoom(targetGameId, displayName, code, selectedRoom?.selection)
+                    onJoinGameRoom(targetGameId, displayName, currentCode, selectedRoom?.selection)
                 } else {
                     open {
                         owner.join(
                             displayName = displayName,
-                            code = code,
+                            code = currentCode,
                             games = catalog,
                             invitation = invitation,
                             discoveredRoom = selectedRoom?.selection,
@@ -268,8 +274,12 @@ internal fun PartyEntry(
                 }
             },
             onCreate = {
-                val initial = checkNotNull(selected)
-                val label = RoomInputPolicy.normalizeDisplayName(roomName).ifBlank { null }
+                val displayName = RoomInputPolicy.normalizeDisplayName(nameState.value)
+                val initial = effectiveSelected
+                if (!RoomInputPolicy.isValidDisplayName(displayName) || initial == null) {
+                    return@PartyPrimaryEntryAction
+                }
+                val label = RoomInputPolicy.normalizeDisplayName(roomNameState.value).ifBlank { null }
                 open { owner.host(displayName, catalog, initial, label) }
             },
         )
@@ -285,13 +295,42 @@ internal fun PartyEntry(
 }
 
 @Composable
+private fun PartyRoomNameInput(
+    roomNameState: MutableState<String>,
+    editable: Boolean,
+) {
+    ParlorTextField(
+        value = roomNameState.value,
+        onValueChange = { if (editable) roomNameState.value = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+        label = stringResource(Res.string.party_room_name),
+        placeholder = stringResource(Res.string.party_room_name_placeholder),
+    )
+}
+
+@Composable
+private fun PartyDisplayNameInput(
+    nameState: MutableState<String>,
+    editable: Boolean,
+) {
+    ParlorTextField(
+        value = nameState.value,
+        onValueChange = { if (editable) nameState.value = RoomInputPolicy.sanitizeDisplayNameInput(it) },
+        label = stringResource(Res.string.party_name),
+        placeholder = stringResource(Res.string.party_name_placeholder),
+    )
+}
+
+@Composable
 private fun PartyModeTabs(
     creating: Boolean,
     waiting: Boolean,
     onSelectCreating: (Boolean) -> Unit,
 ) {
+    val joinLabel = stringResource(Res.string.party_join_mode)
+    val createLabel = stringResource(Res.string.party_create_mode)
+    val tabs = remember(joinLabel, createLabel) { listOf(joinLabel, createLabel) }
     ParlorTabs(
-        listOf(stringResource(Res.string.party_join_mode), stringResource(Res.string.party_create_mode)),
+        tabs,
         selectedIndex = if (creating) 1 else 0,
         enabled = !waiting,
         onSelect = { onSelectCreating(it == 1) },
@@ -318,26 +357,23 @@ private fun PartyResumableActions(
 private fun PartyPrimaryEntryAction(
     creating: Boolean,
     waiting: Boolean,
-    validName: Boolean,
-    code: String,
-    titles: Map<PartyGame, String>,
-    selected: PartyGame?,
-    onSelectGame: (PartyGame) -> Unit,
+    nameState: MutableState<String>,
+    codeState: MutableState<String>,
+    hasSelectedGame: Boolean,
     onJoin: () -> Unit,
     onCreate: () -> Unit,
 ) {
+    val validName = RoomInputPolicy.isValidDisplayName(RoomInputPolicy.normalizeDisplayName(nameState.value))
     if (!creating) {
         PartyButton(
             Res.string.party_join,
-            enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(code),
+            enabled = !waiting && validName && RoomInputPolicy.isValidRoomCode(codeState.value),
             onClick = onJoin,
         )
     } else {
-        PartyHeading(stringResource(Res.string.party_settings_game))
-        PartyGameOptions(titles, selected, !waiting, onSelectGame)
         PartyButton(
             Res.string.party_create,
-            enabled = !waiting && validName && selected != null,
+            enabled = !waiting && validName && hasSelectedGame,
             onClick = onCreate,
         )
     }
@@ -446,7 +482,7 @@ private fun ActiveLocalRoomsSection(
                 ActiveRoomsStatusRow(message)
             }
             is Result.Success -> {
-                val rooms = result.data.filter { !it.roomTag.isNullOrBlank() }
+                val rooms = remember(result) { result.data.filter { !it.roomTag.isNullOrBlank() } }
                 if (rooms.isEmpty()) {
                     ActiveRoomsStatusRow(
                         if (scanning) {
@@ -458,13 +494,15 @@ private fun ActiveLocalRoomsSection(
                     )
                 } else {
                     rooms.forEach { room ->
-                        ActiveRoomRow(
-                            room = room,
-                            roomType = activeRoomTypeLabel(room, gameTitles),
-                            selected = room.selection != null && room.selection == selectedRoom?.selection,
-                            enabled = enabled,
-                            onClick = { onSelectRoom(room) },
-                        )
+                        key(room.selection ?: room.roomTag ?: room) {
+                            ActiveRoomRow(
+                                room = room,
+                                roomType = activeRoomTypeLabel(room, gameTitles),
+                                selected = room.selection != null && room.selection == selectedRoom?.selection,
+                                enabled = enabled,
+                                onClick = { onSelectRoom(room) },
+                            )
+                        }
                     }
                 }
             }
@@ -566,12 +604,11 @@ private fun ActiveRoomsStatusRow(message: String, busy: Boolean = false) {
 
 @Composable
 private fun PartyJoinCodeCard(
-    code: String,
+    codeState: MutableState<String>,
     editable: Boolean,
     selectedRoom: DiscoveredRoom?,
     gameTitles: Map<GameId, String>,
     focusRequester: FocusRequester,
-    onCodeChange: (String) -> Unit,
     onClearSelection: () -> Unit,
 ) {
     RoomPass {
@@ -604,8 +641,8 @@ private fun PartyJoinCodeCard(
             }
         }
         ParlorTextField(
-            value = code,
-            onValueChange = { if (editable) onCodeChange(it) },
+            value = codeState.value,
+            onValueChange = { if (editable) codeState.value = RoomInputPolicy.normalizeRoomCode(it) },
             label = stringResource(Res.string.party_code),
             modifier = Modifier.focusRequester(focusRequester),
             capitalization = KeyboardCapitalization.Characters,

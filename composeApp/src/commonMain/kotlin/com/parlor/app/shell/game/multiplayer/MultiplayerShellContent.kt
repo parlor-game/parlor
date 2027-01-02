@@ -3,8 +3,10 @@ package com.parlor.app.shell.game.multiplayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
 import com.parlor.app.permissions.P2pPermissionGate
@@ -47,6 +49,7 @@ private enum class ShellStep {
     HostPreLobby,
     Host,
     JoinPermission,
+    DiscoveredJoinPermission,
     JoinName,
     JoinCode,
     Peer,
@@ -74,6 +77,7 @@ private data class ShellRouteContext(
     val invitation: JoinInvitation?,
     val resumeSelection: ResumableSessionSelection?,
     val preLobbyBack: InPlaceBackOwner,
+    val privateContentCovered: Boolean,
     val localContent: (@Composable (SessionId?, PlayMode, Long, () -> Unit, Modifier) -> Unit)?,
 )
 
@@ -96,6 +100,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellCont
     }
     val transport: RoomTransport = koinInject()
     val gate = rememberP2pPermissionGate(transport.localNetworkAccess)
+    val privateContentCovered = rememberPrivateContentCovered()
     val owned = (launch as? GameShellLaunch.RestoreOwnedMultiplayer)?.route
     val invitation = launch.joinInvitation
     val resumeSelection = owned?.resumeSelection ?: (launch as? GameShellLaunch.ResumeMultiplayer)?.selection
@@ -108,8 +113,10 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellCont
         }
     }
     val preLobbyBack = remember(launch) { InPlaceBackOwner() }
+    var handledBack by remember(launch) { mutableStateOf(backRequest.id) }
     LaunchedEffect(backRequest.id) {
-        if (backRequest.id > 0L) {
+        if (backRequest.id != handledBack && backRequest.id > 0L) {
+            handledBack = backRequest.id
             val current = routingState.value
             when (current.step) {
                 ShellStep.Local, ShellStep.Host, ShellStep.Peer, ShellStep.Resume ->
@@ -130,6 +137,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellCont
         invitation = invitation,
         resumeSelection = resumeSelection,
         preLobbyBack = preLobbyBack,
+        privateContentCovered = privateContentCovered,
         localContent = localContent,
     )
     MultiplayerShellRouteContent(spec, context, routingState, onExit, modifier)
@@ -201,19 +209,23 @@ private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellRoute
             onExit,
             modifier,
         ) ?: InvalidGameRouteFallback(onExit)
-        ShellStep.HostPermission -> P2pPermissionRoute(
-            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.HostName) },
-            onExit, context.presentation.title, isHost = true,
-        )
-        ShellStep.JoinPermission -> P2pPermissionRoute(
-            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.JoinName) },
-            onExit, context.presentation.title, isHost = false,
-        )
-        ShellStep.ResumePermission -> P2pPermissionRoute(
-            context.gate, { routingState.value = routingState.value.copy(step = ShellStep.Resume) }, onExit,
+        ShellStep.HostPermission,
+        ShellStep.JoinPermission,
+        ShellStep.DiscoveredJoinPermission,
+        ShellStep.ResumePermission -> MultiplayerPermissionStep(
+            step = routing.step,
+            context = context,
+            routingState = routingState,
+            onExit = onExit,
         )
         ShellStep.HostName, ShellStep.JoinName -> MultiplayerNameStep(
-            spec, context.presentation, routingState, context.invitation != null, onExit, modifier,
+            spec,
+            context.presentation,
+            routingState,
+            context.invitation != null,
+            context.privateContentCovered,
+            onExit,
+            modifier,
         )
         ShellStep.HostPreLobby -> ProvideInPlaceBackOwner(context.preLobbyBack) {
             spec.PreLobbySetup(
@@ -259,11 +271,49 @@ private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerShellRoute
 }
 
 @Composable
+private fun MultiplayerPermissionStep(
+    step: ShellStep,
+    context: ShellRouteContext,
+    routingState: MutableState<ShellRoutingState>,
+    onExit: () -> Unit,
+) {
+    val nextStep = when (step) {
+        ShellStep.HostPermission -> ShellStep.HostName
+        ShellStep.JoinPermission -> ShellStep.JoinName
+        ShellStep.DiscoveredJoinPermission -> ShellStep.Peer
+        ShellStep.ResumePermission -> ShellStep.Resume
+        else -> return
+    }
+    val gameTitle = context.presentation.title.takeIf { step != ShellStep.ResumePermission }
+    val isHost = when (step) {
+        ShellStep.HostPermission -> true
+        ShellStep.JoinPermission, ShellStep.DiscoveredJoinPermission -> false
+        else -> null
+    }
+    P2pPermissionRoute(
+        gate = context.gate,
+        onContinue = {
+            val current = routingState.value
+            if (current.step == step) {
+                routingState.value = current.copy(
+                    roomActionsReady = if (step == ShellStep.DiscoveredJoinPermission) false else current.roomActionsReady,
+                    step = nextStep,
+                )
+            }
+        },
+        onBack = onExit,
+        gameTitle = gameTitle,
+        isHost = isHost,
+    )
+}
+
+@Composable
 private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerNameStep(
     spec: MultiplayerGameSpec<S, A, E>,
     presentation: GameCatalogPresentation,
     routingState: MutableState<ShellRoutingState>,
     hasInvitation: Boolean,
+    privateContentCovered: Boolean,
     onExit: () -> Unit,
     modifier: Modifier,
 ) {
@@ -291,6 +341,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerNameStep(
         },
         onBack = onExit,
         modifier = modifier,
+        privateContentCovered = privateContentCovered,
     )
 }
 
@@ -328,6 +379,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> MultiplayerJoinCodeSt
         },
         onCancel = onExit,
         modifier = modifier,
+        privateContentCovered = context.privateContentCovered,
     )
 }
 
@@ -384,7 +436,7 @@ private fun initialShellStep(
     launch is GameShellLaunch.ResumeLocal -> ShellStep.Local
     launch is GameShellLaunch.ResumeMultiplayer -> ShellStep.ResumePermission
     launch is GameShellLaunch.JoinByInvitation -> ShellStep.JoinPermission
-    launch is GameShellLaunch.JoinDiscoveredRoom -> ShellStep.Peer
+    launch is GameShellLaunch.JoinDiscoveredRoom -> ShellStep.DiscoveredJoinPermission
     owned?.role == MultiplayerSessionRole.Host -> ShellStep.Host
     owned?.resumeExistingSession == true -> ShellStep.Resume
     owned != null -> ShellStep.Peer

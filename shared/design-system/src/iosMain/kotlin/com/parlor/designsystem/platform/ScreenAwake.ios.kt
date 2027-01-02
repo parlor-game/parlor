@@ -41,8 +41,12 @@ private class IosScreenAwakeHost : ScreenAwakeHost {
     }
 
     private fun update() {
+        if (closed || !requested || !nativeActive) {
+            ApplicationAwakeLeases.pool.release(owner)
+            return
+        }
         val appActive = UIApplication.sharedApplication.applicationState == UIApplicationStateActive
-        if (!closed && requested && nativeActive && appActive) {
+        if (appActive) {
             ApplicationAwakeLeases.pool.acquire(owner)
         } else {
             ApplicationAwakeLeases.pool.release(owner)

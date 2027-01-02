@@ -1,8 +1,10 @@
 package com.parlor.designsystem.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 
+@Immutable
 data class GameFeedbackSettings(
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,

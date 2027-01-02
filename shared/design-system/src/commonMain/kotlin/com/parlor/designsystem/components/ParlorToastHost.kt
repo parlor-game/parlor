@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,6 +134,7 @@ fun ParlorToastHost(
     modifier: Modifier = Modifier,
 ) {
     val toasts by state.toasts.collectAsState()
+    if (toasts.isEmpty()) return
     val motion = ParlorTheme.motion
     val enterFade = fadeIn(
         animationSpec = tween(motion.durationFast, easing = motion.easingStandard),
@@ -218,9 +220,9 @@ private fun ToastChip(toast: ParlorToast) {
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(ParlorTheme.radii.pill))
+            .clip(ToastChipShape)
             .background(ParlorTheme.colors.surfaceElevated)
-            .border(ParlorTheme.borders.hairline, accent.copy(alpha = 0.4f), RoundedCornerShape(ParlorTheme.radii.pill))
+            .border(ParlorTheme.borders.hairline, accent.copy(alpha = 0.4f), ToastChipShape)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(
                 horizontal = ParlorTheme.spacing.l,
@@ -234,3 +236,5 @@ private fun ToastChip(toast: ParlorToast) {
         )
     }
 }
+
+private val ToastChipShape = RoundedCornerShape(24.dp)

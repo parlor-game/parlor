@@ -41,7 +41,7 @@ internal fun AttemptStartupMultiplayerRecovery(
         val completed = recovery as? HomeRecoveryAvailability.Ready ?: return@LaunchedEffect
         if (visibility != AppVisibility.Active) return@LaunchedEffect
         // Failure/absence also consumes the completed foreground lookup. Future Retry is manual.
-        if (!gate.claim() || !currentCanNavigate()) return@LaunchedEffect
+        if (!currentCanNavigate() || !gate.claim()) return@LaunchedEffect
         completed.resumableMultiplayer?.let(currentNavigate)
     }
 }

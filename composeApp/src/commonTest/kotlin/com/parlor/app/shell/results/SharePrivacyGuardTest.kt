@@ -46,6 +46,39 @@ class SharePrivacyGuardTest {
     }
 
     @Test
+    fun allows_arabic_diacritics_and_safe_punctuation_while_rejecting_codes_and_control_chars() {
+        val allowed = listOf(
+            listOf("Pass-and-play highlights", "Winner's table — seat 1!"),
+            listOf("Parlor’s match highlights", "Final score, seat 2"),
+            listOf(
+                "مل\u064Eخ\u0651\u064Eص المباراة",
+                "الفائز ب\u0650الج\u064Eولة — المقعد 1",
+            ),
+        )
+        for (lines in allowed) {
+            assertEquals(
+                lines.joinToString("\n"),
+                assertNotNull(PublicSharePayload.fromLocalizedLines(lines), lines.joinToString(" | ")).text,
+            )
+        }
+
+        val rejected = listOf(
+            "Room - ABCDEF",
+            "Winner - WX2Y3Z",
+            "234567",
+            "192.0.2.1",
+            "2001:db8::1",
+            "Match\u0000highlights",
+            "Match\rhighlights",
+            "Match\thighlights",
+            "Match\u202Ehighlights",
+        )
+        for (bad in rejected) {
+            assertNull(PublicSharePayload.fromLocalizedLines(listOf(bad, "Final score, seat 1")), bad)
+        }
+    }
+
+    @Test
     fun party_highlights_exclude_participation_only_receipts_and_ignore_display_names() {
         val first = SessionId("first")
         val second = SessionId("second")

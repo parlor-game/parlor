@@ -28,8 +28,7 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.storage.settings.InMemorySettingsStore
 import com.parlor.storage.settings.SettingsStore
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
+import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,10 +45,9 @@ class SettingsScreenRenderingTest {
 
     private fun verifySettingsChoices(width: Int, scale: Float) {
         val settings = InMemorySettingsStore(initialLanguageOverride = "en", initialThemeMode = "dark")
-        startKoin { modules(module { single<SettingsStore> { settings } }) }
-        try {
-            runComposeUiTest {
-                setContent {
+        runComposeUiTest {
+            setContent {
+                KoinApplication(application = { modules(module { single<SettingsStore> { settings } }) }) {
                     CompositionLocalProvider(
                         LocalDensity provides Density(1f, scale),
                         LocalParlorToastState provides ParlorToastState(),
@@ -70,22 +68,20 @@ class SettingsScreenRenderingTest {
                         }
                     }
                 }
-                if (scale == 1f) captureShellAcceptance("compose-settings-en-dark-390")
-                onNodeWithText("العربية").performScrollTo().performClick()
-                waitUntil { settings.languageOverride.value == "ar" }
-                onNodeWithText("English").performScrollTo().performClick()
-                waitUntil { settings.languageOverride.value == "en" }
-                onNodeWithText("English").assertIsSelected()
-                onNodeWithText("Light").performScrollTo().performClick()
-                waitUntil { settings.themeMode.value == "light" }
-                onNodeWithText("Light").assertIsSelected()
-                onNodeWithText("Reduce motion").performScrollTo().performClick()
-                waitUntil { settings.reducedMotion.value }
-                onNodeWithText("Reduce motion").assertIsOn()
-                runOnIdle { assertEquals("en", settings.languageOverride.value) }
             }
-        } finally {
-            stopKoin()
+            if (scale == 1f) captureShellAcceptance("compose-settings-en-dark-390")
+            onNodeWithText("العربية").performScrollTo().performClick()
+            waitUntil { settings.languageOverride.value == "ar" }
+            onNodeWithText("English").performScrollTo().performClick()
+            waitUntil { settings.languageOverride.value == "en" }
+            onNodeWithText("English").assertIsSelected()
+            onNodeWithText("Light").performScrollTo().performClick()
+            waitUntil { settings.themeMode.value == "light" }
+            onNodeWithText("Light").assertIsSelected()
+            onNodeWithText("Reduce motion").performScrollTo().performClick()
+            waitUntil { settings.reducedMotion.value }
+            onNodeWithText("Reduce motion").assertIsOn()
+            runOnIdle { assertEquals("en", settings.languageOverride.value) }
         }
     }
 }

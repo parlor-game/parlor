@@ -11,10 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,6 +37,8 @@ import com.parlor.app.resources.name_seat_label
 import com.parlor.app.resources.name_seat_preview
 import com.parlor.app.resources.name_title_host
 import com.parlor.app.resources.name_title_peer
+import com.parlor.app.resources.room_game_private_cover
+import com.parlor.app.shell.game.multiplayer.RoomGameStatus
 import com.parlor.app.shell.profile.LocalPreferredDisplayName
 import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.LibraryText
@@ -75,12 +76,20 @@ fun NameInputScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     gameTitle: String? = null,
+    privateContentCovered: Boolean = false,
 ) {
+    if (privateContentCovered) {
+        RoomGameStatus(
+            title = stringResource(Res.string.room_game_private_cover),
+            onLeave = onBack,
+            modifier = modifier,
+        )
+        return
+    }
     val preferredName = LocalPreferredDisplayName.current
-    var name by remember { mutableStateOf(initial.ifBlank { preferredName.orEmpty() }) }
+    val nameState = remember { mutableStateOf(initial.ifBlank { preferredName.orEmpty() }) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val sanitized = normalizedMultiplayerDisplayName(name)
 
     LibrarySurface(modifier.fillMaxSize()) {
         StickyActionLayout(
@@ -108,47 +117,74 @@ fun NameInputScreen(
                         backContentDescription = stringResource(Res.string.name_back_description),
                     )
 
-                    NameSeatPreview(sanitized, name.length)
-                    ParlorTextField(
-                        value = name,
-                        onValueChange = { input ->
-                            name = RoomInputPolicy.sanitizeDisplayNameInput(input)
-                        },
-                        label = stringResource(Res.string.name_field),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                            },
-                        ),
-                    )
+                    NameInputDraftSection(nameState = nameState)
                 }
             },
             actions = {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ParlorButton(
-                        label = if (isHost) stringResource(Res.string.name_confirm_host)
-                        else stringResource(Res.string.name_confirm_peer),
-                        contentDescription = if (isHost) {
-                            stringResource(Res.string.name_confirm_host_description)
-                        } else {
-                            stringResource(Res.string.name_confirm_peer_description)
-                        },
-                        onClick = {
-                            // A retained callback must validate the current draft at activation.
-                            val currentName = normalizedMultiplayerDisplayName(name)
-                            if (RoomInputPolicy.isValidDisplayName(currentName)) {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                onConfirm(currentName)
-                            }
-                        },
-                        modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
-                        enabled = RoomInputPolicy.isValidDisplayName(sanitized),
-                        illuminated = true,
-                    )
+                NameConfirmAction(
+                    isHost = isHost,
+                    nameState = nameState,
+                    onConfirm = { confirmed ->
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        onConfirm(confirmed)
+                    },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun NameInputDraftSection(
+    nameState: MutableState<String>,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val name = nameState.value
+    val sanitized = normalizedMultiplayerDisplayName(name)
+    NameSeatPreview(sanitized, name.length)
+    ParlorTextField(
+        value = name,
+        onValueChange = { input ->
+            nameState.value = RoomInputPolicy.sanitizeDisplayNameInput(input)
+        },
+        label = stringResource(Res.string.name_field),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
+        ),
+    )
+}
+
+@Composable
+private fun NameConfirmAction(
+    isHost: Boolean,
+    nameState: MutableState<String>,
+    onConfirm: (String) -> Unit,
+) {
+    val sanitized = normalizedMultiplayerDisplayName(nameState.value)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        ParlorButton(
+            label = if (isHost) stringResource(Res.string.name_confirm_host)
+            else stringResource(Res.string.name_confirm_peer),
+            contentDescription = if (isHost) {
+                stringResource(Res.string.name_confirm_host_description)
+            } else {
+                stringResource(Res.string.name_confirm_peer_description)
+            },
+            onClick = {
+                // A retained callback must validate the current draft at activation.
+                val currentName = normalizedMultiplayerDisplayName(nameState.value)
+                if (RoomInputPolicy.isValidDisplayName(currentName)) {
+                    onConfirm(currentName)
                 }
             },
+            modifier = Modifier.widthIn(max = RoomEntryMaxWidth).fillMaxWidth(),
+            enabled = RoomInputPolicy.isValidDisplayName(sanitized),
+            illuminated = true,
         )
     }
 }

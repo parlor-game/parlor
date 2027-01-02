@@ -48,6 +48,7 @@ import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.storage.content.ContentHistoryStore
 import com.parlor.storage.settings.SettingsPersistenceException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -186,7 +187,11 @@ private fun ContentHistoryControls(
                 try {
                     history.reset(pack)
                     failed = false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: SettingsPersistenceException) {
+                    failed = true
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
                     failed = true
                 } finally {
                     busy = false

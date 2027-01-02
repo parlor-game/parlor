@@ -22,10 +22,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,6 +54,7 @@ import io.github.nativra.ui.navigation.UIKitUITabBarItem
 import io.github.nativra.ui.uikit.UIKitImage
 
 /** A destination in the shell dock, with a localized label and accessible description. */
+@Immutable
 data class ParlorBottomTab(
     val label: String,
     val contentDescription: String,
@@ -85,13 +88,22 @@ fun ParlorBottomTabBar(
         nativeFloating = nativeFloating,
         safeEdges = safeEdges,
     )
-    val iosItems = tabs.map { tab ->
-        val normalImage = tab.iosSymbol?.let(UIKitImage::SystemName) ?: UIKitImage.Vector(tab.icon)
-        val selectedImage = tab.iosSelectedSymbol?.let(UIKitImage::SystemName)
-        UIKitUITabBarItem(
-            title = tab.label,
-            image = normalImage,
-            selectedImage = selectedImage,
+    val iosItems = remember(tabs) {
+        tabs.map { tab ->
+            val normalImage = tab.iosSymbol?.let(UIKitImage::SystemName) ?: UIKitImage.Vector(tab.icon)
+            val selectedImage = tab.iosSelectedSymbol?.let(UIKitImage::SystemName)
+            UIKitUITabBarItem(
+                title = tab.label,
+                image = normalImage,
+                selectedImage = selectedImage,
+            )
+        }
+    }
+    val iosConfiguration = remember(colors.accentEmber, colors.textTertiary) {
+        UIKitTabBarConfiguration(
+            selectedItemColor = colors.accentEmber,
+            unselectedItemColor = colors.textTertiary,
+            isTranslucent = true,
         )
     }
 
@@ -100,15 +112,11 @@ fun ParlorBottomTabBar(
         containerColor = if (nativeFloating) Color.Transparent else colors.surfaceElevated,
         contentColor = colors.textPrimary,
         tonalElevation = 0.dp,
-        windowInsets = if (floating) WindowInsets(0, 0, 0, 0) else safeEdges,
+        windowInsets = if (floating) ZeroWindowInsets else safeEdges,
         iosItems = iosItems,
         iosSelectedIndex = selectedIndex,
         iosOnItemSelected = onTabSelected,
-        iosConfiguration = UIKitTabBarConfiguration(
-            selectedItemColor = colors.accentEmber,
-            unselectedItemColor = colors.textTertiary,
-            isTranslucent = true,
-        ),
+        iosConfiguration = iosConfiguration,
     ) {
         tabs.forEachIndexed { index, tab ->
             val selected = index == selectedIndex
@@ -134,6 +142,11 @@ fun ParlorBottomTabBar(
                 },
                 label = {
                     val lines = if (enlarged && tab.label.any { it.isWhitespace() }) 2 else 1
+                    val autoSize = when {
+                        !enlarged -> CompactTabLabelFit
+                        lines == 2 -> EnlargedMultiLineTabLabelFit
+                        else -> EnlargedSingleLineTabLabelFit
+                    }
                     BasicText(
                         text = tab.label,
                         modifier = Modifier.clearAndSetSemantics {},
@@ -143,11 +156,7 @@ fun ParlorBottomTabBar(
                             textAlign = TextAlign.Center,
                             lineHeight = 1.2.em,
                         ),
-                        autoSize = LibraryTypeFit(
-                            minimum = if (enlarged) 7 else 9,
-                            maximum = if (enlarged) 10 else 11,
-                            preferredLines = lines,
-                        ),
+                        autoSize = autoSize,
                         maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -176,45 +185,53 @@ private fun Modifier.parlorDockContainer(
     safeEdges: WindowInsets,
 ): Modifier {
     val colors = ParlorTheme.colors.neonShell
-    val shape = RoundedCornerShape(36.dp)
+    val canvas = colors.surfaceCanvas
     return when {
         nativeFloating -> {
             // Native UIKit UITabBar on iOS already provides its own floating capsule;
             // avoid drawing a second Compose rounded pill bar underneath it.
-            drawBehind {
+            drawWithCache {
                 val fade = 24.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to colors.surfaceCanvas.copy(alpha = 0f),
-                        0.6f to colors.surfaceCanvas.copy(alpha = 0.72f),
-                        1f to colors.surfaceCanvas,
-                        startY = -fade,
-                        endY = size.height,
-                    ),
-                    topLeft = Offset(0f, -fade),
-                    size = Size(size.width, size.height + fade),
+                val brush = Brush.verticalGradient(
+                    0f to canvas.copy(alpha = 0f),
+                    0.6f to canvas.copy(alpha = 0.72f),
+                    1f to canvas,
+                    startY = -fade,
+                    endY = size.height,
                 )
+                val topLeft = Offset(0f, -fade)
+                val rectSize = Size(size.width, size.height + fade)
+                onDrawBehind {
+                    drawRect(brush = brush, topLeft = topLeft, size = rectSize)
+                }
             }.windowInsetsPadding(safeEdges).fillMaxWidth()
         }
         floating -> {
-            drawBehind {
+            drawWithCache {
                 // Soften the last visible row as it passes under the floating navigation.
                 val fade = 28.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to colors.surfaceCanvas.copy(alpha = 0f),
-                        0.52f to colors.surfaceCanvas.copy(alpha = 0.85f),
-                        1f to colors.surfaceCanvas,
-                        startY = -fade,
-                        endY = size.height,
-                    ),
-                    topLeft = Offset(0f, -fade),
-                    size = Size(size.width, size.height + fade),
+                val brush = Brush.verticalGradient(
+                    0f to canvas.copy(alpha = 0f),
+                    0.52f to canvas.copy(alpha = 0.85f),
+                    1f to canvas,
+                    startY = -fade,
+                    endY = size.height,
                 )
+                val topLeft = Offset(0f, -fade)
+                val rectSize = Size(size.width, size.height + fade)
+                onDrawBehind {
+                    drawRect(brush = brush, topLeft = topLeft, size = rectSize)
+                }
             }.windowInsetsPadding(safeEdges).widthIn(max = 520.dp).fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .shadow(12.dp, shape).clip(shape).background(colors.surfaceElevated)
+                .shadow(12.dp, FloatingDockShape).clip(FloatingDockShape).background(colors.surfaceElevated)
         }
         else -> fillMaxWidth().background(colors.surfaceCanvas)
     }
 }
+
+private val ZeroWindowInsets = WindowInsets(0, 0, 0, 0)
+private val FloatingDockShape = RoundedCornerShape(36.dp)
+private val CompactTabLabelFit = LibraryTypeFit(minimum = 9, maximum = 11, preferredLines = 1)
+private val EnlargedSingleLineTabLabelFit = LibraryTypeFit(minimum = 8, maximum = 11, preferredLines = 1)
+private val EnlargedMultiLineTabLabelFit = LibraryTypeFit(minimum = 8, maximum = 11, preferredLines = 2)

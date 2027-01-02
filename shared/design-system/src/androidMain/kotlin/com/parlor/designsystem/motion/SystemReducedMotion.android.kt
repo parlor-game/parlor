@@ -29,7 +29,6 @@ actual fun rememberSystemReducedMotion(): Boolean {
             false,
             observer,
         )
-        reduced = context.animationsAreDisabled()
         onDispose { resolver.unregisterContentObserver(observer) }
     }
     return reduced
@@ -40,6 +39,6 @@ private fun android.content.Context.animationsAreDisabled(): Boolean =
         contentResolver,
         Settings.Global.ANIMATOR_DURATION_SCALE,
         DEFAULT_ANIMATION_SCALE,
-    ) == 0f
+    ) <= 0f
 
 private const val DEFAULT_ANIMATION_SCALE: Float = 1f

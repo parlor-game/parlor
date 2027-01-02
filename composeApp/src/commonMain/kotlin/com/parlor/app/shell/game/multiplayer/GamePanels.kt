@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.parlor.app.lifecycle.AppLifecycleCoordinator
@@ -72,6 +73,8 @@ import com.parlor.session.multidevice.ValidatedSessionStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -131,17 +134,21 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGamePanel(
     LaunchedEffect(runtime, gate) { if (gate == HostStartGateState.Started) onStarted() }
     val terminal by runtime.bridge.terminalReason.collectAsState()
     val continueInFlight by runtime.bridge.continueWithoutInFlight.collectAsState()
-    val state: S = if (spec.hostViewMode == HostViewMode.HostProjection) {
-        requireNotNull(runtime.session.hostState).collectAsState().value.state
-    } else {
-        runtime.session.privateStateFor(session.room.selfPlayerId).collectAsState().value.state
+    val stateFlow = remember(runtime.session, session.room.selfPlayerId, spec.hostViewMode) {
+        if (spec.hostViewMode == HostViewMode.HostProjection) {
+            requireNotNull(runtime.session.hostState)
+        } else {
+            runtime.session.privateStateFor(session.room.selfPlayerId)
+        }
     }
-    val continueWithout: ((PlayerId) -> Unit)? =
+    val state: S = stateFlow.collectAsState().value.state
+    val continueWithout: ((PlayerId) -> Unit)? = remember(spec.disconnectedSeatPolicy, runtime.bridge) {
         if (spec.disconnectedSeatPolicy is DisconnectedSeatPolicy.ContinueWithout) {
             runtime.bridge::requestContinueWithout
         } else {
             null
         }
+    }
     when {
         terminal != null || spec.isAborted(state) -> RoomGameStatus(
             stringResource(Res.string.room_game_ended),
@@ -235,8 +242,10 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
     val hasSnapshot by bridge.hasAuthoritativeSnapshot.collectAsState()
     val snapshotError by bridge.initialSnapshotError.collectAsState()
     val connection by bridge.connectionState.collectAsState()
-    val progress by bridge.commandProgress.collectAsState()
-    val own by runtime.session.privateStateFor(session.room.selfPlayerId).collectAsState()
+    val privateStateFlow = remember(runtime.session, session.room.selfPlayerId) {
+        runtime.session.privateStateFor(session.room.selfPlayerId)
+    }
+    val own by privateStateFlow.collectAsState()
     when {
         terminal != null || terminalError != null || spec.isAborted(own.state) -> RoomGameStatus(
             stringResource(Res.string.room_game_ended),
@@ -253,9 +262,10 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
         )
         connection.hostLost || connection.selfOffline -> RoomGameStatus(
             title = if (connection.hostLost) {
+                val roomInfo by session.room.info.collectAsState()
                 stringResource(
                     Res.string.room_game_host_recovery,
-                    session.room.info.value.hostDisplayName.asBidiArgument(),
+                    roomInfo.hostDisplayName.asBidiArgument(),
                 )
             } else {
                 stringResource(Res.string.room_game_recovery)
@@ -273,15 +283,17 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGamePanel(
             actions = runtime.actions,
             recovery = bridge.recoveryEpoch,
             onLeave = onLeave,
-            busy = busy || progress !is PeerCommandProgress.Idle,
+            busy = busy,
             modifier = modifier,
             sessionId = bridge.protocol.sessionId.raw,
             isConnected = !connection.hostLost && !connection.selfOffline,
             isPartyMatch = isPartyMatch,
+            commandProgress = bridge.commandProgress,
         )
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     spec: MultiplayerGameSpec<S, A, E>,
@@ -299,37 +311,24 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
     isPartyMatch: Boolean = onPartyRematch != null,
     onContinueWithout: ((PlayerId) -> Unit)? = null,
     continueInFlight: Set<PlayerId> = emptySet(),
+    commandProgress: StateFlow<PeerCommandProgress>? = null,
 ) {
     val lifecycle: AppLifecycleCoordinator = koinInject()
     val visibility by lifecycle.visibility.collectAsState()
     val roomLifecycle by room.lifecycle.collectAsState()
     val foregroundReady by room.foregroundReady.collectAsState()
     val recoveryEpoch by recovery.collectAsState()
-    val pending by actions.pending.collectAsState()
-    val failure by actions.failure.collectAsState()
-    val toast = LocalParlorToastState.current
-    val failedCopy = stringResource(Res.string.room_game_action_failed)
     val active = remember(room, actions) { MutableStateFlow(true) }
     DisposableEffect(active) { onDispose { active.value = false } }
-    LaunchedEffect(failure) {
-        failure?.let { toast.show(failedCopy, ParlorToastSeverity.Warning); actions.acknowledgeFailure(it) }
-    }
-    val surfaceState = evaluateTableSurfaceState(
-        spec = spec,
-        state = state,
-        isHost = isHost,
-        roomLifecycle = roomLifecycle,
-        foregroundReady = foregroundReady,
-        hasContinueHandler = onContinueWithout != null,
-    )
-    val stillAllowed = {
-        isTableActionStillAllowed(
-            lifecycle = lifecycle,
-            active = active,
-            composedPrivacyEpoch = visibility.privacyEpoch,
-            recovery = recovery,
-            composedRecoveryEpoch = recoveryEpoch,
-            room = room,
+    GameActionFailureEffect(actions)
+    val surfaceState = remember(spec, state, isHost, roomLifecycle, foregroundReady, onContinueWithout != null) {
+        evaluateTableSurfaceState(
+            spec = spec,
+            state = state,
+            isHost = isHost,
+            roomLifecycle = roomLifecycle,
+            foregroundReady = foregroundReady,
+            hasContinueHandler = onContinueWithout != null,
         )
     }
     when {
@@ -357,31 +356,121 @@ private fun <S : GameState, A : GameAction, E : GameEvent> GameTableSurface(
             body = stringResource(Res.string.room_game_recovery_body),
             enabled = !busy,
         )
-        else -> spec.Table(
+        else -> GameTableActiveContent(
+            spec = spec,
             state = state,
-            self = room.selfPlayerId,
             isHost = isHost,
-            enabled = !busy && !pending,
-            privacyEpoch = combinedGamePrivacyEpoch(visibility.privacyEpoch, recoveryEpoch),
-            onAction = { action ->
-                dispatchTableAction(
-                    spec = spec,
-                    state = state,
-                    action = action,
-                    isHost = isHost,
-                    actionEnabled = !busy && !pending,
-                    stillAllowed = stillAllowed,
-                    actions = actions,
-                    onPartyRematch = onPartyRematch,
-                )
-            },
+            room = room,
+            lifecycle = lifecycle,
+            active = active,
+            composedPrivacyEpoch = visibility.privacyEpoch,
+            recovery = recovery,
+            composedRecoveryEpoch = recoveryEpoch,
+            actions = actions,
+            commandProgress = commandProgress,
             onLeave = onLeave,
-            modifier = modifier,
+            busy = busy,
             isForeground = visibility.appVisibility != AppVisibility.Background,
             isConnected = isConnected && surfaceState.ready,
             sessionId = sessionId,
+            onPartyRematch = onPartyRematch,
             isPartyMatch = isPartyMatch || onPartyRematch != null,
+            modifier = modifier,
         )
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> GameTableActiveContent(
+    spec: MultiplayerGameSpec<S, A, E>,
+    state: S,
+    isHost: Boolean,
+    room: LocalRoom,
+    lifecycle: AppLifecycleCoordinator,
+    active: MutableStateFlow<Boolean>,
+    composedPrivacyEpoch: Long,
+    recovery: StateFlow<Long>,
+    composedRecoveryEpoch: Long,
+    actions: GameActionSubmission<A>,
+    commandProgress: StateFlow<PeerCommandProgress>?,
+    onLeave: () -> Unit,
+    busy: Boolean,
+    isForeground: Boolean,
+    isConnected: Boolean,
+    sessionId: String,
+    onPartyRematch: (() -> Unit)?,
+    isPartyMatch: Boolean,
+    modifier: Modifier,
+) {
+    val pending by actions.pending.collectAsState()
+    val commandBusy = if (commandProgress != null) {
+        val busyFlow = remember(commandProgress) {
+            commandProgress.map { it !is PeerCommandProgress.Idle }.distinctUntilChanged()
+        }
+        busyFlow.collectAsState(initial = commandProgress.value !is PeerCommandProgress.Idle).value
+    } else {
+        false
+    }
+    val actionEnabled = !busy && !pending && !commandBusy
+    val latestState by rememberUpdatedState(state)
+    val latestActionEnabled by rememberUpdatedState(actionEnabled)
+    val latestPrivacyEpoch by rememberUpdatedState(composedPrivacyEpoch)
+    val latestRecoveryEpoch by rememberUpdatedState(composedRecoveryEpoch)
+    val latestOnPartyRematch by rememberUpdatedState(onPartyRematch)
+    val stillAllowed = remember(lifecycle, active, recovery, room) {
+        {
+            isTableActionStillAllowed(
+                lifecycle = lifecycle,
+                active = active,
+                composedPrivacyEpoch = latestPrivacyEpoch,
+                recovery = recovery,
+                composedRecoveryEpoch = latestRecoveryEpoch,
+                room = room,
+            )
+        }
+    }
+    val onAction: (A) -> Unit = remember(spec, isHost, actions, stillAllowed) {
+        { action ->
+            dispatchTableAction(
+                spec = spec,
+                state = latestState,
+                action = action,
+                isHost = isHost,
+                actionEnabled = latestActionEnabled,
+                stillAllowed = stillAllowed,
+                actions = actions,
+                onPartyRematch = latestOnPartyRematch,
+            )
+        }
+    }
+    spec.Table(
+        state = state,
+        self = room.selfPlayerId,
+        isHost = isHost,
+        enabled = actionEnabled,
+        privacyEpoch = combinedGamePrivacyEpoch(composedPrivacyEpoch, composedRecoveryEpoch),
+        onAction = onAction,
+        onLeave = onLeave,
+        modifier = modifier,
+        isForeground = isForeground,
+        isConnected = isConnected,
+        sessionId = sessionId,
+        isPartyMatch = isPartyMatch,
+    )
+}
+
+@Composable
+private fun <A : GameAction> GameActionFailureEffect(actions: GameActionSubmission<A>) {
+    val toast = LocalParlorToastState.current
+    val failedCopy = stringResource(Res.string.room_game_action_failed)
+    LaunchedEffect(actions, failedCopy) {
+        actions.failure.collect { failure ->
+            if (failure != null) {
+                toast.show(failedCopy, ParlorToastSeverity.Warning)
+                actions.acknowledgeFailure(failure)
+            }
+        }
     }
 }
 

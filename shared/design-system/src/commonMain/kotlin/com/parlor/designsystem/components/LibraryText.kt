@@ -4,21 +4,17 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-
-internal val LocalLibraryWidth = staticCompositionLocalOf { Dp.Infinity }
 
 /** Fit the preferred number of lines on a small phone. At the type floor the complete text wraps. */
 @Composable
@@ -31,39 +27,99 @@ fun LibraryText(
     preferredLines: Int = 1,
     minLines: Int = 1,
 ) {
-    val width = LocalLibraryWidth.current
-    val size = style.fontSize.value
+    val hasSpSize = style.fontSize.isSp && style.fontSize.value > 0f
+    val size = if (hasSpSize) style.fontSize.value else 0f
     val floor = when {
         size >= 22f -> 18f
         size >= 17f -> 15f
         size >= 14f -> 14f
         else -> size
     }
-    val fit = if (width < 440.dp && size > floor) {
-        val fraction = ((width.value - 320f) / 120f).coerceIn(0f, 1f)
-        // A small phone starts halfway down the display ramp, even for a short title.
-        val ceiling = (floor + (size - floor) * (0.5f + fraction * 0.5f)).roundToInt()
-        LibraryTypeFit(floor.roundToInt(), ceiling, preferredLines)
-    } else null
+    val fit = if (hasSpSize && size > floor) {
+        LibraryTypeFit(
+            minimum = floor.roundToInt(),
+            maximum = size.roundToInt(),
+            preferredLines = preferredLines,
+            adaptiveNarrowCeiling = true,
+        )
+    } else {
+        null
+    }
+    val resolvedLineHeight = resolveLibraryLineHeight(style)
     BasicText(
         text = text,
         modifier = modifier,
         style = style.copy(
             color = color,
             textAlign = textAlign,
-            lineHeight = (style.lineHeight.value / size).em,
+            lineHeight = resolvedLineHeight,
         ),
         autoSize = fit,
         minLines = minLines,
     )
 }
 
-internal data class LibraryTypeFit(val minimum: Int, val maximum: Int, val preferredLines: Int) : TextAutoSize {
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
-        for (size in maximum downTo minimum + 1) {
-            val layout = performLayout(constraints, text, size.sp)
-            if (!layout.hasVisualOverflow && layout.lineCount <= preferredLines) return size.sp
+internal fun resolveLibraryLineHeight(style: TextStyle): TextUnit =
+    if (style.lineHeight.isSp && style.fontSize.isSp && style.fontSize.value > 0f) {
+        (style.lineHeight.value / style.fontSize.value).em
+    } else {
+        style.lineHeight
+    }
+
+internal data class LibraryTypeFit(
+    val minimum: Int,
+    val maximum: Int,
+    val preferredLines: Int,
+    val adaptiveNarrowCeiling: Boolean = false,
+) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(
+        constraints: Constraints,
+        text: AnnotatedString,
+    ): TextUnit {
+        val effectiveMaximum = if (adaptiveNarrowCeiling && constraints.hasBoundedWidth) {
+            val widthDp = constraints.maxWidth.toDp()
+            if (widthDp < NARROW_VIEWPORT_BREAKPOINT) {
+                val fraction = ((widthDp.value - COMPACT_VIEWPORT_FLOOR_DP) / NARROW_VIEWPORT_SPAN_DP)
+                    .coerceIn(0f, 1f)
+                // A small phone starts halfway down the display ramp, even for a short title.
+                (minimum + (maximum - minimum) * (0.5f + fraction * 0.5f))
+                    .roundToInt()
+                    .coerceIn(minimum, maximum)
+            } else {
+                maximum
+            }
+        } else {
+            maximum
         }
-        return minimum.sp
+        return findFittingFontSize(minimum, effectiveMaximum) { candidate ->
+            val layout = performLayout(constraints, text, candidate.sp)
+            !layout.hasVisualOverflow && layout.lineCount <= preferredLines
+        }.sp
     }
 }
+
+internal inline fun findFittingFontSize(
+    minimum: Int,
+    maximum: Int,
+    fits: (Int) -> Boolean,
+): Int {
+    if (maximum <= minimum) return minimum
+    if (fits(maximum)) return maximum
+    var low = minimum
+    var high = maximum - 1
+    var best = minimum
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (fits(mid)) {
+            best = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    return best
+}
+
+private val NARROW_VIEWPORT_BREAKPOINT = 440.dp
+private const val COMPACT_VIEWPORT_FLOOR_DP = 320f
+private const val NARROW_VIEWPORT_SPAN_DP = 120f
