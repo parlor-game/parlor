@@ -95,14 +95,21 @@ internal class AppLifecycleRoomCoordinator(
 
     /** Forces immediate hard suspension when the OS background budget is about to expire. */
     suspend fun backgroundTimeExpiring(atEpochMillis: Long): Unit = transitionMutex.withLock {
-        val (owner, pending) = stateMutex.withLock {
-            activeRoom to retention.also { retention = null }
+        val (owner, pending, wasBackgrounded) = stateMutex.withLock {
+            val previouslyBackgrounded = appIsBackgrounded
+            if (!previouslyBackgrounded) {
+                appIsBackgrounded = true
+                lastBackgroundedAt = atEpochMillis
+            }
+            Triple(activeRoom, retention.also { retention = null }, previouslyBackgrounded)
         }
         pending?.job?.cancel()
         try {
-            if (owner != null && pending != null && pending.owner === owner && appIsBackgrounded) {
+            if (owner != null && pending != null && pending.owner === owner) {
                 val observedAt = pending.budget.observedAt(maxOf(atEpochMillis, nowMillis()))
                 owner.room.appBackgrounded(pending.startedAt, observedAt)
+            } else if (owner != null && !wasBackgrounded) {
+                owner.room.appBackgrounded(atEpochMillis, maxOf(atEpochMillis, nowMillis()))
             }
         } finally {
             notifyBackgroundSettled()

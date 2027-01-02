@@ -62,18 +62,39 @@ class AppLifecycleRoomCoordinatorTest {
         )
         var settled = 0
         coordinator.onBackgroundWorkSettled = { settled++ }
-        val room = RecordingLifecycleRoom()
+        val room = RetainableLifecycleRoom()
         assertFalse(coordinator.hasActiveRoom)
 
         coordinator.register("active-room", room)
         kotlin.test.assertTrue(coordinator.hasActiveRoom)
 
-        coordinator.backgroundTimeExpiring(atEpochMillis = 400L)
+        coordinator.backgrounded(atEpochMillis = 400L)
+        assertEquals(emptyList(), room.calls)
+
+        coordinator.backgroundTimeExpiring(atEpochMillis = 1_400L)
         assertEquals(listOf("background"), room.calls)
         kotlin.test.assertTrue(settled >= 1)
 
         coordinator.roomClosed("active-room")
         assertFalse(coordinator.hasActiveRoom)
+    }
+}
+
+private class RetainableLifecycleRoom : AppLifecycleAwareRoom {
+    val calls = mutableListOf<String>()
+    private val health = kotlinx.coroutines.flow.MutableStateFlow(true)
+
+    override suspend fun retainInBackground(
+        atEpochMillis: Long,
+        graceDeadlineEpochMillis: Long,
+    ): RetainedBackgroundConnection = RetainedBackgroundConnection(health)
+
+    override suspend fun appBackgrounded(atEpochMillis: Long) {
+        calls += "background"
+    }
+
+    override suspend fun appForegrounded(atEpochMillis: Long) {
+        calls += "foreground"
     }
 }
 

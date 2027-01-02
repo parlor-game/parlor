@@ -1628,7 +1628,9 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             } ?: continue
             val attempt = attemptSingleResume(kit, hostPeer, expectedFingerprint, credential)
             if (attempt != null) return attempt
-            withTimeoutOrNull(retryBackoffMs) { wakeup.receive() }
+            if (withTimeoutOrNull(retryBackoffMs) { wakeup.receiveCatching().isClosed } == true) {
+                return Result.Failure(ResumeConnectionFailure(NetError.Timeout))
+            }
             retryBackoffMs = (retryBackoffMs * 2L).coerceAtMost(MAX_RESUME_BACKOFF_MS)
         }
     }
@@ -4390,7 +4392,9 @@ internal class HostP2pRoom(
                     false
                 }
                 if (started) return@launch
-                withTimeoutOrNull(delayMs) { advertisingWakeup.receive() }
+                if (withTimeoutOrNull(delayMs) { advertisingWakeup.receiveCatching().isClosed } == true) {
+                    return@launch
+                }
                 delayMs = (delayMs * 2L).coerceAtMost(ADVERTISING_RETRY_MAX_MS)
             }
         }
@@ -5191,7 +5195,9 @@ internal class PeerP2pRoom(
                             }
                         }
                     }
-                    withTimeoutOrNull(retryBackoffMs) { resumeWakeup.receive() }
+                    if (withTimeoutOrNull(retryBackoffMs) { resumeWakeup.receiveCatching().isClosed } == true) {
+                        return@launch
+                    }
                     retryBackoffMs = (retryBackoffMs * 2L).coerceAtMost(MAX_RESUME_BACKOFF_MS)
                 }
         }
