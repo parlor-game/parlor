@@ -20,10 +20,7 @@ object DisplayTextScalars {
     }
 
     fun isUnsafeBmpCharacter(character: Char): Boolean =
-        character.isISOControl() ||
-            character.category == CharCategory.FORMAT ||
-            character.category == CharCategory.LINE_SEPARATOR ||
-            character.category == CharCategory.PARAGRAPH_SEPARATOR
+        character.isISOControl() || character.category == CharCategory.FORMAT
 
     /** Unicode 17.0.0 supplementary Cf scalars: Char.category sees surrogate units only. */
     fun isUnsafeSupplementaryPair(high: Char, low: Char): Boolean {
