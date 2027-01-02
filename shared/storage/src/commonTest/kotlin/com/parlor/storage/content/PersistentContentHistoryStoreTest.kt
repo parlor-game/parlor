@@ -110,12 +110,13 @@ class PersistentContentHistoryStoreTest {
             oversized["very-long-game-identifier/very-long-pack-identifier-$padded/1"] = fullOrdinals
         }
 
-        val encoded = ContentHistoryJson.encode(oversized)
-        assertTrue(encoded.length <= ContentHistoryJson.MAX_LENGTH)
+        val (retained, encoded) = ContentHistoryJson.encodeBounded(oversized, maxLength = 2_048)
+        assertTrue(encoded.length <= 2_048)
+        assertTrue(retained.size < MAX_PACK_HISTORIES)
 
         val decoded = ContentHistoryJson.decode(encoded)
+        assertEquals(retained, decoded)
         assertTrue(decoded.isNotEmpty())
-        assertTrue(decoded.size < MAX_PACK_HISTORIES)
         val newestKey = oversized.keys.last()
         val oldestKey = oversized.keys.first()
         assertEquals(fullOrdinals, decoded[newestKey])

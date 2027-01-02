@@ -238,7 +238,7 @@ class RestoredStateTest {
         submitting.join()
 
         assertTrue(submitting.isCancelled)
-        assertThat(recordedState?.phase).isInstanceOf(RrPhase.Finished::class)
+        assertThat(requireNotNull(recordedState).phase).isInstanceOf(RrPhase.Finished::class)
         assertThat(controller.currentState().phase).isInstanceOf(RrPhase.Finished::class)
         assertThat(controller.publicState.value.state.phase).isInstanceOf(RrPhase.Finished::class)
         controller.close()
