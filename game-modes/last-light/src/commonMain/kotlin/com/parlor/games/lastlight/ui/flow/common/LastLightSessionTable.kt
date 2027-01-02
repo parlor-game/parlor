@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -100,96 +99,88 @@ internal fun LastLightSessionTable(
         celebrateAnyWinner = celebrateAnyWinner,
     )
     val felt = cover == null && view.phase != GamePhase.FINISHED
-    val forceDark = (felt || cover != null) && ParlorTheme.colors.isLight
     ForceDarkStatusBar(enabled = felt || cover != null)
-    val themedContent: @Composable () -> Unit = {
-        LastLightTheme {
-            val tableContent: @Composable () -> Unit = {
-                Box(Modifier.fillMaxSize()) {
-                    val baseColumnModifier = if (cover != null) {
-                        Modifier.fillMaxSize().windowInsetsPadding(
-                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                        )
-                    } else {
-                        Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)
-                    }
-                    Column(modifier = baseColumnModifier.coveredByModal(optionsOpen)) {
-                        LastLightTableToolbar(
-                            onRequestLeave = onRequestLeave,
-                            onOptions = { optionsOpen = true },
-                            enabled = isForeground && !optionsOpen,
-                        )
-                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                            if (cover != null) {
-                                cover()
-                            } else {
-                                key(sessionId, view.viewerId) {
-                                    GameplayScreen(
-                                        view = view,
-                                        isHost = isHost,
-                                        canSendAction = canSendAction && !optionsOpen,
-                                        pendingAction = pendingAction,
-                                        privateContentVisible = privateContentVisible && isForeground && !optionsOpen,
-                                        canAdvanceRound = canAdvanceRound,
-                                        canReturnToLobby = canReturnToLobby,
-                                        onPlay = onPlay,
-                                        onChallenge = onChallenge,
-                                        onNextRound = onNextRound,
-                                        onReturnToLobby = onReturnToLobby,
-                                        privacyEpoch = effectiveEpoch,
-                                        isPartyMatch = isPartyMatch,
-                                        connected = canSendAction,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
+    LastLightTheme {
+        val tableContent: @Composable () -> Unit = {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val baseColumnModifier = if (cover != null) {
+                    Modifier.fillMaxSize().windowInsetsPadding(
+                        WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                } else {
+                    Modifier.fillMaxSize().parlorSafeContentPadding(0.dp)
+                }
+                Column(modifier = baseColumnModifier.then(if (optionsOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    LastLightTableToolbar(
+                        onRequestLeave = onRequestLeave,
+                        onOptions = { optionsOpen = true },
+                        enabled = isForeground && !optionsOpen,
+                    )
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                        if (cover != null) {
+                            cover()
+                        } else {
+                            key(sessionId, view.viewerId) {
+                                GameplayScreen(
+                                    view = view,
+                                    isHost = isHost,
+                                    canSendAction = canSendAction && !optionsOpen,
+                                    pendingAction = pendingAction,
+                                    privateContentVisible = privateContentVisible && isForeground && !optionsOpen,
+                                    canAdvanceRound = canAdvanceRound,
+                                    canReturnToLobby = canReturnToLobby,
+                                    onPlay = onPlay,
+                                    onChallenge = onChallenge,
+                                    onNextRound = onNextRound,
+                                    onReturnToLobby = onReturnToLobby,
+                                    privacyEpoch = effectiveEpoch,
+                                    isPartyMatch = isPartyMatch,
+                                    connected = canSendAction,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
                         }
                     }
-                    if (optionsOpen) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            LastLightTableOptions(
-                                soundEnabled = soundEnabled,
-                                hapticsEnabled = hapticsEnabled,
-                                keepScreenAwake = keepScreenAwake,
-                                onSoundChanged = { soundEnabled = it },
-                                onHapticsChanged = { hapticsEnabled = it },
-                                onKeepScreenAwakeChanged = { enabled ->
-                                    if (canToggleAwake()) {
-                                        keepScreenAwake = enabled
-                                    }
-                                },
-                                onClose = { optionsOpen = false },
-                                availableWidth = maxWidth,
-                                availableHeight = maxHeight,
-                            )
-                        }
-                    }
+                }
+                if (optionsOpen) {
+                    LastLightTableOptions(
+                        soundEnabled = soundEnabled,
+                        hapticsEnabled = hapticsEnabled,
+                        keepScreenAwake = keepScreenAwake,
+                        onSoundChanged = { soundEnabled = it },
+                        onHapticsChanged = { hapticsEnabled = it },
+                        onKeepScreenAwakeChanged = { enabled ->
+                            if (canToggleAwake()) {
+                                keepScreenAwake = enabled
+                            }
+                        },
+                        onClose = { optionsOpen = false },
+                        availableWidth = maxWidth,
+                        availableHeight = maxHeight,
+                    )
                 }
             }
-            if (cover != null) {
-                LastLightCoverBackdrop(modifier.fillMaxSize(), content = tableContent)
-            } else {
-                TableBackdrop(modifier.fillMaxSize(), felt = felt) { tableContent() }
-            }
+        }
+        if (cover != null) {
+            LastLightCoverBackdrop(modifier.fillMaxSize(), content = tableContent)
+        } else {
+            TableBackdrop(modifier.fillMaxSize(), felt = felt) { tableContent() }
         }
     }
-    if (forceDark) {
-        ParlorTheme(themeMode = ThemeMode.Dark, reducedMotion = ParlorTheme.reducedMotion, content = themedContent)
-    } else {
-        themedContent()
-    }
 }
-
-private fun Modifier.coveredByModal(modalOpen: Boolean): Modifier =
-    focusProperties { canFocus = !modalOpen }
-        .then(if (modalOpen) Modifier.clearAndSetSemantics { } else Modifier)
 
 @Composable
 private fun LastLightCoverBackdrop(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (ParlorTheme.colors.isLight) {
+        ParlorTheme(themeMode = ThemeMode.Dark, reducedMotion = ParlorTheme.reducedMotion) {
+            LastLightTheme { LastLightCoverBackdrop(modifier, content) }
+        }
+        return
+    }
     Box(
         modifier = modifier
             .background(ParlorTheme.colors.coverScreen)

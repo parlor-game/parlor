@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,7 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -252,28 +252,24 @@ private fun HandCardFanRow(
     } else 8.dp
     val cardWidth = 64.dp
     Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
-            cards.forEachIndexed { index, card ->
-                key(card.id) {
-                    HandCard(
-                        card = card,
-                        index = index,
-                        count = cards.size,
-                        isSelected = card.id in selectedIds,
-                        canSelect = canSelect,
-                        onToggle = { onToggle(card.id) },
-                        modifier = Modifier
-                            .width(cardWidth)
-                            .height(cardWidth * 1.5f + 8.dp)
-                            .rotate((index - gapCount / 2f) * 2f * direction),
-                    )
-                }
+            itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
+                HandCard(
+                    card = card,
+                    index = index,
+                    count = cards.size,
+                    isSelected = card.id in selectedIds,
+                    canSelect = canSelect,
+                    onToggle = { onToggle(card.id) },
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .height(cardWidth * 1.5f + 8.dp)
+                        .rotate((index - gapCount / 2f) * 2f * direction),
+                )
             }
         }
         if (scrolls) {
