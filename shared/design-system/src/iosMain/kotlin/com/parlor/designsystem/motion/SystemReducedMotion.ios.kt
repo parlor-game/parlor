@@ -24,7 +24,6 @@ actual fun rememberSystemReducedMotion(): Boolean {
         ) {
             reduced = UIAccessibilityIsReduceMotionEnabled()
         }
-        reduced = UIAccessibilityIsReduceMotionEnabled()
         onDispose { center.removeObserver(observer) }
     }
     return reduced

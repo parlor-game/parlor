@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -25,19 +26,27 @@ internal fun BoxScope.SystemBarScrims(
 ) {
     val topOwnedByChrome = LocalParlorTopInsetConsumed.current
     val bottomOwnedByChrome = LocalParlorBottomInsetConsumed.current
+    val topBrush = remember(canvasColor) {
+        Brush.verticalGradient(
+            0f to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_ALPHA),
+            TOP_SCRIM_MID_STOP to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_MID_ALPHA),
+            1f to canvasColor.copy(alpha = 0f),
+        )
+    }
+    val bottomBrush = remember(canvasColor) {
+        Brush.verticalGradient(
+            0f to canvasColor.copy(alpha = 0f),
+            BOTTOM_SCRIM_MID_STOP to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_MID_ALPHA),
+            1f to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_ALPHA),
+        )
+    }
     if (!topOwnedByChrome) {
         Spacer(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = TOP_SCRIM_FADE_HEIGHT)))
-                .background(
-                    Brush.verticalGradient(
-                        0f to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_ALPHA),
-                        TOP_SCRIM_MID_STOP to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_MID_ALPHA),
-                        1f to canvasColor.copy(alpha = 0f),
-                    ),
-                ),
+                .windowInsetsTopHeight(WindowInsets.statusBars.add(TopScrimExtraInsets))
+                .background(topBrush),
         )
     }
     if (drawNavigationBarScrim && !bottomOwnedByChrome) {
@@ -45,22 +54,16 @@ internal fun BoxScope.SystemBarScrims(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .windowInsetsBottomHeight(
-                    WindowInsets.navigationBars.add(WindowInsets(bottom = BOTTOM_SCRIM_FADE_HEIGHT)),
-                )
-                .background(
-                    Brush.verticalGradient(
-                        0f to canvasColor.copy(alpha = 0f),
-                        BOTTOM_SCRIM_MID_STOP to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_MID_ALPHA),
-                        1f to canvasColor.copy(alpha = SYSTEM_BAR_SCRIM_ALPHA),
-                    ),
-                ),
+                .windowInsetsBottomHeight(WindowInsets.navigationBars.add(BottomScrimExtraInsets))
+                .background(bottomBrush),
         )
     }
 }
 
 private val TOP_SCRIM_FADE_HEIGHT = 10.dp
 private val BOTTOM_SCRIM_FADE_HEIGHT = 10.dp
+private val TopScrimExtraInsets = WindowInsets(top = TOP_SCRIM_FADE_HEIGHT)
+private val BottomScrimExtraInsets = WindowInsets(bottom = BOTTOM_SCRIM_FADE_HEIGHT)
 private const val TOP_SCRIM_MID_STOP = 0.65f
 private const val BOTTOM_SCRIM_MID_STOP = 0.45f
 private const val SYSTEM_BAR_SCRIM_ALPHA = 0.78f

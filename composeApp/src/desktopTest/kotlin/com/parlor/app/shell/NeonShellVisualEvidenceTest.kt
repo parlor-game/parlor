@@ -61,8 +61,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
+import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 
 /** Composes production surfaces with public comparison fixtures only. */
@@ -70,17 +69,23 @@ import org.koin.dsl.module
 class NeonShellVisualEvidenceTest {
     @Test
     fun capture_shared_shell_in_english_and_arabic_with_both_themes() {
-        if (System.getenv("PARLOR_UI_SCREENSHOT_DIR").isNullOrBlank()) return
+        val writeScreenshots = !System.getenv("PARLOR_UI_SCREENSHOT_DIR").isNullOrBlank()
         for (language in listOf(AppLanguage.English, AppLanguage.Arabic)) {
             for (theme in listOf(ThemeMode.Dark, ThemeMode.Light)) {
-                capture(language, theme, width = 390, fontScale = 1f)
-                capture(language, theme, width = 320, fontScale = 2f)
-                capture(language, theme, width = 768, fontScale = 1f)
+                capture(language, theme, width = 390, fontScale = 1f, writeScreenshots = writeScreenshots)
+                capture(language, theme, width = 320, fontScale = 2f, writeScreenshots = writeScreenshots)
+                capture(language, theme, width = 768, fontScale = 1f, writeScreenshots = writeScreenshots)
             }
         }
     }
 
-    private fun capture(language: AppLanguage, theme: ThemeMode, width: Int, fontScale: Float) {
+    private fun capture(
+        language: AppLanguage,
+        theme: ThemeMode,
+        width: Int,
+        fontScale: Float,
+        writeScreenshots: Boolean,
+    ) {
         val english = language == AppLanguage.English
         val name = if (english) "Layla" else "ليلى"
         val settings = InMemorySettingsStore(
@@ -116,10 +121,9 @@ class NeonShellVisualEvidenceTest {
         val setup = GameHostSetupCheckpoint(spec.kind("setup"), spec.defaultCaseId)
         val screen = mutableStateOf("settings")
         val suffix = "${language.tag}-${theme.tag}-$width" + if (fontScale == 1f) "" else "-2.0"
-        startKoin { modules(module { single<SettingsStore> { settings } }) }
-        try {
-            runComposeUiTest {
-                setContent {
+        runComposeUiTest {
+            setContent {
+                KoinApplication(application = { modules(module { single<SettingsStore> { settings } }) }) {
                     CompositionLocalProvider(
                         LocalDensity provides Density(1f, fontScale),
                         LocalPreferredDisplayName provides name,
@@ -161,33 +165,31 @@ class NeonShellVisualEvidenceTest {
                         }
                     }
                 }
-                for (state in listOf("settings", "profile", "permission", "name-entry", "room-code", "waiting", "join-pending", "lobby")) {
-                    runOnIdle { screen.value = state }
-                    onNodeWithTag("acceptance-viewport").assertIsDisplayed()
-                    captureShellAcceptance("$state-$suffix")
-                    if (state == "profile") {
-                        onNodeWithText(if (english) "Edit" else "تعديل").performClick()
-                        captureShellAcceptance("profile-edit-$suffix")
-                    }
-                    if (state == "room-code") {
-                        val input = onNode(hasSetTextAction())
-                        input.performTextReplacement("wx-2y 3z")
-                        input.assertTextContains("WX2Y3Z")
-                        input.performImeAction()
-                        captureShellAcceptance("room-code-filled-$suffix")
-                    }
-                    if (state == "lobby" && width == 390) {
-                        val seat = onNodeWithText(if (english) "Salma" else "سلمى").assertIsDisplayed().fetchSemanticsNode()
-                        assertEquals(seat.size.height.toFloat(), seat.boundsInRoot.height, "The final seat must be fully visible")
-                    }
-                    if (state == "lobby" && !english && theme == ThemeMode.Dark && fontScale == 2f) {
-                        onNodeWithText("خروج").performScrollTo().assertIsDisplayed()
-                        captureShellAcceptance("lobby-actions-$suffix")
-                    }
+            }
+            for (state in listOf("settings", "profile", "permission", "name-entry", "room-code", "waiting", "join-pending", "lobby")) {
+                runOnIdle { screen.value = state }
+                onNodeWithTag("acceptance-viewport").assertIsDisplayed()
+                if (writeScreenshots) captureShellAcceptance("$state-$suffix")
+                if (state == "profile") {
+                    onNodeWithText(if (english) "Edit" else "تعديل").performClick()
+                    if (writeScreenshots) captureShellAcceptance("profile-edit-$suffix")
+                }
+                if (state == "room-code") {
+                    val input = onNode(hasSetTextAction())
+                    input.performTextReplacement("wx-2y 3z")
+                    input.assertTextContains("WX2Y3Z")
+                    input.performImeAction()
+                    if (writeScreenshots) captureShellAcceptance("room-code-filled-$suffix")
+                }
+                if (state == "lobby" && width == 390) {
+                    val seat = onNodeWithText(if (english) "Salma" else "سلمى").assertIsDisplayed().fetchSemanticsNode()
+                    assertEquals(seat.size.height.toFloat(), seat.boundsInRoot.height, "The final seat must be fully visible")
+                }
+                if (state == "lobby" && !english && theme == ThemeMode.Dark && fontScale == 2f) {
+                    onNodeWithText("خروج").performScrollTo().assertIsDisplayed()
+                    if (writeScreenshots) captureShellAcceptance("lobby-actions-$suffix")
                 }
             }
-        } finally {
-            stopKoin()
         }
     }
 }

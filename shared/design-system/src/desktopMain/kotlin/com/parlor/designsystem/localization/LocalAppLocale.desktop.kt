@@ -10,7 +10,8 @@ import java.util.Locale
 
 /**
  * Desktop Compose resources read the JVM default locale. The effect scopes an
- * explicit development-target override and restores it when disposed.
+ * explicit development-target override via [ScopedLocaleOverrides] so
+ * overlapping compositions cannot clobber each other on disposal.
  */
 @Composable
 internal actual fun PlatformAppLocale(
@@ -21,18 +22,12 @@ internal actual fun PlatformAppLocale(
     var appliedLanguageTag by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(languageTag) {
-        val previousLocale = Locale.getDefault()
-        val requestedLocale = languageTag?.let(Locale::forLanguageTag) ?: previousLocale
-        if (languageTag != null) Locale.setDefault(requestedLocale)
+        val requestedLocale = languageTag?.let(Locale::forLanguageTag) ?: Locale.getDefault()
+        val releaseLocale = desktopLocaleOverrides.acquire(requestedLocale)
         appliedLanguageTag = requestedLocale.toLanguageTag()
 
         onDispose {
-            if (
-                languageTag != null &&
-                Locale.getDefault().toLanguageTag() == requestedLocale.toLanguageTag()
-            ) {
-                Locale.setDefault(previousLocale)
-            }
+            releaseLocale()
         }
     }
 
@@ -42,3 +37,8 @@ internal actual fun PlatformAppLocale(
     }
     content(activeTag)
 }
+
+private val desktopLocaleOverrides = ScopedLocaleOverrides(
+    read = { Locale.getDefault() },
+    write = { locale: Locale -> Locale.setDefault(locale) },
+)

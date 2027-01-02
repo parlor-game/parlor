@@ -81,3 +81,10 @@ data class ParlorIconSize(
     val xl: Dp = 32.dp,
     val hero: Dp = 64.dp,
 )
+
+val DefaultParlorSpacing: ParlorSpacing = ParlorSpacing()
+val DefaultParlorElevation: ParlorElevation = ParlorElevation()
+val DefaultParlorRadii: ParlorRadii = ParlorRadii()
+val DefaultParlorBlur: ParlorBlur = ParlorBlur()
+val DefaultParlorBorders: ParlorBorders = ParlorBorders()
+val DefaultParlorIconSize: ParlorIconSize = ParlorIconSize()

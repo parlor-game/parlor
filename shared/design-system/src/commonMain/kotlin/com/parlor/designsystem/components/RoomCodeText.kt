@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -49,7 +52,7 @@ fun RoomCodeText(code: String, modifier: Modifier = Modifier) {
                 textDirection = TextDirection.Ltr,
                 fontSize = codeSize.sp,
                 letterSpacing = 2.sp,
-                lineHeight = 36.sp,
+                lineHeight = (codeSize * ROOM_CODE_LINE_HEIGHT_MULTIPLIER).sp,
             ),
             color = ParlorTheme.colors.accentEmber,
             textAlign = TextAlign.Center,
@@ -88,7 +91,6 @@ private fun CopyRoomCodeButton(code: String, compact: Boolean) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(code) { mutableStateOf(false) }
     val colors = ParlorTheme.colors
-    val pill = RoundedCornerShape(ParlorTheme.radii.pill)
     val copy = {
         clipboard.setText(AnnotatedString(code))
         copied = true
@@ -96,16 +98,32 @@ private fun CopyRoomCodeButton(code: String, compact: Boolean) {
     val icon = if (copied) ParlorIcons.Check else ParlorIcons.Copy
     val label = stringResource(if (copied) Res.string.room_code_copied else Res.string.room_code_copy)
     if (compact) {
-        ParlorIconButton(icon, label, copy, tint = colors.accentEmber)
+        ParlorIconButton(
+            icon = icon,
+            contentDescription = label,
+            onClick = copy,
+            tint = colors.accentEmber,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
         return
     }
-    TextButton(modifier = Modifier.background(colors.surfaceInset, pill).border(1.dp, colors.borderGlow, pill), onClick = copy) {
-        Icon(icon, null, Modifier.size(ParlorTheme.iconSize.s))
+    TextButton(
+        modifier = Modifier
+            .libraryFocusOutline(CopyButtonShape)
+            .background(colors.surfaceInset, CopyButtonShape)
+            .border(1.dp, colors.borderGlow, CopyButtonShape)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        onClick = copy,
+    ) {
+        Icon(icon, null, Modifier.size(ParlorTheme.iconSize.s), tint = colors.accentEmber)
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
             style = ParlorTheme.typography.labelMedium,
-            color = ParlorTheme.colors.accentEmber,
+            color = colors.accentEmber,
         )
     }
 }
+
+private const val ROOM_CODE_LINE_HEIGHT_MULTIPLIER = 36f / 28f
+private val CopyButtonShape = RoundedCornerShape(24.dp)

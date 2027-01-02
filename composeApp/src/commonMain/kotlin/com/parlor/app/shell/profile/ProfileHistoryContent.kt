@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -101,6 +102,7 @@ import com.parlor.storage.profile.ProfileHistoryStatus
 import com.parlor.storage.profile.ProfileStatsStore
 import io.github.nativra.ui.dialog.AdaptiveAlertDialog
 import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -203,7 +205,10 @@ private fun StatisticsDetails(ledger: PlayerProfileLedger, titles: Map<GameId, S
         if (stats.byGame.isNotEmpty()) {
             ProfileHeading(stringResource(Res.string.profile_game_breakdown))
             val unknown = stringResource(Res.string.profile_unknown_game)
-            for ((game, counts) in stats.byGame.entries.sortedBy { titles[it.key] ?: it.key.raw }) {
+            val sortedByGame = remember(stats.byGame, titles) {
+                stats.byGame.entries.sortedBy { titles[it.key] ?: it.key.raw }
+            }
+            for ((game, counts) in sortedByGame) {
                 ProfileDetail(stringResource(Res.string.profile_game_stats, titles[game] ?: unknown, counts.matchesPlayed, counts.wins))
             }
         }
@@ -290,7 +295,7 @@ private fun MatchRow(game: GameId, title: String, standing: MatchStanding?) {
 private fun LeaderboardCard(ledger: PlayerProfileLedger) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileDetail(stringResource(Res.string.profile_leaderboard_help))
-        val entries = remember(ledger.recentMatches) { ledger.leaderboard.take(LEADERBOARD_LIMIT) }
+        val entries = remember(ledger.leaderboard) { ledger.leaderboard.take(LEADERBOARD_LIMIT) }
         if (entries.isEmpty()) ProfileDetail(stringResource(Res.string.profile_leaderboard_empty))
         for (entry in entries) {
             ProfileDetail(stringResource(
@@ -332,7 +337,14 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
                 busy = true
                 scope.launch {
                     try {
-                        failed = !store.reset()
+                        val succeeded = try {
+                            store.reset()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                            false
+                        }
+                        failed = !succeeded
                         confirming = failed
                     } finally {
                         busy = false
@@ -358,10 +370,22 @@ internal fun ResetProfileHistory(store: ProfileStatsStore, scope: CoroutineScope
                 }
             },
             materialConfirmButton = {
-                TextButton(enabled = !busy, onClick = triggerReset) { Text(clear) }
+                TextButton(
+                    enabled = !busy,
+                    onClick = triggerReset,
+                    modifier = Modifier.heightIn(min = RESET_DIALOG_BUTTON_MIN_HEIGHT),
+                ) {
+                    Text(clear, color = ParlorTheme.colors.semanticDanger)
+                }
             },
             materialDismissButton = {
-                TextButton(enabled = !busy, onClick = dismiss) { Text(cancelLabel) }
+                TextButton(
+                    enabled = !busy,
+                    onClick = dismiss,
+                    modifier = Modifier.heightIn(min = RESET_DIALOG_BUTTON_MIN_HEIGHT),
+                ) {
+                    Text(cancelLabel)
+                }
             },
         )
     }
@@ -399,3 +423,4 @@ private fun ProfileStatus(text: String) {
 }
 
 private const val LEADERBOARD_LIMIT = 10
+private val RESET_DIALOG_BUTTON_MIN_HEIGHT = 48.dp

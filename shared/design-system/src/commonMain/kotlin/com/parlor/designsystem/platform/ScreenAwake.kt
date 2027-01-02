@@ -2,24 +2,28 @@ package com.parlor.designsystem.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Optional convenience, never a wake lock, background task, or manual-lock override. */
 @Composable
 fun ScreenAwakeEffect(sessionId: String, enabled: Boolean) {
-    val host = LocalScreenAwakeHost.current ?: rememberScreenAwakeHost()
-    DisposableEffect(host) {
+    val providedHost = LocalScreenAwakeHost.current
+    val host = providedHost ?: rememberScreenAwakeHost()
+    val ownsHost = providedHost == null
+    DisposableEffect(host, ownsHost) {
         host.prepare()
         onDispose {
             host.setEnabled(false)
-            host.close()
+            if (ownsHost) host.close()
         }
     }
     DisposableEffect(host, sessionId) {
         onDispose { host.setEnabled(false) }
     }
-    SideEffect { host.setEnabled(enabled) }
+    LaunchedEffect(host, sessionId, enabled) {
+        host.setEnabled(enabled)
+    }
 }
 
 interface ScreenAwakeHost {

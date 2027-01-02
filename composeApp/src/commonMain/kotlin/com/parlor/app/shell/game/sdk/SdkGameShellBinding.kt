@@ -1,6 +1,7 @@
 package com.parlor.app.shell.game.sdk
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameEntryMode
@@ -14,6 +15,7 @@ import com.parlor.app.shell.game.PartyGameShell
 import com.parlor.app.shell.game.multiplayer.MultiplayerGameSpec
 import com.parlor.app.shell.game.multiplayer.MultiplayerShellContent
 import com.parlor.app.shell.game.multiplayer.PartyMatchContent
+import com.parlor.core.ids.SessionId
 import com.parlor.designsystem.theme.ParlorAccentScope
 import com.parlor.engine.action.GameAction
 import com.parlor.engine.definition.GameDefinition
@@ -21,9 +23,11 @@ import com.parlor.engine.event.GameEvent
 import com.parlor.engine.state.GameState
 import com.parlor.networking.protocol.SessionEndReason
 import com.parlor.sdk.host.SdkHostServices
+import com.parlor.sdk.local.LocalGameFeature
 import com.parlor.sdk.module.GameCatalogDescriptor
 import com.parlor.sdk.module.GameEntryCapability
 import com.parlor.sdk.module.ParlorGamePlugin
+import com.parlor.session.PlayMode
 import com.parlor.session.multidevice.ProcessMultiplayerSession
 
 /**
@@ -79,13 +83,14 @@ internal class SdkGameShellBinding<S : GameState, A : GameAction, E : GameEvent>
         onReturnToParty: () -> Unit,
         onHostStarted: suspend () -> Unit,
         modifier: Modifier,
+        busy: Boolean,
     ) {
         val spec = multiplayerSpec
         if (spec == null) {
             InvalidGameRouteFallback(onReturnToParty)
         } else {
             ParlorAccentScope(plugin.accent) {
-                PartyMatchContent(spec, session, onEndHostMatch, onReturnToParty, onHostStarted, modifier)
+                PartyMatchContent(spec, session, onEndHostMatch, onReturnToParty, onHostStarted, modifier, busy)
             }
         }
     }
@@ -101,7 +106,17 @@ internal class SdkGameShellBinding<S : GameState, A : GameAction, E : GameEvent>
         ParlorAccentScope(plugin.accent) {
             val spec = multiplayerSpec
             val localFeature = plugin.local
-            val presentation = catalogPresentation()
+            if (spec == null && localFeature == null) {
+                InvalidGameRouteFallback(onExit)
+                return@ParlorAccentScope
+            }
+            val descriptor = plugin.catalogDescriptor()
+            val presentation = remember(descriptor) { descriptor.toCatalogPresentation() }
+            val localContent = remember(localFeature) {
+                localFeature?.let { local ->
+                    createLocalHostContent(local)
+                }
+            }
             when {
                 spec != null -> MultiplayerShellContent(
                     spec = spec,
@@ -111,20 +126,7 @@ internal class SdkGameShellBinding<S : GameState, A : GameAction, E : GameEvent>
                     onExit = onExit,
                     backRequest = backRequest,
                     modifier = modifier,
-                    localContent = localFeature?.let { local ->
-                        { resumeSessionId, playMode, activeBack, leaveLocal, localModifier ->
-                            SdkLocalGameHost(
-                                plugin = plugin,
-                                localFeature = local,
-                                hostServices = hostServices,
-                                resumeSessionId = resumeSessionId,
-                                playMode = playMode,
-                                backRequestId = activeBack,
-                                onExit = leaveLocal,
-                                modifier = localModifier,
-                            )
-                        }
-                    },
+                    localContent = localContent,
                 )
                 localFeature != null -> SdkLocalOnlyShellContent(
                     plugin = plugin,
@@ -141,6 +143,22 @@ internal class SdkGameShellBinding<S : GameState, A : GameAction, E : GameEvent>
             }
         }
     }
+
+    private fun createLocalHostContent(
+        local: LocalGameFeature<S, A, E>,
+    ): @Composable (SessionId?, PlayMode, Long, () -> Unit, Modifier) -> Unit =
+        { resumeSessionId, playMode, activeBack, leaveLocal, localModifier ->
+            SdkLocalGameHost(
+                plugin = plugin,
+                localFeature = local,
+                hostServices = hostServices,
+                resumeSessionId = resumeSessionId,
+                playMode = playMode,
+                backRequestId = activeBack,
+                onExit = leaveLocal,
+                modifier = localModifier,
+            )
+        }
 }
 
 internal fun GameEntryCapability.toGameEntryMode(): GameEntryMode = when (this) {

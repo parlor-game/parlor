@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
@@ -65,18 +66,59 @@ fun rememberParlorTypography(): ParlorTypography {
 
 @Composable
 private fun bodySansFamily(): FontFamily = FontFamily(
-    Font(Res.font.inter, weight = FontWeight.Normal, style = FontStyle.Normal),
-    Font(Res.font.inter, weight = FontWeight.Medium, style = FontStyle.Normal),
-    Font(Res.font.inter, weight = FontWeight.SemiBold, style = FontStyle.Normal),
-    Font(Res.font.inter, weight = FontWeight.Bold, style = FontStyle.Normal),
+    Font(
+        resource = Res.font.inter,
+        weight = FontWeight.Normal,
+        style = FontStyle.Normal,
+        variationSettings = NormalWeightVariation,
+    ),
+    Font(
+        resource = Res.font.inter,
+        weight = FontWeight.Medium,
+        style = FontStyle.Normal,
+        variationSettings = MediumWeightVariation,
+    ),
+    Font(
+        resource = Res.font.inter,
+        weight = FontWeight.SemiBold,
+        style = FontStyle.Normal,
+        variationSettings = SemiBoldWeightVariation,
+    ),
+    Font(
+        resource = Res.font.inter,
+        weight = FontWeight.Bold,
+        style = FontStyle.Normal,
+        variationSettings = BoldWeightVariation,
+    ),
 )
 
 @Composable
 private fun timerMonoFamily(): FontFamily = FontFamily(
-    Font(Res.font.jetbrains_mono, weight = FontWeight.Light, style = FontStyle.Normal),
-    Font(Res.font.jetbrains_mono, weight = FontWeight.Normal, style = FontStyle.Normal),
-    Font(Res.font.jetbrains_mono, weight = FontWeight.Medium, style = FontStyle.Normal),
+    Font(
+        resource = Res.font.jetbrains_mono,
+        weight = FontWeight.Light,
+        style = FontStyle.Normal,
+        variationSettings = LightWeightVariation,
+    ),
+    Font(
+        resource = Res.font.jetbrains_mono,
+        weight = FontWeight.Normal,
+        style = FontStyle.Normal,
+        variationSettings = NormalWeightVariation,
+    ),
+    Font(
+        resource = Res.font.jetbrains_mono,
+        weight = FontWeight.Medium,
+        style = FontStyle.Normal,
+        variationSettings = MediumWeightVariation,
+    ),
 )
+
+private val LightWeightVariation = FontVariation.Settings(FontVariation.weight(FontWeight.Light.weight))
+private val NormalWeightVariation = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight))
+private val MediumWeightVariation = FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight))
+private val SemiBoldWeightVariation = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight))
+private val BoldWeightVariation = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight))
 
 private fun buildParlorTypography(
     displaySans: FontFamily,

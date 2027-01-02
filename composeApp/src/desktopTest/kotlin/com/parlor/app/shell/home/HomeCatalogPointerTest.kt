@@ -131,7 +131,6 @@ class HomeCatalogPointerTest {
             assertEquals(if (gesture == CatalogGesture.Press) listOf(games[index].definition.id) else emptyList(), selections)
             assertEquals(gesture != CatalogGesture.Press, visible.value)
         }
-        println("Public catalog pointer: game=${games[index].definition.id.raw}, locale=${language.tag}, scale=$fontScale, gesture=$gesture, remount=$remount, swipe=$swipe")
     }
 }
 

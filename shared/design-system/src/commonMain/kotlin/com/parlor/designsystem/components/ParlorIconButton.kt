@@ -1,6 +1,5 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,7 +7,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
@@ -17,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,7 +51,6 @@ fun ParlorIconButton(
     val colors = ParlorTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     val containerColor = when (variant) {
         ParlorIconButtonVariant.Surface -> colors.surfaceElevated
         ParlorIconButtonVariant.Ghost -> colors.transparent
@@ -86,7 +84,8 @@ fun ParlorIconButton(
         interactionSource = interaction,
         modifier = modifier
             .size(ParlorTheme.spacing.xxl)
-            .border(ParlorTheme.borders.hairline, borderColor, shape)
+            .libraryFocusOutline(CircleShape)
+            .border(ParlorTheme.borders.hairline, borderColor, CircleShape)
             .semantics {
                 this.contentDescription = contentDescription
                 if (enabled) onClick { onClick(); true }
@@ -111,7 +110,7 @@ fun ParlorDeleteButton(contentDescription: String, onClick: () -> Unit, enabled:
     val colors = ParlorTheme.colors
     val danger = colors.semanticDanger
     val interaction = remember { MutableInteractionSource() }
-    val isPressed by interaction.collectIsPressedAsState()
+    val pressedState = interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .size(ParlorTheme.spacing.xxl)
@@ -133,7 +132,9 @@ fun ParlorDeleteButton(contentDescription: String, onClick: () -> Unit, enabled:
             modifier = Modifier
                 .size(DeleteBadgeSize)
                 .clip(CircleShape)
-                .background(danger.copy(alpha = if (isPressed && enabled) 0.22f else 0.11f))
+                .drawBehind {
+                    drawCircle(danger.copy(alpha = if (pressedState.value && enabled) 0.22f else 0.11f))
+                }
                 .border(1.dp, danger.copy(alpha = if (enabled) 0.32f else 0.16f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {

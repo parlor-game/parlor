@@ -5,16 +5,18 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -30,22 +32,67 @@ import kotlinx.coroutines.launch
  * ```
  */
 @Composable
-fun Modifier.bringIntoViewOnFocus(): Modifier = composed {
+fun Modifier.bringIntoViewOnFocus(): Modifier {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
     val requester = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    var focused by remember { mutableStateOf(false) }
-    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    LaunchedEffect(focused, imeBottom) {
-        if (focused && imeBottom > 0) {
-            requester.bringIntoView()
+    return this
+        .bringIntoViewRequester(requester)
+        .then(BringIntoViewOnFocusElement(requester, ime, density))
+}
+
+private data class BringIntoViewOnFocusElement(
+    val requester: BringIntoViewRequester,
+    val ime: WindowInsets,
+    val density: Density,
+) : ModifierNodeElement<BringIntoViewOnFocusNode>() {
+    override fun create(): BringIntoViewOnFocusNode =
+        BringIntoViewOnFocusNode(requester, ime, density)
+
+    override fun update(node: BringIntoViewOnFocusNode) {
+        node.requester = requester
+        node.ime = ime
+        node.density = density
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "bringIntoViewOnFocus"
+    }
+}
+
+private class BringIntoViewOnFocusNode(
+    var requester: BringIntoViewRequester,
+    var ime: WindowInsets,
+    var density: Density,
+) : Modifier.Node(), FocusEventModifierNode {
+    private var observeJob: Job? = null
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.isFocused) {
+            if (observeJob?.isActive != true) {
+                observeJob = coroutineScope.launch {
+                    val initialBottom = ime.getBottom(density)
+                    launch { requester.bringIntoView() }
+                    var firstEmission = true
+                    snapshotFlow { ime.getBottom(density) }
+                        .distinctUntilChanged()
+                        .collectLatest { bottom ->
+                            val isUnchangedInitial = firstEmission && bottom == initialBottom
+                            firstEmission = false
+                            if (!isUnchangedInitial && bottom > 0) {
+                                requester.bringIntoView()
+                            }
+                        }
+                }
+            }
+        } else {
+            observeJob?.cancel()
+            observeJob = null
         }
     }
-    this
-        .bringIntoViewRequester(requester)
-        .onFocusEvent { state ->
-            focused = state.isFocused
-            if (state.isFocused) {
-                scope.launch { requester.bringIntoView() }
-            }
-        }
+
+    override fun onDetach() {
+        observeJob?.cancel()
+        observeJob = null
+    }
 }

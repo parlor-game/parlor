@@ -49,9 +49,21 @@ internal fun OpenIncomingJoinLink(
     val incompatible = stringResource(Res.string.invite_update_required)
     val busy = stringResource(Res.string.invite_busy)
     val canOpen = ownerIdle && !openingRecovery && !deletingRecovery
-    LaunchedEffect(pending, active, canOpen, navigator, router) {
+    LaunchedEffect(
+        pending,
+        active,
+        openingRecovery,
+        deletingRecovery,
+        canOpen,
+        navigator,
+        router,
+        invalid,
+        incompatible,
+        busy,
+    ) {
         val delivery = pending ?: return@LaunchedEffect
-        if (!active || !IncomingJoinLinks.take(delivery)) return@LaunchedEffect
+        if (!active || openingRecovery || deletingRecovery) return@LaunchedEffect
+        if (!IncomingJoinLinks.take(delivery)) return@LaunchedEffect
         val decoded = delivery.decoded
         val onOpenTopLevel = navigator.currentRoute.isTopLevel &&
             !(navigator.currentRoute == AppRoute.Party && navigator.isPartyFlowGuarded)

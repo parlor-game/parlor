@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import com.parlor.designsystem.components.AdmissionWaiting
 import com.parlor.networking.transport.ApprovalWait
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -20,6 +22,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.parlor.app.lifecycle.AppLifecycleCoordinator
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_game_error_body
 import com.parlor.app.resources.room_game_approval_expired
@@ -37,11 +40,23 @@ import com.parlor.designsystem.components.LibrarySurface
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
-import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.networking.room.NetError
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.getKoin
+
+@Composable
+internal fun rememberPrivateContentCovered(): Boolean {
+    val lifecycle = getKoin().getOrNull<AppLifecycleCoordinator>() ?: return false
+    val coveredFlow = remember(lifecycle) {
+        lifecycle.visibility.map { it.privateContentCovered }.distinctUntilChanged()
+    }
+    val covered by coveredFlow.collectAsState(initial = lifecycle.visibility.value.privateContentCovered)
+    return covered
+}
 
 @Composable
 internal fun RoomGameStatus(
@@ -95,7 +110,7 @@ internal fun RoomButton(
 ) {
     ParlorButton(
         label = label, contentDescription = label, onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle)),
+        modifier = Modifier.fillMaxWidth(),
         variant = if (secondary) ParlorButtonVariant.Secondary else ParlorButtonVariant.Primary,
         illuminated = !secondary,
     )

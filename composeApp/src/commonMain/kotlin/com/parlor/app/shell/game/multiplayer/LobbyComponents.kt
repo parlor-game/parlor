@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,15 +70,16 @@ internal fun LobbyInvitation(
     party: PartyBanner? = null,
     game: GameCatalogPresentation? = null,
     showHeading: Boolean = true,
+    linkOwnerKey: Any? = createLink,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showHeading) InvitationHeading(game, party, hostName)
-        key(code, roomTag, createLink) {
-            val link by produceState<String?>(null) {
+        val link by key(code, roomTag, linkOwnerKey) {
+            produceState<String?>(null) {
                 value = if (roomTag == null) null else createLink?.invoke()
             }
-            InvitationCode(code, link)
         }
+        InvitationCode(code, link)
         LobbyRoomTag(roomTag)
         if (party != null) {
             val label = stringResource(Res.string.party_invite_players)
@@ -147,7 +149,10 @@ internal fun LobbyRoster(hostName: String, connected: List<RoomMember>) {
             modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         val host = stringResource(Res.string.lobby_player_host)
         val ready = stringResource(Res.string.lobby_player_ready)
-        AdaptiveCardGrid(listOf(hostName to host) + connected.map { it.displayName to ready }) { (name, status) ->
+        val seats = remember(hostName, host, connected, ready) {
+            listOf(hostName to host) + connected.map { it.displayName to ready }
+        }
+        AdaptiveCardGrid(seats) { (name, status) ->
             PlayerSeat(name, status)
         }
         if (connected.isEmpty()) {

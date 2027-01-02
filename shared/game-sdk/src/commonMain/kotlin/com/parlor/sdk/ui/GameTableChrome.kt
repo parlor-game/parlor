@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -32,18 +31,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -129,41 +129,45 @@ fun GameScrollFrame(
 
 @Composable
 private fun BoxScope.GameEdgeScrims(drawBottomScrim: Boolean) {
-    val colors = ParlorTheme.colors
+    val canvasColor = ParlorTheme.colors.surfaceCanvas
+    val topBrush = remember(canvasColor) {
+        Brush.verticalGradient(
+            0f to canvasColor.copy(alpha = EDGE_SCRIM_ALPHA),
+            0.65f to canvasColor.copy(alpha = EDGE_SCRIM_MID_ALPHA),
+            1f to canvasColor.copy(alpha = 0f),
+        )
+    }
+    val bottomBrush = remember(canvasColor) {
+        Brush.verticalGradient(
+            0f to canvasColor.copy(alpha = 0f),
+            0.45f to canvasColor.copy(alpha = EDGE_SCRIM_MID_ALPHA),
+            1f to canvasColor.copy(alpha = EDGE_SCRIM_ALPHA),
+        )
+    }
     Spacer(
         modifier = Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
-            .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = TOP_SCRIM_FADE_HEIGHT)))
-            .background(
-                Brush.verticalGradient(
-                    0f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_ALPHA),
-                    0.65f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_MID_ALPHA),
-                    1f to colors.surfaceCanvas.copy(alpha = 0f),
-                ),
-            ),
+            .windowInsetsTopHeight(WindowInsets.statusBars.add(TopScrimExtraInsets))
+            .background(topBrush),
     )
     if (drawBottomScrim) {
         Spacer(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .windowInsetsBottomHeight(
-                    WindowInsets.navigationBars.add(WindowInsets(bottom = BOTTOM_SCRIM_FADE_HEIGHT)),
-                )
-                .background(
-                    Brush.verticalGradient(
-                        0f to colors.surfaceCanvas.copy(alpha = 0f),
-                        0.45f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_MID_ALPHA),
-                        1f to colors.surfaceCanvas.copy(alpha = EDGE_SCRIM_ALPHA),
-                    ),
-                ),
+                .windowInsetsBottomHeight(WindowInsets.navigationBars.add(BottomScrimExtraInsets))
+                .background(bottomBrush),
         )
     }
 }
 
 private val TOP_SCRIM_FADE_HEIGHT = 10.dp
 private val BOTTOM_SCRIM_FADE_HEIGHT = 10.dp
+private val TopScrimExtraInsets = WindowInsets(top = TOP_SCRIM_FADE_HEIGHT)
+private val BottomScrimExtraInsets = WindowInsets(bottom = BOTTOM_SCRIM_FADE_HEIGHT)
+private val GamePillShape = RoundedCornerShape(24.dp)
+private val GameActionButtonShape = RoundedCornerShape(16.dp)
 private const val EDGE_SCRIM_ALPHA = 0.78f
 private const val EDGE_SCRIM_MID_ALPHA = 0.42f
 
@@ -198,15 +202,14 @@ fun GameStatusPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(GamePillShape)
             .background(if (accent) colors.surfaceHero else colors.surfaceHigher)
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = if (accent) colors.borderAccent.copy(alpha = 0.55f) else colors.borderSubtle,
-                shape = shape,
+                shape = GamePillShape,
             )
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.xs),
     ) {
@@ -225,22 +228,22 @@ fun GameTitleText(
     textAlign: TextAlign? = null,
     modifier: Modifier = Modifier,
 ) {
-    val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Use a compact heading tier when enlarged text meets narrow widths; never cap font scale.
-        val style = if (maxWidth / fontScale < 180.dp) {
-            ParlorTheme.typography.headingLarge
-        } else {
-            ParlorTheme.typography.displayMedium
-        }
-        Text(
-            text = text,
-            style = style,
-            color = ParlorTheme.colors.textPrimary,
-            textAlign = textAlign,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
-        )
+    val density = LocalDensity.current
+    val containerWidthPx = LocalWindowInfo.current.containerSize.width
+    val availableWidthDp = with(density) { containerWidthPx.toDp() }
+    // Use a compact heading tier when enlarged text meets narrow widths; never cap font scale.
+    val style = if (containerWidthPx > 0 && availableWidthDp / density.fontScale < 180.dp) {
+        ParlorTheme.typography.headingLarge
+    } else {
+        ParlorTheme.typography.displayMedium
     }
+    Text(
+        text = text,
+        style = style,
+        color = ParlorTheme.colors.textPrimary,
+        textAlign = textAlign,
+        modifier = modifier.fillMaxWidth().semantics { heading() },
+    )
 }
 
 /** Body copy styled for table instructions, prompts, and summaries. */
@@ -274,8 +277,7 @@ fun GameActionButton(
     val colors = ParlorTheme.colors
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(16.dp)
+    val pressedState = interaction.collectIsPressedAsState()
 
     val containerColor = when {
         !enabled && tone == GameButtonTone.Secondary -> colors.surfaceInset
@@ -295,25 +297,25 @@ fun GameActionButton(
         tone == GameButtonTone.Secondary -> colors.secondaryActionEdge
         else -> colors.transparent
     }
-    val pressedTint = if (pressed && enabled) {
-        when (tone) {
-            GameButtonTone.Secondary -> colors.secondaryPressTint.copy(alpha = 0.12f)
-            GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
-            GameButtonTone.Primary -> colors.actionPressTint
-        }
-    } else {
-        colors.transparent
+    val activePressedTint = when (tone) {
+        GameButtonTone.Secondary -> colors.secondaryPressTint.copy(alpha = 0.12f)
+        GameButtonTone.Destructive -> colors.textOnAccent.copy(alpha = 0.14f)
+        GameButtonTone.Primary -> colors.actionPressTint
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(shape)
+            .clip(GameActionButtonShape)
             .background(containerColor)
-            .background(pressedTint)
-            .border(ParlorTheme.borders.hairline, borderColor, shape)
-            .libraryFocusOutline(shape)
+            .drawBehind {
+                if (pressedState.value && enabled) {
+                    drawRect(activePressedTint)
+                }
+            }
+            .border(ParlorTheme.borders.hairline, borderColor, GameActionButtonShape)
+            .libraryFocusOutline(GameActionButtonShape)
             .semantics {
                 if (trailingBadge != null) {
                     contentDescription = text
@@ -337,7 +339,8 @@ fun GameActionButton(
         contentAlignment = Alignment.Center,
     ) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            modifier = if (trailingBadge != null) Modifier.clearAndSetSemantics {} else Modifier,
+            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s, Alignment.CenterHorizontally),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             ParlorActionLabel(text, contentColor)
@@ -364,7 +367,6 @@ fun GameHeaderAction(
     enabled: Boolean = true,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
     val containerColor: Color = when {
         !enabled -> colors.surfaceInset
         accent -> colors.surfaceHero
@@ -380,15 +382,22 @@ fun GameHeaderAction(
         accent -> colors.accentEmber
         else -> colors.textPrimary
     }
+    val customDescription = contentDescription != label
     Box(
         modifier = modifier
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
-            .clip(shape)
+            .clip(GamePillShape)
             .background(containerColor)
-            .border(width = ParlorTheme.borders.hairline, color = borderColor, shape = shape)
+            .border(width = ParlorTheme.borders.hairline, color = borderColor, shape = GamePillShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
+            .then(
+                if (customDescription) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
@@ -408,7 +417,7 @@ fun GameHeaderAction(
                 text = label,
                 style = ParlorTheme.typography.labelMedium,
                 color = contentColor,
-                modifier = if (contentDescription != label) Modifier.clearAndSetSemantics {} else Modifier,
+                modifier = if (customDescription) Modifier.clearAndSetSemantics {} else Modifier,
             )
         }
     }

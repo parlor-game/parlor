@@ -167,48 +167,63 @@ internal fun AppNavigationBar(
     modifier: Modifier = Modifier,
     onParty: () -> Unit = {},
 ) {
-    val destinations = listOf(
-        AppTopLevelDestination.Games,
-        AppTopLevelDestination.Party,
-        AppTopLevelDestination.Profile,
-        AppTopLevelDestination.Settings,
-    )
-    val tabs = listOf(
-        ParlorBottomTab(
-            label = stringResource(Res.string.navigation_games_label),
-            contentDescription = stringResource(Res.string.navigation_games_description),
-            icon = ParlorIcons.GamesGrid,
-            iosSymbol = "square.grid.2x2",
-            iosSelectedSymbol = "square.grid.2x2.fill",
-        ),
-        ParlorBottomTab(
-            label = stringResource(Res.string.party_open),
-            contentDescription = stringResource(Res.string.party_open) + ". " + stringResource(Res.string.party_library_caption),
-            icon = ParlorIcons.Lantern,
-            iosSymbol = "person.3",
-            iosSelectedSymbol = "person.3.fill",
-        ),
-        ParlorBottomTab(
-            label = stringResource(Res.string.navigation_profile_label),
-            contentDescription = stringResource(Res.string.navigation_profile_description),
-            icon = ParlorIcons.Profile,
-            hasBadge = LocalPreferredDisplayName.current != null,
-            iosSymbol = "person.crop.circle",
-            iosSelectedSymbol = "person.crop.circle.fill",
-        ),
-        ParlorBottomTab(
-            label = stringResource(Res.string.navigation_settings_label),
-            contentDescription = stringResource(Res.string.navigation_settings_description),
-            icon = ParlorIcons.Settings,
-            iosSymbol = "gearshape",
-            iosSelectedSymbol = "gearshape.fill",
-        ),
-    )
+    val gamesLabel = stringResource(Res.string.navigation_games_label)
+    val gamesDescription = stringResource(Res.string.navigation_games_description)
+    val partyLabel = stringResource(Res.string.party_open)
+    val partyCaption = stringResource(Res.string.party_library_caption)
+    val profileLabel = stringResource(Res.string.navigation_profile_label)
+    val profileDescription = stringResource(Res.string.navigation_profile_description)
+    val hasSavedProfile = LocalPreferredDisplayName.current != null
+    val settingsLabel = stringResource(Res.string.navigation_settings_label)
+    val settingsDescription = stringResource(Res.string.navigation_settings_description)
+    val tabs = remember(
+        gamesLabel,
+        gamesDescription,
+        partyLabel,
+        partyCaption,
+        profileLabel,
+        profileDescription,
+        hasSavedProfile,
+        settingsLabel,
+        settingsDescription,
+    ) {
+        listOf(
+            ParlorBottomTab(
+                label = gamesLabel,
+                contentDescription = gamesDescription,
+                icon = ParlorIcons.GamesGrid,
+                iosSymbol = "square.grid.2x2",
+                iosSelectedSymbol = "square.grid.2x2.fill",
+            ),
+            ParlorBottomTab(
+                label = partyLabel,
+                contentDescription = "$partyLabel. $partyCaption",
+                icon = ParlorIcons.Lantern,
+                iosSymbol = "person.3",
+                iosSelectedSymbol = "person.3.fill",
+            ),
+            ParlorBottomTab(
+                label = profileLabel,
+                contentDescription = profileDescription,
+                icon = ParlorIcons.Profile,
+                hasBadge = hasSavedProfile,
+                iosSymbol = "person.crop.circle",
+                iosSelectedSymbol = "person.crop.circle.fill",
+            ),
+            ParlorBottomTab(
+                label = settingsLabel,
+                contentDescription = settingsDescription,
+                icon = ParlorIcons.Settings,
+                iosSymbol = "gearshape",
+                iosSelectedSymbol = "gearshape.fill",
+            ),
+        )
+    }
     ParlorBottomTabBar(
         tabs = tabs,
-        selectedIndex = destinations.indexOf(selectedDestination),
+        selectedIndex = AppTopLevelDestinations.indexOf(selectedDestination),
         onTabSelected = { index ->
-            val destination = destinations[index]
+            val destination = AppTopLevelDestinations[index]
             if (destination == AppTopLevelDestination.Party) {
                 onParty()
             } else {
@@ -218,6 +233,13 @@ internal fun AppNavigationBar(
         modifier = modifier,
     )
 }
+
+private val AppTopLevelDestinations: List<AppTopLevelDestination> = listOf(
+    AppTopLevelDestination.Games,
+    AppTopLevelDestination.Party,
+    AppTopLevelDestination.Profile,
+    AppTopLevelDestination.Settings,
+)
 
 private const val TOP_LEVEL_METADATA_KEY = "parlor.topLevel"
 private val TopLevelRouteMetadata: Map<String, Any> = mapOf(TOP_LEVEL_METADATA_KEY to true)

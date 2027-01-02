@@ -1,6 +1,7 @@
 package com.parlor.app.shell.game
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.GameId
@@ -83,6 +84,7 @@ internal data class GameCatalogEntry(
 )
 
 /** Localized, render-ready catalog copy supplied by each UI binding. */
+@Immutable
 internal data class GameCatalogPresentation(
     val title: String,
     val subtitle: String,
@@ -197,6 +199,7 @@ internal interface PartyGameShell {
         onReturnToParty: () -> Unit,
         onHostStarted: suspend () -> Unit,
         modifier: Modifier,
+        busy: Boolean = false,
     )
 }
 

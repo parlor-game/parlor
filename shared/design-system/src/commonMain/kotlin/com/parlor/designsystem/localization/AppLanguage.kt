@@ -20,11 +20,14 @@ enum class AppLanguage(
         val Default: AppLanguage = English
 
         /** Best-effort parse from a BCP-47 language tag. */
-        fun fromTag(tag: String?): AppLanguage = when {
-            tag == null -> Default
-            tag.startsWith("ar", ignoreCase = true) -> Arabic
-            tag.startsWith("en", ignoreCase = true) -> English
-            else -> Default
+        fun fromTag(tag: String?): AppLanguage {
+            if (tag == null) return Default
+            val primarySubtag = tag.trim().substringBefore('-').substringBefore('_')
+            return when {
+                primarySubtag.equals("ar", ignoreCase = true) -> Arabic
+                primarySubtag.equals("en", ignoreCase = true) -> English
+                else -> Default
+            }
         }
     }
 }

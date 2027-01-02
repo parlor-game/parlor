@@ -50,20 +50,25 @@ class VisualReviewScreenshotCaptureTest {
 
     @Test
     fun captureVisualReview() {
-        val outputPath = System.getProperty("parlor.visualReviewOutDir") ?: return
-        val output = File(outputPath)
-        require(output.isAbsolute) { "parlor.visualReviewOutDir must be an absolute path" }
-        check(output.mkdirs() || output.isDirectory) { "Cannot create $output" }
-        val manifest = output.resolve("manifest.json")
-        check(!manifest.exists() || manifest.delete()) { "Cannot replace $manifest" }
+        val outputPath = System.getProperty("parlor.visualReviewOutDir")?.takeIf { it.isNotBlank() }
+        val output = outputPath?.let { path ->
+            File(path).also { directory ->
+                require(directory.isAbsolute) { "parlor.visualReviewOutDir must be an absolute path" }
+                check(directory.mkdirs() || directory.isDirectory) { "Cannot create $directory" }
+            }
+        }
+        val manifest = output?.resolve("manifest.json")
+        if (manifest != null) {
+            check(!manifest.exists() || manifest.delete()) { "Cannot replace $manifest" }
+        }
 
         val captures = buildList {
             for (batch in captureMatrix()) addAll(capture(output, batch))
         }
-        manifest.writeText(manifestJson.encodeToString(captures) + "\n")
+        manifest?.writeText(manifestJson.encodeToString(captures) + "\n")
     }
 
-    private fun capture(output: File, batch: CaptureBatch): List<CaptureEntry> {
+    private fun capture(output: File?, batch: CaptureBatch): List<CaptureEntry> {
         val captures = mutableListOf<CaptureEntry>()
         val viewport = batch.viewport
         val language = batch.language
@@ -102,12 +107,15 @@ class VisualReviewScreenshotCaptureTest {
                         val claim = onNodeWithTag("game-latest-claim").assertIsDisplayed()
                         assertEquals(claim.getUnclippedBoundsInRoot(), claim.getBoundsInRoot(), "Opening claim must clear the hand")
                     }
-                    val image = onNodeWithTag(VIEWPORT_TAG).assertIsDisplayed().captureToImage().toAwtImage()
-                    assertEquals(viewport.width, image.width, shot.id)
-                    assertEquals(viewport.height, image.height, shot.id)
-                    val file = "${shot.id}-${viewport.name}-${language.tag}-${theme.tag}-${fontScale}.png"
-                    check(ImageIO.write(image, "png", output.resolve(file))) { "PNG writer unavailable" }
-                    captures += CaptureEntry(file, shot.id, viewport, language.tag, theme.tag, fontScale)
+                    val viewportNode = onNodeWithTag(VIEWPORT_TAG).assertIsDisplayed()
+                    if (output != null) {
+                        val image = viewportNode.captureToImage().toAwtImage()
+                        assertEquals(viewport.width, image.width, shot.id)
+                        assertEquals(viewport.height, image.height, shot.id)
+                        val file = "${shot.id}-${viewport.name}-${language.tag}-${theme.tag}-${fontScale}.png"
+                        check(ImageIO.write(image, "png", output.resolve(file))) { "PNG writer unavailable" }
+                        captures += CaptureEntry(file, shot.id, viewport, language.tag, theme.tag, fontScale)
+                    }
                 }
             } finally {
                 scope.cancel()

@@ -77,10 +77,14 @@ private class AndroidScreenAwakeHost(private val view: View) : ScreenAwakeHost {
     }
 
     private fun update() {
+        if (closed || !requested) {
+            leases.release(owner)
+            return
+        }
         val isVisible = view.isAttachedToWindow &&
             view.hasWindowFocus() &&
             view.windowVisibility == View.VISIBLE
-        if (!closed && requested && isVisible) {
+        if (isVisible) {
             leases.acquire(owner)
         } else {
             leases.release(owner)

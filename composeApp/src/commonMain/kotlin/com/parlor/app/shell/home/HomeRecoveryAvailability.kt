@@ -8,6 +8,7 @@ import com.parlor.networking.room.NetError
 import com.parlor.networking.transport.ResumableSessionInfo
 import com.parlor.storage.snapshot.SnapshotStore
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /** Home keeps recovery scanning bounded to a small, actionable set of tiles. */
@@ -49,35 +50,35 @@ internal suspend fun readLocalRecoveryInventory(
     store: SnapshotStore,
 ): Result<LocalRecoveryInventory, DataError> = when (val listed = store.listUnfinished()) {
     is Result.Failure -> listed
-    is Result.Success -> {
-        var hasUnreadableRecord = false
+    is Result.Success -> coroutineScope {
         val sessionIds = listed.data
             .asSequence()
             .distinct()
             .take(MAX_LOCAL_RECOVERY_ENTRIES + 1)
             .toList()
-        val entries = sessionIds.take(MAX_LOCAL_RECOVERY_ENTRIES).map { sessionId ->
-            when (val loaded = store.loadMetadata(sessionId)) {
-                is Result.Success -> {
-                    val metadata = loaded.data
-                    if (metadata.sessionId == sessionId) {
-                        LocalRecoveryEntry(sessionId, metadata.gameId)
-                    } else {
-                        hasUnreadableRecord = true
-                        LocalRecoveryEntry(sessionId, null)
+        val outcomes = sessionIds
+            .take(MAX_LOCAL_RECOVERY_ENTRIES)
+            .map { sessionId ->
+                async {
+                    when (val loaded = store.loadMetadata(sessionId)) {
+                        is Result.Success -> {
+                            val metadata = loaded.data
+                            if (metadata.sessionId == sessionId) {
+                                LocalRecoveryEntry(sessionId, metadata.gameId) to false
+                            } else {
+                                LocalRecoveryEntry(sessionId, null) to true
+                            }
+                        }
+
+                        is Result.Failure -> LocalRecoveryEntry(sessionId, null) to true
                     }
                 }
-
-                is Result.Failure -> {
-                    hasUnreadableRecord = true
-                    LocalRecoveryEntry(sessionId, null)
-                }
             }
-        }
+            .awaitAll()
         Result.Success(
             LocalRecoveryInventory(
-                entries = entries,
-                hasUnreadableRecord = hasUnreadableRecord,
+                entries = outcomes.map { it.first },
+                hasUnreadableRecord = outcomes.any { it.second },
                 hasAdditionalRecords = sessionIds.size > MAX_LOCAL_RECOVERY_ENTRIES,
             ),
         )

@@ -124,7 +124,6 @@ class HomeCatalogRestorationTest {
             runOnIdle { loading.value = false }
             waitForIdle()
             val after = card.getUnclippedBoundsInRoot()
-            println("Public catalog restoration: language=${language.tag}, cycle=$cycle, before=$before, after=$after")
             assertEquals(before, after, "Recovery refresh must not restore an earlier catalog index")
             card.assertIsDisplayed()
         }

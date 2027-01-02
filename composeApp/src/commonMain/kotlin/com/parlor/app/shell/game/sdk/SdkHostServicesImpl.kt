@@ -20,6 +20,7 @@ import com.parlor.sdk.host.SdkHostServices
 import com.parlor.sdk.host.asCaseCatalogPort
 import com.parlor.storage.content.ContentHistoryStore
 import com.parlor.storage.settings.SettingsPersistenceException
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,17 +72,32 @@ internal class SdkHostServicesImpl(
 private class MappedVisibilityStateFlow(
     private val source: StateFlow<AppLifecyclePolicyState>,
 ) : StateFlow<GameVisibilityState> {
+    @Volatile
+    private var cached: Pair<AppLifecyclePolicyState, GameVisibilityState>? = null
+
     override val replayCache: List<GameVisibilityState>
         get() = listOf(value)
 
     override val value: GameVisibilityState
-        get() = source.value.toGameVisibilityState()
+        get() {
+            val current = source.value
+            val existing = cached
+            if (existing != null && existing.first == current) return existing.second
+            val mapped = current.toGameVisibilityState()
+            cached = current to mapped
+            return mapped
+        }
 
     override suspend fun collect(collector: FlowCollector<GameVisibilityState>): Nothing {
         var emitted = false
         var lastValue: GameVisibilityState? = null
         source.collect { state ->
-            val mapped = state.toGameVisibilityState()
+            val existing = cached
+            val mapped = if (existing != null && existing.first == state) {
+                existing.second
+            } else {
+                state.toGameVisibilityState().also { cached = state to it }
+            }
             if (!emitted || mapped != lastValue) {
                 emitted = true
                 lastValue = mapped

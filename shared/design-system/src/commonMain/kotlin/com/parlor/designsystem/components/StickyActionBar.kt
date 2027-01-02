@@ -4,14 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -22,10 +20,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.theme.ParlorTheme
 
@@ -47,19 +47,24 @@ fun StickyActionBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind {
+            .drawWithCache {
                 // Soften scrollable content above the pinned bar instead of hard-slicing it.
                 val fadeHeight = STICKY_ACTION_FADE_HEIGHT.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to canvas.copy(alpha = 0f),
-                        1f to canvas,
-                        startY = -fadeHeight,
-                        endY = 0f,
-                    ),
-                    topLeft = Offset(0f, -fadeHeight),
-                    size = Size(size.width, fadeHeight),
+                val fadeBrush = Brush.verticalGradient(
+                    0f to canvas.copy(alpha = 0f),
+                    1f to canvas,
+                    startY = -fadeHeight,
+                    endY = 0f,
                 )
+                val fadeTopLeft = Offset(0f, -fadeHeight)
+                val fadeSize = Size(size.width, fadeHeight)
+                onDrawBehind {
+                    drawRect(
+                        brush = fadeBrush,
+                        topLeft = fadeTopLeft,
+                        size = fadeSize,
+                    )
+                }
             }
             .background(canvas),
     ) {
@@ -103,19 +108,51 @@ fun StickyActionLayout(
     modifier: Modifier = Modifier,
     pinActionsToBottom: Boolean = false,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Keep at least half the viewport for the input or ballot, even above the keyboard.
-        val actionLimit = maxHeight / 2
-        Column(modifier = Modifier.fillMaxSize()) {
+    Layout(
+        content = {
             ProvideParlorBottomInsetConsumed {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = pinActionsToBottom),
-                    content = content,
-                )
+                Box(modifier = Modifier.fillMaxWidth(), content = content)
             }
-            StickyActionBar(modifier = Modifier.heightIn(max = actionLimit), content = actions)
+            StickyActionBar(content = actions)
+        },
+        modifier = modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val contentMeasurable = measurables[0]
+        val actionsMeasurable = measurables[1]
+        val boundedHeight = constraints.hasBoundedHeight
+        // Keep at least half the viewport for the input or ballot, even above the keyboard.
+        val actionMaxHeight = if (boundedHeight) constraints.maxHeight / 2 else Constraints.Infinity
+        val actionsPlaceable = actionsMeasurable.measure(
+            constraints.copy(minWidth = 0, minHeight = 0, maxHeight = actionMaxHeight),
+        )
+        val remainingHeight = if (boundedHeight) {
+            (constraints.maxHeight - actionsPlaceable.height).coerceAtLeast(0)
+        } else {
+            Constraints.Infinity
+        }
+        val contentMinHeight = if (pinActionsToBottom && boundedHeight) remainingHeight else 0
+        val contentPlaceable = contentMeasurable.measure(
+            constraints.copy(
+                minWidth = 0,
+                minHeight = contentMinHeight,
+                maxHeight = remainingHeight,
+            ),
+        )
+        val width = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            maxOf(contentPlaceable.width, actionsPlaceable.width)
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+        }
+        val height = if (boundedHeight) {
+            constraints.maxHeight
+        } else {
+            (contentPlaceable.height + actionsPlaceable.height)
+                .coerceIn(constraints.minHeight, constraints.maxHeight)
+        }
+        layout(width, height) {
+            contentPlaceable.placeRelative(0, 0)
+            actionsPlaceable.placeRelative(0, contentPlaceable.height)
         }
     }
 }

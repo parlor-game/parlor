@@ -41,6 +41,7 @@ import com.parlor.app.resources.local_recovery_error_retry_description
 import com.parlor.app.resources.local_recovery_error_title
 import com.parlor.app.resources.local_recovery_loading
 import com.parlor.app.resources.local_recovery_save_failed
+import com.parlor.app.resources.room_game_action_failed
 import com.parlor.app.resources.room_game_private_cover
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.app.shell.game.GameShellBackRequest
@@ -64,6 +65,7 @@ import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.ParlorToastSeverity
+import com.parlor.designsystem.components.ParlorToastState
 import com.parlor.designsystem.components.ProvideInPlaceBackOwner
 import com.parlor.designsystem.components.SessionExitConfirmation
 import com.parlor.designsystem.components.SessionExitKind
@@ -74,6 +76,7 @@ import com.parlor.engine.definition.GameDefinition
 import com.parlor.engine.event.GameEvent
 import com.parlor.engine.reducer.DefaultReducerContext
 import com.parlor.engine.session.SessionConfig
+import com.parlor.engine.session.SubmitError
 import com.parlor.engine.snapshot.GameSnapshot
 import com.parlor.engine.state.GameState
 import com.parlor.sdk.host.SdkHostServices
@@ -94,13 +97,20 @@ import com.parlor.storage.snapshot.SerializedSnapshotWriter
 import com.parlor.storage.snapshot.SnapshotStore
 import com.parlor.storage.snapshot.SnapshotWriteStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -144,8 +154,10 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalOnlyShellCon
     }
     var playMode by remember(launch) { mutableStateOf<PlayMode>(PlayMode.PassAndPlay) }
     var activeBack by remember(launch) { mutableStateOf(0L) }
+    var handledBack by remember(launch) { mutableStateOf(backRequest.id) }
     LaunchedEffect(backRequest.id) {
-        if (backRequest.id > 0L) {
+        if (backRequest.id != handledBack && backRequest.id > 0L) {
+            handledBack = backRequest.id
             if (step == LocalOnlyStep.Local) activeBack = backRequest.id else onExit()
         }
     }
@@ -252,8 +264,10 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalResumeHost(
     }
 
     var activeBack by remember(resumeSessionId) { mutableStateOf(0L) }
+    var handledBack by remember(resumeSessionId) { mutableStateOf(backRequestId) }
     LaunchedEffect(backRequestId) {
-        if (backRequestId > 0L) {
+        if (backRequestId != handledBack && backRequestId > 0L) {
+            handledBack = backRequestId
             if (outcome is LocalRecoveryOutcome.Restored) {
                 activeBack = backRequestId
             } else if (!discardInFlight) {
@@ -322,8 +336,10 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalNewGameHost(
     }
     val setupBack = remember(plugin.definition.id, playMode) { InPlaceBackOwner() }
     var activeBack by remember(plugin.definition.id, playMode) { mutableStateOf(0L) }
+    var handledBack by remember(plugin.definition.id, playMode) { mutableStateOf(backRequestId) }
     LaunchedEffect(backRequestId) {
-        if (backRequestId > 0L) {
+        if (backRequestId != handledBack && backRequestId > 0L) {
+            handledBack = backRequestId
             if (startRequest != null) {
                 activeBack = backRequestId
             } else if (!setupBack.handleBack()) {
@@ -377,63 +393,44 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
     modifier: Modifier,
 ) {
     val config = launch.config
-    val initialState = launch.initialState
-    val playMode = launch.playMode
-    val playModeTag = launch.playModeTag
     val snapshotStore: SnapshotStore = koinInject()
     val scope = rememberCoroutineScope()
     val handle = rememberLocalTableSession(
-        plugin = plugin,
-        localFeature = localFeature,
-        hostServices = hostServices,
-        config = config,
-        initialState = initialState,
-        playMode = playMode,
-        scope = scope,
+        plugin, localFeature, hostServices, config, launch.initialState, launch.playMode, scope,
     )
     val raw = handle.raw
     val session = handle.session
-    val snapshotWriter = remember(config, plugin, localFeature, snapshotStore, playModeTag) {
-        createLocalSnapshotWriter(
-            plugin = plugin,
-            localFeature = localFeature,
-            hostServices = hostServices,
-            snapshotStore = snapshotStore,
-            config = config,
-            playModeTag = playModeTag,
-        )
+    val actionCoordinator = remember(session, scope) { LocalTableActionCoordinator(scope, session) }
+    val snapshotWriter = remember(config, plugin, localFeature, snapshotStore, launch.playModeTag) {
+        createLocalSnapshotWriter(plugin, localFeature, hostServices, snapshotStore, config, launch.playModeTag)
     }
-    val persistenceStatus by snapshotWriter.status.collectAsState()
+    val snapshotWriteFailed = rememberSnapshotWriteFailed(snapshotWriter)
     val toastState = LocalParlorToastState.current
     val saveFailedText = stringResource(Res.string.local_recovery_save_failed)
-    LaunchedEffect(raw.canonicalState, snapshotWriter) {
-        raw.canonicalState.collect { state -> snapshotWriter.persist(state) }
-    }
-    LaunchedEffect(persistenceStatus) {
-        if (persistenceStatus is SnapshotWriteStatus.Failed) {
-            toastState.show(saveFailedText, ParlorToastSeverity.Danger)
-        }
-    }
+    LocalTableSideEffects(raw, snapshotWriter, actionCoordinator, saveFailedText)
 
     val inPlaceBack = remember(config.sessionId) { InPlaceBackOwner() }
     var exitInFlight by remember(config.sessionId) { mutableStateOf(false) }
     var confirmExit by remember(config.sessionId) { mutableStateOf(false) }
+    var handledBack by remember(config.sessionId) { mutableStateOf(backRequestId) }
     val exitAfterFlush: () -> Unit = {
         if (!exitInFlight) {
             exitInFlight = true
             scope.launch {
-                val currentState = raw.canonicalState.value
-                val persisted = persistCurrentSnapshot(snapshotWriter, currentState)
-                if (persisted || localFeature.isTerminal(currentState)) {
-                    if (!persisted) {
-                        toastState.show(saveFailedText, ParlorToastSeverity.Warning)
-                    }
-                    session.close()
+                val exited = flushAndCloseLocalSession(
+                    actionCoordinator = actionCoordinator,
+                    raw = raw,
+                    snapshotWriter = snapshotWriter,
+                    localFeature = localFeature,
+                    handle = handle,
+                    toastState = toastState,
+                    saveFailedText = saveFailedText,
+                )
+                if (exited) {
                     onExit()
                 } else {
                     confirmExit = false
                     exitInFlight = false
-                    toastState.show(saveFailedText, ParlorToastSeverity.Danger)
                 }
             }
         }
@@ -448,10 +445,15 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         }
     }
     LaunchedEffect(backRequestId) {
-        dispatchGameBack(
-            backRequestId, exitInFlight, confirmExit,
-            { confirmExit = false }, inPlaceBack::handleBack, requestExit,
-        )
+        if (backRequestId != handledBack && backRequestId > 0L) {
+            handledBack = backRequestId
+            if (!hostServices.currentVisibility().privateContentCovered) {
+                dispatchGameBack(
+                    backRequestId, exitInFlight, confirmExit,
+                    { confirmExit = false }, inPlaceBack::handleBack, requestExit,
+                )
+            }
+        }
     }
     val controls = LocalExitControls(
         exitInFlight = exitInFlight,
@@ -465,8 +467,9 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         localFeature = localFeature,
         hostServices = hostServices,
         session = session,
+        actionCoordinator = actionCoordinator,
         sessionId = config.sessionId.raw,
-        snapshotWriteFailed = persistenceStatus is SnapshotWriteStatus.Failed,
+        snapshotWriteFailed = snapshotWriteFailed,
         onRetrySnapshotWrite = {
             scope.launch {
                 if (!persistCurrentSnapshot(snapshotWriter, raw.canonicalState.value)) {
@@ -477,6 +480,124 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableHost(
         controls = controls,
         modifier = modifier,
     )
+}
+
+@Composable
+private fun <S : GameState> rememberSnapshotWriteFailed(snapshotWriter: SerializedSnapshotWriter<S>): Boolean {
+    val failedFlow = remember(snapshotWriter) {
+        snapshotWriter.status
+            .map { it is SnapshotWriteStatus.Failed }
+            .distinctUntilChanged()
+    }
+    val failed by failedFlow.collectAsState(
+        initial = snapshotWriter.status.value is SnapshotWriteStatus.Failed,
+    )
+    return failed
+}
+
+private suspend fun <S : GameState, A : GameAction, E : GameEvent> flushAndCloseLocalSession(
+    actionCoordinator: LocalTableActionCoordinator<S, A, E>,
+    raw: PassAndPlaySessionController<S, A, E>,
+    snapshotWriter: SerializedSnapshotWriter<S>,
+    localFeature: LocalGameFeature<S, A, E>,
+    handle: LocalSessionHandle<S, A, E>,
+    toastState: ParlorToastState,
+    saveFailedText: String,
+): Boolean {
+    val (currentState, persisted) = actionCoordinator.mutex.withLock {
+        val state = raw.canonicalState.value
+        state to persistCurrentSnapshot(snapshotWriter, state)
+    }
+    if (persisted || localFeature.isTerminal(currentState)) {
+        if (!persisted) {
+            toastState.show(saveFailedText, ParlorToastSeverity.Warning)
+        }
+        handle.closeOnce()
+        return true
+    }
+    toastState.show(saveFailedText, ParlorToastSeverity.Danger)
+    return false
+}
+
+@Composable
+private fun <S : GameState, A : GameAction, E : GameEvent> LocalTableSideEffects(
+    raw: PassAndPlaySessionController<S, A, E>,
+    snapshotWriter: SerializedSnapshotWriter<S>,
+    actionCoordinator: LocalTableActionCoordinator<S, A, E>,
+    saveFailedText: String,
+) {
+    val toastState = LocalParlorToastState.current
+    val actionFailedText = stringResource(Res.string.room_game_action_failed)
+    LaunchedEffect(raw.canonicalState, snapshotWriter) {
+        raw.canonicalState.collect { state -> snapshotWriter.persist(state) }
+    }
+    LaunchedEffect(snapshotWriter, saveFailedText) {
+        snapshotWriter.status.collect { status ->
+            if (status is SnapshotWriteStatus.Failed) {
+                toastState.show(saveFailedText, ParlorToastSeverity.Danger)
+            }
+        }
+    }
+    LaunchedEffect(actionCoordinator, actionFailedText) {
+        actionCoordinator.failure.collect { error ->
+            if (error != null) {
+                toastState.show(actionFailedText, ParlorToastSeverity.Warning)
+                actionCoordinator.acknowledgeFailure(error)
+            }
+        }
+    }
+}
+
+private class LocalTableActionCoordinator<S : GameState, A : GameAction, E : GameEvent>(
+    private val scope: CoroutineScope,
+    private val session: SessionController<S, A, E>,
+) {
+    val mutex = Mutex()
+    private val actionReserved = MutableStateFlow(false)
+    private val _failure = MutableStateFlow<SubmitError?>(null)
+    val failure = _failure.asStateFlow()
+
+    fun trySubmit(action: A, allowed: () -> Boolean) {
+        if (!allowed() || !actionReserved.compareAndSet(false, true)) return
+        val job = scope.launch {
+            mutex.withLock {
+                if (!allowed()) return@withLock
+                val result = try {
+                    session.submit(action)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                    Result.Failure(SubmitError.SessionClosed)
+                }
+                if (result is Result.Failure) {
+                    _failure.value = result.error
+                }
+            }
+        }
+        job.invokeOnCompletion { actionReserved.value = false }
+    }
+
+    fun setActiveViewer(viewerId: PlayerId?, allowed: () -> Boolean) {
+        if (!allowed()) return
+        scope.launch {
+            mutex.withLock {
+                if (!allowed()) return@withLock
+                try {
+                    session.setActiveViewer(
+                        if (viewerId == null) ViewerContext.Public else ViewerContext.Player(viewerId),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                    // Viewer changes are UI-scoped transitions; avoid crashing composition.
+                }
+            }
+        }
+    }
+
+    fun acknowledgeFailure(error: SubmitError) {
+        _failure.compareAndSet(error, null)
+    }
 }
 
 private suspend fun <S : GameState> persistCurrentSnapshot(
@@ -490,11 +611,42 @@ private suspend fun <S : GameState> persistCurrentSnapshot(
     false
 }
 
-private data class LocalSessionHandle<S : GameState, A : GameAction, E : GameEvent>(
+private class LocalSessionHandle<S : GameState, A : GameAction, E : GameEvent>(
     val sessionScope: CoroutineScope,
     val raw: PassAndPlaySessionController<S, A, E>,
     val session: SessionController<S, A, E>,
-)
+) {
+    private val closed = MutableStateFlow(false)
+
+    suspend fun closeOnce() {
+        if (!closed.compareAndSet(false, true)) return
+        try {
+            session.close()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            // Session teardown should not block leaving a local table.
+        } finally {
+            sessionScope.cancel()
+        }
+    }
+
+    fun dispose() {
+        if (!closed.compareAndSet(false, true)) return
+        val handler = CoroutineExceptionHandler { _, _ -> }
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + handler).launch {
+            try {
+                session.close()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Disposal teardown cannot propagate uncaught errors to composition.
+            } finally {
+                sessionScope.cancel()
+            }
+        }
+    }
+}
 
 @Composable
 private fun <S : GameState, A : GameAction, E : GameEvent> rememberLocalTableSession(
@@ -535,16 +687,8 @@ private fun <S : GameState, A : GameAction, E : GameEvent> rememberLocalTableSes
             session = session,
         )
     }
-    DisposableEffect(handle.raw, handle.sessionScope) {
-        onDispose {
-            CoroutineScope(Dispatchers.Unconfined).launch {
-                try {
-                    handle.session.close()
-                } finally {
-                    handle.sessionScope.cancel()
-                }
-            }
-        }
+    DisposableEffect(handle) {
+        onDispose { handle.dispose() }
     }
     return handle
 }
@@ -558,18 +702,24 @@ private data class LocalExitControls(
     val onConfirmExit: () -> Unit,
 )
 
+private data class LocalProjectionPair<S : GameState>(
+    val viewerState: S,
+    val hostState: S,
+)
+
+@Suppress("LongParameterList")
 @Composable
 private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
     localFeature: LocalGameFeature<S, A, E>,
     hostServices: SdkHostServices,
     session: SessionController<S, A, E>,
+    actionCoordinator: LocalTableActionCoordinator<S, A, E>,
     sessionId: String,
     snapshotWriteFailed: Boolean,
     onRetrySnapshotWrite: () -> Unit,
     controls: LocalExitControls,
     modifier: Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val visibility by hostServices.visibility.collectAsState()
     val composedPrivacyEpoch = visibility.privacyEpoch
     val active = remember(session) { MutableStateFlow(true) }
@@ -584,23 +734,32 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
     }
     LaunchedEffect(session, visibility.privateContentCovered, visibility.privacyEpoch) {
         if (visibility.privateContentCovered) {
-            session.setActiveViewer(ViewerContext.Public)
+            actionCoordinator.mutex.withLock {
+                session.setActiveViewer(ViewerContext.Public)
+            }
         }
     }
     val activeViewerContext by session.activeViewer.collectAsState()
     val activeViewerId: PlayerId? = (activeViewerContext as? ViewerContext.Player)?.id
-    val hostProjection by requireNotNull(session.hostState).collectAsState()
-    val publicProjection by session.publicState.collectAsState()
-    val viewerState: S = if (activeViewerId != null) {
-        remember(session, activeViewerId) {
-            session.privateStateFor(activeViewerId)
-        }.collectAsState().value.state
-    } else {
-        publicProjection.state
+    val hostFlow = remember(session) { requireNotNull(session.hostState) }
+    val viewerFlow = remember(session, activeViewerId) {
+        if (activeViewerId != null) session.privateStateFor(activeViewerId) else session.publicState
     }
+    val projectionFlow = remember(viewerFlow, hostFlow) {
+        combine(viewerFlow, hostFlow) { viewer, host ->
+            LocalProjectionPair(viewer.state, host.state)
+        }.distinctUntilChanged()
+    }
+    val projectionsState = remember(viewerFlow, hostFlow) {
+        mutableStateOf(LocalProjectionPair(viewerFlow.value.state, hostFlow.value.state))
+    }
+    LaunchedEffect(projectionFlow) {
+        projectionFlow.collect { projectionsState.value = it }
+    }
+    val projections = projectionsState.value
     val tableSession = LocalTableSession<S, A>(
-        state = viewerState,
-        hostState = hostProjection.state,
+        state = projections.viewerState,
+        hostState = projections.hostState,
         activeViewer = activeViewerId,
         enabled = !controls.exitInFlight,
         privacyEpoch = visibility.privacyEpoch,
@@ -608,25 +767,19 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
         sessionId = sessionId,
         snapshotWriteFailed = snapshotWriteFailed,
         onRetrySnapshotWrite = { if (!controls.exitInFlight) onRetrySnapshotWrite() },
-        onAction = { action ->
-            if (interactionAllowed()) {
-                scope.launch { session.submit(action) }
-            }
-        },
-        onSetActiveViewer = { viewerId ->
-            if (interactionAllowed()) {
-                scope.launch {
-                    session.setActiveViewer(
-                        if (viewerId == null) ViewerContext.Public else ViewerContext.Player(viewerId),
-                    )
-                }
-            }
-        },
+        onAction = { action -> actionCoordinator.trySubmit(action, interactionAllowed) },
+        onSetActiveViewer = { viewerId -> actionCoordinator.setActiveViewer(viewerId, interactionAllowed) },
         onLeave = controls.onRequestExit,
         host = hostServices,
     )
     ProvideInPlaceBackOwner(controls.inPlaceBack) {
         when {
+            visibility.privateContentCovered -> RoomGameStatus(
+                title = stringResource(Res.string.room_game_private_cover),
+                onLeave = controls.onRequestExit,
+                modifier = modifier,
+                enabled = !controls.exitInFlight,
+            )
             controls.confirmExit -> SessionExitConfirmation(
                 kind = SessionExitKind.Local,
                 onStay = controls.onDismissExit,
@@ -634,12 +787,6 @@ private fun <S : GameState, A : GameAction, E : GameEvent> SdkLocalTableSurface(
                 exitInFlight = controls.exitInFlight,
                 destructive = false,
                 modifier = modifier,
-            )
-            visibility.privateContentCovered -> RoomGameStatus(
-                title = stringResource(Res.string.room_game_private_cover),
-                onLeave = controls.onRequestExit,
-                modifier = modifier,
-                enabled = !controls.exitInFlight,
             )
             else -> localFeature.Table(session = tableSession, modifier = modifier)
         }

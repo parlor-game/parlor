@@ -32,7 +32,7 @@ internal actual fun PlatformAppLocale(
     val applicationContext = baseContext.applicationContext
     val baseConfiguration = LocalConfiguration.current
     val systemLocales = baseConfiguration.locales
-    val systemLocale = systemLocales[0]
+    val systemLocale = if (systemLocales.isEmpty) Locale.getDefault() else systemLocales[0]
     val requestedLocale = remember(languageTag, systemLocale) {
         languageTag?.let(Locale::forLanguageTag) ?: systemLocale
     }

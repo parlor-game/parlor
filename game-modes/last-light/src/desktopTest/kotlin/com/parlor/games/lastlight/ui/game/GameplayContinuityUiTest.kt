@@ -79,7 +79,7 @@ class GameplayContinuityUiTest {
         }
         runOnIdle {
             assertFalse(output.awake)
-            assertEquals(1, output.closes)
+            assertEquals(0, output.closes)
         }
     }
 

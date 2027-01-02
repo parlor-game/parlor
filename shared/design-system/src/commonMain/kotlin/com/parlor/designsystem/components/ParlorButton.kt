@@ -17,15 +17,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -75,6 +76,7 @@ fun ParlorButton(
     icon: ImageVector? = null,
 ) {
     val colors = ParlorTheme.colors
+    val reducedMotion = ParlorTheme.reducedMotion
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val interactive = enabled && !loading
@@ -103,34 +105,39 @@ fun ParlorButton(
         colors.transparent
     }
 
-    val shape = RoundedCornerShape(ParlorButtonCornerRadius)
     val effectiveContainer = if (pressedTint != colors.transparent) pressedTint.compositeOver(containerColor) else containerColor
 
     AdaptiveButton(
         onClick = onClick,
         enabled = interactive,
-        shape = shape,
+        shape = ParlorButtonShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = effectiveContainer,
             contentColor = contentColor,
             disabledContainerColor = containerColor,
             disabledContentColor = contentColor,
         ),
-        contentPadding = PaddingValues(
-            horizontal = 12.dp,
-            vertical = 9.dp,
-        ),
+        contentPadding = ParlorButtonContentPadding,
         interactionSource = interaction,
         modifier = modifier
             // 52dp is the design-system primitive's intrinsic touch target,
             // not a feature-UI hardcoded value. Lives here, not in screens.
             .heightIn(min = ParlorButtonMinimumHeight)
-            .then(if (raisedAction) Modifier.shadow(if (isPressed && !ParlorTheme.reducedMotion) 0.dp else 2.dp, shape) else Modifier)
+            .graphicsLayer {
+                shadowElevation = if (raisedAction && !(isPressed && !reducedMotion)) {
+                    ParlorButtonRaisedElevation.toPx()
+                } else {
+                    0f
+                }
+                shape = ParlorButtonShape
+                clip = false
+            }
             .border(
                 width = ParlorTheme.borders.hairline,
                 color = borderColor,
-                shape = shape,
+                shape = ParlorButtonShape,
             )
+            .libraryFocusOutline(ParlorButtonShape)
             .semantics {
                 this.contentDescription = contentDescription
                 if (interactive) onClick { onClick(); true }
@@ -152,7 +159,7 @@ fun ParlorButton(
             ParlorActionLabel(
                 label,
                 contentColor,
-                ParlorTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                ParlorTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             )
         }
     }
@@ -162,6 +169,9 @@ private const val LOADING_TRACK_ALPHA: Float = 0.35f
 private const val COVER_SECONDARY_FILL_ALPHA: Float = 0.14f
 private const val COVER_SECONDARY_BORDER_ALPHA: Float = 0.35f
 private val ParlorButtonCornerRadius = 16.dp
+private val ParlorButtonRaisedElevation = 2.dp
+private val ParlorButtonShape = RoundedCornerShape(ParlorButtonCornerRadius)
+private val ParlorButtonContentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
 
 internal data class ParlorButtonVariantStyle(
     val background: Color,

@@ -31,13 +31,14 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PartyMatchContent(
     onReturnToParty: () -> Unit,
     onStarted: suspend () -> Unit,
     modifier: Modifier,
+    busy: Boolean = false,
 ) {
     val protocol = checkNotNull(session.room.matchProtocol)
     require(protocol.gameId == spec.definition.id && protocol.gameVersion == spec.version)
     if (session.room.isHost) {
-        PartyHostMatchContent(spec, session, onEndHostMatch, onStarted, modifier)
+        PartyHostMatchContent(spec, session, onEndHostMatch, onStarted, busy, modifier)
     } else {
-        PartyPeerMatchContent(spec, session, onReturnToParty, modifier)
+        PartyPeerMatchContent(spec, session, onReturnToParty, busy, modifier)
     }
 }
 
@@ -47,6 +48,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyHostMatchContent
     session: ProcessMultiplayerSession,
     onEndHostMatch: (SessionEndReason) -> Unit,
     onStarted: suspend () -> Unit,
+    busy: Boolean,
     modifier: Modifier,
 ) {
     val roster = checkNotNull(session.frozenRoster.value)
@@ -87,7 +89,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyHostMatchContent
             caseId = selection.settingsToken,
             onLeave = cancel,
             onNewRoom = cancel,
-            busy = false,
+            busy = busy,
             modifier = modifier,
             onStarted = onStarted,
             onCompleted = { onEndHostMatch(SessionEndReason.Completed) },
@@ -102,6 +104,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyPeerMatchContent
     spec: MultiplayerGameSpec<S, A, E>,
     session: ProcessMultiplayerSession,
     onExit: () -> Unit,
+    busy: Boolean,
     modifier: Modifier,
 ) {
     val lookup by produceState<RetainedValueResult<*>?>(null, session) {
@@ -134,7 +137,7 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PartyPeerMatchContent
             state.value,
             onExit,
             onExit,
-            false,
+            busy,
             modifier,
             isPartyMatch = true,
         )

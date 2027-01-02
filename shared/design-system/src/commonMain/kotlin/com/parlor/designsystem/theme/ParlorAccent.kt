@@ -1,10 +1,14 @@
 package com.parlor.designsystem.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import com.parlor.designsystem.tokens.CozyNoirPalette
+import com.parlor.designsystem.tokens.LightCozyNoirPalette
 import com.parlor.designsystem.tokens.ParlorColors
 import com.parlor.designsystem.tokens.isLight
 
@@ -30,13 +34,20 @@ fun ParlorAccentScope(
     accent: ParlorAccent,
     content: @Composable () -> Unit,
 ) {
-    val accentedColors = ParlorTheme.colors.withAccent(accent)
-    val materialColors = MaterialTheme.colorScheme.copy(
-        primary = accentedColors.accentEmber,
-        onPrimary = accentedColors.textOnAccent,
-        outline = accentedColors.borderElevated,
-        outlineVariant = accentedColors.borderSubtle,
-    )
+    val baseColors = ParlorTheme.colors
+    val baseScheme = MaterialTheme.colorScheme
+    val accentedColors = remember(baseColors, accent) { baseColors.withAccent(accent) }
+    val materialColors = remember(baseScheme, accentedColors, accent) {
+        when {
+            baseScheme === LightParlorMaterialColorScheme &&
+                accentedColors === LightAccentedColors[accent.ordinal] ->
+                LightAccentedSchemes[accent.ordinal]
+            baseScheme === DarkParlorMaterialColorScheme &&
+                accentedColors === DarkAccentedColors[accent.ordinal] ->
+                DarkAccentedSchemes[accent.ordinal]
+            else -> baseScheme.withAccentedColors(accentedColors)
+        }
+    }
     CompositionLocalProvider(
         LocalParlorColors provides accentedColors,
         LocalContentColor provides accentedColors.textPrimary,
@@ -45,7 +56,13 @@ fun ParlorAccentScope(
     }
 }
 
-internal fun ParlorColors.withAccent(accent: ParlorAccent): ParlorColors {
+internal fun ParlorColors.withAccent(accent: ParlorAccent): ParlorColors = when (this) {
+    LightCozyNoirPalette -> LightAccentedColors[accent.ordinal]
+    CozyNoirPalette -> DarkAccentedColors[accent.ordinal]
+    else -> applyAccent(accent)
+}
+
+private fun ParlorColors.applyAccent(accent: ParlorAccent): ParlorColors {
     val values = when (accent) {
         ParlorAccent.Amber -> if (isLight) LightAmberAccent else DarkAmberAccent
         ParlorAccent.Indigo -> if (isLight) LightIndigo else DarkIndigo
@@ -62,6 +79,13 @@ internal fun ParlorColors.withAccent(accent: ParlorAccent): ParlorColors {
         borderAccent = values.primary,
     )
 }
+
+private fun ColorScheme.withAccentedColors(accentedColors: ParlorColors): ColorScheme = copy(
+    primary = accentedColors.accentEmber,
+    onPrimary = accentedColors.textOnAccent,
+    outline = accentedColors.borderElevated,
+    outlineVariant = accentedColors.borderSubtle,
+)
 
 private data class AccentValues(
     val primary: Color,
@@ -100,3 +124,27 @@ private val LightEspresso = AccentValues(Color(0xFF654C85), Color(0xFF573224), C
 private val DarkEspresso = AccentValues(Color(0xFFDDC49B), Color(0xFFF2D8BB), Color(0xFF654C85))
 
 private const val ACCENT_GLOW_ALPHA = 0.20f
+
+private val LightAccentedColors: Array<ParlorColors> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Array(ParlorAccent.entries.size) { index ->
+        LightCozyNoirPalette.applyAccent(ParlorAccent.entries[index])
+    }
+}
+
+private val DarkAccentedColors: Array<ParlorColors> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Array(ParlorAccent.entries.size) { index ->
+        CozyNoirPalette.applyAccent(ParlorAccent.entries[index])
+    }
+}
+
+private val LightAccentedSchemes: Array<ColorScheme> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Array(ParlorAccent.entries.size) { index ->
+        LightParlorMaterialColorScheme.withAccentedColors(LightAccentedColors[index])
+    }
+}
+
+private val DarkAccentedSchemes: Array<ColorScheme> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Array(ParlorAccent.entries.size) { index ->
+        DarkParlorMaterialColorScheme.withAccentedColors(DarkAccentedColors[index])
+    }
+}

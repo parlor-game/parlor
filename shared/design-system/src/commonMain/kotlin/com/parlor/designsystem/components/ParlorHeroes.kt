@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,7 +31,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,7 +66,9 @@ fun ParlorPrivacyCover(
     ForceDarkStatusBar()
     val colors = ParlorTheme.colors
     val coverColors = if (colors.isLight) CozyNoirPalette else colors
-    val shape = RoundedCornerShape(26.dp)
+    val coverGradient = remember(coverColors.accentEmberDeep, coverColors.surfaceInset) {
+        Brush.verticalGradient(listOf(coverColors.accentEmberDeep, coverColors.surfaceInset))
+    }
     val fontScale = LocalDensity.current.fontScale
     CompositionLocalProvider(LocalParlorColors provides coverColors) {
         BoxWithConstraints(
@@ -82,9 +87,9 @@ fun ParlorPrivacyCover(
             ) {
                 val coverAccent = coverColors.accentEmber
                 Column(
-                    Modifier.fillMaxWidth().clip(shape)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF203D43), Color(0xFF121D21))))
-                        .border(1.dp, coverAccent.copy(alpha = .52f), shape),
+                    Modifier.fillMaxWidth().clip(PrivacyCoverCardShape)
+                        .background(coverGradient)
+                        .border(1.dp, coverAccent.copy(alpha = .52f), PrivacyCoverCardShape),
                 ) {
                     CatalogCover(artwork, Modifier.fillMaxWidth().height(if (fontScale >= 1.5f) 64.dp else 112.dp))
                     Column(
@@ -103,13 +108,21 @@ fun ParlorPrivacyCover(
                             color = coverColors.coverScreenTextPrimary, textAlign = TextAlign.Center)
                         Text(subtitle, color = coverColors.coverScreenTextSecondary,
                             style = ParlorTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                        error?.let { Text(it, color = coverColors.coverScreenTextPrimary, textAlign = TextAlign.Center) }
+                        error?.let {
+                            Text(
+                                text = it,
+                                style = ParlorTheme.typography.bodyMedium,
+                                color = coverColors.coverScreenTextPrimary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                         ParlorButton(revealLabel, onReveal, revealDescription, Modifier.fillMaxWidth(),
                             enabled = enabled, illuminated = true)
                     }
                 }
                 if (detail.isNotEmpty()) {
-                    Text(detail, Modifier.background(Color(0xFF203238), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                    Text(detail, Modifier.background(coverColors.surfaceElevated, CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                         color = coverColors.coverScreenTextSecondary, style = ParlorTheme.typography.labelMedium,
                         textAlign = TextAlign.Center)
                 }
@@ -177,10 +190,9 @@ fun ParlorResultsHero(
 
 @Composable
 private fun HeroEmblem(icon: ImageVector, ink: Color, accent: Color) {
-    val shape = RoundedCornerShape(21.dp)
     Box(Modifier.size(90.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(68.dp).rotate(-12f).background(accent.copy(alpha = .14f), shape)
-            .border(2.dp, accent, shape))
+        Box(Modifier.size(68.dp).rotate(-12f).background(accent.copy(alpha = .14f), HeroEmblemShape)
+            .border(2.dp, accent, HeroEmblemShape))
         Icon(icon, null, Modifier.size(38.dp), tint = ink)
     }
 }
@@ -191,15 +203,15 @@ fun ParlorSpotlight(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = ParlorTheme.colors
-    ParlorCard(modifier.fillMaxWidth(), contentPadding = 0.dp, hero = true) {
+    ParlorCard(modifier.fillMaxWidth(), contentPadding = 20.dp, hero = true) {
         Column(
-            Modifier.fillMaxWidth().background(colors.surfaceElevated)
-                .border(1.dp, colors.borderAccent.copy(alpha = .35f), RoundedCornerShape(ParlorTheme.radii.card))
-                .padding(20.dp),
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
     }
 }
+
+private val PrivacyCoverCardShape = RoundedCornerShape(26.dp)
+private val HeroEmblemShape = RoundedCornerShape(21.dp)

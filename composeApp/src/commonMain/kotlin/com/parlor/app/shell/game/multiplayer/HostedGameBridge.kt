@@ -65,7 +65,8 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
 ) {
     val protocol: SessionProtocol = room.hostSessionProtocol(spec.definition.id, spec.version, sessionIdGenerator)
 
-    private val remotePlayers = players.map(Player::id).toSet() - room.selfPlayerId
+    private val allPlayerIds: Set<PlayerId> = players.mapTo(HashSet()) { it.id }
+    private val remotePlayers = allPlayerIds - room.selfPlayerId
     private val lifecycleMutex = Mutex()
 
     /** Serializes topology callbacks with grace expiry and completed rejoins. */
@@ -335,7 +336,7 @@ internal class HostedGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         actor: PlayerId,
         state: S,
     ): Boolean {
-        return actor in players.map(Player::id) && spec.isPlayerAction(action) &&
+        return actor in allPlayerIds && spec.isPlayerAction(action) &&
             spec.isAllowed(action, actor, room.selfPlayerId, state)
     }
 

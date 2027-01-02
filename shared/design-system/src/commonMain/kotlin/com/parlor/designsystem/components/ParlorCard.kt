@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
@@ -26,18 +27,26 @@ fun ParlorCard(
     content: @Composable () -> Unit,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = if (cornerRadius == DefaultCardCornerRadius) {
+        DefaultCardShape
+    } else {
+        remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    }
     val fill = if (hero) {
         colors.accentEmber.copy(alpha = HERO_WASH_ALPHA).compositeOver(colors.surfaceElevated)
-    } else colors.surfaceElevated
+    } else {
+        colors.surfaceElevated
+    }
     val edge = when {
         !bordered -> Modifier
         hero -> Modifier.border(ParlorTheme.borders.regular, colors.accentEmber, shape)
         else -> Modifier.border(ParlorTheme.borders.hairline, colors.borderSubtle, shape)
     }
-    Box(modifier.clip(shape).background(fill).then(edge)) {
-        Box(Modifier.padding(contentPadding)) { content() }
+    Box(modifier.clip(shape).background(fill).then(edge).padding(contentPadding)) {
+        content()
     }
 }
 
 private const val HERO_WASH_ALPHA = 0.07f
+private val DefaultCardCornerRadius = 18.dp
+private val DefaultCardShape = RoundedCornerShape(DefaultCardCornerRadius)

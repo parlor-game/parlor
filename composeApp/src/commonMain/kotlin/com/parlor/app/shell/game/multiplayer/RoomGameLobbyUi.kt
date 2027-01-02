@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,6 +86,8 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val LOBBY_REFLOW_FONT_SCALE = 1.5f
 private const val DECLINE_ROTATION = 45f
+private val ADMISSION_DECISIONS = listOf(true, false)
+private val AdmissionActionShape = RoundedCornerShape(16.dp)
 
 @Composable
 internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
@@ -97,7 +100,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val pending by room.pendingAdmissions.collectAsState()
     val state by setup.state.collectAsState()
     val foregroundReady by room.foregroundReady.collectAsState()
-    val connected = members.filter(RoomMember::connected)
+    val connected = remember(members) { members.filter(RoomMember::connected) }
     val count = connected.size + 1
     var admitting by remember(room) { mutableStateOf(emptySet<PlayerId>()) }
     val scope = rememberCoroutineScope()
@@ -134,7 +137,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostRoomControls(
     val body: @Composable () -> Unit = {
         LobbyInvitation(
             info.code, info.hostDisplayName, info.roomTag,
-            createLink = room::createJoinLink, showHeading = false,
+            createLink = room::createJoinLink, showHeading = false, linkOwnerKey = room,
         )
         PendingAdmissionsSection(
             pending = pending,
@@ -252,25 +255,27 @@ private fun PendingAdmissionsSection(
         },
     )
     pending.forEach { request ->
-        ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val heading: @Composable () -> Unit = {
-                    Column {
-                        AdmissionHeading(request.displayName)
-                        AdmissionCountdown(request.approvalDeadline)
+        key(request.playerId) {
+            ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val heading: @Composable () -> Unit = {
+                        Column {
+                            AdmissionHeading(request.displayName)
+                            AdmissionCountdown(request.approvalDeadline)
+                        }
                     }
-                }
-                val available = enabled && request.playerId !in admitting
-                val act: (Boolean) -> Unit = { approve -> onDecision(request.playerId, approve) }
-                if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
-                    Column {
-                        heading()
-                        AdmissionActions(request.displayName, available, act)
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { heading() }
-                        AdmissionActions(request.displayName, available, act)
+                    val available = enabled && request.playerId !in admitting
+                    val act: (Boolean) -> Unit = { approve -> onDecision(request.playerId, approve) }
+                    if (LocalDensity.current.fontScale >= LOBBY_REFLOW_FONT_SCALE || maxWidth < 260.dp) {
+                        Column {
+                            heading()
+                            AdmissionActions(request.displayName, available, act)
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { heading() }
+                            AdmissionActions(request.displayName, available, act)
+                        }
                     }
                 }
             }
@@ -280,7 +285,8 @@ private fun PendingAdmissionsSection(
 
 @Composable
 private fun LobbyActions(start: @Composable () -> Unit, leave: @Composable () -> Unit) {
-    AdaptiveCardGrid(listOf(start, leave)) { action -> action() }
+    val actions = remember(start, leave) { listOf(start, leave) }
+    AdaptiveCardGrid(actions) { action -> action() }
 }
 
 @Composable
@@ -299,13 +305,12 @@ private fun AdmissionHeading(name: String) {
 private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -> Unit) {
     val colors = ParlorTheme.colors
     Row {
-        for (approve in listOf(true, false)) {
+        for (approve in ADMISSION_DECISIONS) {
             val description = stringResource(
                 if (approve) Res.string.room_game_approve else Res.string.room_game_decline, name.asBidiArgument(),
             )
-            val shape = RoundedCornerShape(16.dp)
             Box(
-                Modifier.size(52.dp, 48.dp).libraryFocusOutline(shape)
+                Modifier.size(52.dp, 48.dp).libraryFocusOutline(AdmissionActionShape)
                     .clickable(
                         enabled = enabled,
                         role = Role.Button,
@@ -319,8 +324,8 @@ private fun AdmissionActions(name: String, enabled: Boolean, action: (Boolean) -
                 val filled = approve && enabled
                 Icon(
                     if (approve) ParlorIcons.Check else ParlorIcons.Add, null,
-                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.actionFill else colors.surfaceInset, shape)
-                        .border(1.dp, if (filled) colors.actionFill else colors.borderElevated, shape)
+                    Modifier.size(44.dp, 34.dp).background(if (filled) colors.actionFill else colors.surfaceInset, AdmissionActionShape)
+                        .border(1.dp, if (filled) colors.actionFill else colors.borderElevated, AdmissionActionShape)
                         .padding(7.dp).rotate(if (approve) 0f else DECLINE_ROTATION),
                     tint = when {
                         !enabled -> colors.textTertiary

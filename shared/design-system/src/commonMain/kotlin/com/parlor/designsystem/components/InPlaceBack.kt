@@ -39,16 +39,14 @@ fun ProvideInPlaceBackOwner(owner: InPlaceBackOwner, content: @Composable () -> 
 
 @Composable
 fun InPlaceBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    if (!enabled) return
     val owner = LocalInPlaceBackOwner.current ?: return
-    val active by rememberUpdatedState(enabled)
     val callback by rememberUpdatedState(onBack)
     val token = remember(owner) { Any() }
     DisposableEffect(owner, token) {
         owner.register(token) {
-            if (active) {
-                callback()
-                true
-            } else false
+            callback()
+            true
         }
         // Identity-based disposal cannot remove a newer entry's handler.
         onDispose { owner.unregister(token) }

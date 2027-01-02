@@ -24,6 +24,7 @@ import com.parlor.session.SubmissionReceipt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -50,7 +51,10 @@ internal class PeerGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         scope.matchCompletionPublisher(spec.definition, protocol.sessionId, selfPlayerId, protocol.partyId != null)
     private val closeMutex = Mutex()
     private var closed = false
-    private val _hostDisconnected = MutableSharedFlow<Unit>(replay = 1)
+    private val _hostDisconnected = MutableSharedFlow<Unit>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
     val hostDisconnected: SharedFlow<Unit> = _hostDisconnected.asSharedFlow()
     private val _terminalReason = MutableStateFlow<SessionEndReason?>(null)
     val terminalReason = _terminalReason.asStateFlow()
@@ -113,9 +117,9 @@ internal class PeerGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         coordinator.acknowledgeCommandOutcome(commandId)
     }
 
-    private suspend fun markTerminated(reason: SessionEndReason) {
+    private fun markTerminated(reason: SessionEndReason) {
         _terminalReason.value = reason
-        _hostDisconnected.emit(Unit)
+        _hostDisconnected.tryEmit(Unit)
     }
 
     suspend fun close() = closeMutex.withLock {
@@ -173,7 +177,14 @@ internal class PeerGameBridge<S : GameState, A : GameAction, E : GameEvent>(
         if (connectionState.value.hostLost || connectionState.value.selfOffline) {
             return Result.Failure(SubmitError.SessionSuspended)
         }
-        return when (val sent = coordinator.submit(spec.encodeAction(action))) {
+        val encoded = try {
+            spec.encodeAction(action)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            return Result.Failure(SubmitError.IllegalForPhase)
+        }
+        return when (val sent = coordinator.submit(encoded)) {
             is Result.Success -> {
                 connectionTracker.markSelfOnline()
                 Result.Success(

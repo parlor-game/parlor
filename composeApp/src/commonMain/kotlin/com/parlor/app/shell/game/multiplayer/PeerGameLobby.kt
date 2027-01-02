@@ -15,6 +15,7 @@ import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_game_error
 import com.parlor.app.resources.room_game_incompatible
 import com.parlor.app.resources.room_game_joining
+import com.parlor.app.resources.room_game_private_cover
 import com.parlor.app.resources.room_game_recovery
 import com.parlor.app.resources.room_game_recovery_body
 import com.parlor.app.shell.game.GameCatalogPresentation
@@ -66,6 +67,8 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
     var busy by remember(route) { mutableStateOf(false) }
     var confirm by remember(route) { mutableStateOf(false) }
     var hasStarted by remember(route) { mutableStateOf(false) }
+    var handledBack by remember(route) { mutableStateOf(backRequest) }
+    val privateContentCovered = rememberPrivateContentCovered()
     val access by transport.localNetworkAccess.collectAsState()
     LaunchedEffect(transport, route, attempt) {
         error = null
@@ -91,48 +94,64 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobby(
         if (!busy) {
             busy = true
             scope.launch {
-                when (val result = owner.leaveRoute(route, SessionEndReason.Cancelled)) {
-                    is Result.Success -> onExit()
-                    is Result.Failure -> { error = result.error; confirm = false; busy = false }
+                var exited = false
+                try {
+                    val failed = leavePeerRoute(owner, route)
+                    if (failed == null) {
+                        exited = true
+                        onExit()
+                    } else {
+                        error = failed
+                        confirm = false
+                    }
+                } finally {
+                    if (!exited) busy = false
                 }
             }
         }
     }
     val requestLeave: () -> Unit = { if (!busy) { if (hasStarted || accepted != null) confirm = true else leave() } }
     LaunchedEffect(backRequest) {
-        dispatchGameBack(backRequest, busy, confirm, { confirm = false }, inPlaceBack::handleBack, requestLeave)
+        if (backRequest != handledBack && backRequest > 0L) {
+            handledBack = backRequest
+            if (!privateContentCovered) {
+                dispatchGameBack(backRequest, busy, confirm, { confirm = false }, inPlaceBack::handleBack, requestLeave)
+            }
+        }
     }
     val retry: () -> Unit = {
         if (!busy) {
             busy = true
             scope.launch {
-                val failed = (start as? GameStartState.Failed)?.error
-                val result = if (session != null && failed != null) owner.preparePeerRetry(session, failed) else Result.Success(Unit)
-                when (result) {
-                    is Result.Success -> { hasStarted = false; attempt++ }
-                    is Result.Failure -> error = result.error
+                try {
+                    val failed = preparePeerRetryOrError(owner, session, start)
+                    if (failed == null) {
+                        hasStarted = false
+                        attempt++
+                    } else {
+                        error = failed
+                    }
+                } finally {
+                    busy = false
                 }
-                busy = false
             }
         }
     }
     val statusActionsEnabled = !busy && actionsReady
     val problem = error ?: (start as? GameStartState.Failed)?.error ?: ownerError
-    val roomLifecycle = key(session) { session?.room?.lifecycle?.collectAsState()?.value }
-    val roomInfo = key(session) { session?.room?.info?.collectAsState()?.value }
     ProvideInPlaceBackOwner(inPlaceBack) {
         PeerGameLobbyBody(
             spec = spec,
             route = route,
             session = session,
             presentation = presentation,
+            privateContentCovered = privateContentCovered,
             confirm = confirm,
             busy = busy,
             statusActionsEnabled = statusActionsEnabled,
             problem = problem,
             incompatibleCheckpoint = lookup != null && checkpoint == null,
             approval = approval,
-            preStartRecovering = isPreStartRecovering(accepted, roomInfo, roomLifecycle),
             accepted = accepted,
             onDismissConfirm = { if (!busy) confirm = false },
             onLeave = leave,
@@ -151,13 +170,13 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobbyBody(
     route: MultiplayerSessionRoute,
     session: ProcessMultiplayerSession?,
     presentation: GameCatalogPresentation,
+    privateContentCovered: Boolean,
     confirm: Boolean,
     busy: Boolean,
     statusActionsEnabled: Boolean,
     problem: NetError?,
     incompatibleCheckpoint: Boolean,
     approval: ApprovalWait?,
-    preStartRecovering: Boolean,
     accepted: ValidatedSessionStart?,
     onDismissConfirm: () -> Unit,
     onLeave: () -> Unit,
@@ -167,6 +186,12 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobbyBody(
     modifier: Modifier,
 ) {
     when {
+        privateContentCovered -> RoomGameStatus(
+            stringResource(Res.string.room_game_private_cover),
+            onRequestLeave,
+            modifier,
+            enabled = !busy,
+        )
         confirm -> SessionExitConfirmation(SessionExitKind.Peer, onDismissConfirm, onLeave, busy, true, modifier)
         problem != null -> RoomGameStatus(
             stringResource(Res.string.room_game_error), onLeave, modifier,
@@ -185,27 +210,53 @@ private fun <S : GameState, A : GameAction, E : GameEvent> PeerGameLobbyBody(
             if (approval != null) RoomOpeningPhase.Approval else RoomOpeningPhase.Discovering,
             onLeave, modifier, enabled = statusActionsEnabled, approval = approval,
         )
-        preStartRecovering -> RoomGameStatus(
-            stringResource(Res.string.room_game_recovery), onLeave, modifier,
-            body = stringResource(Res.string.room_game_recovery_body), enabled = statusActionsEnabled,
-        )
-        accepted == null -> RoomOpeningStatus(
-            presentation, RoomOpeningPhase.Admitted, onLeave, modifier,
-            hostName = session.room.info.value.hostDisplayName, enabled = statusActionsEnabled,
+        accepted == null -> PeerPreStartRoomStatus(
+            session = session,
+            presentation = presentation,
+            onLeave = onLeave,
+            statusActionsEnabled = statusActionsEnabled,
+            modifier = modifier,
         )
         else -> PeerGamePanel(spec, session, accepted, onRequestLeave, onLeave, busy, modifier)
     }
 }
 
+@Composable
+private fun PeerPreStartRoomStatus(
+    session: ProcessMultiplayerSession,
+    presentation: GameCatalogPresentation,
+    onLeave: () -> Unit,
+    statusActionsEnabled: Boolean,
+    modifier: Modifier,
+) {
+    val roomLifecycle by session.room.lifecycle.collectAsState()
+    val roomInfo by session.room.info.collectAsState()
+    if (isPreStartRecovering(roomInfo, roomLifecycle)) {
+        RoomGameStatus(
+            stringResource(Res.string.room_game_recovery),
+            onLeave,
+            modifier,
+            body = stringResource(Res.string.room_game_recovery_body),
+            enabled = statusActionsEnabled,
+        )
+    } else {
+        RoomOpeningStatus(
+            presentation,
+            RoomOpeningPhase.Admitted,
+            onLeave,
+            modifier,
+            hostName = roomInfo.hostDisplayName,
+            enabled = statusActionsEnabled,
+        )
+    }
+}
+
 private fun isPreStartRecovering(
-    accepted: ValidatedSessionStart?,
-    roomInfo: RoomInfo?,
-    roomLifecycle: RoomLifecycleState?,
-): Boolean = accepted == null && (
-    roomInfo?.status == RoomInfo.Status.Lost ||
-        roomLifecycle is RoomLifecycleState.Resuming ||
-        roomLifecycle is RoomLifecycleState.Suspended
-    )
+    roomInfo: RoomInfo,
+    roomLifecycle: RoomLifecycleState,
+): Boolean = roomInfo.status == RoomInfo.Status.Lost ||
+    roomLifecycle is RoomLifecycleState.Resuming ||
+    roomLifecycle is RoomLifecycleState.Suspended
 
 private suspend fun RoomTransport.openPeerRoom(
     route: MultiplayerSessionRoute,
@@ -230,4 +281,19 @@ private fun ProcessMultiplayerState.peerRouteError(route: MultiplayerSessionRout
     is ProcessMultiplayerState.Failed -> takeIf { it.route == route }?.error
     is ProcessMultiplayerState.Retryable -> takeIf { it.route == route }?.lastError
     else -> null
+}
+
+private suspend fun leavePeerRoute(
+    owner: ProcessMultiplayerSessionOwner,
+    route: MultiplayerSessionRoute,
+): NetError? = (owner.leaveRoute(route, SessionEndReason.Cancelled) as? Result.Failure)?.error
+
+private suspend fun preparePeerRetryOrError(
+    owner: ProcessMultiplayerSessionOwner,
+    session: ProcessMultiplayerSession?,
+    start: GameStartState,
+): NetError? {
+    val failed = (start as? GameStartState.Failed)?.error ?: return null
+    val activeSession = session ?: return null
+    return (owner.preparePeerRetry(activeSession, failed) as? Result.Failure)?.error
 }

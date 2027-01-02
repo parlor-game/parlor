@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -142,11 +141,19 @@ internal fun HomeScreen(
     var selectedFilter by rememberSaveable { mutableStateOf(HomeCatalogFilter.All) }
     var returnFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
     var partySize by rememberSaveable { mutableStateOf<Int?>(null) }
-    val sizedGames = games.filter { game -> partySize?.let { it in game.groupSizes() } ?: true }
-    val filteredGames = sizedGames.filter { selectedFilter.accepts(it.capabilities) }
-    val itemKeys = homeCatalogItemKeys(
+    val gamesById = remember(games) { games.associateBy { it.definition.id } }
+    val filteredGames = remember(games, partySize, selectedFilter) {
+        val sizedGames = games.filter { game -> partySize?.let { it in game.groupSizes() } ?: true }
+        val filteredGames = sizedGames.filter { selectedFilter.accepts(it.capabilities) }
+        filteredGames
+    }
+    val itemKeys = remember(
         filteredGames, unfinishedSessions, hasResumableMultiplayer, recoveryLoading, recoveryUnavailable,
-    )
+    ) {
+        homeCatalogItemKeys(
+            filteredGames, unfinishedSessions, hasResumableMultiplayer, recoveryLoading, recoveryUnavailable,
+        )
+    }
     LaunchedEffect(catalogScrollState, recoveryLoading, itemKeys) {
         if (!recoveryLoading) catalogScrollState.restoreAfterRecovery(itemKeys)
     }
@@ -155,12 +162,14 @@ internal fun HomeScreen(
         drawNavigationBarScrim = false,
     ) {
         val bottomClearance = LocalDockHeight.current
-        val showFeatured = LocalDensity.current.fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE && filteredGames.size > 1
+        val fontScale = LocalDensity.current.fontScale
+        val showFeatured = fontScale < HOME_COMPACT_INTRODUCTION_FONT_SCALE && filteredGames.size > 1
         val padding = parlorSafeContentPaddingValues(
             horizontal = ParlorTheme.spacing.m, top = ParlorTheme.spacing.m,
             bottom = bottomClearance,
         )
         val columns = libraryColumns(maxWidth, padding)
+        val stackRecoveryRow = shouldStackRecoveryRow(maxWidth, columns, padding, fontScale)
         Column(Modifier.widthIn(max = if (columns == 1) ReadingWidth else LibraryWidth).fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
@@ -170,37 +179,17 @@ internal fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar") { HomeTopBar(onOpenProfile, onJoinParty) }
-
-                if (unfinishedSessions.isNotEmpty() || hasResumableMultiplayer) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label") { RecoveryHeading() }
-                    itemsIndexed(
-                        items = unfinishedSessions,
-                        span = { _, _ -> GridItemSpan(maxLineSpan) },
-                        key = { _, entry -> "local:${entry.sessionId.raw}" },
-                    ) { index, entry ->
-                        LocalResumeTile(
-                            entry = entry,
-                            position = index + 1,
-                            total = unfinishedSessions.size,
-                            games = games,
-                            onResume = onResume,
-                            onDiscard = onDiscardLocal,
-                            enabled = recoveryActionsEnabled,
-                        )
-                    }
-                    if (hasResumableMultiplayer) {
-                        multiplayerResumeItem(
-                            games = games,
-                            gameId = resumableMultiplayerGameId,
-                            enabled = recoveryActionsEnabled,
-                            onResume = onResumeMultiplayer,
-                            onDiscard = onDiscardMultiplayer,
-                        )
-                    }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "home-top-bar", contentType = "top-bar") {
+                    HomeTopBar(onOpenProfile, onJoinParty)
                 }
-
-                item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead") {
+                recoverySection(
+                    HomeRecoverySection(
+                        unfinishedSessions, hasResumableMultiplayer, resumableMultiplayerGameId,
+                        gamesById, stackRecoveryRow, recoveryActionsEnabled,
+                        onResume, onDiscardLocal, onResumeMultiplayer, onDiscardMultiplayer,
+                    ),
+                )
+                item(span = { GridItemSpan(maxLineSpan) }, key = "home-lead", contentType = "home-lead") {
                     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s)) {
                         CatalogFilters(selectedFilter) {
                             catalogScrollState.cancelPendingRestoration()
@@ -213,14 +202,14 @@ internal fun HomeScreen(
                     }
                 }
                 recoveryStatus(recoveryLoading, recoveryUnavailable, onRetryRecovery)
-                item(span = { GridItemSpan(maxLineSpan) }, key = "games-label") {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "games-label", contentType = "catalog-heading") {
                     CatalogHeading(catalogGameCount(filteredGames.size), selectedFilter, partySize, games) {
                         catalogScrollState.cancelPendingRestoration()
                         partySize = it
                     }
                 }
                 if (filteredGames.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty") {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "catalog-empty", contentType = "catalog-empty") {
                         EmptyState(
                             title = stringResource(Res.string.catalog_empty_title),
                             body = stringResource(Res.string.catalog_empty_body),
@@ -230,11 +219,12 @@ internal fun HomeScreen(
                 items(
                     items = filteredGames,
                     key = { game -> "game:${game.definition.id.raw}" },
+                    contentType = { "game-entry" },
                 ) { game ->
                     val presentation = game.catalogPresentation()
                     GameLibraryEntry(
                         presentation = presentation,
-                        compact = LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE,
+                        compact = fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE,
                         restoreFocus = returnFocusKey == game.definition.id.raw,
                         onFocusRestored = { returnFocusKey = null },
                         supportedPlayerCounts = game.multiplayerContract
@@ -250,9 +240,65 @@ internal fun HomeScreen(
                     )
                 }
             }
-
         }
     }
+}
+
+private data class HomeRecoverySection(
+    val unfinishedSessions: List<LocalRecoveryEntry>,
+    val hasResumableMultiplayer: Boolean,
+    val resumableMultiplayerGameId: GameId?,
+    val gamesById: Map<GameId, GameShellBinding>,
+    val stacked: Boolean,
+    val enabled: Boolean,
+    val onResume: (SessionId) -> Unit,
+    val onDiscardLocal: (SessionId, String) -> Unit,
+    val onResumeMultiplayer: () -> Unit,
+    val onDiscardMultiplayer: (String) -> Unit,
+)
+
+private fun LazyGridScope.recoverySection(section: HomeRecoverySection) {
+    if (section.unfinishedSessions.isEmpty() && !section.hasResumableMultiplayer) return
+    item(span = { GridItemSpan(maxLineSpan) }, key = "continue-label", contentType = "section-heading") {
+        RecoveryHeading()
+    }
+    itemsIndexed(
+        items = section.unfinishedSessions,
+        span = { _, _ -> GridItemSpan(maxLineSpan) },
+        key = { _, entry -> "local:${entry.sessionId.raw}" },
+        contentType = { _, _ -> "local-resume" },
+    ) { index, entry ->
+        LocalResumeTile(
+            entry = entry,
+            position = index + 1,
+            total = section.unfinishedSessions.size,
+            gamesById = section.gamesById,
+            stacked = section.stacked,
+            onResume = section.onResume,
+            onDiscard = section.onDiscardLocal,
+            enabled = section.enabled,
+        )
+    }
+    if (section.hasResumableMultiplayer) {
+        multiplayerResumeItem(
+            gamesById = section.gamesById,
+            gameId = section.resumableMultiplayerGameId,
+            stacked = section.stacked,
+            enabled = section.enabled,
+            onResume = section.onResumeMultiplayer,
+            onDiscard = section.onDiscardMultiplayer,
+        )
+    }
+}
+
+@Composable
+private fun shouldStackRecoveryRow(width: Dp, columns: Int, padding: PaddingValues, fontScale: Float): Boolean {
+    val direction = LocalLayoutDirection.current
+    val containerWidth = minOf(width, if (columns == 1) ReadingWidth else LibraryWidth)
+    val gridContentWidth = containerWidth - padding.calculateLeftPadding(direction) -
+        padding.calculateRightPadding(direction)
+    return gridContentWidth - ParlorTheme.spacing.s * 2 < RecoveryRowWidth ||
+        fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE
 }
 
 @Composable
@@ -270,18 +316,24 @@ private fun libraryColumns(width: Dp, padding: PaddingValues): Int {
 private fun catalogGameCount(count: Int): String = pluralStringResource(Res.plurals.home_games_count, count, count)
 
 private fun LazyGridScope.multiplayerResumeItem(
-    games: List<GameShellBinding>,
+    gamesById: Map<GameId, GameShellBinding>,
     gameId: GameId?,
+    stacked: Boolean,
     enabled: Boolean,
     onResume: () -> Unit,
     onDiscard: (String) -> Unit,
 ) {
-    item(span = { GridItemSpan(maxLineSpan) }, key = "multiplayer-resume") {
+    item(
+        span = { GridItemSpan(maxLineSpan) },
+        key = "multiplayer-resume",
+        contentType = "multiplayer-resume",
+    ) {
         ResumeTile(
             title = stringResource(Res.string.home_resume_multiplayer_title),
             subtitle = stringResource(Res.string.home_resume_multiplayer_subtitle),
             contentDescription = stringResource(Res.string.home_resume_multiplayer_description),
-            artwork = games.firstOrNull { it.definition.id == gameId }?.catalogPresentation()?.artwork,
+            artwork = gameId?.let(gamesById::get)?.catalogPresentation()?.artwork,
+            stacked = stacked,
             onTap = onResume,
             onDiscard = onDiscard,
             enabled = enabled,
@@ -295,10 +347,16 @@ private fun LazyGridScope.recoveryStatus(
     onRetry: () -> Unit,
 ) {
     when {
-        loading -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-loading") { RecoveryLoadingCard() }
-        unavailable -> item(span = { GridItemSpan(maxLineSpan) }, key = "recovery-unavailable") {
-            RecoveryUnavailableCard(onRetry)
-        }
+        loading -> item(
+            span = { GridItemSpan(maxLineSpan) },
+            key = "recovery-loading",
+            contentType = "recovery-loading",
+        ) { RecoveryLoadingCard() }
+        unavailable -> item(
+            span = { GridItemSpan(maxLineSpan) },
+            key = "recovery-unavailable",
+            contentType = "recovery-unavailable",
+        ) { RecoveryUnavailableCard(onRetry) }
     }
 }
 
@@ -338,6 +396,9 @@ private fun CatalogHeading(
     val title = if (all) Res.string.home_all_games else Res.string.catalog_filtered_games
     var open by remember { mutableStateOf(false) }
     val sizeLabel = stringResource(Res.string.catalog_party_size)
+    val availableSizes = remember(games) {
+        games.flatMap { it.groupSizes() }.distinct().sorted()
+    }
     if (open) {
         AdaptiveBottomSheet(
             onDismissRequest = { open = false },
@@ -352,7 +413,7 @@ private fun CatalogHeading(
                 ParlorButton(any, { onGroup(null); open = false }, any, Modifier.fillMaxWidth(),
                     variant = if (partySize == null) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    games.flatMap { it.groupSizes() }.distinct().sorted().forEach { count ->
+                    availableSizes.forEach { count ->
                         ParlorButton(count.toString(), { onGroup(count); open = false }, playerRangeLabel(count..count),
                             variant = if (count == partySize) ParlorButtonVariant.Primary else ParlorButtonVariant.Secondary)
                     }
@@ -368,12 +429,16 @@ private fun CatalogHeading(
         Column(Modifier.weight(1f).semantics { heading() }) {
             LibraryText(stringResource(title), ParlorTheme.typography.headingLarge, ParlorTheme.colors.textPrimary)
         }
-        Row(Modifier.catalogPress(RoundedCornerShape(18.dp), sizeLabel) {
-            open = true
-        }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .semantics { contentDescription = sizeLabel }
+                .catalogPress(RoundedCornerShape(18.dp)) { open = true }
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             CatalogBadge(detail)
-            Icon(ParlorIcons.Profile, sizeLabel, Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
+            Icon(ParlorIcons.Profile, null, Modifier.size(18.dp), tint = ParlorTheme.colors.accentEmber)
             if (partySize != null || LocalDensity.current.fontScale < HOME_COMPACT_SIZE_LABEL_FONT_SCALE) {
                 LibraryText(partySize?.toString() ?: sizeLabel, ParlorTheme.typography.labelMedium, ParlorTheme.colors.accentEmber)
             }
@@ -441,14 +506,13 @@ private fun LocalResumeTile(
     entry: LocalRecoveryEntry,
     position: Int,
     total: Int,
-    games: List<GameShellBinding>,
+    gamesById: Map<GameId, GameShellBinding>,
+    stacked: Boolean,
     onResume: (SessionId) -> Unit,
     onDiscard: (SessionId, String) -> Unit,
     enabled: Boolean,
 ) {
-    val binding = entry.gameId?.let { gameId ->
-        games.firstOrNull { game -> game.definition.id == gameId }
-    }
+    val binding = entry.gameId?.let(gamesById::get)
     val presentation = binding?.catalogPresentation()
     val gameTitle = presentation?.title
     val title = if (gameTitle == null) {
@@ -479,6 +543,7 @@ private fun LocalResumeTile(
         },
         contentDescription = contentDescription,
         artwork = presentation?.artwork,
+        stacked = stacked,
         onTap = { onResume(entry.sessionId) },
         onDiscard = { onDiscard(entry.sessionId, it) },
         enabled = enabled,
@@ -491,6 +556,7 @@ private fun ResumeTile(
     subtitle: String,
     contentDescription: String,
     artwork: ParlorArtwork?,
+    stacked: Boolean,
     onTap: () -> Unit,
     onDiscard: (String) -> Unit,
     enabled: Boolean,
@@ -514,24 +580,23 @@ private fun ResumeTile(
                 }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val remove: @Composable () -> Unit = {
-                ParlorDeleteButton(removeDescription, { onDiscard("$title — $subtitle") }, enabled)
+        val remove: @Composable () -> Unit = {
+            ParlorDeleteButton(removeDescription, { onDiscard("$title — $subtitle") }, enabled)
+        }
+        val resumeOutline = Modifier.libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle))
+        if (stacked) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
+                Box(resumeOutline) { resume() }
+                remove()
             }
-            val resumeOutline = Modifier.libraryFocusOutline(RoundedCornerShape(ParlorTheme.radii.subtle))
-            if (maxWidth < RecoveryRowWidth || LocalDensity.current.fontScale >= HOME_COMPACT_INTRODUCTION_FONT_SCALE) {
-                Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
-                    Box(resumeOutline) { resume() }
-                    remove()
-                }
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
-                ) {
-                    Box(Modifier.weight(1f).then(resumeOutline)) { resume() }
-                    remove()
-                }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
+            ) {
+                Box(Modifier.weight(1f).then(resumeOutline)) { resume() }
+                remove()
             }
         }
     }
@@ -556,7 +621,7 @@ private fun GameLibraryEntry(
     })
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(restoreFocus) {
         if (restoreFocus && requester.requestFocus()) onFocusRestored()
     }
     val shape = RoundedCornerShape(ParlorTheme.radii.card)

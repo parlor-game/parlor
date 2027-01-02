@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,7 +66,55 @@ import com.parlor.session.multidevice.ProcessMultiplayerSession
 import com.parlor.storage.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.stringResource
+
+@Immutable
+internal class PartyCatalogIndex(
+    val titles: Map<PartyGame, String>,
+    val gameTitles: Map<GameId, String>,
+    val byProtocol: Map<GameProtocolRef, PartyGame>,
+    val byGameId: Map<GameId, PartyGame>,
+    val partyGames: List<PartyGame>,
+) {
+    fun titleFor(game: PartyGame): String = titles[game] ?: game.protocol.gameId.raw
+
+    fun titleForProtocol(protocol: GameProtocolRef): String? = byProtocol[protocol]?.let(titles::get)
+}
+
+@Composable
+internal fun rememberPartyCatalogIndex(registry: GameShellRegistry): PartyCatalogIndex {
+    val bindings = registry.all
+    val resolvedTitles = bindings.map { it.catalogPresentation().title }
+    return remember(bindings, resolvedTitles) {
+        val titles = linkedMapOf<PartyGame, String>()
+        val gameTitles = linkedMapOf<GameId, String>()
+        val byProtocol = linkedMapOf<GameProtocolRef, PartyGame>()
+        val byGameId = linkedMapOf<GameId, PartyGame>()
+        val partyGames = mutableListOf<PartyGame>()
+        bindings.forEachIndexed { index, binding ->
+            val title = resolvedTitles[index]
+            gameTitles[binding.definition.id] = title
+            val contract = binding.multiplayerContract
+            if (binding is PartyGameShell && contract != null) {
+                val protocol = GameProtocolRef(contract.gameId, contract.gameVersion)
+                val option = PartyGame(protocol, contract.supportedPlayerCounts)
+                titles[option] = title
+                byProtocol[protocol] = option
+                byGameId[contract.gameId] = option
+                partyGames += option
+            }
+        }
+        PartyCatalogIndex(
+            titles = titles,
+            gameTitles = gameTitles,
+            byProtocol = byProtocol,
+            byGameId = byGameId,
+            partyGames = partyGames,
+        )
+    }
+}
 
 @Composable
 internal fun PartyScreen(
@@ -83,32 +132,22 @@ internal fun PartyScreen(
     val current by owner.session.collectAsState()
     val session = current
     val exitScope = rememberCoroutineScope()
-    val titles = linkedMapOf<PartyGame, String>()
-    val gameTitles = linkedMapOf<GameId, String>()
-    registry.all.forEach { binding ->
-        val title = binding.catalogPresentation().title
-        gameTitles[binding.definition.id] = title
-        val contract = binding.multiplayerContract
-        if (binding is PartyGameShell && contract != null) {
-            val option = PartyGame(GameProtocolRef(contract.gameId, contract.gameVersion), contract.supportedPlayerCounts)
-            titles[option] = title
-        }
-    }
+    val catalogIndex = rememberPartyCatalogIndex(registry)
     if (session != null) {
         ActiveParty(
-            owner, session, registry, settings, titles, privateContentCovered, backRequest, exitScope, onExit,
+            owner, session, registry, settings, catalogIndex, privateContentCovered, backRequest, exitScope, onExit,
         )
     } else {
         PartyEntry(
             owner = owner,
             transport = transport,
-            titles = titles,
+            titles = catalogIndex.titles,
             invitation = invitation,
             backRequest = backRequest,
             onExit = onExit,
             privateContentCovered = privateContentCovered,
             showAsMainTab = showAsMainTab,
-            gameTitles = gameTitles,
+            gameTitles = catalogIndex.gameTitles,
             onJoinGameRoom = onJoinGameRoom,
         )
     }
@@ -132,6 +171,7 @@ private sealed interface PartyConfirmation {
 }
 
 private class PartyActions {
+    private val mutex = Mutex()
     var waiting by mutableStateOf(false)
         private set
     var networkError by mutableStateOf<NetError?>(null)
@@ -140,7 +180,7 @@ private class PartyActions {
         private set
 
     suspend fun run(action: suspend PartyActions.() -> Unit) {
-        if (waiting) return
+        if (!mutex.tryLock()) return
         waiting = true
         networkError = null
         rejection = null
@@ -148,6 +188,20 @@ private class PartyActions {
             action()
         } finally {
             waiting = false
+            mutex.unlock()
+        }
+    }
+
+    suspend fun runSerialized(action: suspend PartyActions.() -> Unit) {
+        mutex.withLock {
+            waiting = true
+            networkError = null
+            rejection = null
+            try {
+                action()
+            } finally {
+                waiting = false
+            }
         }
     }
 
@@ -160,6 +214,12 @@ private class PartyActions {
         is Result.Success -> true
         is Result.Failure -> false.also { rejection = result.error }
     }
+
+    fun recordPartyFailure(result: Result<*, PartyRejection>) {
+        if (result is Result.Failure) {
+            rejection = result.error
+        }
+    }
 }
 
 @Suppress("LongParameterList")
@@ -169,7 +229,7 @@ private fun ActiveParty(
     session: ProcessPartySession,
     registry: GameShellRegistry,
     settings: SettingsStore,
-    titles: Map<PartyGame, String>,
+    catalogIndex: PartyCatalogIndex,
     privateContentCovered: Boolean,
     backRequest: Long,
     exitScope: CoroutineScope,
@@ -185,28 +245,35 @@ private fun ActiveParty(
     val scope = rememberCoroutineScope()
     val actions = remember(session) { PartyActions() }
     val inPlaceBack = remember(session) { InPlaceBackOwner() }
-    var handledBack by remember(session) { mutableStateOf(backRequest) }
     var hiddenForMatch by remember(session) { mutableStateOf<SessionId?>(null) }
     var confirm by remember(session) { mutableStateOf<PartyConfirmation?>(null) }
     var lobbyPage by remember(session, lobby?.selectedGame, lobby?.phase) { mutableStateOf<PartyLobbyPage?>(null) }
     val showingMatch = matchVisible(protocol, hiddenForMatch, lifecycle)
     val ended = isPartyEnded(lobby, lifecycle)
     val host = session as? ProcessPartySession.Host
+    val commands = remember(session, scope, actions) {
+        partyLobbyCommands(
+            session = session,
+            scope = scope,
+            actions = actions,
+            viewRules = { lobbyPage = PartyLobbyPage.Rules },
+            invite = { lobbyPage = PartyLobbyPage.Invite },
+            editPlaylist = { lobbyPage = PartyLobbyPage.Playlist },
+        )
+    }
     val leaveImmediately: () -> Unit = {
-        if (!actions.waiting) {
-            exitScope.launch {
-                var left = false
-                actions.run {
-                    left = applyConfirmation(PartyConfirmation.Leave, owner, session)
-                    if (left) confirm = null
-                }
-                if (left) onExit()
+        exitScope.launch {
+            var left = false
+            actions.run {
+                left = applyConfirmation(PartyConfirmation.Leave, owner, session)
+                if (left) confirm = null
             }
+            if (left) onExit()
         }
     }
     val completeHostMatch: (ProcessPartySession.Host, SessionId) -> Unit = { hostSession, sessionId ->
         scope.launch {
-            actions.run {
+            actions.runSerialized {
                 if (!showParty(hostSession.returnToLobby(sessionId, SessionEndReason.Completed))) {
                     confirm = PartyConfirmation.EndMatch(sessionId, SessionEndReason.Completed)
                 }
@@ -228,23 +295,18 @@ private fun ActiveParty(
             }
         }
     }
-    LaunchedEffect(backRequest) {
-        if (backRequest > handledBack) {
-            handledBack = backRequest
-            if (!privateContentCovered) {
-                dispatchGameBack(
-                    request = backRequest,
-                    busy = actions.waiting,
-                    confirmingLeave = confirm != null,
-                    dismissLeave = { confirm = null },
-                    closeTransient = {
-                        inPlaceBack.handleBack() || (lobbyPage != null).also { if (it) lobbyPage = null }
-                    },
-                    requestLeave = requestExit,
-                )
-            }
-        }
-    }
+    ActivePartyBackEffect(
+        session = session,
+        backRequest = backRequest,
+        privateContentCovered = privateContentCovered,
+        waiting = actions.waiting,
+        confirmingLeave = confirm != null,
+        dismissLeave = { confirm = null },
+        closeTransient = {
+            inPlaceBack.handleBack() || (lobbyPage != null).also { if (it) lobbyPage = null }
+        },
+        requestLeave = requestExit,
+    )
     val confirmation = confirm
     ProvideInPlaceBackOwner(inPlaceBack) {
         ActivePartyBody(
@@ -252,8 +314,9 @@ private fun ActiveParty(
             session = session,
             registry = registry,
             settings = settings,
-            titles = titles,
+            catalogIndex = catalogIndex,
             lobby = lobby,
+            lifecycle = lifecycle,
             host = host,
             activeMatch = activeMatch,
             protocol = protocol,
@@ -265,6 +328,7 @@ private fun ActiveParty(
             visiblePage = lobbyPage.takeIf { lobby?.phase == PartyLobbyPhase.Lobby },
             scope = scope,
             actions = actions,
+            commands = commands,
             onDismissConfirmation = { if (!actions.waiting) confirm = null },
             onClearConfirmation = { confirm = null },
             onRequestConfirmation = { confirm = it },
@@ -275,6 +339,35 @@ private fun ActiveParty(
     }
 }
 
+@Composable
+private fun ActivePartyBackEffect(
+    session: ProcessPartySession,
+    backRequest: Long,
+    privateContentCovered: Boolean,
+    waiting: Boolean,
+    confirmingLeave: Boolean,
+    dismissLeave: () -> Unit,
+    closeTransient: () -> Boolean,
+    requestLeave: () -> Unit,
+) {
+    var handledBack by remember(session) { mutableStateOf(backRequest) }
+    LaunchedEffect(backRequest) {
+        if (backRequest > handledBack) {
+            handledBack = backRequest
+            if (!privateContentCovered) {
+                dispatchGameBack(
+                    request = backRequest,
+                    busy = waiting,
+                    confirmingLeave = confirmingLeave,
+                    dismissLeave = dismissLeave,
+                    closeTransient = closeTransient,
+                    requestLeave = requestLeave,
+                )
+            }
+        }
+    }
+}
+
 @Suppress("LongParameterList")
 @Composable
 private fun ActivePartyBody(
@@ -282,8 +375,9 @@ private fun ActivePartyBody(
     session: ProcessPartySession,
     registry: GameShellRegistry,
     settings: SettingsStore,
-    titles: Map<PartyGame, String>,
+    catalogIndex: PartyCatalogIndex,
     lobby: PublicPartyLobby?,
+    lifecycle: RoomLifecycleState,
     host: ProcessPartySession.Host?,
     activeMatch: ProcessMultiplayerSession?,
     protocol: SessionProtocol?,
@@ -295,6 +389,7 @@ private fun ActivePartyBody(
     visiblePage: PartyLobbyPage?,
     scope: CoroutineScope,
     actions: PartyActions,
+    commands: PartyLobbyCommands,
     onDismissConfirmation: () -> Unit,
     onClearConfirmation: () -> Unit,
     onRequestConfirmation: (PartyConfirmation) -> Unit,
@@ -325,7 +420,7 @@ private fun ActivePartyBody(
             },
         )
         visiblePage != null && lobby != null -> PartyLobbySubpage(
-            visiblePage, lobby, host, registry, settings, titles, actions, onBack = { onSelectLobbyPage(null) },
+            visiblePage, lobby, host, registry, settings, catalogIndex, actions, onBack = { onSelectLobbyPage(null) },
         )
         showingMatch && activeMatch != null && protocol != null && matchUi != null -> PartyMatchSurface(
             matchUi = matchUi,
@@ -340,7 +435,7 @@ private fun ActivePartyBody(
         else -> PartyLobbyContent(
             session = session,
             lobby = lobby,
-            titles = titles,
+            titles = catalogIndex.titles,
             waiting = actions.waiting,
             error = error,
             onLeave = {
@@ -349,12 +444,10 @@ private fun ActivePartyBody(
                 }
             },
             onViewMatch = { onHideMatch(null) },
-            commands = partyLobbyCommands(
-                session, scope, actions,
-                viewRules = { onSelectLobbyPage(PartyLobbyPage.Rules) },
-                invite = { onSelectLobbyPage(PartyLobbyPage.Invite) },
-                editPlaylist = { onSelectLobbyPage(PartyLobbyPage.Playlist) },
-            ),
+            commands = commands,
+            catalogIndex = catalogIndex,
+            observedLifecycle = lifecycle,
+            observedHasMatch = activeMatch != null,
         )
     }
 }
@@ -381,7 +474,7 @@ private fun PartyMatchSurface(
             onEndHostMatch = { reason ->
                 if (host != null && reason == SessionEndReason.Completed) {
                     scope.launch {
-                        actions.run {
+                        actions.runSerialized {
                             if (!showParty(host.returnToLobby(protocol.sessionId, reason))) {
                                 onConfirmEnd(PartyConfirmation.EndMatch(protocol.sessionId, reason))
                             }
@@ -392,8 +485,9 @@ private fun PartyMatchSurface(
                 }
             },
             onReturnToParty = onHideMatch,
-            onHostStarted = { if (host != null) actions.showParty(host.confirmStarted(protocol.sessionId)) },
+            onHostStarted = { if (host != null) actions.recordPartyFailure(host.confirmStarted(protocol.sessionId)) },
             modifier = Modifier.fillMaxSize(),
+            busy = actions.waiting,
         )
     }
 }
@@ -405,14 +499,14 @@ private fun PartyLobbySubpage(
     host: ProcessPartySession.Host?,
     registry: GameShellRegistry,
     settings: SettingsStore,
-    titles: Map<PartyGame, String>,
+    catalogIndex: PartyCatalogIndex,
     actions: PartyActions,
     onBack: () -> Unit,
 ) {
     when (page) {
         PartyLobbyPage.Rules -> {
-            val selected = titles.entries.firstOrNull { it.key.protocol == lobby.selectedGame } ?: return
-            PartyRulesContent(selected.value, onBack) {
+            val selectedTitle = catalogIndex.titleForProtocol(lobby.selectedGame) ?: return
+            PartyRulesContent(selectedTitle, onBack) {
                 val binding = registry.byId(lobby.selectedGame.gameId) as? PartyGameShell
                 binding?.PartyRules(lobby.members.count { it.connected })
             }
@@ -422,10 +516,12 @@ private fun PartyLobbySubpage(
             if (host == null) return
             val scope = rememberCoroutineScope()
             val initialGames = host.playlist?.takeIf { it.results.isEmpty() }?.games.orEmpty()
+            val connectedCount = lobby.members.count { it.connected }
             PartyPlaylistEditor(
-                titles, initialGames, lobby.members.size, !actions.waiting, partyError(actions), settings,
+                catalogIndex.titles, initialGames, connectedCount, !actions.waiting, partyError(actions), settings,
                 onSave = { games -> scope.launch { actions.run { if (showParty(host.configurePlaylist(games))) onBack() } } },
                 onBack = onBack,
+                catalogIndex = catalogIndex,
             )
         }
     }

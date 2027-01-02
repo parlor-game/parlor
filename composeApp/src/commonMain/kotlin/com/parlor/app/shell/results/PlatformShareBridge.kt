@@ -15,6 +15,7 @@ import com.parlor.app.share.rememberPlatformShareBridge
 import com.parlor.designsystem.components.LocalParlorToastState
 import com.parlor.designsystem.components.ParlorToastSeverity
 import com.parlor.designsystem.components.ParlorToastState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -42,7 +43,14 @@ internal class ResultShareAction(
             val started = TimeSource.Monotonic.markNow()
             scope.launch {
                 try {
-                    share(payload, title)
+                    try {
+                        share(payload, title)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                        // Platform share sheets may throw (e.g. ActivityNotFoundException); never crash appScope.
+                        Unit
+                    }
                     delay(SHARE_TAP_INTERVAL - started.elapsedNow())
                 } finally {
                     inFlight = false
@@ -66,7 +74,15 @@ internal fun rememberResultShareAction(
     val unavailable by rememberUpdatedState(stringResource(Res.string.share_unavailable))
     return remember(scope, toast) {
         ResultShareAction(scope) { payload, title ->
-            when (currentBridge.share(payload, title)) {
+            val result = try {
+                currentBridge.share(payload, title)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Convert unexpected platform share sheet failures into a non-fatal toast.
+                ShareResult.Unavailable
+            }
+            when (result) {
                 ShareResult.Copied -> toast.show(copied)
                 ShareResult.Unavailable -> toast.show(unavailable, ParlorToastSeverity.Warning)
                 ShareResult.Finished -> Unit

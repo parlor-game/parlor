@@ -1,10 +1,10 @@
 package com.parlor.designsystem.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,13 +24,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.icons.ParlorIcons
 import com.parlor.designsystem.theme.ParlorTheme
@@ -226,11 +228,23 @@ fun InvitationContent(invite: String?) {
 
 @Composable
 private fun InvitationDetails(invite: String?, unavailable: String) {
+    val colors = ParlorTheme.colors
+    val typography = ParlorTheme.typography
     if (invite == null) {
-        Text(unavailable)
+        Text(
+            text = unavailable,
+            style = typography.bodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
     } else {
         InvitationQr(invite)
-        Text(stringResource(Res.string.lobby_invite_help))
+        Text(
+            text = stringResource(Res.string.lobby_invite_help),
+            style = typography.bodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -238,22 +252,33 @@ private fun InvitationDetails(invite: String?, unavailable: String) {
 fun InvitationQr(invite: String, modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.lobby_invite_qr)
     val data = remember(invite) { QRCodeProcessor(invite).encode() }
-    Canvas(
-        modifier.sizeIn(maxWidth = 240.dp).fillMaxWidth().aspectRatio(1f)
-            .semantics { contentDescription = label },
-    ) {
-        drawRect(Color.White)
-        val pixelSize = floor(size.minDimension / (data.size + QR_QUIET_ZONE * 2))
-        val start = floor((size.minDimension - pixelSize * data.size) / 2)
-        val cell = Size(pixelSize, pixelSize)
-        data.forEachIndexed { y, row ->
-            row.forEachIndexed { x, module ->
-                if (module.dark) {
-                    drawRect(Color.Black, Offset(start + x * pixelSize, start + y * pixelSize), cell)
+    Spacer(
+        modifier
+            .sizeIn(maxWidth = 240.dp)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .semantics { contentDescription = label }
+            .drawWithCache {
+                val pixelSize = floor(size.minDimension / (data.size + QR_QUIET_ZONE * 2))
+                val start = floor((size.minDimension - pixelSize * data.size) / 2)
+                val modulesPath = Path().apply {
+                    data.forEachIndexed { y, row ->
+                        val top = start + y * pixelSize
+                        val bottom = top + pixelSize
+                        row.forEachIndexed { x, module ->
+                            if (module.dark) {
+                                val left = start + x * pixelSize
+                                addRect(Rect(left, top, left + pixelSize, bottom))
+                            }
+                        }
+                    }
                 }
-            }
-        }
-    }
+                onDrawBehind {
+                    drawRect(Color.White)
+                    drawPath(modulesPath, Color.Black)
+                }
+            },
+    )
 }
 
 private const val QR_QUIET_ZONE = 4

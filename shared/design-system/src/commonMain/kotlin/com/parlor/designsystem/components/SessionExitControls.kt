@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,8 +35,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -113,77 +112,73 @@ fun SessionExitOverlay(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if (!visible) {
-        Box(modifier = modifier.fillMaxSize()) {
-            content()
-        }
-        return
-    }
-
     val darkSurface = LocalDarkStatusBarController.current?.isForcedDark == true
     val colors = ParlorTheme.colors
     val barBg = if (darkSurface) colors.coverScreen else colors.surfaceCanvas
     val headerInk = if (darkSurface) colors.coverScreenTextPrimary else colors.textPrimary
+    val headerFadeBrush = remember(barBg) {
+        Brush.verticalGradient(
+            0f to barBg,
+            1f to barBg.copy(alpha = 0f),
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(barBg),
+            .then(if (visible) Modifier.background(barBg) else Modifier),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.systemBars
-                        .union(WindowInsets.displayCutout)
-                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                )
-                .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
-        ) {
-            if (title == null) {
-                if (darkSurface) {
-                    DarkSessionLeaveButton(onClick = onClick)
+        if (visible) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                    )
+                    .padding(horizontal = ParlorTheme.spacing.m, vertical = ParlorTheme.spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            ) {
+                if (title == null) {
+                    if (darkSurface) {
+                        DarkSessionLeaveButton(onClick = onClick)
+                    } else {
+                        SessionExitAffordance(onClick = onClick)
+                    }
+                    Spacer(Modifier.weight(1f))
                 } else {
-                    SessionExitAffordance(onClick = onClick)
+                    val desc = stringResource(Res.string.session_exit_affordance_description)
+                    ParlorIconButton(
+                        icon = ParlorIcons.Back,
+                        contentDescription = desc,
+                        onClick = onClick,
+                        variant = ParlorIconButtonVariant.Ghost,
+                        tint = headerInk,
+                    )
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f),
+                        color = headerInk,
+                        style = ParlorTheme.typography.headingMedium,
+                    )
                 }
-                Spacer(Modifier.weight(1f))
-            } else {
-                val leave = AnnotatedString(stringResource(Res.string.session_exit_affordance))
-                val desc = stringResource(Res.string.session_exit_affordance_description)
-                ParlorIconButton(
-                    icon = ParlorIcons.Back,
-                    contentDescription = desc,
-                    onClick = onClick,
-                    variant = ParlorIconButtonVariant.Ghost,
-                    tint = headerInk,
-                    modifier = Modifier.semantics { text = leave },
-                )
-                Text(
-                    text = title,
-                    modifier = Modifier.weight(1f),
-                    color = headerInk,
-                    style = ParlorTheme.typography.headingMedium,
-                )
+                trailing?.invoke()
             }
-            trailing?.invoke()
         }
-        ProvideParlorTopInsetConsumed {
+        ProvideParlorTopInsetConsumed(consumed = visible) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 content()
-                Spacer(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(HEADER_BOTTOM_FADE_HEIGHT)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to barBg,
-                                1f to barBg.copy(alpha = 0f),
-                            ),
-                        ),
-                )
+                if (visible) {
+                    Spacer(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(HEADER_BOTTOM_FADE_HEIGHT)
+                            .background(headerFadeBrush),
+                    )
+                }
             }
         }
     }
@@ -195,19 +190,19 @@ private fun DarkSessionLeaveButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(DarkLeaveButtonCornerRadius)
     val label = stringResource(Res.string.session_exit_affordance)
     val description = stringResource(Res.string.session_exit_affordance_description)
     Box(
         modifier = modifier
             .heightIn(min = ParlorButtonMinimumHeight)
-            .clip(shape)
+            .clip(DarkLeaveButtonShape)
             .background(colors.coverScreenTextPrimary.copy(alpha = DARK_BUTTON_FILL_ALPHA))
             .border(
                 ParlorTheme.borders.hairline,
                 colors.coverScreenTextTertiary.copy(alpha = DARK_BUTTON_BORDER_ALPHA),
-                shape,
+                DarkLeaveButtonShape,
             )
+            .libraryFocusOutline(DarkLeaveButtonShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = description }
             .padding(horizontal = ParlorTheme.spacing.xl, vertical = ParlorTheme.spacing.m),
@@ -230,6 +225,7 @@ internal fun sessionExitContentTop(
 private const val DARK_BUTTON_FILL_ALPHA = 0.14f
 private const val DARK_BUTTON_BORDER_ALPHA = 0.35f
 private val DarkLeaveButtonCornerRadius = 14.dp
+private val DarkLeaveButtonShape = RoundedCornerShape(DarkLeaveButtonCornerRadius)
 private val HEADER_BOTTOM_FADE_HEIGHT = 16.dp
 
 /**

@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -22,16 +23,24 @@ class DarkStatusBarController {
     var activeCount: Int by mutableIntStateOf(0)
         private set
 
-    val isForcedDark: Boolean
-        get() = activeCount > 0
+    var isForcedDark: Boolean by mutableStateOf(false)
+        private set
 
     fun acquire() {
-        activeCount += 1
+        val next = activeCount + 1
+        activeCount = next
+        if (next == 1) {
+            isForcedDark = true
+        }
     }
 
     fun release() {
         if (activeCount > 0) {
-            activeCount -= 1
+            val next = activeCount - 1
+            activeCount = next
+            if (next == 0) {
+                isForcedDark = false
+            }
         }
     }
 }

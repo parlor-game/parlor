@@ -21,11 +21,16 @@ import kotlin.time.TimeMark
 @Composable
 fun AdmissionCountdown(deadline: TimeMark?) {
     if (deadline == null) return
-    val seconds by produceState(deadline.secondsRemaining(), deadline) {
-        value = deadline.secondsRemaining()
-        while (value > 0) {
-            delay(COUNTDOWN_REFRESH_MS)
-            value = deadline.secondsRemaining()
+    val seconds by produceState(millisToCeilSeconds(deadline.remainingMillis()), deadline) {
+        var remainingMs = deadline.remainingMillis()
+        value = millisToCeilSeconds(remainingMs)
+        while (remainingMs > 0L) {
+            val remainder = remainingMs % MILLIS_PER_SECOND
+            val waitMs = (if (remainder == 0L) MILLIS_PER_SECOND else remainder)
+                .coerceAtLeast(MIN_WAIT_MS)
+            delay(waitMs)
+            remainingMs = deadline.remainingMillis()
+            value = millisToCeilSeconds(remainingMs)
         }
     }
     Text(
@@ -35,10 +40,13 @@ fun AdmissionCountdown(deadline: TimeMark?) {
     )
 }
 
-private fun TimeMark.secondsRemaining(): Int =
-    ((-elapsedNow().inWholeMilliseconds).coerceAtLeast(0L) + 999L).div(1_000L).toInt()
+private fun TimeMark.remainingMillis(): Long = (-elapsedNow().inWholeMilliseconds).coerceAtLeast(0L)
 
-private const val COUNTDOWN_REFRESH_MS = 200L
+private fun millisToCeilSeconds(remainingMs: Long): Int =
+    ((remainingMs + MILLIS_PER_SECOND - 1L) / MILLIS_PER_SECOND).toInt()
+
+private const val MILLIS_PER_SECOND = 1_000L
+private const val MIN_WAIT_MS = 50L
 
 /** Shown only after the transport authenticates the host and validates the room scope. */
 @Composable

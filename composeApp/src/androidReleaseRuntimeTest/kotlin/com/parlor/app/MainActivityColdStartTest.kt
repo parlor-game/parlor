@@ -67,7 +67,6 @@ class MainActivityColdStartTest : InstrumentationTestCase() {
         var activity: Activity? = null
         var composeRoot: View? = null
         var drawListener: ViewTreeObserver.OnDrawListener? = null
-        var cleanupReaderDescriptor: java.io.FileDescriptor? = null
         try {
             val intent = Intent(Intent.ACTION_MAIN)
                 .setClassName(STORE_APPLICATION_ID, "com.parlor.app.MainActivity")
@@ -100,44 +99,88 @@ class MainActivityColdStartTest : InstrumentationTestCase() {
                 settingsWriterFinished.count,
             )
         } finally {
-            val installedComposeRoot = composeRoot
-            val installedDrawListener = drawListener
-            if (installedComposeRoot != null && installedDrawListener != null) {
-                instrumentation.runOnMainSync {
-                    val observer = installedComposeRoot.viewTreeObserver
-                    if (observer.isAlive) observer.removeOnDrawListener(installedDrawListener)
-                }
-            }
-
-            // If startup failed before SharedPreferences opened the FIFO, add
-            // a non-blocking reader so the writer thread can still terminate.
-            if (settingsReaderConnected.count != 0L && settingsWriter.isAlive) {
-                cleanupReaderDescriptor = Os.open(
-                    settingsFile.path,
-                    OsConstants.O_RDONLY or OsConstants.O_NONBLOCK,
-                    0,
-                )
-            }
-            releaseSettingsRead.countDown()
-            check(settingsWriterFinished.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                "Settings FIFO writer did not terminate"
-            }
-            if (cleanupReaderDescriptor != null) Os.close(cleanupReaderDescriptor)
-
-            activity?.let { launchedActivity ->
-                instrumentation.runOnMainSync { launchedActivity.finish() }
-                instrumentation.waitForIdleSync()
-            }
-            check(!settingsFile.exists() || settingsFile.delete()) { "Could not remove the settings FIFO" }
-            val restoredSettings = FileOutputStream(settingsFile)
             try {
-                restoredSettings.write(EMPTY_SETTINGS_XML)
-                restoredSettings.flush()
+                removeDrawListener(composeRoot, drawListener)
             } finally {
-                restoredSettings.close()
+                cleanupSettingsFifo(
+                    settingsFile = settingsFile,
+                    settingsReaderConnected = settingsReaderConnected,
+                    releaseSettingsRead = releaseSettingsRead,
+                    settingsWriterFinished = settingsWriterFinished,
+                    settingsWriter = settingsWriter,
+                    activity = activity,
+                )
             }
         }
         settingsWriterFailure.get()?.let { throw AssertionError("Settings FIFO writer failed", it) }
+    }
+
+    private fun removeDrawListener(
+        composeRoot: View?,
+        drawListener: ViewTreeObserver.OnDrawListener?,
+    ) {
+        if (composeRoot == null || drawListener == null) return
+        instrumentation.runOnMainSync {
+            val observer = composeRoot.viewTreeObserver
+            if (observer.isAlive) observer.removeOnDrawListener(drawListener)
+        }
+    }
+
+    private fun cleanupSettingsFifo(
+        settingsFile: File,
+        settingsReaderConnected: CountDownLatch,
+        releaseSettingsRead: CountDownLatch,
+        settingsWriterFinished: CountDownLatch,
+        settingsWriter: Thread,
+        activity: Activity?,
+    ) {
+        var cleanupReaderDescriptor: java.io.FileDescriptor? = null
+        try {
+            try {
+                // If startup failed before SharedPreferences opened the FIFO, add
+                // a non-blocking reader so the writer thread can still terminate.
+                if (settingsReaderConnected.count != 0L && settingsWriter.isAlive) {
+                    cleanupReaderDescriptor = Os.open(
+                        settingsFile.path,
+                        OsConstants.O_RDONLY or OsConstants.O_NONBLOCK,
+                        0,
+                    )
+                }
+            } finally {
+                releaseSettingsRead.countDown()
+                if (cleanupReaderDescriptor == null && settingsReaderConnected.count != 0L) {
+                    settingsWriter.interrupt()
+                }
+                try {
+                    check(settingsWriterFinished.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                        "Settings FIFO writer did not terminate"
+                    }
+                    settingsWriter.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+                } finally {
+                    cleanupReaderDescriptor?.let(Os::close)
+                }
+            }
+        } finally {
+            try {
+                activity?.let { launchedActivity ->
+                    instrumentation.runOnMainSync { launchedActivity.finish() }
+                    instrumentation.waitForIdleSync()
+                }
+            } finally {
+                restoreEmptySettingsFile(settingsFile)
+            }
+        }
+    }
+
+    private fun restoreEmptySettingsFile(settingsFile: File) {
+        check(!settingsFile.exists() || settingsFile.delete()) { "Could not remove the settings FIFO" }
+        val restoredSettings = FileOutputStream(settingsFile)
+        try {
+            restoredSettings.write(EMPTY_SETTINGS_XML)
+            restoredSettings.flush()
+        } finally {
+            restoredSettings.close()
+        }
     }
 
     private fun observeComposeDraw(

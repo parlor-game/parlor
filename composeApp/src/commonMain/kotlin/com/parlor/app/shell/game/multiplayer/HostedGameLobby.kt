@@ -1,6 +1,7 @@
 package com.parlor.app.shell.game.multiplayer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_game_error
 import com.parlor.app.resources.room_game_error_body
+import com.parlor.app.resources.room_game_private_cover
 import com.parlor.app.shell.game.GameCatalogPresentation
 import com.parlor.core.result.Result
 import com.parlor.designsystem.components.InPlaceBackOwner
@@ -49,6 +51,7 @@ private data class HostedLobbyUiModel(
     val setup: GameHostSetupCheckpoint?,
     val frozen: List<RoomMember>?,
     val confirm: Boolean,
+    val privateContentCovered: Boolean,
     val problem: NetError?,
     val name: String,
     val busy: Boolean,
@@ -57,6 +60,7 @@ private data class HostedLobbyUiModel(
     val presentation: GameCatalogPresentation,
 )
 
+@Immutable
 private data class HostedLobbyCallbacks(
     val onDismissConfirm: () -> Unit,
     val onLeave: () -> Unit,
@@ -93,21 +97,12 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
     var busy by remember(route) { mutableStateOf(false) }
     var confirm by remember(route) { mutableStateOf(false) }
     var hasStarted by remember(route) { mutableStateOf(false) }
+    val privateContentCovered = rememberPrivateContentCovered()
+    var handledBack by remember(route) { mutableStateOf(backRequest) }
     val access by transport.localNetworkAccess.collectAsState()
 
     LaunchedEffect(transport, route, attempt) {
-        error = null
-        val result = owner.acquire(route, hostSeed = SecureIds.randomLong(), retryFailedOpen = attempt > 0) { mode ->
-            check(mode == MultiplayerOpenMode.Host)
-            transport.host(
-                HostConfig(
-                    hostDisplayName = name,
-                    maxRemotePlayers = spec.supportedPlayerCounts.last - 1,
-                    gameProtocol = HostedGameProtocol(spec.definition.id, spec.version),
-                ),
-            )
-        }
-        if (result is Result.Failure) error = result.error
+        error = acquireHostedRoom(owner, transport, spec, route, name, attempt > 0)
     }
     val setupLookup by key(session) {
         produceState<RetainedValueResult<*>?>(null) {
@@ -123,28 +118,45 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
         if (!busy) {
             busy = true
             scope.launch {
-                val reason = if (hasStarted) SessionEndReason.HostLeft else SessionEndReason.Cancelled
-                when (val result = owner.leaveRoute(route, reason)) {
-                    is Result.Success -> onExit()
-                    is Result.Failure -> { error = result.error; confirm = false; busy = false }
+                var exited = false
+                try {
+                    val reason = if (hasStarted) SessionEndReason.HostLeft else SessionEndReason.Cancelled
+                    val failed = leaveHostedRoom(owner, route, reason)
+                    if (failed == null) {
+                        exited = true
+                        onExit()
+                    } else {
+                        error = failed
+                        confirm = false
+                    }
+                } finally {
+                    if (!exited) busy = false
                 }
             }
         }
     }
     val requestLeave: () -> Unit = { if (!busy) { if (hasStarted || frozen != null) confirm = true else leave() } }
     LaunchedEffect(backRequest) {
-        dispatchGameBack(backRequest, busy, confirm, { confirm = false }, inPlaceBack::handleBack, requestLeave)
+        if (backRequest != handledBack && backRequest > 0L) {
+            handledBack = backRequest
+            if (!privateContentCovered) {
+                dispatchGameBack(backRequest, busy, confirm, { confirm = false }, inPlaceBack::handleBack, requestLeave)
+            }
+        }
     }
     val retry: () -> Unit = {
         if (!busy) {
             busy = true
             scope.launch {
-                val result = session?.let { owner.prepareHostRetry(it, SessionEndReason.Cancelled) } ?: Result.Success(Unit)
-                when (result) {
-                    is Result.Success -> { hasStarted = false; attempt++ }
-                    is Result.Failure -> error = result.error
+                try {
+                    val result = session?.let { owner.prepareHostRetry(it, SessionEndReason.Cancelled) } ?: Result.Success(Unit)
+                    when (result) {
+                        is Result.Success -> { hasStarted = false; attempt++ }
+                        is Result.Failure -> error = result.error
+                    }
+                } finally {
+                    busy = false
                 }
-                busy = false
             }
         }
     }
@@ -154,6 +166,7 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
         setup = setup,
         frozen = frozen,
         confirm = confirm,
+        privateContentCovered = privateContentCovered,
         problem = error ?: ownerError,
         name = name,
         busy = busy,
@@ -171,6 +184,36 @@ internal fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobby(
     ProvideInPlaceBackOwner(inPlaceBack) {
         HostedGameLobbyBody(spec, model, callbacks, modifier)
     }
+}
+
+private suspend fun <S : GameState, A : GameAction, E : GameEvent> acquireHostedRoom(
+    owner: ProcessMultiplayerSessionOwner,
+    transport: RoomTransport,
+    spec: MultiplayerGameSpec<S, A, E>,
+    route: MultiplayerSessionRoute,
+    name: String,
+    retryFailedOpen: Boolean,
+): NetError? {
+    val result = owner.acquire(route, hostSeed = SecureIds.randomLong(), retryFailedOpen = retryFailedOpen) { mode ->
+        check(mode == MultiplayerOpenMode.Host)
+        transport.host(
+            HostConfig(
+                hostDisplayName = name,
+                maxRemotePlayers = spec.supportedPlayerCounts.last - 1,
+                gameProtocol = HostedGameProtocol(spec.definition.id, spec.version),
+            ),
+        )
+    }
+    return (result as? Result.Failure)?.error
+}
+
+private suspend fun leaveHostedRoom(
+    owner: ProcessMultiplayerSessionOwner,
+    route: MultiplayerSessionRoute,
+    reason: SessionEndReason,
+): NetError? = when (val result = owner.leaveRoute(route, reason)) {
+    is Result.Success -> null
+    is Result.Failure -> result.error
 }
 
 private fun <S : GameState, A : GameAction, E : GameEvent> hostSessionRoute(
@@ -196,6 +239,12 @@ private fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobbyBody(
     modifier: Modifier,
 ) {
     when {
+        model.privateContentCovered -> RoomGameStatus(
+            stringResource(Res.string.room_game_private_cover),
+            callbacks.onRequestLeave,
+            modifier,
+            enabled = !model.busy,
+        )
         model.confirm -> SessionExitConfirmation(
             SessionExitKind.Host, callbacks.onDismissConfirm, callbacks.onLeave, model.busy, true, modifier,
         )
@@ -217,17 +266,20 @@ private fun <S : GameState, A : GameAction, E : GameEvent> HostedGameLobbyBody(
             spec, model.session.room, model.setup, { model.setup.freeze(model.session) }, callbacks.onRequestLeave,
             model.busy || !model.actionsReady, modifier, presentation = model.presentation, settings = model.settings,
         )
-        else -> HostedGamePanel(
-            spec = spec,
-            session = model.session,
-            roster = model.frozen,
-            caseId = model.setup.state.value.caseId,
-            onLeave = callbacks.onRequestLeave,
-            onNewRoom = callbacks.onRetry,
-            busy = model.busy,
-            modifier = modifier,
-            onFinalLeave = callbacks.onLeave,
-            modeId = model.setup.state.value.modeId,
-        )
+        else -> {
+            val setupState by model.setup.state.collectAsState()
+            HostedGamePanel(
+                spec = spec,
+                session = model.session,
+                roster = model.frozen,
+                caseId = setupState.caseId,
+                onLeave = callbacks.onRequestLeave,
+                onNewRoom = callbacks.onRetry,
+                busy = model.busy,
+                modifier = modifier,
+                onFinalLeave = callbacks.onLeave,
+                modeId = setupState.modeId,
+            )
+        }
     }
 }

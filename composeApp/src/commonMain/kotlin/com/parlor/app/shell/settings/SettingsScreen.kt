@@ -87,8 +87,8 @@ fun SettingsScreen(
     mutationScope: CoroutineScope,
     modifier: Modifier = Modifier,
     onOpenProfile: (() -> Unit)? = null,
+    settings: SettingsStore = koinInject(),
 ) {
-    val settings: SettingsStore = koinInject()
     val toastState = LocalParlorToastState.current
     val saveFailedText = stringResource(Res.string.settings_save_failed)
     val mutations = remember(mutationScope, toastState, saveFailedText) {
@@ -97,9 +97,9 @@ fun SettingsScreen(
         }
     }
 
-    val languageTag by settings.languageOverride.collectAsState(initial = null)
-    val themeModeTag by settings.themeMode.collectAsState(initial = ThemeMode.Default.tag)
-    val reducedMotion by settings.reducedMotion.collectAsState(initial = false)
+    val languageTag by settings.languageOverride.collectAsState()
+    val themeModeTag by settings.themeMode.collectAsState()
+    val reducedMotion by settings.reducedMotion.collectAsState()
 
     val currentLanguage = languageTag?.let(AppLanguage::fromTag)
     val currentThemeMode = ThemeMode.fromTag(themeModeTag)
@@ -203,11 +203,16 @@ private fun SettingsSection(
 
 @Composable
 private fun ThemePicker(current: ThemeMode, select: (ThemeMode) -> Unit) {
-    val options = listOf(
-        ThemeMode.System to stringResource(Res.string.settings_appearance_system),
-        ThemeMode.Light to stringResource(Res.string.settings_appearance_light),
-        ThemeMode.Dark to stringResource(Res.string.settings_appearance_dark),
-    )
+    val systemLabel = stringResource(Res.string.settings_appearance_system)
+    val lightLabel = stringResource(Res.string.settings_appearance_light)
+    val darkLabel = stringResource(Res.string.settings_appearance_dark)
+    val options = remember(systemLabel, lightLabel, darkLabel) {
+        listOf(
+            ThemeMode.System to systemLabel,
+            ThemeMode.Light to lightLabel,
+            ThemeMode.Dark to darkLabel,
+        )
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         if (maxWidth / LocalDensity.current.fontScale < 270.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,13 +265,19 @@ private fun SelectionBadge(modifier: Modifier = Modifier) {
 
 @Composable
 private fun LanguagePicker(current: AppLanguage?, select: (AppLanguage?) -> Unit) {
-    val options = listOf(
-        null to stringResource(Res.string.settings_language_system),
-        AppLanguage.English to stringResource(Res.string.settings_language_english),
-        AppLanguage.Arabic to stringResource(Res.string.settings_language_arabic),
-    )
+    val systemLabel = stringResource(Res.string.settings_language_system)
+    val englishLabel = stringResource(Res.string.settings_language_english)
+    val arabicLabel = stringResource(Res.string.settings_language_arabic)
+    val options = remember(systemLabel, englishLabel, arabicLabel) {
+        listOf(
+            null to systemLabel,
+            AppLanguage.English to englishLabel,
+            AppLanguage.Arabic to arabicLabel,
+        )
+    }
+    val labels = remember(options) { options.map { it.second } }
     ParlorOptionChipRow(
-        options = options.map { it.second },
+        options = labels,
         selectedIndex = options.indexOfFirst { it.first == current },
         onSelect = { select(options[it].first) },
     )
@@ -275,22 +286,25 @@ private fun LanguagePicker(current: AppLanguage?, select: (AppLanguage?) -> Unit
 @Composable
 private fun ToggleOption(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val colors = ParlorTheme.colors
-    Column(Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 8.dp)) {
-            val stacked = maxWidth / LocalDensity.current.fontScale < 270.dp
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(ParlorIcons.Pause, null, Modifier.size(24.dp), tint = colors.accentEmber)
-                    if (stacked) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SettingsSwitchTrack(checked) }
-                    } else {
-                        ToggleText(title, description, Modifier.weight(1f))
-                        SettingsSwitchTrack(checked)
-                    }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = SETTINGS_TOGGLE_MIN_HEIGHT)
+            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+    ) {
+        val stacked = maxWidth / LocalDensity.current.fontScale < 270.dp
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(ParlorIcons.Pause, null, Modifier.size(24.dp), tint = colors.accentEmber)
+                if (stacked) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SettingsSwitchTrack(checked) }
+                } else {
+                    ToggleText(title, description, Modifier.weight(1f))
+                    SettingsSwitchTrack(checked)
                 }
-                if (stacked) ToggleText(title, description, Modifier.fillMaxWidth())
             }
+            if (stacked) ToggleText(title, description, Modifier.fillMaxWidth())
         }
     }
 }
@@ -318,3 +332,4 @@ private fun ToggleText(title: String, description: String, modifier: Modifier) {
 }
 
 private const val SETTINGS_STACKED_FONT_SCALE = 1.4f
+private val SETTINGS_TOGGLE_MIN_HEIGHT = 48.dp
