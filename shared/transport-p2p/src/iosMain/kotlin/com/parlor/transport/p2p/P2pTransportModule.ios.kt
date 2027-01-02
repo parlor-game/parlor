@@ -36,6 +36,10 @@ private class IosP2pKitFactory(
                         PeerAuthorizationPolicy.AcceptAnyAuthenticatedSameApp,
                     )
                 }
+                keepAlive {
+                    pingIntervalMillis = ForegroundReconnectFallback.P2P_KEEPALIVE_PING_INTERVAL_MS
+                    timeoutMillis = ForegroundReconnectFallback.P2P_KEEPALIVE_TIMEOUT_MS
+                }
                 lifecycle {
                     onBackground = BackgroundPolicy.CloseActiveSessions
                     reconnectPolicy = ReconnectPolicy.Enabled(

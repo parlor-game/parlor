@@ -131,6 +131,7 @@ internal fun PartyEntry(
     var approval by remember { mutableStateOf<ApprovalWait?>(null) }
     var saved by remember { mutableStateOf<ResumablePartySessionInfo?>(null) }
     var hosted by remember { mutableStateOf<PartyId?>(null) }
+    var recoveryRefresh by remember { mutableIntStateOf(0) }
     var selectedRoom by remember(invitation) { mutableStateOf<DiscoveredRoom?>(null) }
     val preferredName = LocalPreferredDisplayName.current
     var name by remember { mutableStateOf(preferredName.orEmpty()) }
@@ -150,7 +151,10 @@ internal fun PartyEntry(
             job = scope.launch {
                 try {
                     val result = operation()
-                    if (result is Result.Failure) problem = result.error
+                    if (result is Result.Failure) {
+                        problem = result.error
+                        recoveryRefresh++
+                    }
                 } finally {
                     waiting = false
                     approval = null
@@ -159,9 +163,11 @@ internal fun PartyEntry(
         }
     }
     var handledBack by remember { mutableStateOf(backRequest) }
-    LaunchedEffect(transport) {
-        saved = (transport.resumablePartySession() as? Result.Success)?.data
-        hosted = (transport.resumableHostedPartyId() as? Result.Success)?.data
+    LaunchedEffect(transport, privateContentCovered, recoveryRefresh) {
+        if (!privateContentCovered) {
+            saved = (transport.resumablePartySession() as? Result.Success)?.data
+            hosted = (transport.resumableHostedPartyId() as? Result.Success)?.data
+        }
     }
     LaunchedEffect(backRequest) {
         if (backRequest > handledBack) {
@@ -201,6 +207,7 @@ internal fun PartyEntry(
         if (invitation == null) {
             PartyModeTabs(creating = creating, waiting = waiting) { isCreating ->
                 creating = isCreating
+                if (isCreating) selectedRoom = null
                 problem = null
             }
             PartyResumableActions(
@@ -248,7 +255,16 @@ internal fun PartyEntry(
                 if (targetGameId != null && onJoinGameRoom != null) {
                     onJoinGameRoom(targetGameId, displayName, code, selectedRoom?.selection)
                 } else {
-                    open { owner.join(displayName, code, catalog, invitation, onApprovalPending = { approval = it }) }
+                    open {
+                        owner.join(
+                            displayName = displayName,
+                            code = code,
+                            games = catalog,
+                            invitation = invitation,
+                            discoveredRoom = selectedRoom?.selection,
+                            onApprovalPending = { approval = it },
+                        )
+                    }
                 }
             },
             onCreate = {

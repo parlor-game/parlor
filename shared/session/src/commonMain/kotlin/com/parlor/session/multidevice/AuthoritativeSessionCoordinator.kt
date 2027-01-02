@@ -266,7 +266,7 @@ class HostAuthoritativeSessionCoordinator(
                             if (canProcessGameTraffic()) sendHeartbeat()
                         }
                         is Work.ForegroundProbe -> {
-                            if (canProcessGameTraffic()) sendHeartbeat(work.id)
+                            if (canProcessGameTraffic()) sendHeartbeat(work.id, isProbe = true)
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -825,7 +825,10 @@ class HostAuthoritativeSessionCoordinator(
             completed == null ||
             work.playerId !in remotePlayerIds ||
             ended ||
-            room.lifecycle.value != RoomLifecycleState.Active
+            (
+                room.lifecycle.value != RoomLifecycleState.Active &&
+                    room.lifecycle.value !is RoomLifecycleState.Resuming
+                )
         ) {
             work.completion.complete(Result.Failure(NetError.NotConnected))
             return
@@ -1270,13 +1273,18 @@ class HostAuthoritativeSessionCoordinator(
         }
     }
 
-    private suspend fun sendHeartbeat(messageId: String = idGenerator()) {
+    private suspend fun sendHeartbeat(
+        messageId: String = idGenerator(),
+        isProbe: Boolean = false,
+    ) {
         val message = HostMessage.Heartbeat(
             header = nextHeader(messageId),
             authoritativeRevision = _revision.value,
         )
         check(message.validateFor(protocol) == ProtocolValidation.Valid)
-        outboundByPlayer.values.forEach { it.enqueue(message) }
+        outboundByPlayer.values.forEach { outbox ->
+            if (isProbe) outbox.enqueueProbe(message) else outbox.enqueue(message)
+        }
     }
 
     private suspend fun sendEnd(reason: SessionEndReason) {
@@ -1308,7 +1316,7 @@ class HostAuthoritativeSessionCoordinator(
     }
 
     private companion object {
-        const val DEFAULT_HEARTBEAT_INTERVAL_MS = 10_000L
+        const val DEFAULT_HEARTBEAT_INTERVAL_MS = 5_000L
         const val DEFAULT_START_RETRY_MS = 250L
         const val DEFAULT_MAX_START_RETRY_MS = 2_000L
         const val DEFAULT_START_DEADLINE_MS = 20_000L

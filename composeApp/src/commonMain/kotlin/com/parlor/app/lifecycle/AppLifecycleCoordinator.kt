@@ -147,9 +147,10 @@ internal class AppLifecycleCoordinator(
         )
     }
 
-    fun notifyWindowFocus(focused: Boolean, resumed: Boolean) = transitionTo(
-        if (focused && resumed) AppVisibility.Active else AppVisibility.Inactive,
-    )
+    fun notifyWindowFocus(focused: Boolean, resumed: Boolean) {
+        if (!focused && !resumed && policyState.appVisibility == AppVisibility.Background) return
+        transitionTo(if (focused && resumed) AppVisibility.Active else AppVisibility.Inactive)
+    }
 
     fun notifyActive() = transitionTo(AppVisibility.Active)
 

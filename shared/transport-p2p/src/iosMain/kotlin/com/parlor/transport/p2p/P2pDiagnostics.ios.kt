@@ -9,7 +9,7 @@ import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
 internal actual fun platformP2pDiagnosticWriter(): P2pDiagnosticWriter =
-    P2pDiagnosticWriter { line -> NSLog("ParlorP2p $line") }
+    P2pDiagnosticWriter { line -> NSLog("ParlorP2p %@", line) }
 
 @OptIn(ExperimentalNativeApi::class)
 internal fun observeNativeLanStates(scope: CoroutineScope, diagnostics: P2pDiagnostics) {

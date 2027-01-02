@@ -44,6 +44,24 @@ class AppLifecycleCoordinatorTest {
     }
 
     @Test
+    fun unresumedFocusLossWhileBackgroundedDoesNotRegressToInactive() {
+        val effects = mutableListOf<TransportLifecycleEffect>()
+        val coordinator = coordinatorRecording(effects)
+        coordinator.notifyActive()
+        coordinator.notifyBackgrounded()
+        val backgroundState = coordinator.visibility.value
+
+        coordinator.notifyWindowFocus(focused = false, resumed = false)
+
+        assertEquals(backgroundState, coordinator.visibility.value)
+        assertEquals(AppVisibility.Background, coordinator.visibility.value.appVisibility)
+        assertEquals(
+            listOf(TransportLifecycleEffect.Foregrounded, TransportLifecycleEffect.Backgrounded),
+            effects,
+        )
+    }
+
+    @Test
     fun foregroundSnapshotRetainsConcealmentAfterBriefInterruption() {
         val effects = mutableListOf<TransportLifecycleEffect>()
         val coordinator = coordinatorRecording(effects)

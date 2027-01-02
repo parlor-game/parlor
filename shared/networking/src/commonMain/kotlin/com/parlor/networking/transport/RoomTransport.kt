@@ -141,6 +141,15 @@ interface RoomTransport {
     fun notifyAppBackgrounded() = Unit
 
     fun notifyAppForegrounded() = Unit
+
+    /** Whether a host or peer room is currently active and owned by this transport. */
+    val hasActiveRoom: Boolean get() = false
+
+    /** Signals that the OS background execution window is about to expire; suspend retained sockets now. */
+    fun notifyAppBackgroundTimeExpiring() = Unit
+
+    /** Registers a callback invoked once background teardown/suspension or foreground return settles. */
+    fun setOnBackgroundWorkSettled(callback: (() -> Unit)?) = Unit
 }
 
 private fun JoinConfig.hasScopedTarget(): Boolean = isPartyTarget() || isGameTarget()

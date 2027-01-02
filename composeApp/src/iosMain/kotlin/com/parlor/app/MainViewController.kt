@@ -13,6 +13,7 @@ import com.parlor.designsystem.theme.IosStatusBarStyleOverride
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.theme.resolveIosInterfaceStyle
 import com.parlor.designsystem.theme.resolveIosStatusBarStyle
+import com.parlor.networking.transport.RoomTransport
 import com.parlor.storage.settings.SettingsStore
 import kotlin.concurrent.Volatile
 import org.koin.compose.koinInject
@@ -67,7 +68,8 @@ private fun createMainViewController(
             // host UIWindow for SwiftUI's root UIHostingController status bar, so isSystemInDarkTheme()
             // never flips Light mode into Dark mode during ForceDarkStatusBar() overlays.
             val contentStyle = if (themeMode == ThemeMode.System && isForcedDark) {
-                UIScreen.mainScreen.traitCollection.userInterfaceStyle
+                controller.viewIfLoaded?.window?.windowScene?.screen?.traitCollection?.userInterfaceStyle
+                    ?: UIScreen.mainScreen.traitCollection.userInterfaceStyle
             } else {
                 themeInterfaceStyle
             }
@@ -127,6 +129,27 @@ fun NotifyAppForegrounded() {
 fun NotifyAppInactive() {
     startKoinOnce()
     lifecycleCoordinator().notifyInactive()
+}
+
+/** Reports whether a multiplayer room is active so SwiftUI can request bounded background grace. */
+@Suppress("FunctionName", "Unused")
+fun HasActiveMultiplayerRoom(): Boolean {
+    if (!koinStarted) return false
+    return KoinPlatform.getKoin().get<RoomTransport>().hasActiveRoom
+}
+
+/** Forces immediate hard suspension when iOS notifies that background execution time is expiring. */
+@Suppress("FunctionName", "Unused")
+fun NotifyAppBackgroundTimeExpiring() {
+    if (!koinStarted) return
+    KoinPlatform.getKoin().get<RoomTransport>().notifyAppBackgroundTimeExpiring()
+}
+
+/** Registers the callback fired when background transport teardown or retention settles. */
+@Suppress("FunctionName", "Unused")
+fun RegisterBackgroundWorkSettledCallback(onSettled: () -> Unit) {
+    startKoinOnce()
+    KoinPlatform.getKoin().get<RoomTransport>().setOnBackgroundWorkSettled(onSettled)
 }
 
 private fun lifecycleCoordinator(): AppLifecycleCoordinator =

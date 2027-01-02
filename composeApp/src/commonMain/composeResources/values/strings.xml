@@ -242,6 +242,7 @@
     <string name="name_seat_label">Seat label in room</string>
     <string name="profile_saved">Name saved.</string>
     <string name="room_game_approval_expired">This join request expired. Ask the player to join again.</string>
+    <string name="room_game_rejoin_expired">Your reconnect window expired. Ask the host for a new room code.</string>
     <string name="room_game_stale_room">This room has closed or been replaced. Ask the host for a new invitation.</string>
     <string name="invite_busy">Return to the library before opening an invitation.</string>
     <string name="invite_invalid">This room invitation is invalid.</string>

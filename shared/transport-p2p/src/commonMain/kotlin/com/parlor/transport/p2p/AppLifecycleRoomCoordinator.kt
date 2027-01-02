@@ -1,5 +1,6 @@
 package com.parlor.transport.p2p
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,8 +39,15 @@ internal class AppLifecycleRoomCoordinator(
     private val transitionMutex = Mutex()
     private val stateMutex = Mutex()
     private var activeRoom: ActiveRoom? = null
+    @Volatile
+    private var activeRoomPresent: Boolean = false
+    @Volatile
+    var onBackgroundWorkSettled: (() -> Unit)? = null
     private var appIsBackgrounded: Boolean = false
     private var lastBackgroundedAt: Long? = null
+
+    val hasActiveRoom: Boolean
+        get() = activeRoomPresent
     private class Retention(
         val owner: ActiveRoom,
         val startedAt: Long,
@@ -58,7 +66,10 @@ internal class AppLifecycleRoomCoordinator(
             appIsBackgrounded = true
             lastBackgroundedAt = atEpochMillis
             activeRoom
-        } ?: return
+        } ?: run {
+            notifyBackgroundSettled()
+            return
+        }
         val deadline = atEpochMillis + CONNECTION_GRACE_MS
         val observedAt = nowMillis()
         val budget = ConnectionGraceBudget(atEpochMillis, deadline, observedAt, elapsedMillis)
@@ -67,17 +78,42 @@ internal class AppLifecycleRoomCoordinator(
         } else null
         if (connection == null) {
             owner.room.appBackgrounded(atEpochMillis, maxOf(atEpochMillis, budget.observedAt(observedAt)))
+            notifyBackgroundSettled()
             return
         }
         if (budget.remaining(nowMillis()) <= 0L) {
             owner.room.appBackgrounded(atEpochMillis, budget.observedAt(nowMillis()))
+            notifyBackgroundSettled()
             return
         }
         val pending = Retention(owner, atEpochMillis, deadline, connection, budget)
         val accepted = stateMutex.withLock {
             if (activeRoom !== owner) false else true.also { retention = pending }
         }
-        if (accepted) startRetention(pending)
+        if (accepted) startRetention(pending) else notifyBackgroundSettled()
+    }
+
+    /** Forces immediate hard suspension when the OS background budget is about to expire. */
+    suspend fun backgroundTimeExpiring(atEpochMillis: Long): Unit = transitionMutex.withLock {
+        val (owner, pending, wasBackgrounded) = stateMutex.withLock {
+            val previouslyBackgrounded = appIsBackgrounded
+            if (!previouslyBackgrounded) {
+                appIsBackgrounded = true
+                lastBackgroundedAt = atEpochMillis
+            }
+            Triple(activeRoom, retention.also { retention = null }, previouslyBackgrounded)
+        }
+        pending?.job?.cancel()
+        try {
+            if (owner != null && pending != null && pending.owner === owner) {
+                val observedAt = pending.budget.observedAt(maxOf(atEpochMillis, nowMillis()))
+                owner.room.appBackgrounded(pending.startedAt, observedAt)
+            } else if (owner != null && !wasBackgrounded) {
+                owner.room.appBackgrounded(atEpochMillis, maxOf(atEpochMillis, nowMillis()))
+            }
+        } finally {
+            notifyBackgroundSettled()
+        }
     }
 
     suspend fun foregrounded(atEpochMillis: Long): Unit = transitionMutex.withLock {
@@ -87,6 +123,7 @@ internal class AppLifecycleRoomCoordinator(
             activeRoom to retention.also { retention = null }
         }
         pending?.job?.cancel()
+        notifyBackgroundSettled()
         val room = owner?.room ?: return
         val observedAt = maxOf(atEpochMillis, nowMillis())
         if (pending != null && pending.owner === owner) {
@@ -113,6 +150,7 @@ internal class AppLifecycleRoomCoordinator(
             previous?.let { it.owner.room.appBackgrounded(it.startedAt, it.budget.observedAt(nowMillis())) }
             val backgroundedAt = stateMutex.withLock {
                 activeRoom = ActiveRoom(registrationId, room)
+                activeRoomPresent = true
                 lastBackgroundedAt.takeIf { appIsBackgrounded }
             }
             // A newly opened/replacement room never earns grace while already hidden.
@@ -129,13 +167,18 @@ internal class AppLifecycleRoomCoordinator(
     }
 
     suspend fun roomClosed(registrationId: String) {
-        stateMutex.withLock {
+        val cleared = stateMutex.withLock {
             if (activeRoom?.registrationId == registrationId) {
                 activeRoom = null
+                activeRoomPresent = false
                 retention?.job?.cancel()
                 retention = null
+                true
+            } else {
+                false
             }
         }
+        if (cleared) notifyBackgroundSettled()
     }
 
     private suspend fun startRetention(pending: Retention) {
@@ -155,7 +198,11 @@ internal class AppLifecycleRoomCoordinator(
                     if (ownsRoom) {
                         val elapsedObservedAt = pending.budget.observedAt(nowMillis())
                         val observedAt = if (lost) elapsedObservedAt else maxOf(elapsedObservedAt, pending.deadline)
-                        pending.owner.room.appBackgrounded(pending.startedAt, observedAt)
+                        try {
+                            pending.owner.room.appBackgrounded(pending.startedAt, observedAt)
+                        } finally {
+                            notifyBackgroundSettled()
+                        }
                     }
                 }
             }
@@ -164,6 +211,10 @@ internal class AppLifecycleRoomCoordinator(
             if (retention !== pending) false else true.also { pending.job = job }
         }
         if (accepted) job.start() else job.cancel()
+    }
+
+    private fun notifyBackgroundSettled() {
+        onBackgroundWorkSettled?.invoke()
     }
 
     private suspend fun <T> attemptRetention(block: suspend () -> T): T? = try {

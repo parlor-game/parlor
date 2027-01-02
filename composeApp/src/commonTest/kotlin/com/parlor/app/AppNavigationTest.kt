@@ -72,6 +72,22 @@ class AppNavigationTest {
     }
 
     @Test
+    fun party_invitation_opens_from_other_unguarded_top_level_tabs() {
+        val raw = assertNotNull(JoinLinkCodec.encodeParty(
+            PartyId("a".repeat(32)), RoomId("b".repeat(32)), "K7QX", "ABCDEF",
+            "p2f1-zlmerarbaugm753v5mvipavkkhwxbvlu3cpx4unzvuvov7zu7dkq",
+        ))
+        val invitation = assertNotNull(JoinLinkCodec.decodeParty(raw))
+        for (tab in listOf(AppTopLevelDestination.Profile, AppTopLevelDestination.Settings, AppTopLevelDestination.Party)) {
+            val navigator = AppNavigator()
+            navigator.selectTopLevel(tab)
+            navigator.openParty(invitation)
+            assertEquals(AppRoute.Party, navigator.currentRoute)
+            assertSame(invitation, navigator.partyInvitation)
+        }
+    }
+
+    @Test
     fun party_tab_opens_as_a_top_level_destination_from_every_tab_and_switches_back() {
         for (tab in AppTopLevelDestination.entries) {
             val navigator = AppNavigator()

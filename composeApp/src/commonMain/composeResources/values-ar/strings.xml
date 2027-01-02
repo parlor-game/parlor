@@ -250,6 +250,7 @@
     <string name="room_game_approve_button">موافقة</string>
     <string name="room_game_decline_button">رفض</string>
     <string name="room_game_approval_expired">انتهت مهلة طلب الانضمام. اطلب من اللاعب المحاولة مرة تانية.</string>
+    <string name="room_game_rejoin_expired">انتهت مهلة إعادة الاتصال. اطلب من المضيف رمز غرفة جديدًا.</string>
     <string name="room_game_stale_room">الغرفة دي اتقفلت أو اتبدلت. اطلب من المضيف دعوة جديدة.</string>
     <string name="invite_busy">ارجع إلى مكتبة الألعاب قبل فتح الدعوة.</string>
     <string name="invite_invalid">دعوة الغرفة هذه غير صالحة.</string>

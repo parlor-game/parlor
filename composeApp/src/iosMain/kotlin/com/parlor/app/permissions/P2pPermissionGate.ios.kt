@@ -1,8 +1,7 @@
 package com.parlor.app.permissions
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.parlor.networking.transport.LocalNetworkAccess
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,14 +20,25 @@ import platform.UIKit.UIApplicationOpenSettingsURLString
 actual fun rememberP2pPermissionGate(
     networkAccess: StateFlow<LocalNetworkAccess>,
 ): P2pPermissionGate {
-    val access by networkAccess.collectAsState()
-    return remember(access) { IosLocalNetworkGate(access.toPermissionStatus()) }
+    val gate = remember(networkAccess) {
+        IosLocalNetworkGate(networkAccess.value.toPermissionStatus())
+    }
+    LaunchedEffect(networkAccess, gate) {
+        networkAccess.collect { access ->
+            gate.update(access.toPermissionStatus())
+        }
+    }
+    return gate
 }
 
 private class IosLocalNetworkGate(initialStatus: PermissionStatus) : P2pPermissionGate {
     override val canOpenNetworkSettings: Boolean = true
     private val _status = MutableStateFlow(initialStatus)
     override val status: StateFlow<PermissionStatus> = _status.asStateFlow()
+
+    fun update(status: PermissionStatus) {
+        _status.value = status
+    }
 
     override suspend fun request(): PermissionStatus {
         // There is no preflight to re-read after Settings. Returning Unknown

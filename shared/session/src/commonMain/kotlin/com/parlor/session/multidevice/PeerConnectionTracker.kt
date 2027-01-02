@@ -31,7 +31,7 @@ data class PeerConnectionState(
 class PeerConnectionTracker(
     scope: CoroutineScope,
     private val hostLostTimeoutMs: Long,
-    roomInfo: StateFlow<RoomInfo>? = null,
+    private val roomInfo: StateFlow<RoomInfo>? = null,
     private val onHostLossExpired: suspend () -> Unit,
 ) {
     /**
@@ -94,7 +94,8 @@ class PeerConnectionTracker(
                                 val ownsDeadline = !closed &&
                                     !hostLossExpired &&
                                     generation == hostLossGeneration &&
-                                    _state.value.hostLost
+                                    _state.value.hostLost &&
+                                    roomInfo?.value?.status != RoomInfo.Status.Joined
                                 if (ownsDeadline) {
                                     hostLossExpired = true
                                     hostLossJob = null

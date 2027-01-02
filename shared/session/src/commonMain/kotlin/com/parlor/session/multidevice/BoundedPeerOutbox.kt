@@ -71,6 +71,7 @@ internal class BoundedPeerOutbox(
     private val wakeUp = Channel<Unit>(Channel.CONFLATED)
     private val commandResults = ArrayDeque<HostMessage.CommandResult>()
     private var latestSnapshot: HostMessage.PlayerSnapshot? = null
+    private var pendingProbeHeartbeat: HostMessage.Heartbeat? = null
     private var latestHeartbeat: HostMessage.Heartbeat? = null
     private var terminal: Terminal? = null
     /**
@@ -141,6 +142,17 @@ internal class BoundedPeerOutbox(
     }
 
     /**
+     * Foreground-retention liveness probes must not be overwritten by periodic
+     * heartbeats or delayed behind burst command traffic.
+     */
+    suspend fun enqueueProbe(heartbeat: HostMessage.Heartbeat): Boolean = mutex.withLock {
+        if (!worker.isActive || lifecycle.load() !is Lifecycle.Open) return@withLock false
+        pendingProbeHeartbeat = heartbeat
+        wakeUp.trySend(Unit)
+        true
+    }
+
+    /**
      * Queues the terminal frame ahead of pending normal traffic and waits for
      * exactly one bounded delivery attempt. Duplicate terminal requests share
      * the first transaction.
@@ -168,6 +180,7 @@ internal class BoundedPeerOutbox(
                     // be useful and must not delay or retain private payloads.
                     commandResults.clear()
                     latestSnapshot = null
+                    pendingProbeHeartbeat = null
                     latestHeartbeat = null
                     wakeUp.trySend(Unit)
                     created.completion
@@ -204,6 +217,11 @@ internal class BoundedPeerOutbox(
             return checkNotNull(terminal).let {
                 NextFrame.End(it)
             }
+        }
+
+        pendingProbeHeartbeat?.let {
+            pendingProbeHeartbeat = null
+            return NextFrame.Heartbeat(it)
         }
 
         if (latestSnapshot != null && (

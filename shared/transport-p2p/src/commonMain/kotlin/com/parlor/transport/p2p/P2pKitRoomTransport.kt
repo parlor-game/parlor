@@ -58,6 +58,7 @@ import com.parlor.storage.secure.SecureStorage
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import dev.p2pkit.core.AppId
 import dev.p2pkit.core.ConnectionState
+import dev.p2pkit.core.FeatureState
 import dev.p2pkit.core.NetworkPathStatus
 import dev.p2pkit.core.P2pKit
 import dev.p2pkit.core.P2pError
@@ -77,6 +78,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -89,6 +91,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterIsInstance
@@ -96,6 +99,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
@@ -113,6 +117,12 @@ internal interface AppLifecycleAwareRoom {
 
 private const val REJOIN_SECRET_HEX_LENGTH: Int = 64
 private const val RETAINED_ADVERTISING_CLEANUP_TIMEOUT_MS: Long = 2_000L
+private const val BACKGROUND_TEARDOWN_TIMEOUT_MS: Long = 2_000L
+private const val TERMINAL_RESPONSE_FLUSH_MS: Long = 150L
+private const val MAX_RESUME_BACKOFF_MS: Long = 3_000L
+private const val ADVERTISING_RETRY_INITIAL_MS: Long = 500L
+private const val ADVERTISING_RETRY_MAX_MS: Long = 4_000L
+private const val MAX_CONCURRENT_REJECTIONS: Int = 8
 private const val MAX_STAGED_TERMINAL_FRAMES: Int =
     P2pTrafficLimits.PEER_APPLICATION_QUEUE_CAPACITY + 2
 
@@ -213,6 +223,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
 
     private sealed interface AppLifecycleEvent {
         data class Backgrounded(val atEpochMillis: Long) : AppLifecycleEvent
+        data class BackgroundExpiring(val atEpochMillis: Long) : AppLifecycleEvent
         data class Foregrounded(val atEpochMillis: Long) : AppLifecycleEvent
     }
 
@@ -237,6 +248,8 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                     when (event) {
                         is AppLifecycleEvent.Backgrounded ->
                             lifecycleRooms.backgrounded(event.atEpochMillis)
+                        is AppLifecycleEvent.BackgroundExpiring ->
+                            lifecycleRooms.backgroundTimeExpiring(event.atEpochMillis)
                         is AppLifecycleEvent.Foregrounded ->
                             lifecycleRooms.foregrounded(event.atEpochMillis)
                     }
@@ -251,12 +264,23 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         }
     }
 
+    override val hasActiveRoom: Boolean
+        get() = lifecycleRooms.hasActiveRoom
+
     override fun notifyAppBackgrounded() {
         lifecycleEvents.trySend(AppLifecycleEvent.Backgrounded(nowMillis()))
     }
 
+    override fun notifyAppBackgroundTimeExpiring() {
+        lifecycleEvents.trySend(AppLifecycleEvent.BackgroundExpiring(nowMillis()))
+    }
+
     override fun notifyAppForegrounded() {
         lifecycleEvents.trySend(AppLifecycleEvent.Foregrounded(nowMillis()))
+    }
+
+    override fun setOnBackgroundWorkSettled(callback: (() -> Unit)?) {
+        lifecycleRooms.onBackgroundWorkSettled = callback
     }
 
     private suspend fun registerLifecycleRoom(
@@ -482,7 +506,9 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         }
         val advertisedDeviceName = hostAdvertisement(config.gameProtocol, config.partyProtocol, saved?.roomTag)
             ?: return Result.Failure(NetError.InvalidInput)
-        _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        if (_localNetworkAccess.value != LocalNetworkAccess.Operational) {
+            _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        }
         diagnostics.event(P2pDiagnosticEventName.SESSION_CREATE_STARTED, P2pDiagnosticRole.HOST)
         return try {
             val roomCode = saved?.roomCode ?: generateRoomCode()
@@ -580,15 +606,24 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         ) {
             return Result.Failure(NetError.InvalidInput)
         }
-        val selectedRoom = config.discoveredRoom?.let { token ->
+        val selectedGameRoom = config.discoveredRoom?.takeIf { config.party == null }?.let { token ->
             (token as? NearbyLobbySelection)?.takeIf {
                 it.owner === this && it.game == config.expectedGameProtocol
             } ?: return Result.Failure(NetError.StaleRoom)
         }
+        val selectedPartyRoom = config.discoveredRoom?.takeIf { config.party != null }?.let { token ->
+            (token as? NearbyPartySelection)?.takeIf {
+                it.owner === this
+            } ?: return Result.Failure(NetError.StaleRoom)
+        }
         val invitation = config.invitation
-        if (invitation != null && !invitation.matches(config)) return Result.Failure(NetError.InvalidInput)
+        if (invitation != null && !invitation.matches(config, normalizedCode)) {
+            return Result.Failure(NetError.InvalidInput)
+        }
         val partyInvitation = config.partyInvitation
-        if (partyInvitation != null && !partyInvitation.matches(config)) return Result.Failure(NetError.InvalidInput)
+        if (partyInvitation != null && !partyInvitation.matches(config, normalizedCode)) {
+            return Result.Failure(NetError.InvalidInput)
+        }
         val pinnedFingerprint = (invitation?.hostFingerprint ?: partyInvitation?.hostFingerprint)?.let(::PeerFingerprint)
         val pinnedTag = invitation?.roomTag ?: partyInvitation?.roomTag
         val effectiveConfig = config.copy(
@@ -599,7 +634,9 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 partyInvitation?.let { target.copy(expectedPartyId = it.partyId) } ?: target
             },
         )
-        _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        if (_localNetworkAccess.value != LocalNetworkAccess.Operational) {
+            _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        }
         diagnostics.event(P2pDiagnosticEventName.SESSION_CREATE_STARTED, P2pDiagnosticRole.PEER)
         val kit = try {
             kitFactory.createKit(appId = appId, deviceName = effectiveConfig.displayName)
@@ -651,7 +688,8 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 val visiblePeers = kit.peers.value.filter { peer ->
                     peer.hasFreshAdvertisement(kit, discoveryStartedAtEpochMillis) &&
                         peer.matchesJoinAdvertisement(effectiveConfig) &&
-                        (selectedRoom == null || selectedRoom.matches(peer)) &&
+                        (selectedGameRoom == null || selectedGameRoom.matches(peer)) &&
+                        (selectedPartyRoom == null || selectedPartyRoom.matches(peer)) &&
                         (pinnedTag == null || advertisedRoomTag(peer.name) == pinnedTag)
                 }
                 if (lastVisibleCount != visiblePeers.size) {
@@ -1056,7 +1094,9 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             P2pDiagnosticEventName.LIFECYCLE_RESUME_STARTED,
             P2pDiagnosticRole.PEER,
         )
-        _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        if (_localNetworkAccess.value != LocalNetworkAccess.Operational) {
+            _localNetworkAccess.value = LocalNetworkAccess.Attempting
+        }
         val kit = try {
             kitFactory.createKit(appId = appId, deviceName = credential.displayName)
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -1223,6 +1263,52 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         data class Failed(val error: NetError) : AdmissionOutcome
     }
 
+    private fun CoroutineScope.launchHandshakeCollector(
+        session: P2pSession,
+        responses: Channel<HostMessage>,
+        accept: (HostMessage) -> Boolean,
+    ): Job = launch(start = CoroutineStart.UNDISPATCHED) {
+        session.incoming
+            .filterIsInstance<P2pMessage.Binary>()
+            .collect { frame ->
+                if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
+                val decoded = try {
+                    codec.decode(frame.bytes)
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                    failure.rethrowIfCancellation()
+                    return@collect
+                } as? HostMessage ?: return@collect
+                if (accept(decoded)) responses.send(decoded)
+            }
+    }
+
+    private fun CoroutineScope.launchTerminalStateWatcher(
+        session: P2pSession,
+        responses: Channel<HostMessage>,
+    ): Job = launch(start = CoroutineStart.UNDISPATCHED) {
+        session.state.first {
+            it == ConnectionState.Closed || it == ConnectionState.Failed
+        }
+        delay(TERMINAL_RESPONSE_FLUSH_MS)
+        responses.close()
+    }
+
+    private fun isAdmissionHandshakeMessage(message: HostMessage): Boolean = when (message) {
+        is HostMessage.AdmissionOffered,
+        is HostMessage.AdmissionPending,
+        is HostMessage.AdmissionCommitted,
+        is HostMessage.AdmissionRejected,
+        is HostMessage.AdmissionAccepted -> true
+        else -> false
+    }
+
+    private fun isResumeHandshakeMessage(message: HostMessage): Boolean = when (message) {
+        is HostMessage.ResumeOffered,
+        is HostMessage.ResumeCommitted,
+        is HostMessage.AdmissionRejected -> true
+        else -> false
+    }
+
     @Suppress(
         "LongMethod",
         // Intentional one-way compatibility: a protocol-0 acceptance receives
@@ -1240,27 +1326,10 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         val expectedRoomId = config.expectedRoomId
         val party = config.party
         val responses = Channel<HostMessage>(capacity = 8)
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.incoming
-                .filterIsInstance<P2pMessage.Binary>()
-                .collect { frame ->
-                    if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
-                    val decoded = try {
-                        codec.decode(frame.bytes)
-                    } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                        failure.rethrowIfCancellation()
-                        return@collect
-                    } as? HostMessage ?: return@collect
-                    when (decoded) {
-                        is HostMessage.AdmissionOffered,
-                        is HostMessage.AdmissionPending,
-                        is HostMessage.AdmissionCommitted,
-                        is HostMessage.AdmissionRejected,
-                        is HostMessage.AdmissionAccepted -> responses.send(decoded)
-                        else -> Unit
-                    }
-                }
-        }
+        val collector = launchHandshakeCollector(session, responses, ::isAdmissionHandshakeMessage)
+        val stateWatcher = launchTerminalStateWatcher(session, responses)
+        var stagedOfferId: String? = null
+        var committedCredential = false
         try {
             val first = sendUntilResponse(
                 session = session,
@@ -1299,21 +1368,26 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                 pending.lobby?.let {
                     config.onApprovalPending?.invoke(ApprovalWait(it, TimeSource.Monotonic.markNow() + window.milliseconds))
                 }
-                withTimeoutOrNull(window) {
-                    responses.receiveMatching { response ->
-                        when (response) {
-                            is HostMessage.AdmissionOffered ->
-                                response.offer.playerId == selfPlayerId
-                            is HostMessage.AdmissionAccepted ->
-                                response.playerId == selfPlayerId
-                            is HostMessage.AdmissionRejected -> true
-                            // AdmissionPending is a duplicate of the current
-                            // phase; AdmissionCommitted belongs to a later
-                            // offer/generation and must not poison this wait.
-                            else -> false
+                val decisionFromWait = try {
+                    withTimeoutOrNull(window) {
+                        responses.receiveMatching { response ->
+                            when (response) {
+                                is HostMessage.AdmissionOffered ->
+                                    response.offer.playerId == selfPlayerId
+                                is HostMessage.AdmissionAccepted ->
+                                    response.playerId == selfPlayerId
+                                is HostMessage.AdmissionRejected -> true
+                                // AdmissionPending is a duplicate of the current
+                                // phase; AdmissionCommitted belongs to a later
+                                // offer/generation and must not poison this wait.
+                                else -> false
+                            }
                         }
                     }
-                } ?: return@coroutineScope AdmissionOutcome.Failed(NetError.Timeout)
+                } catch (_: ClosedReceiveChannelException) {
+                    return@coroutineScope AdmissionOutcome.Failed(NetError.NotConnected)
+                }
+                decisionFromWait ?: return@coroutineScope AdmissionOutcome.Failed(NetError.Timeout)
             } else {
                 first
             }
@@ -1343,6 +1417,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                     decision.validateOfferedLobby(pending?.lobby, expectedGameProtocol, expectedRoomId, party)?.let {
                         return@coroutineScope AdmissionOutcome.Failed(it)
                     }
+                    stagedOfferId = credential.offerId
                     when (credentialStore.stage(credential)) {
                         is Result.Failure ->
                             return@coroutineScope AdmissionOutcome.Failed(
@@ -1391,6 +1466,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
                             ) {
                                 AdmissionOutcome.Failed(NetError.SecureStorageUnavailable)
                             } else {
+                                committedCredential = true
                                 AdmissionOutcome.Accepted(credential, hostDisplayName)
                             }
                         }
@@ -1401,12 +1477,21 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             }
         } finally {
             withContext(NonCancellable) {
+                stateWatcher.cancel()
                 attemptCleanup(
                     diagnostics,
                     P2pDiagnosticRole.PEER,
                     preserveCancellation = false,
                 ) { collector.cancelAndJoin() }
                 responses.close()
+                val pendingOffer = stagedOfferId
+                if (pendingOffer != null && !committedCredential) {
+                    attemptCleanup(
+                        diagnostics,
+                        P2pDiagnosticRole.PEER,
+                        preserveCancellation = false,
+                    ) { credentialStore.discardPending(pendingOffer) }
+                }
             }
         }
     }
@@ -1420,9 +1505,18 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
     ): HostMessage? = withTimeoutOrNull(timeoutMs) {
         var response: HostMessage? = null
         while (response == null) {
-            sendRoomMessage(session, message)
-            response = withTimeoutOrNull(ADMISSION_RETRY_MS) {
-                responses.receiveMatching(accepts)
+            try {
+                sendRoomMessage(session, message)
+            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                failure.rethrowIfCancellation()
+                return@withTimeoutOrNull null
+            }
+            response = try {
+                withTimeoutOrNull(ADMISSION_RETRY_MS) {
+                    responses.receiveMatching(accepts)
+                }
+            } catch (_: ClosedReceiveChannelException) {
+                return@withTimeoutOrNull null
             }
         }
         response
@@ -1466,73 +1560,29 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             )
         }
         val discoveryStartedAtEpochMillis = nowMillis()
+        val wakeup = Channel<Unit>(Channel.CONFLATED)
+        val remainingTimeoutMs = (credential.expiresAtEpochMillis - discoveryStartedAtEpochMillis)
+            .coerceIn(1L, REJOIN_GRACE_MS)
         return try {
             kit.startDiscovery()
             diagnostics.event(P2pDiagnosticEventName.DISCOVERY_STARTED, P2pDiagnosticRole.PEER)
-            withTimeoutOrNull(REJOIN_GRACE_MS) {
-                while (true) {
-                    // P2pKit updates lastSeen on heartbeats without emitting an unchanged peers list.
-                    val hostPeer = withTimeoutOrNull(RESUME_HEARTBEAT_RECHECK_MS) {
-                        kit.peers.mapNotNull { peers ->
-                            peers.firstOrNull { peer ->
-                                peer.id.value == credential.hostPeerId &&
-                                    peer.matchesResumeAdvertisement(kit, discoveryStartedAtEpochMillis, credential.partyId)
-                            }
-                        }.first()
-                    } ?: continue
-                    val session = try {
-                        diagnostics.event(
-                            P2pDiagnosticEventName.DISCOVERY_ATTEMPTED,
-                            P2pDiagnosticRole.PEER,
+            coroutineScope {
+                val watchers = launchResumeDiscoveryWatchers(kit, wakeup)
+                try {
+                    withTimeoutOrNull(remainingTimeoutMs) {
+                        runResumeDiscoveryLoop(
+                            kit = kit,
+                            credential = credential,
+                            expectedFingerprint = expectedFingerprint,
+                            discoveryStartedAtEpochMillis = discoveryStartedAtEpochMillis,
+                            wakeup = wakeup,
                         )
-                        kit.connect(hostPeer, expectedFingerprint)
-                    } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                        failure.rethrowIfCancellation()
-                        delay(ADMISSION_RETRY_MS)
-                        continue
-                    }
-                    _localNetworkAccess.value = LocalNetworkAccess.Operational
-                    val identityMatches =
-                        session.peer.id == hostPeer.id &&
-                            session.peerIdentity.peerId == hostPeer.id &&
-                            session.peerIdentity.fingerprint == expectedFingerprint
-                    if (!identityMatches) {
-                        attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { session.close() }
-                        return@withTimeoutOrNull Result.Failure(
-                            ResumeConnectionFailure(NetError.Unauthorized),
-                        )
-                    }
-                    diagnostics.event(
-                        P2pDiagnosticEventName.CONNECTION_SECURE,
-                        P2pDiagnosticRole.PEER,
-                        P2pDiagnosticResult.SUCCESS,
-                    )
-                    when (val resumed = awaitResume(session, hostPeer, credential)) {
-                        is Result.Success -> return@withTimeoutOrNull resumed
-                        is Result.Failure -> {
-                            attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { session.close() }
-                            if (
-                                resumed.error == NetError.Unauthorized ||
-                                resumed.error == NetError.RejoinExpired ||
-                                resumed.error == NetError.IncompatibleProtocol ||
-                                resumed.error == NetError.AlreadyConnected
-                            ) {
-                                return@withTimeoutOrNull Result.Failure(
-                                    ResumeConnectionFailure(
-                                        error = resumed.error,
-                                        invalidatesCredential =
-                                            resumed.error == NetError.Unauthorized ||
-                                                resumed.error == NetError.RejoinExpired,
-                                    ),
-                                )
-                            }
-                            delay(ADMISSION_RETRY_MS)
-                        }
-                    }
+                    } ?: Result.Failure(ResumeConnectionFailure(NetError.Timeout))
+                } finally {
+                    watchers.forEach(Job::cancel)
+                    wakeup.close()
                 }
-                @Suppress("UNREACHABLE_CODE")
-                Result.Failure(ResumeConnectionFailure(NetError.Timeout))
-            } ?: Result.Failure(ResumeConnectionFailure(NetError.Timeout))
+            }
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             failure.rethrowIfCancellation()
             Result.Failure(
@@ -1551,6 +1601,113 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         }
     }
 
+    private fun CoroutineScope.launchResumeDiscoveryWatchers(
+        kit: P2pKit,
+        wakeup: Channel<Unit>,
+    ): List<Job> = listOf(
+        launch {
+            kit.networkPathStatus.drop(1).collect { status ->
+                if (status == NetworkPathStatus.Satisfied) {
+                    attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { kit.stopDiscovery() }
+                    attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { kit.startDiscovery() }
+                    wakeup.trySend(Unit)
+                }
+            }
+        },
+        launch {
+            kit.discoveryState.drop(1).collect { state ->
+                if (state is FeatureState.Failed || state is FeatureState.Idle) {
+                    attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { kit.startDiscovery() }
+                    wakeup.trySend(Unit)
+                }
+            }
+        },
+    )
+
+    private suspend fun runResumeDiscoveryLoop(
+        kit: P2pKit,
+        credential: ResumableSessionCredential,
+        expectedFingerprint: PeerFingerprint,
+        discoveryStartedAtEpochMillis: Long,
+        wakeup: Channel<Unit>,
+    ): Result<ResumedPeerConnection, ResumeConnectionFailure> {
+        var retryBackoffMs = ADMISSION_RETRY_MS
+        while (true) {
+            // P2pKit updates lastSeen on heartbeats without emitting an unchanged peers list.
+            val hostPeer = withTimeoutOrNull(RESUME_HEARTBEAT_RECHECK_MS) {
+                kit.peers.mapNotNull { peers ->
+                    peers.firstOrNull { peer ->
+                        peer.id.value == credential.hostPeerId &&
+                            peer.matchesResumeAdvertisement(
+                                kit,
+                                discoveryStartedAtEpochMillis,
+                                credential.partyId,
+                            )
+                    }
+                }.first()
+            } ?: continue
+            val attempt = attemptSingleResume(kit, hostPeer, expectedFingerprint, credential)
+            if (attempt != null) return attempt
+            if (withTimeoutOrNull(retryBackoffMs) { wakeup.receiveCatching().isClosed } == true) {
+                return Result.Failure(ResumeConnectionFailure(NetError.Timeout))
+            }
+            retryBackoffMs = (retryBackoffMs * 2L).coerceAtMost(MAX_RESUME_BACKOFF_MS)
+        }
+    }
+
+    private suspend fun attemptSingleResume(
+        kit: P2pKit,
+        hostPeer: Peer,
+        expectedFingerprint: PeerFingerprint,
+        credential: ResumableSessionCredential,
+    ): Result<ResumedPeerConnection, ResumeConnectionFailure>? {
+        val session = try {
+            diagnostics.event(P2pDiagnosticEventName.DISCOVERY_ATTEMPTED, P2pDiagnosticRole.PEER)
+            withTimeoutOrNull(DIAL_AND_HANDSHAKE_TIMEOUT_MS) {
+                kit.connect(hostPeer, expectedFingerprint)
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            failure.rethrowIfCancellation()
+            null
+        } ?: return null
+        _localNetworkAccess.value = LocalNetworkAccess.Operational
+        val identityMatches = session.peer.id == hostPeer.id &&
+            session.peerIdentity.peerId == hostPeer.id &&
+            session.peerIdentity.fingerprint == expectedFingerprint
+        if (!identityMatches) {
+            attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { session.close() }
+            return Result.Failure(ResumeConnectionFailure(NetError.Unauthorized))
+        }
+        diagnostics.event(
+            P2pDiagnosticEventName.CONNECTION_SECURE,
+            P2pDiagnosticRole.PEER,
+            P2pDiagnosticResult.SUCCESS,
+        )
+        val resumed = try {
+            awaitResume(session, hostPeer, credential)
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            failure.rethrowIfCancellation()
+            Result.Failure(NetError.TransportFailure("resume handshake failed"))
+        }
+        if (resumed is Result.Success) return resumed
+        attemptCleanup(diagnostics, P2pDiagnosticRole.PEER) { session.close() }
+        val error = (resumed as Result.Failure).error
+        val isTerminal = error == NetError.Unauthorized ||
+            error == NetError.RejoinExpired ||
+            error == NetError.IncompatibleProtocol ||
+            error == NetError.AlreadyConnected
+        return if (isTerminal) {
+            Result.Failure(
+                ResumeConnectionFailure(
+                    error = error,
+                    invalidatesCredential = error == NetError.Unauthorized || error == NetError.RejoinExpired,
+                ),
+            )
+        } else {
+            null
+        }
+    }
+
     @Suppress("LongMethod") // Ordered credential rotation handshake with rollback at each boundary.
     private suspend fun awaitResume(
         session: P2pSession,
@@ -1558,23 +1715,8 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         credential: ResumableSessionCredential,
     ): Result<ResumedPeerConnection, NetError> = coroutineScope {
         val responses = Channel<HostMessage>(capacity = 8)
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            session.incoming.filterIsInstance<P2pMessage.Binary>().collect { frame ->
-                if (frame.bytes.size > MAX_ROOM_FRAME_BYTES) return@collect
-                val decoded = try {
-                    codec.decode(frame.bytes)
-                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                    failure.rethrowIfCancellation()
-                    return@collect
-                } as? HostMessage ?: return@collect
-                when (decoded) {
-                    is HostMessage.ResumeOffered,
-                    is HostMessage.ResumeCommitted,
-                    is HostMessage.AdmissionRejected -> responses.send(decoded)
-                    else -> Unit
-                }
-            }
-        }
+        val collector = launchHandshakeCollector(session, responses, ::isResumeHandshakeMessage)
+        val stateWatcher = launchTerminalStateWatcher(session, responses)
         var stagedOfferId: String? = null
         var committedCredential = false
         try {
@@ -1664,6 +1806,7 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
             }
         } finally {
             withContext(NonCancellable) {
+                stateWatcher.cancel()
                 attemptCleanup(
                     diagnostics,
                     P2pDiagnosticRole.PEER,
@@ -1768,12 +1911,13 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         return scopeMatches && hasFreshAdvertisement(kit, discoveryStartedAtEpochMillis)
     }
 
-    private fun JoinInvitation.matches(config: JoinConfig): Boolean =
-        config.discoveredRoom == null && code == config.code && game == config.expectedGameProtocol &&
+    private fun JoinInvitation.matches(config: JoinConfig, normalizedCode: String): Boolean =
+        config.discoveredRoom == null && code == normalizedCode && game == config.expectedGameProtocol &&
             (config.expectedRoomId == null || config.expectedRoomId == roomId)
 
-    private fun PartyJoinInvitation.matches(config: JoinConfig): Boolean =
-        matchesParty(config) && code == config.code && (config.expectedRoomId == null || config.expectedRoomId == roomId)
+    private fun PartyJoinInvitation.matches(config: JoinConfig, normalizedCode: String): Boolean =
+        matchesParty(config) && code == normalizedCode &&
+            (config.expectedRoomId == null || config.expectedRoomId == roomId)
 
     private fun PartyJoinInvitation.matchesParty(config: JoinConfig): Boolean {
         val target = config.party ?: return false
@@ -1802,7 +1946,10 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
         return if (target == null) {
             partyInvitation == null && (expectedRoomId == null || expectedGameProtocol != null)
         } else {
-            target.isValid() && expectedGameProtocol == null && discoveredRoom == null && invitation == null
+            target.isValid() &&
+                expectedGameProtocol == null &&
+                invitation == null &&
+                (partyInvitation == null || discoveredRoom == null)
         }
     }
 
@@ -1824,6 +1971,9 @@ class P2pKitRoomTransport @Suppress("LongParameterList") private constructor(
     }
 
     private fun NearbyLobbySelection.matches(peer: Peer): Boolean =
+        peer.id == peerId && peer.endpointVersion() == endpoint
+
+    private fun NearbyPartySelection.matches(peer: Peer): Boolean =
         peer.id == peerId && peer.endpointVersion() == endpoint
 
     private fun Peer.hasFreshAdvertisement(kit: P2pKit, discoveryStartedAtEpochMillis: Long): Boolean {
@@ -2348,6 +2498,9 @@ internal class HostP2pRoom(
     // than a brand-new join. Every access is serialized by [stateMutex].
     private val membersByPlayer: MutableMap<PlayerId, RoomMember> = mutableMapOf()
     private val sessionsByPlayer: MutableMap<PlayerId, P2pSession> = mutableMapOf()
+    private val rejectionPermits = Semaphore(MAX_CONCURRENT_REJECTIONS)
+    private var advertisingRetryJob: Job? = null
+    private val advertisingWakeup = Channel<Unit>(Channel.CONFLATED)
     private data class PendingConnection(
         val session: P2pSession,
         val displayName: String,
@@ -2473,6 +2626,22 @@ internal class HostP2pRoom(
         }
         publishMembers()
         sessionScope.launch { reapExpiredApprovals() }
+        sessionScope.launch {
+            kit.networkPathStatus.drop(1).collect { status ->
+                if (status == NetworkPathStatus.Satisfied) {
+                    advertisingWakeup.trySend(Unit)
+                    scheduleAdvertisingRecoveryIfNeeded()
+                }
+            }
+        }
+        sessionScope.launch {
+            kit.advertisingState.drop(1).collect { state ->
+                if (state is FeatureState.Failed) {
+                    advertisingWakeup.trySend(Unit)
+                    scheduleAdvertisingRecoveryIfNeeded()
+                }
+            }
+        }
         sessionScope.launch(start = CoroutineStart.UNDISPATCHED) {
             kit.incomingSessions.collect { session ->
                 handleIncomingSession(session)
@@ -2489,7 +2658,7 @@ internal class HostP2pRoom(
             peerFingerprint == null ||
             session.peerIdentity.peerId != session.peer.id
         ) {
-            rejectSession(session, AdmissionRejection.InvalidCredential)
+            launchBoundedRejection(session, AdmissionRejection.InvalidCredential)
             return
         }
 
@@ -2510,7 +2679,7 @@ internal class HostP2pRoom(
         }
         if (trackingDecision == null) return
         if (!trackingDecision) {
-            rejectSession(session, AdmissionRejection.RateLimited)
+            launchBoundedRejection(session, AdmissionRejection.RateLimited)
             return
         }
 
@@ -2762,8 +2931,7 @@ internal class HostP2pRoom(
                             if (current != null && current.connected) {
                                 membersByPlayer[playerId] = current.copy(connected = false)
                                 rejoinDeadlineByPlayer.getOrPut(playerId) {
-                                    kotlin.time.Clock.System.now().toEpochMilliseconds() +
-                                        P2pKitRoomTransport.REJOIN_GRACE_MS
+                                    nowMillis() + P2pKitRoomTransport.REJOIN_GRACE_MS
                                 }
                                 publishMembers()
                             }
@@ -2839,8 +3007,7 @@ internal class HostP2pRoom(
                                     membersByPlayer[playerId] = current.copy(connected = false)
                                 }
                                 rejoinDeadlineByPlayer.getOrPut(playerId) {
-                                    kotlin.time.Clock.System.now().toEpochMilliseconds() +
-                                        P2pKitRoomTransport.REJOIN_GRACE_MS
+                                    nowMillis() + P2pKitRoomTransport.REJOIN_GRACE_MS
                                 }
                                 persistHostMembership()
                                 publishMembers()
@@ -2853,10 +3020,18 @@ internal class HostP2pRoom(
                             _peerEvents.emit(PeerEvent.PeerLeft(playerId, displayName))
                         }
                     }
+                    ConnectionState.Closing -> {
+                        stateMutex.withLock {
+                            if (sessionsByPlayer[playerId] === session) {
+                                rejoinDeadlineByPlayer.getOrPut(playerId) {
+                                    nowMillis() + P2pKitRoomTransport.REJOIN_GRACE_MS
+                                }
+                            }
+                        }
+                    }
                     ConnectionState.Idle,
                     ConnectionState.Connecting,
-                    ConnectionState.Handshaking,
-                    ConnectionState.Closing -> Unit
+                    ConnectionState.Handshaking -> Unit
                 }
                 // StateFlow is terminal-by-value rather than terminal-by-
                 // completion. Returning true here releases this per-session
@@ -2905,6 +3080,9 @@ internal class HostP2pRoom(
             val existing = pendingByPlayer[playerId]
             val isKnownPlayer = playerId in previouslySeenPlayerIds
             when {
+                sessionsByPlayer[playerId]?.let { active ->
+                    active !== session && active.state.value == ConnectionState.Connected
+                } == true -> AdmissionRequestResult.Rejected(AdmissionRejection.AlreadyConnected)
                 partyGame?.let { it !in request.party?.supportedGames.orEmpty() } == true ->
                     AdmissionRequestResult.Rejected(AdmissionRejection.WrongGame)
                 session in expiredApprovalSessions -> AdmissionRequestResult.Rejected(AdmissionRejection.ApprovalExpired)
@@ -3074,7 +3252,7 @@ internal class HostP2pRoom(
             return
         }
 
-        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val now = nowMillis()
         val providedDigest = SecureHashes.sha256Utf8(request.secret)
         val prepared = try {
             stateMutex.withLock {
@@ -3087,10 +3265,7 @@ internal class HostP2pRoom(
                         AdmissionRejection.InvalidCredential,
                     )
                 val currentSession = sessionsByPlayer[playerId]
-                val halfOpenReplacement = currentSession != null &&
-                    currentSession !== session &&
-                    currentSession.state.value == ConnectionState.Connected &&
-                    currentSession !in lifecycleRetiredSessions
+                val halfOpenReplacement = isHalfOpenReplacementLocked(currentSession, session, playerId)
                 val deadline = rejoinDeadlineByPlayer[playerId] ?: Long.MIN_VALUE
                 when {
                     currentSession === session ->
@@ -3616,6 +3791,10 @@ internal class HostP2pRoom(
                     failure = NetError.NotConnected
                     null
                 }
+                membersByPlayer[playerId]?.connected == true -> {
+                    failure = NetError.AlreadyConnected
+                    null
+                }
                 !persistHostMembership(removing = playerId) -> {
                     failure = NetError.SecureStorageUnavailable
                     null
@@ -3667,6 +3846,7 @@ internal class HostP2pRoom(
                 ) { session.close() }
             }
         }
+        markActiveIfRestored()
         return Result.Success(Unit)
     }
 
@@ -4133,6 +4313,18 @@ internal class HostP2pRoom(
         }
     }
 
+    private fun isHalfOpenReplacementLocked(
+        currentSession: P2pSession?,
+        incomingSession: P2pSession,
+        playerId: PlayerId,
+    ): Boolean {
+        if (currentSession == null || currentSession === incomingSession) return false
+        val state = currentSession.state.value
+        val activeOrClosing = state == ConnectionState.Connected || state == ConnectionState.Closing
+        return (activeOrClosing && currentSession !in lifecycleRetiredSessions) ||
+            (currentSession in lifecycleRetiredSessions && playerId !in rejoinDeadlineByPlayer)
+    }
+
     private suspend fun startRoomAdvertising() = advertisingMutex.withLock {
         val mayStart = stateMutex.withLock {
             !left && !recoveryPending &&
@@ -4142,6 +4334,78 @@ internal class HostP2pRoom(
     }
 
     private suspend fun stopRoomAdvertising() = advertisingMutex.withLock { kit.stopAdvertising() }
+
+    private fun launchBoundedRejection(session: P2pSession, reason: AdmissionRejection) {
+        if (!rejectionPermits.tryAcquire()) {
+            sessionScope.launch {
+                attemptCleanup(diagnostics, P2pDiagnosticRole.HOST) { session.close() }
+            }
+            return
+        }
+        sessionScope.launch {
+            try {
+                rejectSession(session, reason)
+            } finally {
+                rejectionPermits.release()
+            }
+        }
+    }
+
+    private suspend fun ensureAdvertisingActive() {
+        try {
+            startRoomAdvertising()
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            failure.rethrowIfCancellation()
+            diagnostics.event(
+                P2pDiagnosticEventName.CLEANUP_FAILED,
+                P2pDiagnosticRole.HOST,
+                P2pDiagnosticResult.FAILURE,
+                P2pDiagnosticReason.LIFECYCLE,
+            )
+            scheduleAdvertisingRecoveryIfNeeded()
+        }
+    }
+
+    private suspend fun scheduleAdvertisingRecoveryIfNeeded() {
+        val shouldRetry = stateMutex.withLock {
+            !left && !recoveryPending && !connectionRetention.isBackgrounded &&
+                (_lifecycle.value == RoomLifecycleState.Active || _lifecycle.value is RoomLifecycleState.Resuming) &&
+                advertisingRetryJob?.isActive != true
+        }
+        if (!shouldRetry) return
+        val job = sessionScope.launch(start = CoroutineStart.LAZY) {
+            var delayMs = ADVERTISING_RETRY_INITIAL_MS
+            while (true) {
+                val active = stateMutex.withLock {
+                    !left && !recoveryPending && !connectionRetention.isBackgrounded &&
+                        (_lifecycle.value == RoomLifecycleState.Active ||
+                            _lifecycle.value is RoomLifecycleState.Resuming)
+                }
+                if (!active) return@launch
+                val started = try {
+                    startRoomAdvertising()
+                    true
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                    failure.rethrowIfCancellation()
+                    false
+                }
+                if (started) return@launch
+                if (withTimeoutOrNull(delayMs) { advertisingWakeup.receiveCatching().isClosed } == true) {
+                    return@launch
+                }
+                delayMs = (delayMs * 2L).coerceAtMost(ADVERTISING_RETRY_MAX_MS)
+            }
+        }
+        val accepted = stateMutex.withLock {
+            if (left || advertisingRetryJob?.isActive == true) {
+                false
+            } else {
+                advertisingRetryJob = job
+                true
+            }
+        }
+        if (accepted) job.start() else job.cancel()
+    }
 
     override suspend fun retainInBackground(
         atEpochMillis: Long,
@@ -4194,16 +4458,20 @@ internal class HostP2pRoom(
 
         val transition = stateMutex.withLock {
             connectionRetention.suspendNow()
+            advertisingRetryJob?.cancel()
+            advertisingRetryJob = null
             if (left) return@withLock null
             when (val current = _lifecycle.value) {
                 RoomLifecycleState.Active -> {
                     val deadline = atEpochMillis + appResumeGraceMs
+                    val rejoinDeadline = minOf(deadline, observedAtEpochMillis + P2pKitRoomTransport.REJOIN_GRACE_MS)
                     _lifecycle.value = RoomLifecycleState.Suspended(
                         deadline,
                     )
                     membersByPlayer.keys.toList().forEach { playerId ->
                         membersByPlayer[playerId] =
                             checkNotNull(membersByPlayer[playerId]).copy(connected = false)
+                        rejoinDeadlineByPlayer.getOrPut(playerId) { rejoinDeadline }
                     }
                     lifecycleRetiredSessions += trackedSessions
                     publishMembers()
@@ -4214,12 +4482,17 @@ internal class HostP2pRoom(
                     )
                 }
                 is RoomLifecycleState.Resuming -> {
+                    val rejoinDeadline = minOf(
+                        current.resumeDeadlineEpochMillis,
+                        observedAtEpochMillis + P2pKitRoomTransport.REJOIN_GRACE_MS,
+                    )
                     _lifecycle.value = RoomLifecycleState.Suspended(
                         current.resumeDeadlineEpochMillis,
                     )
                     membersByPlayer.keys.toList().forEach { playerId ->
                         membersByPlayer[playerId] =
                             checkNotNull(membersByPlayer[playerId]).copy(connected = false)
+                        rejoinDeadlineByPlayer.getOrPut(playerId) { rejoinDeadline }
                     }
                     lifecycleRetiredSessions += trackedSessions
                     publishMembers()
@@ -4248,7 +4521,7 @@ internal class HostP2pRoom(
         try {
             // P2pKit's notification starts cleanup asynchronously. Await the
             // host feature here so a rapid foreground cannot race an old stop.
-            stopRoomAdvertising()
+            withTimeoutOrNull(BACKGROUND_TEARDOWN_TIMEOUT_MS) { stopRoomAdvertising() }
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             failure.rethrowIfCancellation()
             diagnostics.event(
@@ -4265,7 +4538,9 @@ internal class HostP2pRoom(
         coroutineScope {
             transition.sessions.map { session ->
                 async {
-                    attemptCleanup(diagnostics, P2pDiagnosticRole.HOST) { session.close() }
+                    attemptCleanup(diagnostics, P2pDiagnosticRole.HOST) {
+                        withTimeoutOrNull(BACKGROUND_TEARDOWN_TIMEOUT_MS) { session.close() }
+                    }
                 }
             }.awaitAll()
         }
@@ -4297,7 +4572,7 @@ internal class HostP2pRoom(
         )
         if (!scheduleLifecycleExpiry(deadline, deadline - atEpochMillis)) return
         kit.notifyAppForegrounded()
-        startRoomAdvertising()
+        ensureAdvertisingActive()
         markActiveIfRestored()
     }
 
@@ -4392,10 +4667,11 @@ internal class HostP2pRoom(
         displayName: String,
         session: P2pSession,
     ) {
-        val removed = stateMutex.withLock {
-            if (sessionsByPlayer[playerId] !== session || !persistHostMembership(removing = playerId)) {
-                false
+        val (removed, persistFailed) = stateMutex.withLock {
+            if (sessionsByPlayer[playerId] !== session) {
+                false to false
             } else {
+                val persisted = persistHostMembership(removing = playerId)
                 sessionsByPlayer.remove(playerId)
                 membersByPlayer.remove(playerId)
                 credentialsByPlayer.remove(playerId)?.wipe()
@@ -4403,11 +4679,19 @@ internal class HostP2pRoom(
                 admissionReadyByPlayer.remove(playerId)?.signal?.complete(Unit)
                 resumeReadyByPlayer.remove(playerId)?.signal?.complete(Unit)
                 publishMembers()
-                true
+                true to !persisted
             }
         }
         if (!removed) {
             return
+        }
+        if (persistFailed) {
+            diagnostics.event(
+                P2pDiagnosticEventName.CLEANUP_FAILED,
+                P2pDiagnosticRole.HOST,
+                P2pDiagnosticResult.FAILURE,
+                P2pDiagnosticReason.LIFECYCLE,
+            )
         }
         diagnostics.event(
             P2pDiagnosticEventName.CONNECTION_CLOSED,
@@ -4415,6 +4699,7 @@ internal class HostP2pRoom(
             reason = P2pDiagnosticReason.DISCONNECTED,
         )
         _peerEvents.tryEmit(PeerEvent.PeerLeft(playerId, displayName))
+        markActiveIfRestored()
         // Best-effort cooperative close so the per-session collectors
         // complete. We deliberately don't await it (close is suspending);
         // launching keeps this helper synchronous for the collect lambda.
@@ -4702,6 +4987,7 @@ internal class PeerP2pRoom(
     private var lifecycleExpiryJob: Job? = null
     private val lifecycleExpiryBudget = RecoveryWindowBudget(recoveryElapsedMillis)
     private var resumeJob: Job? = null
+    private val resumeWakeup = Channel<Unit>(Channel.CONFLATED)
     /** A session-validated authenticated terminal frame permanently disables resume. */
     private var terminalByHost = false
     /** Authenticated provenance retained until the session layer validates the frame. */
@@ -4713,6 +4999,18 @@ internal class PeerP2pRoom(
     private var activeSession: P2pSession = session
     private var collectorJob: Job = launchIncomingCollector(session, initialCredential)
     private var stateJob: Job = launchSessionStateCollector(session)
+    private val networkPathJob: Job = scope.launch {
+        kit.networkPathStatus.drop(1).collect { status ->
+            when (status) {
+                NetworkPathStatus.Unsatisfied -> _peerEvents.tryEmit(PeerEvent.SelfOffline)
+                NetworkPathStatus.Satisfied -> {
+                    _peerEvents.tryEmit(PeerEvent.SelfOnline)
+                    resumeWakeup.trySend(Unit)
+                }
+                NetworkPathStatus.Unknown -> Unit
+            }
+        }
+    }
 
     override suspend fun retainInBackground(
         atEpochMillis: Long,
@@ -4799,7 +5097,7 @@ internal class PeerP2pRoom(
             // The kit's default policy closes sessions in a launched child.
             // Complete the same idempotent close here before a foreground event
             // is allowed to start logical recovery.
-            closeSessionSafely(transition.session)
+            withTimeoutOrNull(BACKGROUND_TEARDOWN_TIMEOUT_MS) { closeSessionSafely(transition.session) }
             markHostConnected(false)
             _info.value = _info.value.copy(status = RoomInfo.Status.Lost)
         }
@@ -4838,6 +5136,7 @@ internal class PeerP2pRoom(
         )
         if (!scheduleLifecycleExpiry(deadline, deadline - atEpochMillis)) return
         kit.notifyAppForegrounded()
+        resumeWakeup.trySend(Unit)
         resumeAfterForeground(deadline)
     }
 
@@ -4859,6 +5158,7 @@ internal class PeerP2pRoom(
         val credential = activeCredential.value ?: return
         val job = scope.launch(start = CoroutineStart.LAZY) {
                 var candidate = credential
+                var retryBackoffMs = P2pKitRoomTransport.ADMISSION_RETRY_MS
                 while (ownsForegroundResume(deadline)) {
                     val expectedSession = sessionMutex.withLock { activeSession }
                     if (expectedSession === retireBeforeResume) closeSessionSafely(expectedSession)
@@ -4866,6 +5166,7 @@ internal class PeerP2pRoom(
                     when (val resumed = connector(candidate)) {
                         is Result.Success -> {
                             candidate = resumed.data.credential
+                            retryBackoffMs = P2pKitRoomTransport.ADMISSION_RETRY_MS
                             when (
                                 adoptResumedConnection(
                                     resumed = resumed.data,
@@ -4892,7 +5193,10 @@ internal class PeerP2pRoom(
                             }
                         }
                     }
-                    delay(P2pKitRoomTransport.ADMISSION_RETRY_MS)
+                    if (withTimeoutOrNull(retryBackoffMs) { resumeWakeup.receiveCatching().isClosed } == true) {
+                        return@launch
+                    }
+                    retryBackoffMs = (retryBackoffMs * 2L).coerceAtMost(MAX_RESUME_BACKOFF_MS)
                 }
         }
         val accepted = lifecycleMutex.withLock {
@@ -5826,9 +6130,10 @@ internal class PeerP2pRoom(
                 left = true
                 connectionRetention.suspendNow()
                 stagedTerminalFrames.clear()
-                val toCancel = listOfNotNull(lifecycleExpiryJob, resumeJob)
+                val toCancel = listOfNotNull(lifecycleExpiryJob, resumeJob, networkPathJob)
                 lifecycleExpiryJob = null
                 resumeJob = null
+                resumeWakeup.close()
                 Triple(true, toCancel, activeCredential.value)
             }
         }

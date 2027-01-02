@@ -278,6 +278,32 @@ class BoundedPeerOutboxTest {
         assertEquals(0, room.attempts.count { it == SendTarget.Direct(peer) })
     }
 
+    @Test
+    fun `foreground probe heartbeat is prioritized ahead of queued control results and snapshots`() = runTest {
+        val room = TargetBlockingRoom(peer)
+        val outbox = BoundedPeerOutbox(peer, room, this, sendTimeoutMs = 10_000L)
+
+        assertTrue(outbox.enqueue(result(0)))
+        runCurrent()
+        room.blockEntered.await()
+
+        assertTrue(outbox.enqueue(result(1)))
+        assertTrue(outbox.enqueue(snapshot(revision = 2)))
+        val probe = HostMessage.Heartbeat(
+            header = header("probe-heartbeat-0001", 99L),
+            authoritativeRevision = 2L,
+        )
+        assertTrue(outbox.enqueueProbe(probe))
+
+        room.releaseBlocked.complete(Unit)
+        runCurrent()
+
+        assertEquals(4, room.sent.size)
+        assertIs<HostMessage.CommandResult>(room.sent[0].message)
+        assertEquals(probe, room.sent[1].message)
+        outbox.close()
+    }
+
     private fun result(index: Int) = HostMessage.CommandResult(
         header = header("result-${index.toString().padStart(16, '0')}", index + 1L),
         commandId = "command-${index.toString().padStart(16, '0')}",

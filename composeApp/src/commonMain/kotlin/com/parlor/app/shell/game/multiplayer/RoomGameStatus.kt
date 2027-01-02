@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.parlor.app.resources.Res
 import com.parlor.app.resources.room_game_error_body
 import com.parlor.app.resources.room_game_approval_expired
+import com.parlor.app.resources.room_game_rejoin_expired
 import com.parlor.app.resources.room_game_stale_room
 import com.parlor.app.resources.room_game_wrong_game
 import com.parlor.app.resources.room_game_host_declined
@@ -104,6 +105,7 @@ internal fun RoomButton(
 internal fun roomGameError(error: NetError): String = stringResource(
     when (error) {
         NetError.ApprovalExpired -> Res.string.room_game_approval_expired
+        NetError.RejoinExpired -> Res.string.room_game_rejoin_expired
         NetError.StaleRoom -> Res.string.room_game_stale_room
         NetError.WrongGame -> Res.string.room_game_wrong_game
         NetError.HostDeclined -> Res.string.room_game_host_declined

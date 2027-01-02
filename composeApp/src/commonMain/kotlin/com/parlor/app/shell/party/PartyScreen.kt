@@ -82,6 +82,7 @@ internal fun PartyScreen(
 ) {
     val current by owner.session.collectAsState()
     val session = current
+    val exitScope = rememberCoroutineScope()
     val titles = linkedMapOf<PartyGame, String>()
     val gameTitles = linkedMapOf<GameId, String>()
     registry.all.forEach { binding ->
@@ -93,12 +94,12 @@ internal fun PartyScreen(
             titles[option] = title
         }
     }
-    when {
-        session != null -> ActiveParty(
-            owner, session, registry, settings, titles, privateContentCovered, backRequest, onExit,
+    if (session != null) {
+        ActiveParty(
+            owner, session, registry, settings, titles, privateContentCovered, backRequest, exitScope, onExit,
         )
-        privateContentCovered -> PartyPrivacyCover()
-        else -> PartyEntry(
+    } else {
+        PartyEntry(
             owner = owner,
             transport = transport,
             titles = titles,
@@ -161,6 +162,7 @@ private class PartyActions {
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun ActiveParty(
     owner: ProcessPartySessionOwner,
@@ -170,6 +172,7 @@ private fun ActiveParty(
     titles: Map<PartyGame, String>,
     privateContentCovered: Boolean,
     backRequest: Long,
+    exitScope: CoroutineScope,
     onExit: () -> Unit,
 ) {
     val observedLobby by session.lobby.collectAsState()
@@ -187,17 +190,40 @@ private fun ActiveParty(
     var confirm by remember(session) { mutableStateOf<PartyConfirmation?>(null) }
     var lobbyPage by remember(session, lobby?.selectedGame, lobby?.phase) { mutableStateOf<PartyLobbyPage?>(null) }
     val showingMatch = matchVisible(protocol, hiddenForMatch, lifecycle)
+    val ended = isPartyEnded(lobby, lifecycle)
     val host = session as? ProcessPartySession.Host
+    val leaveImmediately: () -> Unit = {
+        if (!actions.waiting) {
+            exitScope.launch {
+                var left = false
+                actions.run {
+                    left = applyConfirmation(PartyConfirmation.Leave, owner, session)
+                    if (left) confirm = null
+                }
+                if (left) onExit()
+            }
+        }
+    }
+    val completeHostMatch: (ProcessPartySession.Host, SessionId) -> Unit = { hostSession, sessionId ->
+        scope.launch {
+            actions.run {
+                if (!showParty(hostSession.returnToLobby(sessionId, SessionEndReason.Completed))) {
+                    confirm = PartyConfirmation.EndMatch(sessionId, SessionEndReason.Completed)
+                }
+            }
+        }
+    }
     val requestExit: () -> Unit = {
         if (!actions.waiting) {
             when {
                 confirm != null -> confirm = null
                 lobbyPage != null -> lobbyPage = null
-                showingMatch && protocol != null -> if (host == null) {
-                    hiddenForMatch = protocol.sessionId
-                } else {
-                    confirm = PartyConfirmation.EndMatch(protocol.sessionId, SessionEndReason.Cancelled)
+                showingMatch && protocol != null -> when {
+                    host == null -> hiddenForMatch = protocol.sessionId
+                    activeMatch.runtime.value?.isMatchCompleted == true -> completeHostMatch(host, protocol.sessionId)
+                    else -> confirm = PartyConfirmation.EndMatch(protocol.sessionId, SessionEndReason.Cancelled)
                 }
+                ended -> leaveImmediately()
                 else -> confirm = PartyConfirmation.Leave
             }
         }
@@ -219,57 +245,124 @@ private fun ActiveParty(
             }
         }
     }
-    val error = partyError(actions)
     val confirmation = confirm
-    val visiblePage = lobbyPage.takeIf { lobby?.phase == PartyLobbyPhase.Lobby }
     ProvideInPlaceBackOwner(inPlaceBack) {
-        when {
-            privateContentCovered -> PartyPrivacyCover()
-            confirmation != null -> PartyConfirmationContent(
-                request = confirmation,
-                waiting = actions.waiting,
-                error = error,
-                onDismiss = { if (!actions.waiting) confirm = null },
-                onConfirm = {
+        ActivePartyBody(
+            owner = owner,
+            session = session,
+            registry = registry,
+            settings = settings,
+            titles = titles,
+            lobby = lobby,
+            host = host,
+            activeMatch = activeMatch,
+            protocol = protocol,
+            matchUi = matchUi,
+            showingMatch = showingMatch,
+            ended = ended,
+            privateContentCovered = privateContentCovered,
+            confirmation = confirmation,
+            visiblePage = lobbyPage.takeIf { lobby?.phase == PartyLobbyPhase.Lobby },
+            scope = scope,
+            actions = actions,
+            onDismissConfirmation = { if (!actions.waiting) confirm = null },
+            onClearConfirmation = { confirm = null },
+            onRequestConfirmation = { confirm = it },
+            onLeaveImmediately = leaveImmediately,
+            onSelectLobbyPage = { lobbyPage = it },
+            onHideMatch = { hiddenForMatch = it },
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun ActivePartyBody(
+    owner: ProcessPartySessionOwner,
+    session: ProcessPartySession,
+    registry: GameShellRegistry,
+    settings: SettingsStore,
+    titles: Map<PartyGame, String>,
+    lobby: PublicPartyLobby?,
+    host: ProcessPartySession.Host?,
+    activeMatch: ProcessMultiplayerSession?,
+    protocol: SessionProtocol?,
+    matchUi: PartyGameShell?,
+    showingMatch: Boolean,
+    ended: Boolean,
+    privateContentCovered: Boolean,
+    confirmation: PartyConfirmation?,
+    visiblePage: PartyLobbyPage?,
+    scope: CoroutineScope,
+    actions: PartyActions,
+    onDismissConfirmation: () -> Unit,
+    onClearConfirmation: () -> Unit,
+    onRequestConfirmation: (PartyConfirmation) -> Unit,
+    onLeaveImmediately: () -> Unit,
+    onSelectLobbyPage: (PartyLobbyPage?) -> Unit,
+    onHideMatch: (SessionId?) -> Unit,
+) {
+    val error = partyError(actions)
+    when {
+        privateContentCovered -> PartyPrivacyCover()
+        confirmation != null -> PartyConfirmationContent(
+            request = confirmation,
+            waiting = actions.waiting,
+            error = error,
+            onDismiss = onDismissConfirmation,
+            onConfirm = {
+                if (confirmation == PartyConfirmation.Leave) {
+                    onLeaveImmediately()
+                } else {
                     scope.launch {
                         actions.run {
                             if (applyConfirmation(confirmation, owner, session)) {
-                                confirm = null
-                                if (confirmation == PartyConfirmation.Leave) onExit()
+                                onClearConfirmation()
                             }
                         }
                     }
-                },
-            )
-            visiblePage != null && lobby != null -> PartyLobbySubpage(
-                visiblePage, lobby, host, registry, settings, titles, actions, onBack = { lobbyPage = null },
-            )
-            showingMatch && activeMatch != null && protocol != null && matchUi != null -> PartyMatchSurface(
-                matchUi = matchUi,
-                activeMatch = activeMatch,
-                protocol = protocol,
-                host = host,
-                scope = scope,
-                actions = actions,
-                onConfirmEnd = { confirm = it },
-                onHideMatch = { hiddenForMatch = protocol.sessionId },
-            )
-            else -> PartyLobbyContent(
-                session = session,
-                lobby = lobby,
-                titles = titles,
-                waiting = actions.waiting,
-                error = error,
-                onLeave = { if (!actions.waiting) confirm = PartyConfirmation.Leave },
-                onViewMatch = { hiddenForMatch = null },
-                commands = partyLobbyCommands(
-                    session, scope, actions, viewRules = { lobbyPage = PartyLobbyPage.Rules },
-                    invite = { lobbyPage = PartyLobbyPage.Invite }, editPlaylist = { lobbyPage = PartyLobbyPage.Playlist },
-                ),
-            )
-        }
+                }
+            },
+        )
+        visiblePage != null && lobby != null -> PartyLobbySubpage(
+            visiblePage, lobby, host, registry, settings, titles, actions, onBack = { onSelectLobbyPage(null) },
+        )
+        showingMatch && activeMatch != null && protocol != null && matchUi != null -> PartyMatchSurface(
+            matchUi = matchUi,
+            activeMatch = activeMatch,
+            protocol = protocol,
+            host = host,
+            scope = scope,
+            actions = actions,
+            onConfirmEnd = onRequestConfirmation,
+            onHideMatch = { onHideMatch(protocol.sessionId) },
+        )
+        else -> PartyLobbyContent(
+            session = session,
+            lobby = lobby,
+            titles = titles,
+            waiting = actions.waiting,
+            error = error,
+            onLeave = {
+                if (!actions.waiting) {
+                    if (ended) onLeaveImmediately() else onRequestConfirmation(PartyConfirmation.Leave)
+                }
+            },
+            onViewMatch = { onHideMatch(null) },
+            commands = partyLobbyCommands(
+                session, scope, actions,
+                viewRules = { onSelectLobbyPage(PartyLobbyPage.Rules) },
+                invite = { onSelectLobbyPage(PartyLobbyPage.Invite) },
+                editPlaylist = { onSelectLobbyPage(PartyLobbyPage.Playlist) },
+            ),
+        )
     }
 }
+
+private fun isPartyEnded(lobby: PublicPartyLobby?, lifecycle: RoomLifecycleState): Boolean =
+    lobby?.phase == PartyLobbyPhase.Ended ||
+        lifecycle == RoomLifecycleState.Expired ||
+        lifecycle == RoomLifecycleState.Closed
 
 @Composable
 private fun PartyMatchSurface(

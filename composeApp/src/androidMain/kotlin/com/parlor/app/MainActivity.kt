@@ -39,11 +39,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         acceptInvitation(intent)
     }
 
     private fun acceptInvitation(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_VIEW) intent.dataString?.let(IncomingJoinLinks::accept)
+        if (intent == null) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(IncomingJoinLinks::accept)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

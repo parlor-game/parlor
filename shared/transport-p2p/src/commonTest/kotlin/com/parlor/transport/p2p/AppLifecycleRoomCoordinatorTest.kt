@@ -52,6 +52,52 @@ class AppLifecycleRoomCoordinatorTest {
         assertEquals(emptyList(), oldRoom.calls)
         assertEquals(listOf("background"), replacement.calls)
     }
+
+    @Test
+    fun background_time_expiring_forces_immediate_suspension_and_notifies_settled() = runTest {
+        var now = 400L
+        val coordinator = AppLifecycleRoomCoordinator(
+            backgroundScope,
+            nowMillis = { now },
+            elapsedMillis = { now },
+        )
+        var settled = 0
+        coordinator.onBackgroundWorkSettled = { settled++ }
+        val room = RetainableLifecycleRoom()
+        assertFalse(coordinator.hasActiveRoom)
+
+        coordinator.register("active-room", room)
+        kotlin.test.assertTrue(coordinator.hasActiveRoom)
+
+        coordinator.backgrounded(atEpochMillis = now)
+        assertEquals(emptyList(), room.calls)
+
+        now = 1_400L
+        coordinator.backgroundTimeExpiring(atEpochMillis = now)
+        assertEquals(listOf("background"), room.calls)
+        kotlin.test.assertTrue(settled >= 1)
+
+        coordinator.roomClosed("active-room")
+        assertFalse(coordinator.hasActiveRoom)
+    }
+}
+
+private class RetainableLifecycleRoom : AppLifecycleAwareRoom, RetainedRoomConnection {
+    val calls = mutableListOf<String>()
+    override val health = kotlinx.coroutines.flow.MutableStateFlow(true)
+
+    override suspend fun retainInBackground(
+        atEpochMillis: Long,
+        deadlineEpochMillis: Long,
+    ): RetainedRoomConnection = this
+
+    override suspend fun appBackgrounded(atEpochMillis: Long) {
+        calls += "background"
+    }
+
+    override suspend fun appForegrounded(atEpochMillis: Long) {
+        calls += "foreground"
+    }
 }
 
 private enum class RoomVisibility {
