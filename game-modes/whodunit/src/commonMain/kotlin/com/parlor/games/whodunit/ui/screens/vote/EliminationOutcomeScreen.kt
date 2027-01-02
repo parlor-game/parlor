@@ -120,7 +120,7 @@ fun EliminationInnocentOutcomeScreen(
         }
         if (continueAction != null && pinActions) {
             StickyActionLayout(
-                content = body,
+                content = { body() },
                 actions = continueAction,
             )
         } else {
