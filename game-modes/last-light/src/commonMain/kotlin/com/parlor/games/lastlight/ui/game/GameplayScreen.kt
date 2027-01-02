@@ -168,47 +168,31 @@ fun GameplayScreen(
                     availableWidth = maxWidth,
                     availableHeight = maxHeight,
                     hand = {
-                        val viewer = view.players.firstOrNull { it.id == view.viewerId }
-                        when {
-                            viewer == null || viewer.eliminated -> SpectatorMessage(viewer == null)
-                            view.yourHand.isEmpty() -> EmptyHandMessage(view.latestClaim?.playerId == view.viewerId)
-                            view.forcedChallenge && view.availableActions.canChallenge -> Unit
-                            else -> PrivateHand(
-                                cards = view.yourHand,
-                                selectedIds = if (handShown) safeSelection else emptySet(),
-                                selectionLimit = selectionLimit,
-                                shown = handShown,
-                                canReveal = privateContentVisible && !privacyChanged,
-                                canSelect = canSelect,
-                                largeText = largeText,
-                                compact = compactHeight,
-                                selectionLimitReached = handShown && limitReached,
-                                availableWidth = sectionWidth,
-                                onToggle = { id ->
-                                    if (canSelect && id in availableIds) {
-                                        when {
-                                            id in safeSelection -> {
-                                                selectedIds = safeSelection - id
-                                                limitReached = false
-                                            }
-                                            safeSelection.size < selectionLimit -> {
-                                                selectedIds = safeSelection + id
-                                                limitReached = false
-                                            }
-                                            else -> limitReached = true
-                                        }
-                                    }
-                                },
-                                onHide = {
-                                    handConcealed = true
-                                    selectedIds = emptySet()
-                                    limitReached = false
-                                },
-                                onShow = {
-                                    if (privateContentVisible && !privacyChanged) handConcealed = false
-                                },
-                            )
-                        }
+                        GameplayHandSlot(
+                            view = view,
+                            selectedIds = if (handShown) safeSelection else emptySet(),
+                            selectionLimit = selectionLimit,
+                            handShown = handShown,
+                            canReveal = privateContentVisible && !privacyChanged,
+                            canSelect = canSelect,
+                            largeText = largeText,
+                            compactHeight = compactHeight,
+                            limitReached = limitReached,
+                            availableWidth = sectionWidth,
+                            availableIds = availableIds,
+                            onSelectionChanged = { nextSelection, nextLimitReached ->
+                                selectedIds = nextSelection
+                                limitReached = nextLimitReached
+                            },
+                            onHide = {
+                                handConcealed = true
+                                selectedIds = emptySet()
+                                limitReached = false
+                            },
+                            onShow = {
+                                if (privateContentVisible && !privacyChanged) handConcealed = false
+                            },
+                        )
                     },
                     actions = {
                         GameActions(
@@ -239,6 +223,54 @@ fun GameplayScreen(
 
 private fun canSelectCards(view: GameView, handShown: Boolean, actionEnabled: Boolean): Boolean =
     handShown && actionEnabled && view.availableActions.canPlay
+
+@Composable
+private fun GameplayHandSlot(
+    view: GameView,
+    selectedIds: Set<CardId>,
+    selectionLimit: Int,
+    handShown: Boolean,
+    canReveal: Boolean,
+    canSelect: Boolean,
+    largeText: Boolean,
+    compactHeight: Boolean,
+    limitReached: Boolean,
+    availableWidth: Dp,
+    availableIds: Set<CardId>,
+    onSelectionChanged: (Set<CardId>, Boolean) -> Unit,
+    onHide: () -> Unit,
+    onShow: () -> Unit,
+) {
+    val viewer = view.players.firstOrNull { it.id == view.viewerId }
+    when {
+        viewer == null || viewer.eliminated -> SpectatorMessage(viewer == null)
+        view.yourHand.isEmpty() -> EmptyHandMessage(view.latestClaim?.playerId == view.viewerId)
+        view.forcedChallenge && view.availableActions.canChallenge -> Unit
+        else -> PrivateHand(
+            cards = view.yourHand,
+            selectedIds = selectedIds,
+            selectionLimit = selectionLimit,
+            shown = handShown,
+            canReveal = canReveal,
+            canSelect = canSelect,
+            largeText = largeText,
+            compact = compactHeight,
+            selectionLimitReached = handShown && limitReached,
+            availableWidth = availableWidth,
+            onToggle = { id ->
+                if (canSelect && id in availableIds) {
+                    when {
+                        id in selectedIds -> onSelectionChanged(selectedIds - id, false)
+                        selectedIds.size < selectionLimit -> onSelectionChanged(selectedIds + id, false)
+                        else -> onSelectionChanged(selectedIds, true)
+                    }
+                }
+            },
+            onHide = onHide,
+            onShow = onShow,
+        )
+    }
+}
 
 @Composable
 private fun PlayingLayout(
