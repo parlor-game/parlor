@@ -24,7 +24,7 @@ import kotlinx.serialization.json.Json
 
 /** Composition-root contribution; admission and transport remain owned by Parlor. */
 class LastLightDefinition(private val json: Json = Json) : GameDefinition<LastLightState, LastLightAction, LastLightEvent> {
-    private val rules = LastLightReducer(LastLightRandom::forRound)
+    private val rules = LastLightReducer(LastLightRandom::forRound, certifyCanonical = true)
 
     override val id = LastLightIds.GameId
     override val metadata = GameMetadata(

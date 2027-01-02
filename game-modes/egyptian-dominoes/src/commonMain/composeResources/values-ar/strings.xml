@@ -64,6 +64,20 @@
     <string name="dom_drag_hint">أو اسحب قطعة مميزة للطرف أ أو ب.</string>
     <string name="domino_genre">استراتيجية</string>
     <string name="dom_party_exit">العودة إلى المجموعة</string>
-    <string name="dom_tiles_count">%1$d قطع</string>
-    <string name="dom_player_tiles_count">%1$s · %2$d قطع</string>
+    <plurals name="dom_tiles_count">
+        <item quantity="zero">%1$d قطع</item>
+        <item quantity="one">قطعة واحدة (%1$d)</item>
+        <item quantity="two">قطعتان (%1$d)</item>
+        <item quantity="few">%1$d قطع</item>
+        <item quantity="many">%1$d قطعة</item>
+        <item quantity="other">%1$d قطعة</item>
+    </plurals>
+    <plurals name="dom_player_tiles_count">
+        <item quantity="zero">%1$s · %2$d قطع</item>
+        <item quantity="one">%1$s · قطعة واحدة (%2$d)</item>
+        <item quantity="two">%1$s · قطعتان (%2$d)</item>
+        <item quantity="few">%1$s · %2$d قطع</item>
+        <item quantity="many">%1$s · %2$d قطعة</item>
+        <item quantity="other">%1$s · %2$d قطعة</item>
+    </plurals>
 </resources>

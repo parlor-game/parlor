@@ -7,9 +7,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
+import com.parlor.designsystem.components.InPlaceBackHandler
 import com.parlor.engine.state.Player
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.games.mafia.domain.phase.MafiaPhase
@@ -75,6 +79,9 @@ internal fun MafiaPassAndPlayPhaseRouter(
     val dispatchAction: (MafiaAction) -> Unit = { action ->
         if (enabled) onAction(action)
     }
+    val displayNames = remember(state.public.roster, state.players) {
+        buildDisplayNameMap(state)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         when (val phase = state.phase) {
@@ -86,6 +93,7 @@ internal fun MafiaPassAndPlayPhaseRouter(
 
             MafiaPhase.RoleAssignment -> RoleAssignmentSegment(
                 state = state,
+                displayNames = displayNames,
                 enabled = enabled,
                 privacyEpoch = privacyEpoch,
                 onAction = dispatchAction,
@@ -95,6 +103,7 @@ internal fun MafiaPassAndPlayPhaseRouter(
             is MafiaPhase.Night -> NightSegment(
                 state = state,
                 phase = phase,
+                displayNames = displayNames,
                 enabled = enabled,
                 privacyEpoch = privacyEpoch,
                 onAction = dispatchAction,
@@ -104,7 +113,7 @@ internal fun MafiaPassAndPlayPhaseRouter(
             is MafiaPhase.NightAnnouncement -> NightAnnouncementSegment(
                 state = state,
                 phase = phase,
-                privacyEpoch = privacyEpoch,
+                displayNames = displayNames,
                 onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -120,6 +129,7 @@ internal fun MafiaPassAndPlayPhaseRouter(
             is MafiaPhase.Voting -> VotingSegment(
                 state = state,
                 phase = phase,
+                displayNames = displayNames,
                 enabled = enabled,
                 privacyEpoch = privacyEpoch,
                 onAction = dispatchAction,
@@ -129,17 +139,23 @@ internal fun MafiaPassAndPlayPhaseRouter(
             is MafiaPhase.VoteAnnouncement -> VoteAnnouncementSegment(
                 state = state,
                 phase = phase,
+                displayNames = displayNames,
                 onAction = dispatchAction,
                 modifier = Modifier.fillMaxSize(),
             )
 
-            MafiaPhase.PostGame -> PostGameScreen(
-                winner = state.public.winner,
-                finalRoles = finalRoles(state),
-                summary = state.completedMatchOutcome(),
-                onExit = onLeave,
-                modifier = Modifier.fillMaxSize(),
-            )
+            MafiaPhase.PostGame -> {
+                val finalRoleList = remember(state.players, state.privatePerPlayer) {
+                    finalRoles(state)
+                }
+                PostGameScreen(
+                    winner = state.public.winner,
+                    finalRoles = finalRoleList,
+                    summary = state.completedMatchOutcome(),
+                    onExit = onLeave,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -167,14 +183,17 @@ private enum class RevealStage { Handoff, Gate, Reveal, Hide }
 @Composable
 private fun RoleAssignmentSegment(
     state: MafiaState,
+    displayNames: Map<PlayerId, String>,
     enabled: Boolean,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pending = state.players
-        .filter { it.id !in state.public.droppedPlayers }
-        .filter { state.privatePerPlayer[it.id]?.roleAcknowledged != true }
+    val pending = remember(state.players, state.public.droppedPlayers, state.privatePerPlayer) {
+        state.players
+            .filter { it.id !in state.public.droppedPlayers }
+            .filter { state.privatePerPlayer[it.id]?.roleAcknowledged != true }
+    }
 
     val current = pending.firstOrNull()
     if (current == null) {
@@ -193,6 +212,12 @@ private fun RoleAssignmentSegment(
     }
 
     var stage by remember(current.id, privacyEpoch) { mutableStateOf(RevealStage.Handoff) }
+    InPlaceBackHandler(stage == RevealStage.Reveal || stage == RevealStage.Gate) {
+        stage = RevealStage.Handoff
+    }
+    val knownTeammateNames = remember(priv.knownTeammates, displayNames) {
+        priv.knownTeammates.mapNotNull(displayNames::get)
+    }
 
     when (stage) {
         RevealStage.Handoff -> MafiaRoleRevealHandoffScreen(
@@ -212,7 +237,7 @@ private fun RoleAssignmentSegment(
             playerName = current.displayName,
             role = priv.role,
             team = priv.team,
-            knownTeammateNames = priv.knownTeammates.mapNotNull { id -> displayNameOf(state, id) },
+            knownTeammateNames = knownTeammateNames,
             onAcknowledged = { stage = RevealStage.Hide },
             modifier = modifier,
         )
@@ -233,19 +258,28 @@ private enum class NightStage { Handoff, Gate, Choose, Hide }
 private fun NightSegment(
     state: MafiaState,
     phase: MafiaPhase.Night,
+    displayNames: Map<PlayerId, String>,
     enabled: Boolean,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val aliveActive = aliveActivePlayers(state)
-    var revoteVisited by remember(phase.day, phase.mafiaCoordinationRound) {
+    val aliveActive = remember(state.public.roster, state.public.droppedPlayers, state.players) {
+        aliveActivePlayers(state)
+    }
+    var revoteVisited by rememberSaveable(
+        phase.day,
+        phase.mafiaCoordinationRound,
+        stateSaver = PlayerIdSetSaver,
+    ) {
         mutableStateOf(emptySet<PlayerId>())
     }
     var inlineDetectiveId by remember(phase.day, phase.mafiaCoordinationRound, privacyEpoch) {
         mutableStateOf<PlayerId?>(null)
     }
-    val pending = pendingNightPlayers(state, phase, revoteVisited)
+    val pending = remember(state, phase, revoteVisited) {
+        pendingNightPlayers(state, phase, revoteVisited)
+    }
 
     val pendingDetective = aliveActive.firstOrNull { player ->
         val private = state.privatePerPlayer[player.id]
@@ -257,6 +291,7 @@ private fun NightSegment(
         DetectivePrivateResultSegment(
             detective = pendingDetective,
             state = state,
+            displayNames = displayNames,
             privacyEpoch = privacyEpoch,
             skipCover = inlineDetectiveId == pendingDetective.id,
             nextPlayerName = pending.firstOrNull()?.displayName,
@@ -285,11 +320,14 @@ private fun NightSegment(
         return
     }
 
-    var stage by remember(current.id, phase.mafiaCoordinationRound, privacyEpoch) {
+    var stage by remember(phase, current.id, privacyEpoch) {
         mutableStateOf(NightStage.Handoff)
     }
-    var pendingChoice by remember(current.id, phase.mafiaCoordinationRound, privacyEpoch) {
+    var pendingChoice by remember(phase, current.id, privacyEpoch) {
         mutableStateOf<NightChoice?>(null)
+    }
+    InPlaceBackHandler(stage == NightStage.Choose || stage == NightStage.Gate) {
+        stage = NightStage.Handoff
     }
     val isRevoteDecoy = phase.mafiaCoordinationRound >= 2 && priv.role != Role.Mafia
 
@@ -312,6 +350,8 @@ private fun NightSegment(
             currentRole = priv.role,
             state = state,
             phase = phase,
+            aliveActive = aliveActive,
+            displayNames = displayNames,
             onSubmit = { target ->
                 if (!isRevoteDecoy && priv.role == Role.Detective && target != null) {
                     if (enabled) {
@@ -356,16 +396,20 @@ private fun NightChooseScreen(
     currentRole: Role,
     state: MafiaState,
     phase: MafiaPhase.Night,
+    aliveActive: List<Player>,
+    displayNames: Map<PlayerId, String>,
     onSubmit: (PlayerId?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = state.public.settings
-    val aliveIds = aliveActiveIds(state)
+    val aliveIds = remember(aliveActive) { aliveActive.map { it.id } }
 
     if (phase.mafiaCoordinationRound >= 2 && currentRole != Role.Mafia) {
-        val targets = aliveIds
-            .filter { it != current.id }
-            .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
+        val targets = remember(aliveIds, current.id, displayNames) {
+            aliveIds
+                .filter { it != current.id }
+                .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
+        }
         TargetPickerScreen(
             eyebrow = stringResource(Res.string.waiting_night_eyebrow),
             headline = stringResource(Res.string.night_civilian_headline),
@@ -382,7 +426,9 @@ private fun NightChooseScreen(
 
     when (currentRole) {
         Role.Mafia -> {
-            val targets = targetsForMafia(state, current.id, settings.mafiaCanTargetMafia)
+            val targets = remember(aliveIds, current.id, settings.mafiaCanTargetMafia, state.privatePerPlayer, displayNames) {
+                targetsForMafia(aliveIds, state, current.id, settings.mafiaCanTargetMafia, displayNames)
+            }
             val priv = state.privatePerPlayer[current.id]
             val coordination = priv?.mafiaCoordination
             MafiaKillVoteScreen(
@@ -390,18 +436,18 @@ private fun NightChooseScreen(
                 targets = targets,
                 coordinationRound = phase.mafiaCoordinationRound,
                 previousRoundTally = coordination?.previousRoundTally,
-                targetNameLookup = { id -> displayNameOf(state, id) ?: id.raw },
+                targetNameLookup = { id -> displayNames[id] ?: id.raw },
                 onSubmit = onSubmit,
                 modifier = modifier,
             )
         }
 
         Role.Detective -> {
-            val targets = aliveIds
-                .filter { settings.detectiveCanInspectSelf || it != current.id }
-                .map { id ->
-                    PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw)
-                }
+            val targets = remember(aliveIds, current.id, settings.detectiveCanInspectSelf, displayNames) {
+                aliveIds
+                    .filter { settings.detectiveCanInspectSelf || it != current.id }
+                    .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
+            }
             DetectiveInspectScreen(
                 detectiveName = current.displayName,
                 targets = targets,
@@ -412,11 +458,11 @@ private fun NightChooseScreen(
 
         Role.Doctor -> {
             val previousTarget = state.privatePerPlayer[current.id]?.previousDoctorProtect
-            val targets = aliveIds
-                .filter {
-                    isDoctorTargetEligible(it, current.id, previousTarget, settings)
-                }
-                .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
+            val targets = remember(aliveIds, current.id, previousTarget, settings, displayNames) {
+                aliveIds
+                    .filter { isDoctorTargetEligible(it, current.id, previousTarget, settings) }
+                    .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
+            }
             DoctorProtectScreen(
                 doctorName = current.displayName,
                 targets = targets,
@@ -426,9 +472,11 @@ private fun NightChooseScreen(
         }
 
         Role.Civilian -> {
-            val targets = aliveIds
-                .filter { it != current.id }
-                .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
+            val targets = remember(aliveIds, current.id, displayNames) {
+                aliveIds
+                    .filter { it != current.id }
+                    .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
+            }
             CivilianSuspectScreen(
                 civilianName = current.displayName,
                 targets = targets,
@@ -440,17 +488,18 @@ private fun NightChooseScreen(
 }
 
 private fun targetsForMafia(
+    aliveIds: List<PlayerId>,
     state: MafiaState,
     voterId: PlayerId,
     mafiaCanTargetMafia: Boolean,
+    displayNames: Map<PlayerId, String>,
 ): List<PickableTarget> {
-    val aliveIds = aliveActiveIds(state)
     val mafiaIds = state.privatePerPlayer
         .filterValues { it.role == Role.Mafia }
         .keys
     return aliveIds
         .filter { id -> id != voterId && (mafiaCanTargetMafia || id !in mafiaIds) }
-        .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
+        .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
 }
 
 // ==================================================================== Night announcement ==
@@ -459,33 +508,16 @@ private fun targetsForMafia(
 private fun NightAnnouncementSegment(
     state: MafiaState,
     phase: MafiaPhase.NightAnnouncement,
-    privacyEpoch: Long,
+    displayNames: Map<PlayerId, String>,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pendingDetective = state.players.firstOrNull { p ->
-        val priv = state.privatePerPlayer[p.id] ?: return@firstOrNull false
-        priv.role == Role.Detective &&
-            priv.pendingDetectiveResult != null &&
-            !priv.detectiveResultAcknowledged
-    }
-    if (pendingDetective != null) {
-        DetectivePrivateResultSegment(
-            detective = pendingDetective,
-            state = state,
-            privacyEpoch = privacyEpoch,
-            onAction = onAction,
-            modifier = modifier,
-        )
-        return
-    }
-
     val announcement = state.public.lastNight
     if (announcement == null || announcement.day != phase.day) {
         MafiaLoadingScreen(modifier)
         return
     }
-    val killedName = announcement.killedPlayerId?.let { displayNameOf(state, it) }
+    val killedName = announcement.killedPlayerId?.let(displayNames::get)
     val revealedRole = announcement.killedPlayerId
         ?.let { id -> state.public.roster.firstOrNull { it.playerId == id }?.revealedRole }
 
@@ -503,6 +535,7 @@ private fun NightAnnouncementSegment(
 private fun DetectivePrivateResultSegment(
     detective: Player,
     state: MafiaState,
+    displayNames: Map<PlayerId, String>,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -519,7 +552,10 @@ private fun DetectivePrivateResultSegment(
     var stage by remember(detective.id, result.day, privacyEpoch, skipCover) {
         mutableStateOf(if (skipCover) RevealStage.Reveal else RevealStage.Handoff)
     }
-    val inspectedName = displayNameOf(state, result.target) ?: result.target.raw
+    InPlaceBackHandler(stage == RevealStage.Reveal || stage == RevealStage.Gate) {
+        stage = RevealStage.Handoff
+    }
+    val inspectedName = displayNames[result.target] ?: result.target.raw
 
     when (stage) {
         RevealStage.Handoff -> MafiaRoleRevealHandoffScreen(
@@ -561,14 +597,17 @@ private fun DiscussionSegment(
     isHost: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val (alive, dead) = state.public.roster
-        .filter { it.playerId !in state.public.droppedPlayers }
-        .partition { it.alive }
+    val (aliveNames, deadNames) = remember(state.public.roster, state.public.droppedPlayers) {
+        val (alive, dead) = state.public.roster
+            .filter { it.playerId !in state.public.droppedPlayers }
+            .partition { it.alive }
+        alive.map { it.displayName } to dead.map { it.displayName }
+    }
 
     DiscussionScreen(
         day = phase.day,
-        aliveNames = alive.map { it.displayName },
-        deadNames = dead.map { it.displayName },
+        aliveNames = aliveNames,
+        deadNames = deadNames,
         timerLabel = null,
         isHost = isHost,
         onOpenVote = { onAction(MafiaAction.OpenVote) },
@@ -584,6 +623,7 @@ private enum class VoteStage { Handoff, Gate, Cast, Hide }
 private fun VotingSegment(
     state: MafiaState,
     phase: MafiaPhase.Voting,
+    displayNames: Map<PlayerId, String>,
     enabled: Boolean,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
@@ -604,13 +644,24 @@ private fun VotingSegment(
         MafiaLoadingScreen(modifier)
         return
     }
-    val voterName = displayNameOf(state, nextVoter) ?: nextVoter.raw
+    val voterName = displayNames[nextVoter] ?: nextVoter.raw
 
-    var stage by remember(nextVoter, privacyEpoch) { mutableStateOf(VoteStage.Handoff) }
-    var pendingBallot by remember(nextVoter, privacyEpoch) { mutableStateOf<PendingBallot?>(null) }
+    var stage by remember(phase, nextVoter, privacyEpoch) { mutableStateOf(VoteStage.Handoff) }
+    var pendingBallot by remember(phase, nextVoter, privacyEpoch) { mutableStateOf<PendingBallot?>(null) }
+    InPlaceBackHandler(stage == VoteStage.Cast || stage == VoteStage.Gate) {
+        stage = VoteStage.Handoff
+    }
 
     val nextAfter = vote.ballot.firstOrNull { id ->
         id != nextVoter && id !in vote.castSoFar.keys && id !in vote.abstained
+    }
+    val candidates = remember(vote.candidates, state.public.settings.allowSelfVote, nextVoter, displayNames) {
+        candidatesFor(state.public.settings.allowSelfVote, vote.candidates, nextVoter, displayNames)
+    }
+    val eliminatedNames = remember(state.public.roster, state.public.droppedPlayers) {
+        state.public.roster
+            .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
+            .map { it.displayName }
     }
 
     when (stage) {
@@ -633,11 +684,9 @@ private fun VotingSegment(
 
         VoteStage.Cast -> VoteCastScreen(
             voterName = voterName,
-            candidates = candidatesFor(state, vote.candidates, nextVoter),
+            candidates = candidates,
             revoteRound = phase.revoteRound,
-            eliminated = state.public.roster
-                .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
-                .map { it.displayName },
+            eliminated = eliminatedNames,
             onCast = { target ->
                 pendingBallot = PendingBallot(target = target, abstain = false)
                 stage = VoteStage.Hide
@@ -650,7 +699,7 @@ private fun VotingSegment(
         )
 
         VoteStage.Hide -> MafiaHideAndPassScreen(
-            nextPlayerName = nextAfter?.let { displayNameOf(state, it) },
+            nextPlayerName = nextAfter?.let(displayNames::get),
             onTap = {
                 val ballot = pendingBallot ?: return@MafiaHideAndPassScreen
                 if (ballot.abstain || ballot.target == null) {
@@ -667,15 +716,13 @@ private fun VotingSegment(
 private data class PendingBallot(val target: PlayerId?, val abstain: Boolean)
 
 private fun candidatesFor(
-    state: MafiaState,
+    allowSelfVote: Boolean,
     candidates: List<PlayerId>,
     voter: PlayerId,
-): List<PickableTarget> {
-    val allowSelfVote = state.public.settings.allowSelfVote
-    return candidates
-        .filter { allowSelfVote || it != voter }
-        .map { id -> PickableTarget(id = id, name = displayNameOf(state, id) ?: id.raw) }
-}
+    displayNames: Map<PlayerId, String>,
+): List<PickableTarget> = candidates
+    .filter { allowSelfVote || it != voter }
+    .map { id -> PickableTarget(id = id, name = displayNames[id] ?: id.raw) }
 
 // ===================================================================== Vote announcement ==
 
@@ -683,6 +730,7 @@ private fun candidatesFor(
 private fun VoteAnnouncementSegment(
     state: MafiaState,
     phase: MafiaPhase.VoteAnnouncement,
+    displayNames: Map<PlayerId, String>,
     onAction: (MafiaAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -692,7 +740,7 @@ private fun VoteAnnouncementSegment(
         return
     }
     val eliminated = announcement.eliminatedPlayerId
-    val eliminatedName = eliminated?.let { displayNameOf(state, it) }
+    val eliminatedName = eliminated?.let(displayNames::get)
     val eliminatedRole = eliminated
         ?.let { id -> state.public.roster.firstOrNull { it.playerId == id }?.revealedRole }
         ?.let { roleDisplayName(it) }
@@ -701,7 +749,7 @@ private fun VoteAnnouncementSegment(
     VoteAnnouncementScreen(
         day = phase.day,
         tally = announcement.tally,
-        nameLookup = { id -> displayNameOf(state, id) ?: id.raw },
+        nameLookup = { id -> displayNames[id] ?: id.raw },
         eliminatedName = eliminatedName,
         eliminatedRole = eliminatedRole,
         outcomeLine = outcomeLine,
@@ -754,12 +802,16 @@ internal fun pendingNightPlayers(
     }
 }
 
-private fun aliveActiveIds(state: MafiaState): List<PlayerId> =
-    aliveActivePlayers(state).map { it.id }
+private val PlayerIdSetSaver: Saver<Set<PlayerId>, Any> = listSaver<Set<PlayerId>, String>(
+    save = { ids -> ids.map { it.raw } },
+    restore = { saved -> saved.map(::PlayerId).toSet() },
+)
 
-private fun displayNameOf(state: MafiaState, id: PlayerId): String? =
-    state.public.roster.firstOrNull { it.playerId == id }?.displayName
-        ?: state.players.firstOrNull { it.id == id }?.displayName
+private fun buildDisplayNameMap(state: MafiaState): Map<PlayerId, String> =
+    buildMap(state.public.roster.size + state.players.size) {
+        state.players.forEach { put(it.id, it.displayName) }
+        state.public.roster.forEach { put(it.playerId, it.displayName) }
+    }
 
 private fun finalRoles(state: MafiaState): List<Pair<String, Role>> =
     state.players.mapNotNull { p ->

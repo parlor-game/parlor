@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -159,16 +160,19 @@ fun VoteAnnouncementScreen(
         }
 
         if (tally.isNotEmpty()) {
+            val sortedTally = remember(tally) {
+                tally.entries.sortedWith(
+                    compareByDescending<Map.Entry<PlayerId, Int>> { it.value }.thenBy { it.key.raw },
+                )
+            }
+            val maxVotes = sortedTally.firstOrNull()?.value?.coerceAtLeast(1) ?: 1
             ParlorCard(modifier = Modifier.fillMaxWidth(), contentPadding = ParlorTheme.spacing.m) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
                 ) {
                     EyebrowLabel(text = stringResource(Res.string.vote_announcement_tally), accent = false)
-                    val maxVotes = tally.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-                    tally.entries
-                        .sortedByDescending { it.value }
-                        .forEach { (id, count) ->
+                    sortedTally.forEach { (id, count) ->
                             Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xxs)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -200,7 +204,8 @@ private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
 
 @Composable
 private fun VoteBar(votes: Int, maxVotes: Int) {
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pillRadius = ParlorTheme.radii.pill
+    val shape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     Box(
         Modifier.fillMaxWidth()
             .height(7.dp)

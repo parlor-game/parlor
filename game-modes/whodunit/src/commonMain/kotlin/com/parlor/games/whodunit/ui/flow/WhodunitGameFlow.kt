@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -17,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,8 +125,10 @@ internal fun WhodunitGameTable(
     enabled: Boolean = true,
     privacyEpoch: Long = 0L,
 ) {
-    val dispatchAction: (WhodunitAction) -> Unit = { action ->
-        if (enabled) onAction(action)
+    val latestEnabled by rememberUpdatedState(enabled)
+    val latestOnAction by rememberUpdatedState(onAction)
+    val dispatchAction = remember {
+        { action: WhodunitAction -> if (latestEnabled) latestOnAction(action) }
     }
     val caseId = state.public.caseId
     val cachedCase = remember(definition, caseId) { definition.validatedCaseFor(caseId) }
@@ -214,6 +217,7 @@ internal fun WhodunitGameTable(
                         state = state,
                         payload = loadedCase.payload,
                         onAction = dispatchAction,
+                        caseLanguage = loadedCase.envelope.language,
                         enabled = enabled,
                         privacyEpoch = privacyEpoch,
                         modifier = Modifier.fillMaxSize(),
@@ -257,12 +261,6 @@ private fun PauseAffordance(
 
 // ================================================================ Setup flows ==
 
-private data class LocalSetupDraft(
-    val pickedSummary: CaseSummary? = null,
-    val modeId: ModeId? = null,
-    val playerCount: Int? = null,
-)
-
 /** Local pass-and-play setup: Case → Mode → Player Count → Player Names. */
 @Composable
 internal fun WhodunitLocalSetupFlow(
@@ -274,29 +272,35 @@ internal fun WhodunitLocalSetupFlow(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(LocalSetupDraft()) }
+    var pickedCaseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedModeRaw by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPlayerCount by rememberSaveable { mutableStateOf<Int?>(null) }
     var startError by remember { mutableStateOf<DataError?>(null) }
     var starting by remember { mutableStateOf(false) }
 
-    val pickedSummary = draft.pickedSummary
+    val cachedCase = remember(definition, pickedCaseId) {
+        pickedCaseId?.let { definition.validatedCaseFor(CaseId(it)) }
+    }
     val loadedCaseResult by produceState<Result<ValidatedCase<WhodunitCase>, DataError>?>(
-        initialValue = null,
-        key1 = pickedSummary?.caseId,
+        initialValue = cachedCase?.let { Result.Success(it) },
+        key1 = pickedCaseId,
         key2 = host,
     ) {
-        val id = pickedSummary?.caseId
-        value = if (id == null) {
-            null
-        } else {
-            host.caseCatalog.loadCase(CaseId(id), payloadValidator)
+        val id = pickedCaseId
+        value = when {
+            id == null -> null
+            cachedCase != null -> Result.Success(cachedCase)
+            else -> host.caseCatalog.loadCase(CaseId(id), payloadValidator).also { result ->
+                if (result is Result.Success) definition.registerValidatedCase(result.data)
+            }
         }
     }
 
-    InPlaceBackHandler(enabled = draft.pickedSummary != null && !starting) {
-        draft = when {
-            draft.playerCount != null -> draft.copy(playerCount = null)
-            draft.modeId != null -> draft.copy(modeId = null)
-            else -> draft.copy(pickedSummary = null)
+    InPlaceBackHandler(enabled = pickedCaseId != null && !starting) {
+        when {
+            selectedPlayerCount != null -> selectedPlayerCount = null
+            selectedModeRaw != null -> selectedModeRaw = null
+            else -> pickedCaseId = null
         }
         startError = null
     }
@@ -310,31 +314,46 @@ internal fun WhodunitLocalSetupFlow(
             },
             modifier = modifier,
         )
-        pickedSummary == null -> WhodunitPackPicker(
+        pickedCaseId == null -> WhodunitPackPicker(
             host = host,
-            onCasePicked = { summary -> draft = LocalSetupDraft(pickedSummary = summary) },
+            onCasePicked = { summary ->
+                pickedCaseId = summary.caseId
+                selectedModeRaw = null
+                selectedPlayerCount = null
+            },
             onBack = onBack,
             modifier = modifier,
         )
         loadedCaseResult == null || starting -> LoadingScreen(modifier)
         loadedCaseResult is Result.Failure -> ErrorScreen(
             error = (loadedCaseResult as Result.Failure).error,
-            onBack = { draft = LocalSetupDraft() },
+            onBack = {
+                pickedCaseId = null
+                selectedModeRaw = null
+                selectedPlayerCount = null
+            },
             modifier = modifier,
         )
-        draft.modeId == null -> {
+        selectedModeRaw == null -> {
             val loadedCase = (loadedCaseResult as Result.Success).data
             ModeSelectionScreen(
-                onModeSelected = { mode -> draft = draft.copy(modeId = mode) },
-                onBack = { draft = LocalSetupDraft() },
+                onModeSelected = { mode ->
+                    selectedModeRaw = mode.raw
+                    selectedPlayerCount = null
+                },
+                onBack = {
+                    pickedCaseId = null
+                    selectedModeRaw = null
+                    selectedPlayerCount = null
+                },
                 caseSupportedModes = loadedCase.envelope.supportedModes,
                 caseSupportedPlayerCounts = loadedCase.envelope.supportedPlayerCounts.toIntRange(),
                 modifier = modifier,
             )
         }
-        draft.playerCount == null -> {
+        selectedPlayerCount == null -> {
             val loadedCase = (loadedCaseResult as Result.Success).data
-            val selectedMode = checkNotNull(draft.modeId)
+            val selectedMode = ModeId(checkNotNull(selectedModeRaw))
             val moduleRange = when (selectedMode) {
                 WhodunitIds.ClassicVoteModeId -> ClassicVoteMode.supportedPlayerCounts
                 WhodunitIds.EliminationModeId -> EliminationMode.supportedPlayerCounts
@@ -346,15 +365,15 @@ internal fun WhodunitLocalSetupFlow(
                 moduleRange = moduleRange,
                 caseSupportedRange = effective,
                 displayStrategy = PlayerCountDisplayStrategy.HideUnsupported,
-                onCountSelected = { count -> draft = draft.copy(playerCount = count) },
-                onBack = { draft = draft.copy(modeId = null) },
+                onCountSelected = { count -> selectedPlayerCount = count },
+                onBack = { selectedModeRaw = null },
                 modifier = modifier,
             )
         }
         else -> {
             val loadedCase = (loadedCaseResult as Result.Success).data
-            val selectedMode = checkNotNull(draft.modeId)
-            val selectedCount = checkNotNull(draft.playerCount)
+            val selectedMode = ModeId(checkNotNull(selectedModeRaw))
+            val selectedCount = checkNotNull(selectedPlayerCount)
             PlayerEntryScreen(
                 playerCount = selectedCount,
                 onConfirm = { names ->
@@ -377,7 +396,7 @@ internal fun WhodunitLocalSetupFlow(
                         }
                     }
                 },
-                onBack = { draft = draft.copy(playerCount = null) },
+                onBack = { selectedPlayerCount = null },
                 modifier = modifier,
             )
         }
@@ -573,9 +592,10 @@ internal fun validateResumedSnapshotEnvelope(
 internal fun validateResumedSessionForCase(
     resumed: ResumedSession,
     case: ValidatedCase<WhodunitCase>,
+    expectedIdentity: WhodunitContentIdentity = case.envelope.contentIdentity(),
 ): Result<Unit, DataError> = try {
     val persistedIdentity = resumed.contentIdentity
-    if (persistedIdentity == null || persistedIdentity != case.envelope.contentIdentity()) {
+    if (persistedIdentity == null || persistedIdentity != expectedIdentity) {
         Result.Failure(DataError.CorruptedData)
     } else {
         WhodunitStateValidator.requireValidForCase(
@@ -718,13 +738,19 @@ internal fun PeerHostPausedBanner(modifier: Modifier = Modifier) {
             .semantics {
                 paneTitle = title
                 liveRegion = LiveRegionMode.Assertive
-            }
-            .padding(ParlorTheme.spacing.xl),
+            },
         contentAlignment = Alignment.Center,
     ) {
         Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .parlorSafeContentPadding(ParlorTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),
+            verticalArrangement = Arrangement.spacedBy(
+                ParlorTheme.spacing.s,
+                Alignment.CenterVertically,
+            ),
         ) {
             Text(
                 text = title.uppercase(),

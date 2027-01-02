@@ -1,6 +1,7 @@
 package com.parlor.games.wordimpostor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.CaseId
 import com.parlor.core.ids.ModeId
@@ -16,7 +17,6 @@ import com.parlor.games.wordimpostor.domain.WordImpostorPhase
 import com.parlor.games.wordimpostor.domain.WordImpostorRoster
 import com.parlor.games.wordimpostor.domain.WordImpostorSettings
 import com.parlor.games.wordimpostor.domain.WordImpostorState
-import com.parlor.games.wordimpostor.domain.WordTopic
 import com.parlor.games.wordimpostor.protocol.WordImpostorCodec
 import com.parlor.games.wordimpostor.resources.Res
 import com.parlor.games.wordimpostor.resources.wi_genre
@@ -148,10 +148,13 @@ class WordImpostorGamePlugin(
                 host: SdkHostServices,
                 onChange: (CaseId) -> Unit,
             ) {
-                val settings = requireNotNull(WordImpostorSettings.fromCaseId(settingsToken.raw))
+                val settings = WordImpostorSettings.fromCaseId(settingsToken.raw) ?: WordImpostorSettings()
                 WordImpostorSettingsContent(settingsToken, playerCount, enabled, onChange) {
-                    val choices = WordImpostorPacks.catalog.compatible(definition.id, protocolVersion).map { pack ->
-                        val topic = WordTopic.entries.first { WordImpostorPacks.idFor(it) == pack.metadata.id }
+                    val compatiblePacks = remember(definition.id, protocolVersion) {
+                        WordImpostorPacks.catalog.compatible(definition.id, protocolVersion)
+                    }
+                    val choices = compatiblePacks.map { pack ->
+                        val topic = checkNotNull(WordImpostorPacks.topicForPackId(pack.metadata.id))
                         ContentPackOption(pack, stringResource(wordPackTitle(topic)))
                     }
                     host.contentPacks.PackSelector(
@@ -159,7 +162,7 @@ class WordImpostorGamePlugin(
                         selectedPackId = WordImpostorPacks.idFor(settings.topic),
                         enabled = enabled,
                     ) { pack ->
-                        val topic = WordTopic.entries.first { WordImpostorPacks.idFor(it) == pack.metadata.id }
+                        val topic = checkNotNull(WordImpostorPacks.topicForPackId(pack.metadata.id))
                         onChange(settings.copy(topic = topic).caseId)
                     }
                 }

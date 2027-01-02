@@ -9,11 +9,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class GhamzaSettings(val attempts: Int = 1, val rounds: Int = 3) {
-    init { require(attempts in 1..3 && rounds in ROUND_COUNTS) }
+    init { require(attempts in ATTEMPT_COUNTS && rounds in ROUND_COUNTS) }
     val caseId: CaseId get() = CaseId("attempts-$attempts-rounds-$rounds")
     companion object {
+        val ATTEMPT_COUNTS = listOf(1, 2, 3)
         val ROUND_COUNTS = listOf(1, 3, 5)
-        fun fromCaseId(value: String): GhamzaSettings? = (1..3).firstNotNullOfOrNull { attempts ->
+        fun fromCaseId(value: String): GhamzaSettings? = ATTEMPT_COUNTS.firstNotNullOfOrNull { attempts ->
             ROUND_COUNTS.firstOrNull { value == "attempts-$attempts-rounds-$it" }?.let { GhamzaSettings(attempts, it) }
         }
     }

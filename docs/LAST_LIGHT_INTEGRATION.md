@@ -26,7 +26,7 @@ Copied font licenses ship under the game module's `files/licenses/` resources.
 | Controller action callbacks | `SessionController`, pending-command gate, local controller or authoritative room bridge |
 | Standard table and theme | Game-local Compose UI, EN/AR resources, scoped typography and effective reduced-motion preference |
 | Match setup | Parlor catalog binding, pass-and-play roster, or existing room admission and start barrier |
-| Session transport | Existing Parlor protocol 4.2, host/peer coordinators and P2pKit adapter |
+| Session transport | Existing Parlor protocol 4.3, host/peer coordinators and P2pKit adapter |
 | App interruption/privacy handling | App-owned visibility and concealment epoch supplied through the game binding |
 | Accepted-view feedback | Game-local feedback service; initial snapshots and reconnection do not replay cues |
 | Local recovery | Versioned game codec, strict recovery validation, and protected `SnapshotStore` |

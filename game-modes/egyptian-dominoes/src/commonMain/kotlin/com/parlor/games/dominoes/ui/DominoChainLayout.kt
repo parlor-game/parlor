@@ -1,19 +1,23 @@
 package com.parlor.games.dominoes.ui
 
+import androidx.compose.runtime.Immutable
 import com.parlor.games.dominoes.domain.PlacedDomino
 
 /** Physical tile poses on a bounded felt surface. Doubles sit across the line, never act as spinners. */
+@Immutable
 internal data class DominoBoardPose(val x: Float, val y: Float, val angle: Float) {
     val width: Float get() = if (angle == 90f || angle == 270f) TILE_SHORT else TILE_LONG
     val height: Float get() = if (angle == 90f || angle == 270f) TILE_LONG else TILE_SHORT
 }
 
+@Immutable
 internal data class DominoChainLayout(val poses: Map<Int, DominoBoardPose>, val height: Float, val tailDirection: Int)
 
 internal const val TABLE_WIDTH = 620f
 internal const val TILE_LONG = 72f
 internal const val TILE_SHORT = 36f
-private const val MARGIN = 64f
+internal const val BOARD_MARGIN = 64f
+private const val MARGIN = BOARD_MARGIN
 private const val GAP = 2f
 
 /**

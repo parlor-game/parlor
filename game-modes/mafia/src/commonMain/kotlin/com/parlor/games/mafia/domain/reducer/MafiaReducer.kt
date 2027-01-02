@@ -279,7 +279,10 @@ object MafiaReducer : GameReducer<MafiaState, MafiaAction, MafiaEvent> {
         }
         // Update the coordinator snapshot — replicated across every living Mafia.
         val coord = priv.mafiaCoordination ?: MafiaCoordinationSnapshot(round = night.mafiaCoordinationRound)
-        val submissionsForTarget = if (target == null) coord.submissions - by else coord.submissions + (by to target)
+        val updatedSubmissions = if (target == null) coord.submissions - by else coord.submissions + (by to target)
+        val submissionsForTarget = updatedSubmissions.entries
+            .sortedBy { it.key.raw }
+            .associate { it.toPair() }
         val newSnapshot = coord.copy(round = night.mafiaCoordinationRound, submissions = submissionsForTarget)
         val updated = updateMafiaCoordination(state, newSnapshot)
         // Also stash the submitter's pending choice.
@@ -381,9 +384,9 @@ object MafiaReducer : GameReducer<MafiaState, MafiaAction, MafiaEvent> {
         val night = state.phase as? MafiaPhase.Night ?: return Reduction(state)
         if (!isNightReadyToResolve(state)) return Reduction(state)
 
-        // Tally the current coordination round's mafia kill votes.
-        val mafiaSubmissions = aliveMafiaSubmissions(state)
-        val tally = mafiaSubmissions.values.filterNotNull().groupingBy { it }.eachCount()
+        // Tally the current coordination round's mafia kill votes in canonical
+        // PlayerId order so serialized ties do not leak Mafia seat order.
+        val tally = canonicalMafiaTally(aliveMafiaSubmissions(state))
 
         // If round 1 is tied AND REVOTE is configured, route to round 2 instead of resolving.
         if (night.mafiaCoordinationRound == 1
@@ -971,6 +974,15 @@ object MafiaReducer : GameReducer<MafiaState, MafiaAction, MafiaEvent> {
                 (private.pendingDetectiveResult == null || private.detectiveResultAcknowledged)
         }
     }
+
+    private fun canonicalMafiaTally(submissions: Map<PlayerId, PlayerId?>): Map<PlayerId, Int> =
+        submissions.values
+            .filterNotNull()
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedBy { it.key.raw }
+            .associate { it.toPair() }
 
     private fun aliveMafiaSubmissions(state: MafiaState): Map<PlayerId, PlayerId?> =
         state.privatePerPlayer

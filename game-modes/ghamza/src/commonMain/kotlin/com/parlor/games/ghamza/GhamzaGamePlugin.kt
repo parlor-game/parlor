@@ -89,7 +89,6 @@ class GhamzaGamePlugin(
             ): Boolean = offer.gameId == definition.id &&
                 offer.gameVersion == protocolVersion &&
                 offer.modeId == defaultModeId &&
-                GhamzaRoster.isValidPlayerId(offer.sessionId.raw) &&
                 super.validateStartOffer(offer, host)
 
             override suspend fun createInitialHostState(

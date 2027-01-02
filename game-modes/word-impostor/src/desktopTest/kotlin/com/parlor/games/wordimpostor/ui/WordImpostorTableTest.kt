@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -274,6 +275,62 @@ class WordImpostorTableTest {
         assertTrue(state.public.scores.values.all { it == 0 })
         onNodeWithText(word).assertDoesNotExist()
         capturePublicGameFrame("word-impostor", "rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
+    }
+
+    @Test
+    fun public_only_placeholder_states_render_safely_without_crashing() = runComposeUiTest {
+        val reducer = WordImpostorReducer()
+        val initial = reducer.initial(uiPlayers(5), WordImpostorSettings(impostors = 1, rounds = 1), 15)
+        val self = initial.players.first().id
+        val questions = initial.players.fold(initial) { current, player ->
+            reducer.apply(current, WordImpostorAction.Ready(player.id, current.public.token))
+        }
+        val voting = toVoting(reducer, initial)
+        val guessing = voting.players.fold(voting) { current, player ->
+            val target = current.players.first { it.id != player.id }.id
+            reducer.apply(current, WordImpostorAction.Vote(player.id, current.public.token, target))
+        }
+        var currentState by mutableStateOf(WordImpostorProjection.toPublic(initial).state)
+        var currentSelf by mutableStateOf(self)
+        setContent {
+            GameUiFrame {
+                WordImpostorTable(currentState, currentSelf, false, true, 0, {}, {})
+            }
+        }
+        onNodeWithText("Reveal my secret").reachable().assertIsNotEnabled()
+        runOnIdle {
+            currentSelf = questions.public.interactions.first().asker
+            currentState = WordImpostorProjection.toPublic(questions).state
+        }
+        onNodeWithText("Listen to the question and answer.").assertExists()
+        onNodeWithText("Reveal my secret").reachable().assertIsNotEnabled()
+        runOnIdle {
+            currentSelf = guessing.hostOnly.impostors.first()
+            currentState = WordImpostorProjection.toPublic(guessing).state
+        }
+        onNodeWithText("The final bluff").assertIsDisplayed()
+        onNodeWithText("Reveal my secret").reachable().assertIsNotEnabled()
+    }
+
+    @Test
+    fun selecting_a_vote_candidate_keeps_voting_secret_card_state_intact() = runComposeUiTest {
+        val reducer = WordImpostorReducer()
+        val initial = reducer.initial(uiPlayers(5), WordImpostorSettings(impostors = 1, rounds = 1), 18)
+        val voting = toVoting(reducer, initial)
+        val self = voting.players.first { it.id !in voting.hostOnly.impostors }.id
+        val target = voting.players.first { it.id != self }
+        var word = ""
+        setContent {
+            GameUiFrame {
+                word = stringResource(WordContentResources.word(checkNotNull(voting.hostOnly.wordId)))
+                WordImpostorTable(WordImpostorProjection.toPlayer(voting, self).state, self, false, true, 0, {}, {})
+            }
+        }
+        onNodeWithText("Reveal my secret").reachable().performClick()
+        onNodeWithText(word).assertExists()
+        onNodeWithText(target.displayName).reachable().performClick()
+        onNodeWithText("Lock my vote").assertIsDisplayed()
+        onNodeWithText(word).assertExists()
     }
 
     private fun toVoting(reducer: WordImpostorReducer, initial: WordImpostorState): WordImpostorState {

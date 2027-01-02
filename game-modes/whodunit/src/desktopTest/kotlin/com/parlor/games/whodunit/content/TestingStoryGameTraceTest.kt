@@ -172,6 +172,7 @@ private class StoryDriver(
                     playModeTag = LocalSessionStartRequest.PASS_AND_PLAY_TAG,
                 ),
                 case,
+                expectedIdentity = identity,
             ),
             action.toString(),
         )

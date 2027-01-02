@@ -15,23 +15,20 @@ internal object WhodunitRoundPolicy {
         playerCount: Int,
     ): Round? {
         if (roundIndex < 1 || case.roundConfigByPlayerCount.isEmpty()) return null
-        val buckets = case.roundConfigByPlayerCount.entries
-            .mapNotNull { (key, config) -> key.toIntOrNull()?.let { it to config } }
-            .sortedBy { it.first }
-        if (buckets.isEmpty()) return null
-
-        buckets.firstOrNull { it.first == playerCount }
-            ?.second
+        case.roundConfigByPlayerCount[playerCount.toString()]
             ?.rounds
             ?.getOrNull(roundIndex - 1)
             ?.let { return it }
 
-        return buckets
+        val buckets = case.roundConfigByPlayerCount.entries
+            .mapNotNull { (key, config) -> key.toIntOrNull()?.let { it to config } }
             .sortedWith(
                 compareBy<Pair<Int, RoundConfig>> { abs(it.first - playerCount) }
                     .thenBy { it.first },
             )
-            .firstNotNullOfOrNull { (_, config) -> config.rounds.getOrNull(roundIndex - 1) }
+        if (buckets.isEmpty()) return null
+
+        return buckets.firstNotNullOfOrNull { (_, config) -> config.rounds.getOrNull(roundIndex - 1) }
     }
 
     fun discussionSeconds(

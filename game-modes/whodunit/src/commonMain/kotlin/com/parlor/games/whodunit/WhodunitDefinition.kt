@@ -18,6 +18,8 @@ import com.parlor.engine.reducer.Reduction
 import com.parlor.engine.session.SessionConfig
 import com.parlor.engine.snapshot.SnapshotCodec
 import com.parlor.games.whodunit.content.WhodunitCase
+import com.parlor.games.whodunit.content.WhodunitContentIdentity
+import com.parlor.games.whodunit.content.contentIdentity
 import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.event.Verdict
 import com.parlor.games.whodunit.domain.event.WhodunitEvent
@@ -45,7 +47,37 @@ class WhodunitDefinition(
     private val json: Json = CanonicalJsonWireFormat.json,
 ) : GameDefinition<WhodunitState, WhodunitAction, WhodunitEvent> {
 
-    private val validatedCases = MutableStateFlow<Map<CaseId, ValidatedCase<WhodunitCase>>>(emptyMap())
+    private data class RegisteredCase(
+        val validated: ValidatedCase<WhodunitCase>,
+        val identity: WhodunitContentIdentity,
+    )
+
+    private val validatedCases = MutableStateFlow<Map<CaseId, RegisteredCase>>(emptyMap())
+
+    private val cachedReducer: GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> =
+        object : GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> {
+            override fun reduce(
+                state: WhodunitState,
+                action: WhodunitAction,
+                ctx: ReducerContext,
+            ): Reduction<WhodunitState, WhodunitEvent> {
+                val resolvedCtx = if (ctx is WhodunitReducerContext) {
+                    ctx
+                } else {
+                    val loadedCase = requireNotNull(validatedCaseFor(state.public.caseId)) {
+                        "Validated Whodunit case '${state.public.caseId.raw}' was not registered"
+                    }
+                    WhodunitReducerContext(
+                        clock = ctx.clock,
+                        random = ctx.random,
+                        case = loadedCase,
+                    )
+                }
+                return WhodunitReducer.reduce(state, action, resolvedCtx)
+            }
+        }
+
+    private val cachedSnapshotCodec: SnapshotCodec<WhodunitState> = WhodunitSnapshotCodec(json)
 
     override val id = WhodunitIds.GameId
 
@@ -59,12 +91,23 @@ class WhodunitDefinition(
     override val supportedModes: List<GameMode> = listOf(ClassicVoteMode, EliminationMode)
     override val supportedPlayerCounts: IntRange = MIN_PLAYERS..MAX_PLAYERS
 
-    internal fun registerValidatedCase(case: ValidatedCase<WhodunitCase>) {
-        validatedCases.update { current -> current + (CaseId(case.envelope.caseId) to case) }
+    internal fun registerValidatedCase(case: ValidatedCase<WhodunitCase>): WhodunitContentIdentity {
+        val caseId = CaseId(case.envelope.caseId)
+        val existing = validatedCases.value[caseId]
+        if (existing != null && existing.validated == case) {
+            return existing.identity
+        }
+        val identity = case.envelope.contentIdentity()
+        val entry = RegisteredCase(validated = case, identity = identity)
+        validatedCases.update { current -> current + (caseId to entry) }
+        return identity
     }
 
     internal fun validatedCaseFor(caseId: CaseId): ValidatedCase<WhodunitCase>? =
-        validatedCases.value[caseId]
+        validatedCases.value[caseId]?.validated
+
+    internal fun contentIdentityFor(caseId: CaseId): WhodunitContentIdentity? =
+        validatedCases.value[caseId]?.identity
 
     override fun createInitialState(config: SessionConfig): WhodunitState {
         val players = config.players.toList()
@@ -90,28 +133,7 @@ class WhodunitDefinition(
         )
     }
 
-    override fun reducer(): GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> =
-        object : GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> {
-            override fun reduce(
-                state: WhodunitState,
-                action: WhodunitAction,
-                ctx: ReducerContext,
-            ): Reduction<WhodunitState, WhodunitEvent> {
-                val resolvedCtx = if (ctx is WhodunitReducerContext) {
-                    ctx
-                } else {
-                    val loadedCase = requireNotNull(validatedCaseFor(state.public.caseId)) {
-                        "Validated Whodunit case '${state.public.caseId.raw}' was not registered"
-                    }
-                    WhodunitReducerContext(
-                        clock = ctx.clock,
-                        random = ctx.random,
-                        case = loadedCase,
-                    )
-                }
-                return WhodunitReducer.reduce(state, action, resolvedCtx)
-            }
-        }
+    override fun reducer(): GameReducer<WhodunitState, WhodunitAction, WhodunitEvent> = cachedReducer
 
     override fun projectionPolicy(): ProjectionPolicy<WhodunitState> = WhodunitProjectionPolicy
 
@@ -122,11 +144,12 @@ class WhodunitDefinition(
                 val seat = requireNotNull(localSeat)
                 val won = (own.role == PlayerRole.Killer) == (state.public.verdict is Verdict.KillerWins)
                 mapOf(seat to won)
-            }.orEmpty()
+            }
+            ?: return null
         return CompletedOutcome(state.public.roleAssignmentGeneration, standings)
     }
 
-    override fun snapshotCodec(): SnapshotCodec<WhodunitState> = WhodunitSnapshotCodec(json)
+    override fun snapshotCodec(): SnapshotCodec<WhodunitState> = cachedSnapshotCodec
 
     private companion object {
         const val MIN_DURATION_MINUTES: Int = 15

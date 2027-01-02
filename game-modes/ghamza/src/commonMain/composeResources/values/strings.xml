@@ -30,7 +30,7 @@
     <string name="gh_active">Still in</string>
     <string name="gh_eliminated">Out of the round</string>
     <string name="gh_status">%1$s · Lives left: %2$d</string>
-    <string name="gh_report">%1$s was winked at · attempt %2$d</string>
+    <string name="gh_report">%1$s was winked at · life %2$d</string>
     <string name="gh_circle">THE CIRCLE</string>
     <string name="gh_final">One last look</string>
     <string name="gh_final_you">Who is the Winker? Choose carefully.</string>
@@ -72,4 +72,9 @@
     <string name="gh_party_exit">Back to party</string>
     <string name="gh_rank_winner">1st place · winner</string>
     <string name="gh_rank_second">2nd place</string>
+    <string name="gh_rank_badge_winner">★ 1</string>
+    <string name="gh_rank_badge_second">2</string>
+    <string name="gh_seat_summary">%1$s · %2$s</string>
+    <string name="gh_winker_no_report_title">Only guests report winks</string>
+    <string name="gh_winker_no_report_body">Keep playing naturally — nothing was sent to the circle.</string>
 </resources>

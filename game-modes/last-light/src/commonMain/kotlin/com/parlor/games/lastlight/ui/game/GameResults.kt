@@ -4,7 +4,6 @@ package com.parlor.games.lastlight.ui.game
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,18 +29,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,6 +54,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorResultsHero
 import com.parlor.designsystem.components.ParlorSettingSection
@@ -94,6 +99,7 @@ import com.parlor.games.lastlight.resources.game_truth_detail
 import com.parlor.games.lastlight.resources.game_truth_title
 import com.parlor.games.lastlight.resources.game_waiting_host
 import com.parlor.games.lastlight.resources.game_wild_match_detail
+import com.parlor.games.lastlight.resources.game_winner_badge
 import com.parlor.games.lastlight.resources.game_winner_eyebrow
 import com.parlor.games.lastlight.resources.game_winner_name
 import com.parlor.games.lastlight.resources.game_winner_support
@@ -107,6 +113,13 @@ import com.parlor.games.lastlight.ui.theme.SectionLabel
 import kotlin.math.cos
 import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
+
+private val VerdictBannerShape = RoundedCornerShape(20.dp)
+private val SummaryCardShape = RoundedCornerShape(14.dp)
+private val RevealedCardShadowShape = RoundedCornerShape(8.dp)
+private val FuseCardShape = RoundedCornerShape(16.dp)
+private val PillBadgeShape = RoundedCornerShape(999.dp)
+private val WaitingPillShape = RoundedCornerShape(24.dp)
 
 @Composable
 internal fun RoundResultScreen(
@@ -162,7 +175,7 @@ internal fun ChallengeResult(
     val accent = if (outcome.truthful) LastLightColors.Safe else LastLightColors.Copper
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (largeText) 14.dp else 6.dp)) {
         Column(
-            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), RoundedCornerShape(20.dp)).padding(10.dp),
+            Modifier.fillMaxWidth().background(accent.copy(alpha = .10f), VerdictBannerShape).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SectionLabel(stringResource(Res.string.game_round_label, outcome.roundNumber))
@@ -210,14 +223,13 @@ internal fun ChallengeResult(
                 }
             }
             RevealedCards(outcome, largeText)
-            val summaryShape = RoundedCornerShape(14.dp)
             val summaryBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF30203E)
             val summaryBorder = if (ParlorTheme.colors.isLight) ParlorTheme.colors.borderElevated else Color(0x38FFA289)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(summaryBg, summaryShape)
-                    .border(1.dp, summaryBorder, summaryShape)
+                    .background(summaryBg, SummaryCardShape)
+                    .border(1.dp, summaryBorder, SummaryCardShape)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -244,28 +256,31 @@ internal fun ChallengeResult(
 
 @Composable
 private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (largeText) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 outcome.revealedCards.forEach { card ->
-                    val matches = card.rank == outcome.tableRank || card.rank == CardRank.WILD
-                    val status = revealStatus(card.rank, matches)
-                    val description = stringResource(Res.string.game_revealed_card_description, rankName(card.rank), status)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = LastLightColors.CardPaper,
-                        contentColor = LastLightColors.CardInk,
-                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    key(card.id) {
+                        val matches = card.rank == outcome.tableRank || card.rank == CardRank.WILD
+                        val status = revealStatus(card.rank, matches)
+                        val description = stringResource(Res.string.game_revealed_card_description, rankName(card.rank), status)
+                        Surface(
+                            shape = SummaryCardShape,
+                            color = LastLightColors.CardPaper,
+                            contentColor = LastLightColors.CardInk,
+                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
                         ) {
-                            RankSymbol(card.rank, Modifier.size(42.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(rankName(card.rank), style = MaterialTheme.typography.titleSmall)
-                                Text(status, style = MaterialTheme.typography.bodySmall)
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                RankSymbol(card.rank, Modifier.size(42.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(rankName(card.rank), style = MaterialTheme.typography.titleSmall)
+                                    Text(status, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
@@ -273,36 +288,39 @@ private fun RevealedCards(outcome: RoundOutcome, largeText: Boolean) {
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = minOf(66.dp, (maxWidth - 12.dp * (outcome.revealedCards.size - 1)) / outcome.revealedCards.size)
+                val cardCount = outcome.revealedCards.size.coerceAtLeast(1)
+                val cardWidth = minOf(66.dp, (maxWidth - 12.dp * (cardCount - 1)) / cardCount)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 ) {
                     outcome.revealedCards.forEachIndexed { index, card ->
-                        val matches = card.rank == outcome.tableRank || card.rank == CardRank.WILD
-                        val status = revealStatus(card.rank, matches)
-                        val description = stringResource(Res.string.game_revealed_card_description, rankName(card.rank), status)
-                        Column(
-                            modifier = Modifier.width(cardWidth).clearAndSetSemantics { contentDescription = description },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            CardFace(
-                                card.rank,
-                                Modifier.size(width = cardWidth, height = cardWidth * 1.44f)
-                                    .rotate((index - (outcome.revealedCards.size - 1) / 2f) * 7f)
-                                    .shadow(4.dp, RoundedCornerShape(8.dp)),
-                            )
-                            Text(
-                                status,
-                                modifier = Modifier.background(
-                                    (if (matches) LastLightColors.Safe else LastLightColors.Copper).copy(alpha = .14f),
-                                    RoundedCornerShape(8.dp),
-                                ).padding(horizontal = 6.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (matches) LastLightColors.Safe else LastLightColors.Copper,
-                                textAlign = TextAlign.Center,
-                            )
+                        key(card.id) {
+                            val matches = card.rank == outcome.tableRank || card.rank == CardRank.WILD
+                            val status = revealStatus(card.rank, matches)
+                            val description = stringResource(Res.string.game_revealed_card_description, rankName(card.rank), status)
+                            Column(
+                                modifier = Modifier.width(cardWidth).clearAndSetSemantics { contentDescription = description },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                CardFace(
+                                    card.rank,
+                                    Modifier.size(width = cardWidth, height = cardWidth * 1.44f)
+                                        .rotate((index - (cardCount - 1) / 2f) * 7f * direction)
+                                        .shadow(4.dp, RevealedCardShadowShape),
+                                )
+                                Text(
+                                    status,
+                                    modifier = Modifier.background(
+                                        (if (matches) LastLightColors.Safe else LastLightColors.Copper).copy(alpha = .14f),
+                                        RevealedCardShadowShape,
+                                    ).padding(horizontal = 6.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (matches) LastLightColors.Safe else LastLightColors.Copper,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }
@@ -323,15 +341,13 @@ private fun revealStatus(rank: CardRank, matches: Boolean): String = stringResou
 @Composable
 private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Boolean) {
     val accent = if (outcome.burnedOut) LastLightColors.Copper else LastLightColors.Safe
-    val cardShape = RoundedCornerShape(16.dp)
-    val badgeShape = RoundedCornerShape(999.dp)
     val fuseBg = if (ParlorTheme.colors.isLight) ParlorTheme.colors.surfaceElevated else Color(0xFF2D1D3E)
     val fuseBorder = accent.copy(alpha = if (ParlorTheme.colors.isLight) 0.45f else 0.36f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(fuseBg, cardShape)
-            .border(1.dp, fuseBorder, cardShape)
+            .background(fuseBg, FuseCardShape)
+            .border(1.dp, fuseBorder, FuseCardShape)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("game-fuse-result"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -345,7 +361,7 @@ private fun FuseResult(outcome: RoundOutcome, penalized: String, largeText: Bool
             Text(
                 text = stringResource(if (outcome.burnedOut) Res.string.game_fuse_burnout else Res.string.game_fuse_safe_test),
                 modifier = Modifier
-                    .background(accent.copy(alpha = 0.14f), badgeShape)
+                    .background(accent.copy(alpha = 0.14f), PillBadgeShape)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = accent,
@@ -419,17 +435,34 @@ internal fun MatchResultScreen(
             WaitingForHost()
         }
         ParlorSettingSection(stringResource(Res.string.local_seats)) {
+            val winnerBadge = stringResource(Res.string.game_winner_badge)
             view.players.forEach { player ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PlayerAvatar(player.displayName, Modifier.size(36.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(playerName(view, player.id), color = ParlorTheme.colors.textPrimary,
-                            style = ParlorTheme.typography.labelLarge)
-                        Text(stringResource(Res.string.game_fuse_tests, player.penaltyAttempts),
-                            color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.bodySmall)
-                    }
-                    if (player.id == view.winnerId) {
-                        Icon(ParlorIcons.Lantern, null, tint = ParlorTheme.colors.accentEmber)
+                key(player.id) {
+                    Row(
+                        modifier = Modifier.semantics(mergeDescendants = true) { },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PlayerAvatar(player.displayName, Modifier.size(36.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                playerName(view, player.id),
+                                color = ParlorTheme.colors.textPrimary,
+                                style = ParlorTheme.typography.labelLarge,
+                            )
+                            Text(
+                                stringResource(Res.string.game_fuse_tests, player.penaltyAttempts),
+                                color = ParlorTheme.colors.textSecondary,
+                                style = ParlorTheme.typography.bodySmall,
+                            )
+                        }
+                        if (player.id == view.winnerId) {
+                            Icon(
+                                ParlorIcons.Lantern,
+                                contentDescription = winnerBadge,
+                                tint = ParlorTheme.colors.accentEmber,
+                            )
+                        }
                     }
                 }
             }
@@ -526,7 +559,7 @@ private fun WinnerSummary(view: GameView, largeText: Boolean, shortLandscape: Bo
 private fun WaitingForHost() {
     Surface(
         color = LastLightColors.Surface.copy(alpha = 0.7f),
-        shape = RoundedCornerShape(24.dp),
+        shape = WaitingPillShape,
         border = BorderStroke(1.dp, LastLightColors.Divider),
     ) {
         Text(
@@ -557,25 +590,39 @@ private fun WinnerEmblem(winnerId: String?, diameter: Dp = 152.dp) {
             .graphicsLayer { alpha = if (reduceMotion) 1f else 0.7f + entrance * 0.3f },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(
-                citron.copy(alpha = 0.35f), size.minDimension * 0.4f,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-            )
-            repeat(12) { index ->
-                val angle = index * kotlin.math.PI / 6
-                val inner = size.minDimension * 0.43f
-                val outer = size.minDimension * 0.48f
-                drawLine(
-                    color = if (index % 3 == 0) copper else citron,
-                    start = center + Offset((cos(angle) * inner).toFloat(), (sin(angle) * inner).toFloat()),
-                    end = center + Offset((cos(angle) * outer).toFloat(), (sin(angle) * outer).toFloat()),
-                    strokeWidth = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val ringColor = citron.copy(alpha = 0.35f)
+                    val ringRadius = size.minDimension * 0.4f
+                    val ringStroke = Stroke(1.dp.toPx())
+                    val spokeStroke = 2.dp.toPx()
+                    val inner = size.minDimension * 0.43f
+                    val outer = size.minDimension * 0.48f
+                    val starts = Array(12) { index ->
+                        val angle = index * kotlin.math.PI / 6
+                        center + Offset((cos(angle) * inner).toFloat(), (sin(angle) * inner).toFloat())
+                    }
+                    val ends = Array(12) { index ->
+                        val angle = index * kotlin.math.PI / 6
+                        center + Offset((cos(angle) * outer).toFloat(), (sin(angle) * outer).toFloat())
+                    }
+                    onDrawBehind {
+                        drawCircle(ringColor, ringRadius, style = ringStroke)
+                        for (index in 0 until 12) {
+                            drawLine(
+                                color = if (index % 3 == 0) copper else citron,
+                                start = starts[index],
+                                end = ends[index],
+                                strokeWidth = spokeStroke,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                },
+        )
         Box(
             Modifier.size(diameter * (112f / 152f)).background(citron, CircleShape),
             contentAlignment = Alignment.Center,

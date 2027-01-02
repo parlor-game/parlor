@@ -30,7 +30,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +89,8 @@ internal fun DominoFrame(modifier: Modifier, resetKey: String, content: @Composa
 @Composable
 private fun BoxScope.DominoEdgeScrims() {
     val canvas = ParlorTheme.colors.surfaceCanvas
-    val transparent = canvas.copy(alpha = 0f)
+    val topFadeBrush = remember(canvas) { Brush.verticalGradient(listOf(canvas, canvas.copy(alpha = 0f))) }
+    val bottomFadeBrush = remember(canvas) { Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas)) }
     Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
         Spacer(
             modifier = Modifier
@@ -105,7 +108,7 @@ private fun BoxScope.DominoEdgeScrims() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(DOMINO_TOP_FADE_HEIGHT)
-                .background(Brush.verticalGradient(listOf(canvas, transparent))),
+                .background(topFadeBrush),
         )
     }
     Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -113,7 +116,7 @@ private fun BoxScope.DominoEdgeScrims() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(DOMINO_BOTTOM_FADE_HEIGHT)
-                .background(Brush.verticalGradient(listOf(transparent, canvas))),
+                .background(bottomFadeBrush),
         )
         Spacer(
             modifier = Modifier
@@ -149,10 +152,14 @@ internal fun DominoTitle(text: String) {
 }
 
 @Composable
-internal fun DominoBody(text: String, modifier: Modifier = Modifier) {
+internal fun DominoBody(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = ParlorTheme.colors.textSecondary,
+) {
     Text(
         text = text,
-        color = ParlorTheme.colors.textSecondary,
+        color = color,
         style = ParlorTheme.typography.bodyLarge,
         modifier = modifier,
     )
@@ -164,6 +171,7 @@ internal fun DominoButton(
     enabled: Boolean = true,
     secondary: Boolean = false,
     tile: String? = null,
+    tileDescription: String? = tile,
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -191,9 +199,9 @@ internal fun DominoButton(
             .clip(shape)
             .background(container)
             .semantics {
-                if (tile != null) {
+                if (tileDescription != null) {
                     contentDescription = text
-                    stateDescription = tile
+                    stateDescription = tileDescription
                 }
             }
             .libraryFocusOutline(shape)
@@ -212,6 +220,7 @@ internal fun DominoButton(
     }
 }
 
+@Immutable
 private data class DominoTopActionPalette(
     val container: Color,
     val border: Color,
@@ -255,9 +264,9 @@ internal fun DominoTopAction(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(if (accented) palette.container else Color.Transparent)
+            .background(palette.container)
             .libraryFocusOutline(shape)
-            .border(ParlorTheme.borders.hairline, if (accented) palette.border else Color.Transparent, shape)
+            .border(ParlorTheme.borders.hairline, palette.border, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (onFelt) 13.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

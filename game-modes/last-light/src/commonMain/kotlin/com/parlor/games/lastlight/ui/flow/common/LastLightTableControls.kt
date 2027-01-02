@@ -1,7 +1,6 @@
 package com.parlor.games.lastlight.ui.flow.common
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -80,6 +81,8 @@ internal fun LastLightTableToolbar(onRequestLeave: () -> Unit, onOptions: () -> 
     }
 }
 
+private val ControlPillShape = RoundedCornerShape(24.dp)
+
 @Composable
 private fun TableControl(
     text: String,
@@ -93,7 +96,7 @@ private fun TableControl(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = ControlPillShape,
         border = BorderStroke(1.dp, LastLightColors.Divider),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = LastLightColors.Surface.copy(alpha = 0.58f),
@@ -116,57 +119,100 @@ internal enum class TableGlyph { Leave, Options, Sound, Haptics, Screen }
 internal fun TableControlGlyph(glyph: TableGlyph, modifier: Modifier = Modifier, color: Color = LastLightColors.Citron) {
     val mirror = glyph == TableGlyph.Leave && LocalLayoutDirection.current == LayoutDirection.Rtl
     val knobFill = LastLightColors.Surface
-    Canvas(modifier.clearAndSetSemantics { }) {
-        scale(scaleX = if (mirror) -1f else 1f, scaleY = 1f) {
-            val w = size.width
-            val h = size.height
-            val stroke = size.minDimension * 0.075f
-            when (glyph) {
-                TableGlyph.Leave -> {
-                    val door = Path().apply {
-                        moveTo(w * 0.55f, h * 0.16f); lineTo(w * 0.85f, h * 0.16f)
-                        lineTo(w * 0.85f, h * 0.84f); lineTo(w * 0.55f, h * 0.84f)
+    Spacer(
+        modifier
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeWidth = size.minDimension * 0.075f
+                val roundStroke = Stroke(strokeWidth, cap = StrokeCap.Round)
+                val plainStroke = Stroke(strokeWidth)
+                val scaleX = if (mirror) -1f else 1f
+                when (glyph) {
+                    TableGlyph.Leave -> {
+                        val door = Path().apply {
+                            moveTo(w * 0.55f, h * 0.16f)
+                            lineTo(w * 0.85f, h * 0.16f)
+                            lineTo(w * 0.85f, h * 0.84f)
+                            lineTo(w * 0.55f, h * 0.84f)
+                        }
+                        val arrow = Path().apply {
+                            moveTo(w * 0.35f, h * 0.3f)
+                            lineTo(w * 0.15f, h * 0.5f)
+                            lineTo(w * 0.35f, h * 0.7f)
+                        }
+                        val shaftStart = Offset(w * 0.15f, h * 0.5f)
+                        val shaftEnd = Offset(w * 0.65f, h * 0.5f)
+                        onDrawBehind {
+                            scale(scaleX = scaleX, scaleY = 1f) {
+                                drawPath(door, color, style = roundStroke)
+                                drawLine(color, shaftStart, shaftEnd, strokeWidth, StrokeCap.Round)
+                                drawPath(arrow, color, style = roundStroke)
+                            }
+                        }
                     }
-                    drawPath(door, color, style = Stroke(stroke, cap = StrokeCap.Round))
-                    drawLine(color, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.65f, h * 0.5f), stroke, StrokeCap.Round)
-                    val arrow = Path().apply {
-                        moveTo(w * 0.35f, h * 0.3f); lineTo(w * 0.15f, h * 0.5f); lineTo(w * 0.35f, h * 0.7f)
+                    TableGlyph.Options -> {
+                        val radius = w * 0.1f
+                        val rows = Array(3) { index ->
+                            val y = h * (0.22f + index * 0.28f)
+                            val x = w * if (index == 1) 0.65f else 0.35f
+                            Triple(Offset(w * 0.12f, y), Offset(w * 0.88f, y), Offset(x, y))
+                        }
+                        onDrawBehind {
+                            for (row in rows) {
+                                drawLine(color, row.first, row.second, strokeWidth, StrokeCap.Round)
+                                drawCircle(knobFill, radius, row.third)
+                                drawCircle(color, radius, row.third, style = plainStroke)
+                            }
+                        }
                     }
-                    drawPath(arrow, color, style = Stroke(stroke, cap = StrokeCap.Round))
-                }
-                TableGlyph.Options -> repeat(3) { index ->
-                    val y = h * (0.22f + index * 0.28f)
-                    val x = w * if (index == 1) 0.65f else 0.35f
-                    drawLine(color, Offset(w * 0.12f, y), Offset(w * 0.88f, y), stroke, StrokeCap.Round)
-                    drawCircle(knobFill, w * 0.1f, Offset(x, y))
-                    drawCircle(color, w * 0.1f, Offset(x, y), style = Stroke(stroke))
-                }
-                TableGlyph.Sound -> {
-                    val speaker = Path().apply {
-                        moveTo(w * 0.15f, h * 0.4f); lineTo(w * 0.3f, h * 0.4f)
-                        lineTo(w * 0.5f, h * 0.2f); lineTo(w * 0.5f, h * 0.8f)
-                        lineTo(w * 0.3f, h * 0.6f); lineTo(w * 0.15f, h * 0.6f); close()
+                    TableGlyph.Sound -> {
+                        val speaker = Path().apply {
+                            moveTo(w * 0.15f, h * 0.4f)
+                            lineTo(w * 0.3f, h * 0.4f)
+                            lineTo(w * 0.5f, h * 0.2f)
+                            lineTo(w * 0.5f, h * 0.8f)
+                            lineTo(w * 0.3f, h * 0.6f)
+                            lineTo(w * 0.15f, h * 0.6f)
+                            close()
+                        }
+                        val arcTopLeft = Offset(w * 0.38f, h * 0.18f)
+                        val arcSize = Size(w * 0.5f, h * 0.64f)
+                        onDrawBehind {
+                            drawPath(speaker, color, style = plainStroke)
+                            drawArc(color, -60f, 120f, false, arcTopLeft, arcSize, style = plainStroke)
+                        }
                     }
-                    drawPath(speaker, color, style = Stroke(stroke))
-                    drawArc(color, -60f, 120f, false, Offset(w * 0.38f, h * 0.18f), Size(w * 0.5f, h * 0.64f), style = Stroke(stroke))
+                    TableGlyph.Haptics -> {
+                        val bodyTopLeft = Offset(w * 0.32f, h * 0.2f)
+                        val bodySize = Size(w * 0.36f, h * 0.6f)
+                        val bodyCorner = CornerRadius(w * 0.06f)
+                        val leftStart = Offset(w * 0.14f, h * 0.35f)
+                        val leftEnd = Offset(w * 0.14f, h * 0.65f)
+                        val rightStart = Offset(w * 0.86f, h * 0.35f)
+                        val rightEnd = Offset(w * 0.86f, h * 0.65f)
+                        onDrawBehind {
+                            drawRoundRect(color, bodyTopLeft, bodySize, cornerRadius = bodyCorner, style = plainStroke)
+                            drawLine(color, leftStart, leftEnd, strokeWidth, StrokeCap.Round)
+                            drawLine(color, rightStart, rightEnd, strokeWidth, StrokeCap.Round)
+                        }
+                    }
+                    TableGlyph.Screen -> {
+                        val bodyTopLeft = Offset(w * 0.25f, h * 0.1f)
+                        val bodySize = Size(w * 0.5f, h * 0.8f)
+                        val bodyCorner = CornerRadius(w * 0.08f)
+                        val dotCenter = Offset(w * 0.5f, h * 0.45f)
+                        val dotRadius = w * 0.1f
+                        val barStart = Offset(w * 0.42f, h * 0.77f)
+                        val barEnd = Offset(w * 0.58f, h * 0.77f)
+                        onDrawBehind {
+                            drawRoundRect(color, bodyTopLeft, bodySize, cornerRadius = bodyCorner, style = plainStroke)
+                            drawCircle(color, dotRadius, dotCenter)
+                            drawLine(color, barStart, barEnd, strokeWidth, StrokeCap.Round)
+                        }
+                    }
                 }
-                TableGlyph.Haptics -> {
-                    drawRoundRect(
-                        color, Offset(w * 0.32f, h * 0.2f), Size(w * 0.36f, h * 0.6f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f), style = Stroke(stroke),
-                    )
-                    drawLine(color, Offset(w * 0.14f, h * 0.35f), Offset(w * 0.14f, h * 0.65f), stroke, StrokeCap.Round)
-                    drawLine(color, Offset(w * 0.86f, h * 0.35f), Offset(w * 0.86f, h * 0.65f), stroke, StrokeCap.Round)
-                }
-                TableGlyph.Screen -> {
-                    drawRoundRect(
-                        color, Offset(w * 0.25f, h * 0.1f), Size(w * 0.5f, h * 0.8f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = Stroke(stroke),
-                    )
-                    drawCircle(color, w * 0.1f, Offset(w * 0.5f, h * 0.45f))
-                    drawLine(color, Offset(w * 0.42f, h * 0.77f), Offset(w * 0.58f, h * 0.77f), stroke, StrokeCap.Round)
-                }
-            }
-        }
-    }
+            },
+    )
 }

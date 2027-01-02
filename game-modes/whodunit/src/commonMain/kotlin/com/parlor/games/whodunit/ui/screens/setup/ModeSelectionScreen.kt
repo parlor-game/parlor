@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.parlor.core.ids.ModeId
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorCard
@@ -132,6 +134,7 @@ private fun ModeCard(
                 text = title,
                 style = ParlorTheme.typography.headingMedium,
                 color = ParlorTheme.colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = body,

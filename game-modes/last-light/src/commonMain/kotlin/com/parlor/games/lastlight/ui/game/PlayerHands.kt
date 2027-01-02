@@ -3,7 +3,6 @@ package com.parlor.games.lastlight.ui.game
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,9 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,8 +40,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.games.lastlight.domain.model.GameView
 import com.parlor.games.lastlight.domain.model.PlayerView
@@ -63,6 +67,8 @@ import com.parlor.games.lastlight.ui.theme.SectionLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+private val SeatNameplateShape = RoundedCornerShape(12.dp)
+
 /** All 2–6 seats stay in table order; no collapsed list or offscreen horizontal seats. */
 @Composable
 internal fun PublicPlayerHands(
@@ -70,48 +76,81 @@ internal fun PublicPlayerHands(
     largeText: Boolean,
     compact: Boolean,
     modifier: Modifier = Modifier,
+    availableWidth: Dp? = null,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth().testTag("game-player-hands")) {
-        val minimumSeatWidth = when {
-            compact -> 88.dp
-            // Three 108dp fans plus gaps fit the 390dp phone, keeping six seats in two rows.
-            view.players.size > 3 -> 108.dp
-            view.players.size == 3 && view.latestClaim == null -> 112.dp
-            else -> 116.dp
-        }
-        val columns = if (largeText) 1 else ((maxWidth + 8.dp) / (minimumSeatWidth + 8.dp))
-            .toInt().coerceIn(1, minOf(3, view.players.size.coerceAtLeast(1)))
-        val compactCards = compact && (maxWidth - 8.dp * (columns - 1)) / columns < 112.dp
-        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)) {
-            if (largeText) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel(stringResource(Res.string.game_hands_heading), Modifier.semantics { heading() })
-                    Box(Modifier.weight(1f).height(1.dp).background(LastLightColors.Divider.copy(alpha = 0.6f)))
-                }
-            }
-            view.players.chunked(columns).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    row.forEachIndexed { index, player ->
-                        key(player.id) {
-                            val arc = if (!compact && row.size == 3 && index != 1) 10.dp else 0.dp
-                            PublicSeat(view, player, largeText, compact, compactCards,
-                                Modifier.weight(1f).fillMaxHeight().padding(top = arc))
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            Text(
-                stringResource(Res.string.game_fuse_risk_short),
-                modifier = Modifier.fillMaxWidth().testTag("game-fuse-risk"),
-                style = MaterialTheme.typography.bodySmall,
-                color = LastLightColors.Muted,
-                textAlign = TextAlign.Center,
+    if (availableWidth != null) {
+        PublicPlayerHandsContent(
+            view = view,
+            largeText = largeText,
+            compact = compact,
+            maxWidth = availableWidth,
+            modifier = modifier.fillMaxWidth().testTag("game-player-hands"),
+        )
+    } else {
+        BoxWithConstraints(modifier.fillMaxWidth().testTag("game-player-hands")) {
+            PublicPlayerHandsContent(
+                view = view,
+                largeText = largeText,
+                compact = compact,
+                maxWidth = maxWidth,
             )
         }
+    }
+}
+
+@Composable
+private fun PublicPlayerHandsContent(
+    view: GameView,
+    largeText: Boolean,
+    compact: Boolean,
+    maxWidth: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val minimumSeatWidth = when {
+        compact -> 88.dp
+        // Three 108dp fans plus gaps fit the 390dp phone, keeping six seats in two rows.
+        view.players.size > 3 -> 108.dp
+        view.players.size == 3 && view.latestClaim == null -> 112.dp
+        else -> 116.dp
+    }
+    val columns = if (largeText) 1 else ((maxWidth + 8.dp) / (minimumSeatWidth + 8.dp))
+        .toInt().coerceIn(1, minOf(3, view.players.size.coerceAtLeast(1)))
+    val compactCards = compact && (maxWidth - 8.dp * (columns - 1)) / columns < 112.dp
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)) {
+        if (largeText) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionLabel(stringResource(Res.string.game_hands_heading), Modifier.semantics { heading() })
+                Box(Modifier.weight(1f).height(1.dp).background(LastLightColors.Divider.copy(alpha = 0.6f)))
+            }
+        }
+        view.players.chunked(columns).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEachIndexed { index, player ->
+                    key(player.id) {
+                        val arc = if (!compact && row.size == 3 && index != 1) 10.dp else 0.dp
+                        PublicSeat(
+                            view,
+                            player,
+                            largeText,
+                            compact,
+                            compactCards,
+                            Modifier.weight(1f).fillMaxHeight().padding(top = arc),
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text(
+            stringResource(Res.string.game_fuse_risk_short),
+            modifier = Modifier.fillMaxWidth().testTag("game-fuse-risk"),
+            style = MaterialTheme.typography.bodySmall,
+            color = LastLightColors.Muted,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -179,7 +218,7 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("game-player-nameplate-${player.id}"),
         color = if (active) LastLightColors.Citron else Color(0x99201310),
-        shape = RoundedCornerShape(12.dp),
+        shape = SeatNameplateShape,
         border = BorderStroke(1.dp, if (active) LastLightColors.Citron else Color(0x55FFA289)),
     ) {
         Row(
@@ -212,13 +251,62 @@ private fun SeatNameplate(name: String, player: PlayerView, active: Boolean, lar
 private fun PublicHandFan(player: PlayerView, active: Boolean, compact: Boolean) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val width = if (compact) 22.dp else 32.dp
+    val cardHeight = width * 1.5f
     val step = if (compact) 13.dp else 16.dp
+    val verticalStep = if (compact) 2.dp else 3.dp
+    val borderColor = if (active) LastLightColors.Citron else LastLightColors.CardPaper.copy(alpha = 0.8f)
+    val count = player.handCount
     Box(
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (compact) 44.dp else 64.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (compact) 44.dp else 64.dp)
+            .drawWithCache {
+                if (count <= 0) {
+                    onDrawBehind { }
+                } else {
+                    val cardW = width.toPx()
+                    val cardH = cardHeight.toPx()
+                    val cardCache = buildCardBackCache(cardW, cardH)
+                    val stepPx = step.toPx()
+                    val verticalStepPx = verticalStep.toPx()
+                    val borderCorner = CornerRadius(3.dp.toPx())
+                    val borderStroke = Stroke(1.dp.toPx())
+                    val shadowOffset = Offset(0f, 1.5.dp.toPx())
+                    val shadowColor = Color.Black.copy(alpha = 0.28f)
+                    val centerX = size.width / 2f
+                    val centerY = size.height / 2f
+                    val lefts = FloatArray(count)
+                    val tops = FloatArray(count)
+                    val angles = FloatArray(count)
+                    for (index in 0 until count) {
+                        val position = index - (count - 1) / 2f
+                        lefts[index] = centerX + stepPx * position * direction - cardW / 2f
+                        tops[index] = centerY + verticalStepPx * (abs(position) - 1f) - cardH / 2f
+                        angles[index] = position * 7f * direction
+                    }
+                    onDrawBehind {
+                        for (index in 0 until count) {
+                            withTransform({
+                                translate(left = lefts[index], top = tops[index])
+                                rotate(degrees = angles[index], pivot = cardCache.center)
+                            }) {
+                                drawRoundRect(shadowColor, shadowOffset, cardCache.size, borderCorner)
+                                drawCachedCardBack(cardCache)
+                                drawRoundRect(
+                                    borderColor,
+                                    size = cardCache.size,
+                                    cornerRadius = borderCorner,
+                                    style = borderStroke,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             .testTag("game-hand-fan-${player.id}"),
         contentAlignment = Alignment.Center,
     ) {
-        if (player.handCount == 0) {
+        if (count == 0) {
             Text(
                 text = stringResource(Res.string.game_seat_no_cards),
                 modifier = Modifier.padding(horizontal = 4.dp).testTag("game-hand-empty-${player.id}"),
@@ -226,21 +314,16 @@ private fun PublicHandFan(player: PlayerView, active: Boolean, compact: Boolean)
                 color = LastLightColors.Muted,
                 textAlign = TextAlign.Center,
             )
-        }
-        repeat(player.handCount) { index ->
-            val position = index - (player.handCount - 1) / 2f
-            CardBack(
-                Modifier.size(width, width * 1.5f)
-                    .offset(x = step * position, y = (if (compact) 2.dp else 3.dp) * (kotlin.math.abs(position) - 1f))
-                    .rotate(position * 7f * direction)
-                    .shadow(2.dp, RoundedCornerShape(3.dp))
-                    .border(
-                        1.dp,
-                        if (active) LastLightColors.Citron else LastLightColors.CardPaper.copy(alpha = 0.8f),
-                        RoundedCornerShape(3.dp),
-                    )
-                    .testTag("game-hand-back-${player.id}-$index"),
-            )
+        } else {
+            repeat(count) { index ->
+                val position = index - (count - 1) / 2f
+                Box(
+                    Modifier
+                        .size(width, cardHeight)
+                        .offset(x = step * position, y = verticalStep * (abs(position) - 1f))
+                        .testTag("game-hand-back-${player.id}-$index"),
+                )
+            }
         }
     }
 }

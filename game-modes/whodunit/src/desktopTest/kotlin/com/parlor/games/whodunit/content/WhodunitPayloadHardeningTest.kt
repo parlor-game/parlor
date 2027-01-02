@@ -65,6 +65,35 @@ class WhodunitPayloadHardeningTest {
     fun unboundedContentTextIsRejected() = runTest {
         val (envelope, payload) = loadCase()
         assertRejected(envelope.withPayload(payload.copy(publicIntro = "x".repeat(4_097))))
+        val firstCharacter = payload.characters.first()
+        val longDisplayName = payload.copy(
+            characters = listOf(firstCharacter.copy(displayName = "x".repeat(129))) + payload.characters.drop(1),
+        )
+        assertRejected(envelope.withPayload(longDisplayName))
+    }
+
+    @Test
+    fun roundOneModeRestrictedClueDeadlockIsRejected() = runTest {
+        val (envelope, payload) = loadCase()
+        val firstCharacter = payload.characters.first().id
+        val classicOnlyRoundOne = payload.copy(
+            cluePools = payload.cluePools.copy(
+                publicUniversal = payload.cluePools.publicUniversal.map {
+                    it.copy(appliesToModes = listOf("classic-vote"))
+                },
+                killerPointing = payload.cluePools.killerPointing + (
+                    firstCharacter to payload.cluePools.killerPointing.getValue(firstCharacter).map {
+                        it.copy(appliesToModes = listOf("classic-vote"))
+                    }
+                ),
+                redHerring = payload.cluePools.redHerring + (
+                    firstCharacter to (1..5).map { idx ->
+                        Clue("elim-rh-$idx", "Elimination red herring $idx", appliesToModes = listOf("elimination"))
+                    }
+                ),
+            ),
+        )
+        assertRejected(envelope.withPayload(classicOnlyRoundOne))
     }
 
     @Test

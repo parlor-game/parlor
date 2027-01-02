@@ -213,6 +213,61 @@ class WhodunitReducerProductionGuardsTest {
     }
 
     @Test
+    fun final_vote_and_elimination_revote_round_normalization_emit_phase_entered() {
+        var state = firstRound(WhodunitIds.ClassicVoteModeId)
+        repeat(3) {
+            state = step(state, WhodunitAction.RevealNextClue)
+            state = step(state, WhodunitAction.StartDiscussionTimer(180))
+            state = step(state, WhodunitAction.AdvanceFromDiscussion)
+        }
+        state = step(state, WhodunitAction.RevealNextClue)
+        state = step(state, WhodunitAction.StartDiscussionTimer(180))
+        val toFinalVote = reduce(state, WhodunitAction.AdvanceFromDiscussion)
+        assertThat(toFinalVote.newState.phase).isEqualTo(WhodunitPhase.FinalVote)
+        assertThat(toFinalVote.events).contains(WhodunitEvent.PhaseEntered(WhodunitPhase.FinalVote))
+
+        var elim = stateAtVote(WhodunitIds.EliminationModeId)
+        val innocents = players.filter { it.id != elim.hostOnly.killerId }
+        val firstInnocent = innocents[0].id
+        val secondInnocent = innocents[1].id
+        val tieBallot = (elim.public.voteState as VoteState.Collecting).ballotPlayerIds
+        tieBallot.forEach { voter ->
+            val action = when (voter) {
+                firstInnocent -> WhodunitAction.CastVote(voter, secondInnocent)
+                secondInnocent -> WhodunitAction.CastVote(voter, firstInnocent)
+                else -> WhodunitAction.AbstainVote(voter)
+            }
+            elim = step(elim, action)
+        }
+        elim = step(elim, WhodunitAction.CloseVote)
+        assertThat(elim.phase).isEqualTo(WhodunitPhase.TiedRevote)
+        elim = step(elim, WhodunitAction.OpenVote)
+        val revoteBallot = (elim.public.voteState as VoteState.Collecting).ballotPlayerIds
+        revoteBallot.forEach { voter ->
+            val action = if (voter == firstInnocent) {
+                WhodunitAction.AbstainVote(voter)
+            } else {
+                WhodunitAction.CastVote(voter, firstInnocent)
+            }
+            elim = step(elim, action)
+        }
+        val normalized = reduce(elim, WhodunitAction.CloseVote)
+        assertThat(normalized.newState.phase).isEqualTo(WhodunitPhase.Round(1))
+        assertThat(normalized.events).contains(WhodunitEvent.PhaseEntered(WhodunitPhase.Round(1)))
+    }
+
+    @Test
+    fun begin_replay_in_mode_switches_between_supported_modes() {
+        val ended = step(firstRound(WhodunitIds.ClassicVoteModeId), WhodunitAction.EndGameEarly(withReveal = false))
+        assertThat(ended.phase).isEqualTo(WhodunitPhase.PostGame)
+
+        val switched = step(ended, WhodunitAction.BeginReplayInMode(WhodunitIds.EliminationModeId))
+        assertThat(switched.phase).isEqualTo(WhodunitPhase.PublicIntro)
+        assertThat(switched.public.modeId).isEqualTo(WhodunitIds.EliminationModeId)
+        assertThat(switched.hostOnly.killerId == ended.hostOnly.killerId).isEqualTo(false)
+    }
+
+    @Test
     fun eliminated_audience_disconnect_does_not_pause_or_end_the_case() {
         var active = stateAtVote(WhodunitIds.EliminationModeId)
         val eliminated = players.first { it.id != active.hostOnly.killerId }.id

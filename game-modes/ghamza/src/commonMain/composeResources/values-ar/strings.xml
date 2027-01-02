@@ -7,7 +7,7 @@
     <string name="gh_settings">إعدادات الدايرة</string>
     <string name="gh_attempts">حيوات كل لاعب</string>
     <string name="gh_rounds">الجولات</string>
-    <string name="gh_round">جولة %1$d / %2$d</string>
+    <string name="gh_round">جولة %1$d من %2$d</string>
     <string name="gh_reveal_title">سر ليك لوحدك</string>
     <string name="gh_reveal_hint">اتأكد إن محدش شايف شاشتك.</string>
     <string name="gh_reveal">اكشف دوري</string>
@@ -30,7 +30,7 @@
     <string name="gh_active">لسه بيلعب</string>
     <string name="gh_eliminated">خرج من الجولة</string>
     <string name="gh_status">%1$s · الحيوات المتبقية: %2$d</string>
-    <string name="gh_report">%1$s اتغمزله · محاولة %2$d</string>
+    <string name="gh_report">%1$s اتغمزله · حياة %2$d</string>
     <string name="gh_circle">الدايرة</string>
     <string name="gh_final">آخر نظرة</string>
     <string name="gh_final_you">مين الغمّاز؟ اختار بعناية.</string>
@@ -73,11 +73,16 @@
     <string name="gh_quick_start">ابدأ في ٣ خطوات</string>
     <string name="gh_step_one">اعرف دورك في السر، غطّيه، وأكّد إنك جاهز.</string>
     <string name="gh_step_two">العبوا وش لوش. لو حد غمزلك، أكّد الغمزة في التطبيق.</string>
-    <string name="gh_step_three">آخر ضيف بيخمّن الغمّاز. كل جولة جديدة بترجّع محاولات كل اللاعبين.</string>
+    <string name="gh_step_three">آخر ضيف بيخمّن الغمّاز. كل جولة جديدة بترجّع حيوات كل اللاعبين.</string>
     <string name="gh_full_rules">القواعد كاملة</string>
     <string name="gh_hide_details">اخفي التفاصيل</string>
     <string name="ghamza_genre">استنتاج اجتماعي</string>
     <string name="gh_party_exit">العودة إلى المجموعة</string>
     <string name="gh_rank_winner">المركز الأول · الفائز</string>
     <string name="gh_rank_second">المركز الثاني</string>
+    <string name="gh_rank_badge_winner">★ ١</string>
+    <string name="gh_rank_badge_second">٢</string>
+    <string name="gh_seat_summary">%1$s · %2$s</string>
+    <string name="gh_winker_no_report_title">اللاعبين العاديين بس اللي بيبلّغوا عن الغمزة</string>
+    <string name="gh_winker_no_report_body">كمّل لعب عادي — مفيش حاجة اتبعتت للدايرة.</string>
 </resources>

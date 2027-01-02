@@ -47,7 +47,7 @@ internal fun WhodunitTable(
             }
         }
         if (pinActions && actions != null) {
-            StickyActionLayout(content = { body() }, actions = actions)
+            StickyActionLayout(content = body, actions = actions)
         } else {
             body()
         }

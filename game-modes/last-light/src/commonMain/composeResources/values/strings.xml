@@ -79,6 +79,7 @@
     <string name="game_fuse_summary">%1$s. %2$s.</string>
     <string name="game_result_unavailable">Waiting for the round result</string>
     <string name="game_winner_eyebrow">LAST LIGHT STANDING</string>
+    <string name="game_winner_badge">Winner</string>
     <string name="game_winner_name">%1$s wins.</string>
     <string name="game_winner_support">The last light at the table.</string>
     <string name="game_you_won">That last light is yours.</string>

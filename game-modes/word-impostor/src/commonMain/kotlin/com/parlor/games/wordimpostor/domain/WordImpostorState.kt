@@ -9,18 +9,30 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class WordImpostorSettings(val topic: WordTopic = WordTopic.Food, val impostors: Int = 1, val rounds: Int = 3) {
-    init { require(impostors in 1..3 && rounds in ROUND_COUNTS) }
+    init { require(impostors in MIN_IMPOSTORS..MAX_IMPOSTORS && rounds in ROUND_COUNTS) }
     val caseId: CaseId get() = CaseId("${topic.id}-impostors-$impostors-rounds-$rounds")
-    fun supports(players: Int): Boolean = players in 3..12 && impostors * TEAM_FACTOR < players
+    fun supports(players: Int): Boolean =
+        players in WordImpostorRoster.MIN_PLAYERS..WordImpostorRoster.MAX_PLAYERS && impostors * TEAM_FACTOR < players
+
     companion object {
+        private const val MIN_IMPOSTORS = 1
+        private const val MAX_IMPOSTORS = 3
         private const val TEAM_FACTOR = 2
         val ROUND_COUNTS = listOf(1, 3, 5)
-        fun fromCaseId(value: String): WordImpostorSettings? = WordTopic.entries.firstNotNullOfOrNull { topic ->
-            (1..3).firstNotNullOfOrNull { impostors ->
-                ROUND_COUNTS.firstOrNull { value == "${topic.id}-impostors-$impostors-rounds-$it" }
-                    ?.let { WordImpostorSettings(topic, impostors, it) }
+        private val BY_CASE_ID: Map<String, WordImpostorSettings> = buildMap(
+            WordTopic.entries.size * MAX_IMPOSTORS * ROUND_COUNTS.size,
+        ) {
+            for (topic in WordTopic.entries) {
+                for (impostors in MIN_IMPOSTORS..MAX_IMPOSTORS) {
+                    for (rounds in ROUND_COUNTS) {
+                        val settings = WordImpostorSettings(topic, impostors, rounds)
+                        put(settings.caseId.raw, settings)
+                    }
+                }
             }
         }
+
+        fun fromCaseId(value: String): WordImpostorSettings? = BY_CASE_ID[value]
     }
 }
 
@@ -104,10 +116,10 @@ data class WordImpostorState(
 ) : GameState {
     override fun toString(): String = "WordImpostorState(phase=$phase, round=${public.round})"
 
-    /** Every player tied for the highest score shares the completed match win. */
+    /** Every player tied for the highest positive score shares the completed match win. */
     fun matchWinners(): Set<PlayerId>? {
         if (phase != WordImpostorPhase.MatchResult) return null
-        val topScore = public.scores.values.maxOrNull() ?: return null
+        val topScore = public.scores.values.maxOrNull()?.takeIf { it > 0 } ?: return null
         return players.mapNotNullTo(mutableSetOf()) { player ->
             player.id.takeIf { public.scores[it] == topScore }
         }

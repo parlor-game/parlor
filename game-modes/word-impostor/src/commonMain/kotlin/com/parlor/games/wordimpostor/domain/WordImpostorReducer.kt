@@ -44,14 +44,16 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
         val next = when (action) {
             is WordImpostorAction.Disconnected -> disconnect(state, action.playerId, true)
             is WordImpostorAction.Reconnected -> disconnect(state, action.playerId, false)
-            WordImpostorAction.Abort -> aborted(state)
+            WordImpostorAction.Abort -> if (state.phase == WordImpostorPhase.MatchResult) state else aborted(state)
             else -> if (state.public.disconnected.isEmpty()) play(state, action) else state
         }
         if (next == state) return state
         if (action is WordImpostorAction.Rematch) return next
         // Reserve the final replay entry for an explicit terminal transition.
-        // Extreme lifecycle churn must not strand a room at a full history bound.
+        // Extreme lifecycle churn must not strand a room at a full history bound,
+        // nor overwrite an already-completed MatchResult.
         val exhausted = state.hostOnly.history.size == MAX_HISTORY - 1
+        if (exhausted && state.phase == WordImpostorPhase.MatchResult) return state
         val accepted = if (exhausted) aborted(state) else next
         val recorded = if (exhausted) WordImpostorAction.Abort else action
         val published = refreshPrivate(accepted)
@@ -169,10 +171,22 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
         val bank = WordTopicBank.words(settings.topic)
         val cycle = random.shuffled(players)
         val interactions = cycle.mapIndexed { index, player -> QuestionPair(player.id, cycle[(index + 1) % cycle.size].id) }
-        val questions = random.shuffled(WordTopicBank.questions(settings.topic)).take(players.size)
+        val questions = dealQuestions(WordTopicBank.questions(settings.topic), players.size, random)
+        val sameGroup = WordTopicBank.wordsInGroup(settings.topic, word.group).filter { it.id != word.id }
+        val neededDistractors = CHOICE_COUNT - 1
+        val otherGroup = if (sameGroup.size < neededDistractors) {
+            bank.filter { it.group != word.group && it.id != word.id }
+        } else {
+            emptyList()
+        }
         val choices = impostors.associateWith {
-            val distractors = bank.filter { it.group == word.group && it.id != word.id }
-            random.shuffled(listOf(word.id) + random.shuffled(distractors).take(CHOICE_COUNT - 1).map { it.id })
+            val primary = random.shuffled(sameGroup).take(neededDistractors)
+            val fallback = if (primary.size < neededDistractors) {
+                random.shuffled(otherGroup).take(neededDistractors - primary.size)
+            } else {
+                emptyList()
+            }
+            random.shuffled(listOf(word.id) + (primary + fallback).map { it.id })
         }
         return refreshPrivate(WordImpostorState(
             public = WordImpostorPublic(settings, round, token, emptySet(), interactions, 0, emptySet(), null, 0, scores),
@@ -182,6 +196,19 @@ class WordImpostorReducer : GameReducer<WordImpostorState, WordImpostorAction, W
             ),
             phase = WordImpostorPhase.Reveal, players = players,
         ))
+    }
+
+    private fun dealQuestions(pool: List<String>, count: Int, random: RandomSource): List<String> {
+        require(pool.isNotEmpty())
+        return buildList(count) {
+            var remaining = count
+            while (remaining > 0) {
+                val batch = random.shuffled(pool)
+                val take = minOf(remaining, batch.size)
+                for (i in 0 until take) add(batch[i])
+                remaining -= take
+            }
+        }
     }
 
     private fun refreshPrivate(state: WordImpostorState): WordImpostorState = state.copy(

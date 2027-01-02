@@ -26,7 +26,7 @@ privacy and the existing Back policy. Work then followed this order:
 | `game-modes/ghamza` | `ghamza` | 3–12 | 1/2/3 attempts; 1/3/5 rounds |
 | `game-modes/word-impostor` | `word-impostor` | 3–12 | Topic; 1/2/3 impostors; 1/3/5 rounds |
 
-All use mode `standard`, game/codec/snapshot version **2**, and session protocol **4.2**.
+All use mode `standard`, game/codec/snapshot version **2**, and session protocol **4.3**.
 Version 1 contracts are deliberately rejected, not silently reinterpreted:
 Dominoes settings/scoring, Ghamza's removed score field, and Word Impostor's
 personal awards are incompatible with the previous rules. All peers must update.

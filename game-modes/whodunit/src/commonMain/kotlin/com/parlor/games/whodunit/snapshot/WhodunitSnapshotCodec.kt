@@ -6,6 +6,7 @@ import com.parlor.games.whodunit.domain.state.VoteState
 import com.parlor.games.whodunit.domain.state.WhodunitState
 import com.parlor.games.whodunit.domain.state.WhodunitStateValidator
 import com.parlor.sdk.codec.SdkWireBounds
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -41,15 +42,12 @@ class WhodunitSnapshotCodec(
 
     override fun encode(state: WhodunitState): ByteArray {
         WhodunitStateValidator.requireValid(state)
-        val stateObject = strictJson
-            .encodeToJsonElement(WhodunitState.serializer(), state)
-            .jsonObject
-        val payload = WhodunitSnapshotPayload(
+        val payload = WhodunitEncodedSnapshotPayload(
             kind = WHODUNIT_SNAPSHOT_KIND,
             schemaVersion = WHODUNIT_SNAPSHOT_SCHEMA_VERSION,
-            state = stateObject,
+            state = state,
         )
-        return strictJson.encodeToString(WhodunitSnapshotPayload.serializer(), payload)
+        return strictJson.encodeToString(WhodunitEncodedSnapshotPayload.serializer(), payload)
             .encodeToByteArray()
             .also(::requireValidPayloadSize)
     }
@@ -130,6 +128,13 @@ class WhodunitSnapshotCodec(
             "Whodunit snapshot exceeds ${SdkWireBounds.MAX_PROTOCOL_SNAPSHOT_BYTES} bytes"
         }
     }
+
+    @Serializable
+    private data class WhodunitEncodedSnapshotPayload(
+        val kind: String,
+        val schemaVersion: Int,
+        val state: WhodunitState,
+    )
 
     private companion object {
         const val LEGACY_MAX_TIE_DEBATE_SECONDS = 60

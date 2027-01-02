@@ -78,9 +78,10 @@ change before the 4.3 Smart Lobby is available to users.
 
 Protocol 4.0 introduced the acknowledged, idempotent game-entry barrier;
 protocol 4.1 added the canonical host display name and explicit duplicate-name
-admission result. Protocol 4.2 retains both contracts and adds the host's next
-expected client-command sequence to each player snapshot so a resumed peer
-runtime can reclaim the retained logical seat without a false duplicate command:
+admission result; protocol 4.2 added the host's next expected client-command
+sequence to each player snapshot so a resumed peer runtime can reclaim the
+retained logical seat without a false duplicate command. Protocol 4.3 retains
+all of these contracts and adds game-scoped admission context:
 
 ```mermaid
 sequenceDiagram
@@ -225,7 +226,7 @@ A short return requires a fresh authenticated round trip within **2 seconds**
 and within the original 15-second window. The host challenges every current
 seat using a heartbeat echo; a peer queries a never-submitted command ID and
 installs any missing authoritative revision. Pending actions are reconciled
-by ID, never replayed. This uses existing protocol-4.2 messages and only
+by ID, never replayed. This uses existing protocol-4.3 messages and only
 never-retired sockets; older peers without heartbeat echoes fall back safely.
 
 Known loss, elapsed grace, or failed validation uses the existing hard
@@ -351,8 +352,12 @@ an invalid header, failed authentication, unavailable key, or cancellation never
 causes a silent legacy fallback. The excluded legacy copy is removed only after
 successful authenticated current decryption/migration, or explicit Discard.
 
-Settings are persistent per platform. The shipping controls are language,
-theme, and reduced motion; each has a validated default. Mutations are
+Settings are persistent per platform. The core preference controls are language,
+theme, and reduced motion (each with a validated default), alongside optional
+local-only preferred display name, saved game rule presets, and Party playlist
+presets. Local profile/match history, repeat-avoidance content history, and
+Party host checkpoints are likewise stored strictly on-device (see
+`PRIVACY_AND_COMPLIANCE.md`). Mutations are
 serialized and published to UI state only after the platform backing accepts
 them. Android and Desktop surface write failures reported by their APIs; iOS
 UserDefaults persists asynchronously and exposes no per-write durability

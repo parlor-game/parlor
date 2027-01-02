@@ -9,6 +9,7 @@ import com.parlor.core.ids.CharacterId
 import com.parlor.core.ids.ModeId
 import com.parlor.core.ids.PlayerId
 import com.parlor.engine.state.Player
+import com.parlor.games.whodunit.domain.action.WhodunitAction
 import com.parlor.games.whodunit.domain.phase.WhodunitPhase
 import com.parlor.games.whodunit.domain.projection.WhodunitProjectionPolicy
 import com.parlor.games.whodunit.domain.state.VoteState
@@ -132,5 +133,19 @@ class VoteRedactionTest {
         // identity. UI is the layer responsible for not surfacing the
         // target column on the host's screen during Collecting.
         assertThat(hostVote.castSoFar[alice]).isEqualTo(bob)
+    }
+
+    @Test
+    fun collecting_vote_and_cast_vote_toString_redact_secret_targets() {
+        val secretTarget = PlayerId("secret-target-xyz")
+        val collecting = VoteState.Collecting(
+            isElimination = false,
+            ballotPlayerIds = listOf(alice, bob, cara),
+            castSoFar = mapOf(alice to secretTarget),
+        )
+        val castVote = WhodunitAction.CastVote(voter = alice, target = secretTarget)
+
+        assertThat(collecting.toString().contains(secretTarget.raw)).isEqualTo(false)
+        assertThat(castVote.toString().contains(secretTarget.raw)).isEqualTo(false)
     }
 }

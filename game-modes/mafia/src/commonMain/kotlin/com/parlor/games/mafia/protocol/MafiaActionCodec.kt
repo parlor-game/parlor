@@ -3,6 +3,7 @@ package com.parlor.games.mafia.protocol
 import com.parlor.core.serialization.requireBoundedJsonNesting
 import com.parlor.games.mafia.domain.action.MafiaAction
 import com.parlor.sdk.codec.SdkWireBounds
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -33,15 +34,23 @@ object MafiaActionCodec {
         requireBounded(bytes)
         requireBoundedJsonNesting(bytes)
         val encoded = bytes.decodeToString(throwOnInvalidSequence = true)
-        rejectRetiredAction(encoded)
-        val decoded = json.decodeFromString(MafiaAction.serializer(), encoded)
+        val decoded = try {
+            json.decodeFromString(MafiaAction.serializer(), encoded)
+        } catch (error: SerializationException) {
+            rejectRetiredAction(encoded)
+            throw error
+        }
         val canonical = json.encodeToString(MafiaAction.serializer(), decoded).encodeToByteArray()
         require(bytes.contentEquals(canonical)) { "Mafia action payload is not canonical" }
         return decoded
     }
 
     private fun rejectRetiredAction(encoded: String) {
-        val root = json.parseToJsonElement(encoded) as? JsonObject ?: return
+        val root = try {
+            json.parseToJsonElement(encoded) as? JsonObject
+        } catch (_: SerializationException) {
+            null
+        } ?: return
         val actionType = root[TYPE_DISCRIMINATOR]?.jsonPrimitive?.contentOrNull
         if (actionType in RETIRED_ACTION_TYPES) {
             throw UnsupportedLegacyMafiaActionException()

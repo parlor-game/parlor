@@ -13,10 +13,14 @@ import kotlinx.serialization.json.Json
 /** Local encrypted authority persistence only. Peers use LastLightProjectionCodec instead. */
 class LastLightSnapshotCodec(json: Json = Json) : SnapshotCodec<LastLightState> {
     private val wire = LastLightWireFormat(json)
-    private val validator = LastLightCanonicalStateValidator(LastLightReducer(LastLightRandom::forRound))
+    private val validator = LastLightCanonicalStateValidator(
+        LastLightReducer(LastLightRandom::forRound, certifyCanonical = true),
+    )
 
     override fun encode(state: LastLightState): ByteArray {
-        validator.requireValid(state)
+        if (!state.canonicalVerified) {
+            validator.requireValid(state)
+        }
         return wire.encode(
             CanonicalEnvelope.serializer(),
             CanonicalEnvelope(state = state),
@@ -32,7 +36,7 @@ class LastLightSnapshotCodec(json: Json = Json) : SnapshotCodec<LastLightState> 
         )
         require(envelope.schemaVersion == LastLightWireFormat.SCHEMA_VERSION) { "Unsupported Last Light snapshot version" }
         validator.requireValid(envelope.state)
-        return envelope.state.detached()
+        return envelope.state.detached().also { it.canonicalVerified = true }
     }
 
     @Serializable

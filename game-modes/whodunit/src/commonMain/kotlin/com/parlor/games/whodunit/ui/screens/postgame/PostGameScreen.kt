@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
 import com.parlor.designsystem.components.ParlorButtonVariant
@@ -37,13 +38,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PostGameScreen(
     onReplaySameCase: () -> Unit,
-    onTryOtherMode: () -> Unit,
+    onTryOtherMode: (() -> Unit)?,
     onBackToLibrary: () -> Unit,
     modifier: Modifier = Modifier,
     returnToParty: Boolean = false,
     canReplay: Boolean = true,
     summary: PublicMatchOutcome? = null,
     solution: CaseSolution? = null,
+    caseDirection: TextDirection = TextDirection.Content,
 ) {
     WhodunitTable(
         modifier = modifier,
@@ -54,11 +56,11 @@ fun PostGameScreen(
         )
         solution?.let {
             ParlorSettingSection(stringResource(Res.string.solution_heading)) {
-                SolutionLine(stringResource(Res.string.reveal_stage_killer_was_label), it.culprit)
+                SolutionLine(stringResource(Res.string.reveal_stage_killer_was_label), it.culprit, caseDirection)
                 ParlorSettingDivider()
-                SolutionLine(stringResource(Res.string.solution_motive), it.motive)
+                SolutionLine(stringResource(Res.string.solution_motive), it.motive, caseDirection)
                 ParlorSettingDivider()
-                SolutionLine(stringResource(Res.string.solution_method), it.method)
+                SolutionLine(stringResource(Res.string.solution_method), it.method, caseDirection)
             }
         }
         PublicMatchSummary(summary)
@@ -70,13 +72,15 @@ fun PostGameScreen(
                 onClick = onReplaySameCase,
                 modifier = Modifier.fillMaxWidth(),
             )
-            ParlorButton(
-                label = stringResource(Res.string.postgame_try_other_mode),
-                contentDescription = stringResource(Res.string.postgame_try_other_mode_description),
-                onClick = onTryOtherMode,
-                modifier = Modifier.fillMaxWidth(),
-                variant = ParlorButtonVariant.Secondary,
-            )
+            if (onTryOtherMode != null) {
+                ParlorButton(
+                    label = stringResource(Res.string.postgame_try_other_mode),
+                    contentDescription = stringResource(Res.string.postgame_try_other_mode_description),
+                    onClick = onTryOtherMode,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ParlorButtonVariant.Secondary,
+                )
+            }
         }
         val primaryExit = returnToParty || !canReplay
         ParlorButton(
@@ -94,9 +98,17 @@ fun PostGameScreen(
 data class CaseSolution(val culprit: String, val motive: String, val method: String)
 
 @Composable
-private fun SolutionLine(label: String, value: String) {
+private fun SolutionLine(
+    label: String,
+    value: String,
+    caseDirection: TextDirection = TextDirection.Content,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs)) {
         EyebrowLabel(label)
-        Text(value, style = ParlorTheme.typography.bodyLarge, color = ParlorTheme.colors.textPrimary)
+        Text(
+            text = value,
+            style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
+            color = ParlorTheme.colors.textPrimary,
+        )
     }
 }

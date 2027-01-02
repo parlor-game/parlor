@@ -22,8 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -76,6 +82,8 @@ import com.parlor.games.dominoes.resources.dom_tile_blocked
 import com.parlor.games.dominoes.resources.dom_tile_selected
 import org.jetbrains.compose.resources.stringResource
 
+private class TileOrigin(var value: Offset = Offset.Zero)
+
 @Composable
 internal fun DominoHand(
     state: DominoState,
@@ -88,11 +96,13 @@ internal fun DominoHand(
     drag: DominoDrag = remember { DominoDrag() },
     dockedOnFelt: Boolean = false,
 ) {
-    val own = state.privatePerPlayer.getValue(self)
+    val own = state.privatePerPlayer[self] ?: return
+    val canAct = enabled && motion.flight == null
     var selected by remember(state.public.token, state.public.move, visible, motion) { mutableStateOf<Int?>(null) }
     InPlaceBackHandler(selected != null) { selected = null }
     val scroll = rememberScrollState()
     val rackRequester = remember { BringIntoViewRequester() }
+    val controlsRequester = remember { BringIntoViewRequester() }
     var previousHandSize by remember(state.public.token) { mutableStateOf(own.hand.size) }
     val haptic = LocalHapticFeedback.current
     val reducedMotion = ParlorTheme.reducedMotion
@@ -129,6 +139,13 @@ internal fun DominoHand(
         }
     }
 
+    LaunchedEffect(selected, visible) {
+        if (visible && selected != null) {
+            withFrameNanos { }
+            controlsRequester.bringIntoView()
+        }
+    }
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -151,15 +168,15 @@ internal fun DominoHand(
     ) {
         DominoHandHeader(
             visible = visible,
-            enabled = enabled,
+            enabled = canAct,
             dockedOnFelt = dockedOnFelt,
             onVisibility = onVisibility,
         )
         when {
-            DominoRules.canDraw(state, self) -> DominoButton(stringResource(Res.string.dom_draw), enabled) {
+            DominoRules.canDraw(state, self) -> DominoButton(stringResource(Res.string.dom_draw), canAct) {
                 onAction(DominoAction.Draw(self, state.public.token, state.public.move))
             }
-            DominoRules.canPass(state, self) -> DominoButton(stringResource(Res.string.dom_pass), enabled) {
+            DominoRules.canPass(state, self) -> DominoButton(stringResource(Res.string.dom_pass), canAct) {
                 onAction(DominoAction.Pass(self, state.public.token, state.public.move))
             }
         }
@@ -178,34 +195,42 @@ internal fun DominoHand(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 own.hand.forEach { tile ->
-                    DominoTileSlot(
-                        tile = tile,
-                        state = state,
-                        self = self,
-                        isSelected = selected == tile.id,
-                        isMyTurn = isMyTurn,
-                        enabled = enabled,
-                        slotShape = slotShape,
-                        drag = drag,
-                        motion = motion,
-                        onSelect = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selected = tile.id
-                        },
-                        onPlace = { end ->
-                            onAction(DominoAction.Place(self, state.public.token, state.public.move, tile.id, end))
-                        },
-                    )
+                    key(tile.id) {
+                        DominoTileSlot(
+                            tile = tile,
+                            state = state,
+                            self = self,
+                            isSelected = selected == tile.id,
+                            isMyTurn = isMyTurn,
+                            enabled = canAct,
+                            slotShape = slotShape,
+                            drag = drag,
+                            motion = motion,
+                            onSelect = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selected = tile.id
+                            },
+                            onPlace = { end ->
+                                onAction(DominoAction.Place(self, state.public.token, state.public.move, tile.id, end))
+                            },
+                        )
+                    }
                 }
             }
-            DominoPlacementControls(
-                chosen = own.hand.firstOrNull { it.id == selected },
-                state = state,
-                self = self,
-                isMyTurn = isMyTurn,
-                enabled = enabled,
-                onAction = onAction,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(controlsRequester),
+                verticalArrangement = Arrangement.spacedBy(spacing.s),
+            ) {
+                DominoPlacementControls(
+                    chosen = own.hand.firstOrNull { it.id == selected },
+                    state = state,
+                    self = self,
+                    isMyTurn = isMyTurn,
+                    enabled = canAct,
+                    dockedOnFelt = dockedOnFelt,
+                    onAction = onAction,
+                )
+            }
         }
     }
 }
@@ -228,7 +253,7 @@ private fun DominoHandHeader(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = stringResource(Res.string.dom_hand).uppercase(),
+                    text = stringResource(Res.string.dom_hand),
                     style = ParlorTheme.typography.labelSmall,
                     color = Color(0xFFABC3E8),
                 )
@@ -364,30 +389,44 @@ private fun DominoPlacementControls(
     self: PlayerId,
     isMyTurn: Boolean,
     enabled: Boolean,
+    dockedOnFelt: Boolean,
     onAction: (DominoAction) -> Unit,
 ) {
     if (chosen != null) {
+        val tileDescription = stringResource(Res.string.dom_tile, chosen.low, chosen.high)
         DominoRules.playableEnds(state, self, chosen).forEach { end ->
             val label = when {
                 state.public.chain.isEmpty() -> stringResource(Res.string.dom_open_tile)
                 end == DominoEnd.Left -> stringResource(Res.string.dom_end_a, state.public.chain.first().left)
                 else -> stringResource(Res.string.dom_end_b, state.public.chain.last().right)
             }
-            DominoButton(label, enabled, tile = "${chosen.low}–${chosen.high}") {
+            DominoButton(
+                text = label,
+                enabled = enabled,
+                tile = "${chosen.low}–${chosen.high}",
+                tileDescription = tileDescription,
+            ) {
                 onAction(DominoAction.Place(self, state.public.token, state.public.move, chosen.id, end))
             }
         }
     } else if (isMyTurn && DominoRules.hasMove(state, self)) {
-        PlacementHint(state, self)
+        PlacementHint(state, self, dockedOnFelt)
     }
 }
 
 @Composable
-private fun PlacementHint(state: DominoState, self: PlayerId) {
-    val opening = state.privatePerPlayer.getValue(self).requiredOpening
-    DominoBody(stringResource(if (opening != null) Res.string.dom_opener else Res.string.dom_pick))
+private fun PlacementHint(state: DominoState, self: PlayerId, dockedOnFelt: Boolean) {
+    val opening = state.privatePerPlayer[self]?.requiredOpening
+    val hintColor = if (dockedOnFelt) Color(0xFFD6E5DF) else ParlorTheme.colors.textSecondary
+    DominoBody(
+        text = stringResource(if (opening != null) Res.string.dom_opener else Res.string.dom_pick),
+        color = hintColor,
+    )
     if (state.public.chain.isNotEmpty() && DominoRules.hasMove(state, self)) {
-        DominoBody(stringResource(Res.string.dom_drag_hint))
+        DominoBody(
+            text = stringResource(Res.string.dom_drag_hint),
+            color = hintColor,
+        )
     }
 }
 
@@ -400,40 +439,85 @@ private fun Modifier.tileDrag(
     onPlace: (DominoEnd) -> Unit,
 ): Modifier {
     if (!enabled || ends.isEmpty()) return this
-    var origin by remember(tile) { mutableStateOf(Offset.Zero) }
+    val origin = remember(tile.id) { TileOrigin() }
+    val currentEnds by rememberUpdatedState(ends)
     val place by rememberUpdatedState(onPlace)
-    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(drag, tile) {
+    LaunchedEffect(drag, tile.id, ends) {
+        if (drag.tile?.id == tile.id) drag.legal = ends
+    }
+    DisposableEffect(drag, tile.id) {
+        onDispose {
+            if (drag.tile?.id == tile.id) drag.clear()
+        }
+    }
+    return onGloballyPositioned { origin.value = it.positionInRoot() }.pointerInput(drag, tile.id) {
         // Leave horizontal swipes to the scrollable rack. After lift, track both axes.
         detectDragGestures(
             orientationLock = Orientation.Vertical,
             onDragStart = { _, change, _ ->
-                drag.tile = tile
-                drag.legal = ends
-                drag.finger = origin + change.position
+                val activeEnds = currentEnds
+                if (activeEnds.isNotEmpty()) {
+                    drag.tile = tile
+                    drag.legal = activeEnds
+                    drag.finger = origin.value + change.position
+                }
             },
-            onDragCancel = drag::clear,
+            onDragCancel = {
+                if (drag.tile?.id == tile.id) drag.clear()
+            },
             onDragEnd = {
-                val end = drag.target()
-                drag.clear()
-                if (end != null) place(end)
+                if (drag.tile?.id == tile.id) {
+                    val end = drag.hoveredEnd
+                    drag.clear()
+                    if (end != null) place(end)
+                }
             },
         ) { change, _ ->
             change.consume()
-            drag.finger = origin + change.position
+            if (drag.tile?.id == tile.id) {
+                drag.finger = origin.value + change.position
+            }
         }
     }
 }
 
+@Stable
 internal class DominoDrag {
     var tile by mutableStateOf<DominoTile?>(null)
     var finger by mutableStateOf(Offset.Zero)
     var legal by mutableStateOf(emptySet<DominoEnd>())
-    val zones = mutableMapOf<DominoEnd, Rect>()
+    var visualLiftPx by mutableFloatStateOf(0f)
+    var hitPaddingPx by mutableFloatStateOf(0f)
+    val zones = mutableStateMapOf<DominoEnd, Rect>()
 
-    fun target(): DominoEnd? = legal.firstOrNull { zones[it]?.contains(finger) == true }
+    val hoveredEnd: DominoEnd? by derivedStateOf {
+        if (tile == null || legal.isEmpty()) return@derivedStateOf null
+        val visualCenter = Offset(finger.x, finger.y - visualLiftPx)
+        bestZoneMatch(finger, hitPaddingPx) ?: bestZoneMatch(visualCenter, hitPaddingPx)
+    }
+
+    fun target(): DominoEnd? = hoveredEnd
 
     fun clear() {
         tile = null
         legal = emptySet()
+    }
+
+    private fun bestZoneMatch(point: Offset, padding: Float): DominoEnd? {
+        var bestEnd: DominoEnd? = null
+        var bestDistanceSq = Float.POSITIVE_INFINITY
+        for (end in legal) {
+            val rect = zones[end] ?: continue
+            if (rect.inflate(padding).contains(point)) {
+                val dx = point.x - rect.center.x
+                val dy = point.y - rect.center.y
+                val distSq = dx * dx + dy * dy
+                if (distSq < bestDistanceSq) {
+                    bestDistanceSq = distSq
+                    bestEnd = end
+                }
+            }
+        }
+        return bestEnd
     }
 }

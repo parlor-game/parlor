@@ -327,6 +327,19 @@ class WhodunitPluginContractTest {
         ).newState
         assertFalse(plugin.local.isTerminal(assigned))
         assertTrue(plugin.local.isTerminal(ended))
+        assertNull(plugin.definition.completedOutcome(ended, localSeat = null))
+
+        val completedWin = assigned.copy(
+            phase = WhodunitPhase.PostGame,
+            public = assigned.public.copy(
+                verdict = com.parlor.games.whodunit.domain.event.Verdict.PlayersWin(
+                    assigned.hostOnly.killerCharacterId.raw,
+                ),
+            ),
+        )
+        val publicCompleted = WhodunitProjectionPolicy.toPublic(completedWin).state
+        assertNull(plugin.definition.completedOutcome(publicCompleted, localSeat = null))
+        assertNotNull(plugin.definition.completedOutcome(completedWin, localSeat = null))
 
         listOf(disconnected, dropped, droppedInPlay, ended).forEach { nonResumable ->
             val snapshot = validSnapshot.copy(phaseId = nonResumable.phase.id)

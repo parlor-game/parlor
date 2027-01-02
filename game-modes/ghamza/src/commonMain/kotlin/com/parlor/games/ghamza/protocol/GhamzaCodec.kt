@@ -12,7 +12,7 @@ import com.parlor.games.ghamza.domain.GhamzaProjection
 import com.parlor.games.ghamza.domain.GhamzaPublic
 import com.parlor.games.ghamza.domain.GhamzaState
 import com.parlor.games.ghamza.domain.GhamzaValidation
-import com.parlor.games.ghamza.protocol.GhamzaWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.games.ghamza.GhamzaIds
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.codec.SdkWireBounds
 import com.parlor.sdk.codec.VersionedEnvelopeWireCodec
@@ -25,7 +25,7 @@ object GhamzaCodec {
 
     val wireCodec: GameWireCodec<GhamzaState, GhamzaAction> =
         VersionedEnvelopeWireCodec<GhamzaState, GhamzaAction, PublicPayload, GhamzaPrivate>(
-            schemaVersion = SCHEMA_VERSION,
+            schemaVersion = GhamzaIds.VERSION,
             actionSerializer = GhamzaAction.serializer(),
             publicSerializer = PublicPayload.serializer(),
             privateSerializer = GhamzaPrivate.serializer(),

@@ -11,10 +11,12 @@ import com.parlor.games.wordimpostor.domain.WordImpostorState
 import com.parlor.games.wordimpostor.domain.WordImpostorValidation
 import com.parlor.games.wordimpostor.protocol.WordImpostorCodec
 import com.parlor.games.wordimpostor.protocol.WordImpostorSnapshotCodec
+import com.parlor.games.wordimpostor.ui.completedMatchOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -91,7 +93,11 @@ class WordImpostorScoringTest {
             val ordinary = state.players.map { it.id }.filter { it !in team }
             state = cast(state, state.players.associate { it.id to if (it.id in team) ordinary.first() else team.first() })
             for ((index, id) in team.withIndex()) {
-                val word = if (index == 0) state.hostOnly.wordId!! else state.hostOnly.choices.getValue(id).first { it != state.hostOnly.wordId }
+                val word = if (index == 0) {
+                    state.hostOnly.wordId!!
+                } else {
+                    state.hostOnly.choices.getValue(id).first { it != state.hostOnly.wordId }
+                }
                 state = reducer.apply(state, WordImpostorAction.Guess(id, state.public.token, word))
                 if (index == 0) assertEquals(expected, state.public.scores)
                 if (index == 0) expected[id] = expected.getValue(id) + 1
@@ -118,6 +124,31 @@ class WordImpostorScoringTest {
         assertNull(state.matchWinners())
         assertTrue(state.public.scores.values.all { it == 0 })
         assertTrue(state.hostOnly.votes.isEmpty() && state.hostOnly.guesses.isEmpty())
+        verify(state)
+    }
+
+    @Test fun zero_score_match_has_no_winners_and_abort_cannot_wipe_completed_match() {
+        val voting = voting(reducer.initial(players(4), WordImpostorSettings(impostors = 1, rounds = 1), 31))
+        val impostor = voting.hostOnly.impostors.single()
+        val ordinary = voting.players.map { it.id }.filter { it != impostor }
+        // Every ordinary player votes for another ordinary player -> 0 correct voters.
+        val votes = voting.players.associate { player ->
+            val target = ordinary.first { it != player.id }
+            player.id to target
+        }
+        var state = cast(voting, votes)
+        val wrongWord = state.hostOnly.choices.getValue(impostor).first { it != state.hostOnly.wordId }
+        state = reducer.apply(state, WordImpostorAction.Guess(impostor, state.public.token, wrongWord))
+        assertEquals(WordImpostorPhase.MatchResult, state.phase)
+        assertTrue(state.public.scores.values.all { it == 0 })
+        assertNull(state.matchWinners())
+        assertNull(state.completedMatchOutcome())
+        val definition = WordImpostorDefinition()
+        val outcome = assertNotNull(definition.completedOutcome(state, localSeat = ordinary.first()))
+        assertNull(outcome.winsBySeat)
+        assertNull(WordImpostorGamePlugin(definition).multiplayer.partyMatchWinners(state))
+        // Abort after MatchResult must preserve the completed match outcome.
+        assertEquals(state, reducer.apply(state, WordImpostorAction.Abort))
         verify(state)
     }
 

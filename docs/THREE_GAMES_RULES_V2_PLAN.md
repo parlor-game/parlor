@@ -32,7 +32,7 @@ requested channel; it does not certify Play/App Store readiness.
    confirm the word during the guessing phase.
 6. Bump all three game contract and snapshot/payload versions. Reject old
    payloads/retained game versions explicitly; do not reinterpret old scores
-   or silently migrate an active round. Keep protocol 4.2 and transport pins.
+   or silently migrate an active round. Keep the current session protocol (4.2 at implementation; now 4.3 on `main`) and transport pins.
 7. Add deterministic rules, malformed/duplicate-action, team/deal/threshold,
    privacy, replay, rematch and multiplayer recovery tests; update EN/AR UI
    and setup/result regressions. Run focused tests before broad gates.

@@ -1,11 +1,11 @@
 // Adapted from PartyDeck Standard, commit df649e6c896203bdf93130f6497e229757d5da30.
 package com.parlor.games.lastlight.ui.game
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +92,12 @@ internal fun RankSymbol(
     )
 }
 
+private val CardFaceShape = RoundedCornerShape(9.dp)
+private val CardBackBase = Color(0xFFB83755)
+private val CardBackEtching = Color(0xFFFFF0C5)
+private val CardBackMedallion = Color(0xFF281938)
+private val CardBackFlame = Color(0xFFFFAF5C)
+
 /** Printed artwork only; the caller owns the card's accessible name and action. */
 @Composable
 internal fun CardFace(
@@ -97,15 +105,14 @@ internal fun CardFace(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(9.dp)
     Box(
         modifier
-            .clip(shape)
+            .clip(CardFaceShape)
             .background(LastLightColors.CardPaper)
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) LastLightColors.Citron else LastLightColors.Outline,
-                shape = shape,
+                shape = CardFaceShape,
             )
             .clearAndSetSemantics { },
     ) {
@@ -130,51 +137,108 @@ internal fun CardFace(
     }
 }
 
+internal class CachedCardBack(
+    val size: Size,
+    val center: Offset,
+    val outerCorner: CornerRadius,
+    val innerOffset: Offset,
+    val innerSize: Size,
+    val thinStroke: Stroke,
+    val diamond: Path,
+    val medallionRadius: Float,
+    val lanternOffset: Offset,
+    val lanternSize: Size,
+    val lanternCorner: CornerRadius,
+    val lanternStroke: Stroke,
+    val capStart: Offset,
+    val capEnd: Offset,
+    val capWidth: Float,
+    val flameOffset: Offset,
+    val flameSize: Size,
+)
+
+internal fun buildCardBackCache(width: Float, height: Float): CachedCardBack {
+    val u = width / 32f
+    val center = Offset(width / 2f, height / 2f)
+    val diamond = Path().apply {
+        moveTo(center.x, height * .12f)
+        lineTo(width - 4 * u, center.y)
+        lineTo(center.x, height * .88f)
+        lineTo(4 * u, center.y)
+        close()
+    }
+    return CachedCardBack(
+        size = Size(width, height),
+        center = center,
+        outerCorner = CornerRadius(2 * u),
+        innerOffset = Offset(u, u),
+        innerSize = Size(width - 2 * u, height - 2 * u),
+        thinStroke = Stroke(.7f * u),
+        diamond = diamond,
+        medallionRadius = 7 * u,
+        lanternOffset = center - Offset(3.5f * u, 4 * u),
+        lanternSize = Size(7 * u, 9 * u),
+        lanternCorner = CornerRadius(u),
+        lanternStroke = Stroke(1.1f * u),
+        capStart = center - Offset(2 * u, 6 * u),
+        capEnd = center + Offset(2 * u, -6 * u),
+        capWidth = u,
+        flameOffset = center - Offset(1.5f * u, u),
+        flameSize = Size(3 * u, 4 * u),
+    )
+}
+
+internal fun DrawScope.drawCachedCardBack(cache: CachedCardBack) {
+    drawRoundRect(CardBackBase, size = cache.size, cornerRadius = cache.outerCorner)
+    drawRoundRect(
+        CardBackEtching,
+        cache.innerOffset,
+        cache.innerSize,
+        cache.outerCorner,
+        style = cache.thinStroke,
+    )
+    drawPath(cache.diamond, CardBackEtching, style = cache.thinStroke)
+    drawCircle(CardBackMedallion, cache.medallionRadius, cache.center)
+    drawRoundRect(
+        CardBackEtching,
+        cache.lanternOffset,
+        cache.lanternSize,
+        cache.lanternCorner,
+        style = cache.lanternStroke,
+    )
+    drawLine(CardBackEtching, cache.capStart, cache.capEnd, cache.capWidth)
+    drawOval(CardBackFlame, cache.flameOffset, cache.flameSize)
+}
+
 @Composable
 internal fun CardBack(modifier: Modifier = Modifier) {
-    Canvas(modifier.clearAndSetSemantics {}) {
-        val u = size.width / 32
-        val h = size.height
-        val etching = Color(0xFFFFF0C5)
-        drawRoundRect(Color(0xFFB83755), cornerRadius = CornerRadius(2 * u))
-        drawRoundRect(etching, Offset(u, u), Size(size.width - 2 * u, h - 2 * u),
-            CornerRadius(2 * u), style = Stroke(.7f * u))
-        val diamond = Path().apply {
-            moveTo(center.x, h * .12f)
-            lineTo(size.width - 4 * u, center.y)
-            lineTo(center.x, h * .88f)
-            lineTo(4 * u, center.y)
-            close()
-        }
-        drawPath(diamond, etching, style = Stroke(.7f * u))
-        drawCircle(Color(0xFF281938), 7 * u)
-        drawRoundRect(etching, center - Offset(3.5f * u, 4 * u), Size(7 * u, 9 * u),
-            CornerRadius(u), style = Stroke(1.1f * u))
-        drawLine(etching, center - Offset(2 * u, 6 * u), center + Offset(2 * u, -6 * u), u)
-        drawOval(Color(0xFFFFAF5C), center - Offset(1.5f * u, u), Size(3 * u, 4 * u))
-    }
+    Spacer(
+        modifier
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val cache = buildCardBackCache(size.width, size.height)
+                onDrawBehind { drawCachedCardBack(cache) }
+            },
+    )
 }
 
 @Composable
 internal fun SelectionMark(modifier: Modifier = Modifier) {
     val accent = LastLightColors.Citron
     val onAccent = LastLightColors.OnAccent
-    Canvas(modifier.clearAndSetSemantics { }) {
-        drawCircle(accent)
-        val stroke = size.minDimension * 0.11f
-        drawLine(
-            color = onAccent,
-            start = Offset(size.width * 0.25f, size.height * 0.51f),
-            end = Offset(size.width * 0.44f, size.height * 0.69f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = onAccent,
-            start = Offset(size.width * 0.44f, size.height * 0.69f),
-            end = Offset(size.width * 0.77f, size.height * 0.32f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-    }
+    Spacer(
+        modifier
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val stroke = size.minDimension * 0.11f
+                val start = Offset(size.width * 0.25f, size.height * 0.51f)
+                val mid = Offset(size.width * 0.44f, size.height * 0.69f)
+                val end = Offset(size.width * 0.77f, size.height * 0.32f)
+                onDrawBehind {
+                    drawCircle(accent)
+                    drawLine(onAccent, start, mid, strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(onAccent, mid, end, strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+            },
+    )
 }

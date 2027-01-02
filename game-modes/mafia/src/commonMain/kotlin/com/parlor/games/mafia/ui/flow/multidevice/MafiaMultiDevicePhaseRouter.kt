@@ -33,6 +33,7 @@ import com.parlor.games.mafia.domain.state.PublicPlayerSlot
 import com.parlor.games.mafia.domain.state.Role
 import com.parlor.games.mafia.domain.state.VoteOutcome
 import com.parlor.games.mafia.resources.Res
+import com.parlor.games.mafia.resources.reveal_eyebrow_your_role
 import com.parlor.games.mafia.resources.vote_outcome_all_abstained
 import com.parlor.games.mafia.resources.vote_outcome_eliminated
 import com.parlor.games.mafia.resources.vote_outcome_max_revotes
@@ -105,6 +106,9 @@ internal fun MafiaMultiDevicePhaseRouter(
     val dispatchAction: (MafiaAction) -> Unit = { action ->
         if (enabled) onAction(action)
     }
+    val displayNames = remember(state.public.roster, state.players) {
+        buildDisplayNameMap(state)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         val phase = state.phase
@@ -122,7 +126,7 @@ internal fun MafiaMultiDevicePhaseRouter(
             MafiaPhase.RoleAssignment -> RoleAssignmentSegment(
                 self = self,
                 priv = selfPrivate,
-                state = state,
+                displayNames = displayNames,
                 privacyEpoch = privacyEpoch,
                 onAction = dispatchAction,
             )
@@ -133,6 +137,8 @@ internal fun MafiaMultiDevicePhaseRouter(
                 self = self,
                 selfSlot = selfSlot,
                 priv = selfPrivate,
+                displayNames = displayNames,
+                enabled = enabled,
                 privacyEpoch = privacyEpoch,
                 onAction = dispatchAction,
             )
@@ -142,28 +148,34 @@ internal fun MafiaMultiDevicePhaseRouter(
                 state = state,
                 selfPlayerId = selfPlayerId,
                 priv = selfPrivate,
+                displayNames = displayNames,
                 onAction = dispatchAction,
             )
 
-            is MafiaPhase.Discussion -> DiscussionScreen(
-                day = phase.day,
-                aliveNames = state.public.roster
-                    .filter { it.alive && it.playerId !in state.public.droppedPlayers }
-                    .map { it.displayName },
-                deadNames = state.public.roster
-                    .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
-                    .map { it.displayName },
-                timerLabel = null,
-                isHost = isHost,
-                onOpenVote = { dispatchAction(MafiaAction.OpenVote) },
-                modifier = Modifier.fillMaxSize(),
-            )
+            is MafiaPhase.Discussion -> {
+                val (aliveNames, deadNames) = remember(state.public.roster, state.public.droppedPlayers) {
+                    val (alive, dead) = state.public.roster
+                        .filter { it.playerId !in state.public.droppedPlayers }
+                        .partition { it.alive }
+                    alive.map { it.displayName } to dead.map { it.displayName }
+                }
+                DiscussionScreen(
+                    day = phase.day,
+                    aliveNames = aliveNames,
+                    deadNames = deadNames,
+                    timerLabel = null,
+                    isHost = isHost,
+                    onOpenVote = { dispatchAction(MafiaAction.OpenVote) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             is MafiaPhase.Voting -> VotingSegment(
                 phase = phase,
                 state = state,
                 self = self,
                 selfSlot = selfSlot,
+                displayNames = displayNames,
                 onAction = dispatchAction,
             )
 
@@ -172,17 +184,21 @@ internal fun MafiaMultiDevicePhaseRouter(
                 state = state,
                 selfPlayerId = selfPlayerId,
                 priv = selfPrivate,
+                displayNames = displayNames,
                 onAction = dispatchAction,
             )
 
-            MafiaPhase.PostGame -> PostGameScreen(
-                winner = state.public.winner,
-                finalRoles = finalRoles(state),
-                summary = state.completedMatchOutcome(),
-                onExit = onLeave,
-                modifier = Modifier.fillMaxSize(),
-                returnToParty = returnToParty,
-            )
+            MafiaPhase.PostGame -> {
+                val finalRoleList = remember(state.public.roster) { finalRoles(state) }
+                PostGameScreen(
+                    winner = state.public.winner,
+                    finalRoles = finalRoleList,
+                    summary = state.completedMatchOutcome(),
+                    onExit = onLeave,
+                    modifier = Modifier.fillMaxSize(),
+                    returnToParty = returnToParty,
+                )
+            }
         }
     }
 }
@@ -217,7 +233,7 @@ private fun SetupSegment(
 private fun RoleAssignmentSegment(
     self: Player?,
     priv: MafiaPrivate?,
-    state: MafiaState,
+    displayNames: Map<PlayerId, String>,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
 ) {
@@ -236,8 +252,12 @@ private fun RoleAssignmentSegment(
         )
         return
     }
+    val knownTeammateNames = remember(priv.knownTeammates, displayNames) {
+        priv.knownTeammates.mapNotNull(displayNames::get)
+    }
     MafiaPrivateAcknowledgement(
         player = self,
+        eyebrow = stringResource(Res.string.reveal_eyebrow_your_role),
         onAcknowledged = { onAction(MafiaAction.AcknowledgeRoleViewed(self.id)) },
         privacyEpoch = privacyEpoch,
     ) { onHidden ->
@@ -245,7 +265,7 @@ private fun RoleAssignmentSegment(
             playerName = self.displayName,
             role = priv.role,
             team = priv.team,
-            knownTeammateNames = priv.knownTeammates.mapNotNull { id -> displayNameOf(state, id) },
+            knownTeammateNames = knownTeammateNames,
             onAcknowledged = onHidden,
             modifier = Modifier.fillMaxSize(),
         )
@@ -261,6 +281,8 @@ private fun NightSegment(
     self: Player?,
     selfSlot: PublicPlayerSlot?,
     priv: MafiaPrivate?,
+    displayNames: Map<PlayerId, String>,
+    enabled: Boolean,
     privacyEpoch: Long,
     onAction: (MafiaAction) -> Unit,
 ) {
@@ -282,17 +304,25 @@ private fun NightSegment(
         return
     }
 
+    var inlineDetectiveResult by remember(phase, self.id, privacyEpoch) { mutableStateOf(false) }
+
     // Detective who already inspected this night: show the private result first.
     val detectiveResult = priv.pendingDetectiveResult
     if (detectiveResult != null && !priv.detectiveResultAcknowledged) {
         MafiaPrivateAcknowledgement(
             player = self,
-            onAcknowledged = { onAction(MafiaAction.AcknowledgeDetectiveResult(self.id)) },
+            eyebrow = stringResource(Res.string.waiting_night_eyebrow),
+            onAcknowledged = {
+                inlineDetectiveResult = false
+                onAction(MafiaAction.AcknowledgeDetectiveResult(self.id))
+            },
             privacyEpoch = privacyEpoch,
+            initialRevealed = inlineDetectiveResult,
+            onCovered = { inlineDetectiveResult = false },
         ) { onHidden ->
             DetectiveResultScreen(
                 detectiveName = self.displayName,
-                inspectedName = displayNameOf(state, detectiveResult.target) ?: detectiveResult.target.raw,
+                inspectedName = displayNames[detectiveResult.target] ?: detectiveResult.target.raw,
                 seesAs = detectiveResult.seesAs,
                 onAcknowledged = onHidden,
                 modifier = Modifier.fillMaxSize(),
@@ -313,7 +343,10 @@ private fun NightSegment(
     }
 
     var revealed by remember(phase, self.id, privacyEpoch) { mutableStateOf(false) }
-    InPlaceBackHandler(revealed) { revealed = false }
+    InPlaceBackHandler(revealed) {
+        revealed = false
+        inlineDetectiveResult = false
+    }
     if (!revealed) {
         MafiaRoleRevealGateScreen(
             playerName = self.displayName,
@@ -324,19 +357,29 @@ private fun NightSegment(
         return
     }
 
-    val targets = buildTargets(
-        state = state,
-        selfPlayerId = self.id,
-        role = priv.role,
-        settings = state.public.settings,
-    )
+    val targets = remember(
+        state.public.roster,
+        state.public.droppedPlayers,
+        state.public.settings,
+        self.id,
+        priv.role,
+        priv.knownTeammates,
+        priv.previousDoctorProtect,
+    ) {
+        buildTargets(
+            state = state,
+            selfPlayerId = self.id,
+            role = priv.role,
+            settings = state.public.settings,
+        )
+    }
     when (priv.role) {
         Role.Mafia -> MafiaKillVoteScreen(
             voterName = self.displayName,
             targets = targets,
             coordinationRound = phase.mafiaCoordinationRound,
             previousRoundTally = priv.mafiaCoordination?.previousRoundTally,
-            targetNameLookup = { id -> displayNameOf(state, id) ?: id.raw },
+            targetNameLookup = { id -> displayNames[id] ?: id.raw },
             onSubmit = { picked -> onAction(MafiaAction.SubmitMafiaKillVote(self.id, picked)) },
             modifier = Modifier.fillMaxSize(),
         )
@@ -351,7 +394,10 @@ private fun NightSegment(
         Role.Detective -> DetectiveInspectScreen(
             detectiveName = self.displayName,
             targets = targets,
-            onSubmit = { picked -> onAction(MafiaAction.SubmitDetectiveInspect(self.id, picked)) },
+            onSubmit = { picked ->
+                if (enabled && picked != null) inlineDetectiveResult = true
+                onAction(MafiaAction.SubmitDetectiveInspect(self.id, picked))
+            },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -372,11 +418,12 @@ private fun NightAnnouncementSegment(
     state: MafiaState,
     selfPlayerId: PlayerId,
     priv: MafiaPrivate?,
+    displayNames: Map<PlayerId, String>,
     onAction: (MafiaAction) -> Unit,
 ) {
     val mayAcknowledge = canAcknowledgeAnnouncement(state, selfPlayerId)
     val announcement = state.public.lastNight
-    val killedName = announcement?.killedPlayerId?.let { displayNameOf(state, it) }
+    val killedName = announcement?.killedPlayerId?.let(displayNames::get)
     val killedSlot = announcement?.killedPlayerId?.let { id ->
         state.public.roster.firstOrNull { it.playerId == id }
     }
@@ -415,6 +462,7 @@ private fun VotingSegment(
     state: MafiaState,
     self: Player?,
     selfSlot: PublicPlayerSlot?,
+    displayNames: Map<PlayerId, String>,
     onAction: (MafiaAction) -> Unit,
 ) {
     val activeVote = state.public.activeVote
@@ -440,22 +488,31 @@ private fun VotingSegment(
         )
         return
     }
-    val candidates = activeVote.candidates
-        .filter { state.public.settings.allowSelfVote || it != self.id }
-        .map { id ->
-            val slot = state.public.roster.firstOrNull { it.playerId == id }
-            PickableTarget(
-                id = id,
-                name = slot?.displayName ?: id.raw,
-            )
-        }
+    val candidates = remember(
+        activeVote.candidates,
+        state.public.settings.allowSelfVote,
+        self.id,
+        displayNames,
+    ) {
+        activeVote.candidates
+            .filter { state.public.settings.allowSelfVote || it != self.id }
+            .map { id ->
+                PickableTarget(
+                    id = id,
+                    name = displayNames[id] ?: id.raw,
+                )
+            }
+    }
+    val eliminatedNames = remember(state.public.roster, state.public.droppedPlayers) {
+        state.public.roster
+            .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
+            .map { it.displayName }
+    }
     VoteCastScreen(
         voterName = self.displayName,
         candidates = candidates,
         revoteRound = phase.revoteRound,
-        eliminated = state.public.roster
-            .filter { !it.alive && it.playerId !in state.public.droppedPlayers }
-            .map { it.displayName },
+        eliminated = eliminatedNames,
         onCast = { target -> onAction(MafiaAction.CastVote(self.id, target)) },
         onAbstain = { onAction(MafiaAction.AbstainVote(self.id)) },
         modifier = Modifier.fillMaxSize(),
@@ -470,6 +527,7 @@ private fun VoteAnnouncementSegment(
     state: MafiaState,
     selfPlayerId: PlayerId,
     priv: MafiaPrivate?,
+    displayNames: Map<PlayerId, String>,
     onAction: (MafiaAction) -> Unit,
 ) {
     val mayAcknowledge = canAcknowledgeAnnouncement(state, selfPlayerId)
@@ -489,7 +547,7 @@ private fun VoteAnnouncementSegment(
     VoteAnnouncementScreen(
         day = day,
         tally = announcement?.tally.orEmpty(),
-        nameLookup = { id -> displayNameOf(state, id) ?: id.raw },
+        nameLookup = { id -> displayNames[id] ?: id.raw },
         eliminatedName = eliminatedSlot?.displayName,
         eliminatedRole = eliminatedRoleLabel,
         outcomeLine = outcomeText,
@@ -594,6 +652,12 @@ private fun outcomeLine(outcome: VoteOutcome): String = when (outcome) {
     VoteOutcome.MaxRevotesReached -> stringResource(Res.string.vote_outcome_max_revotes)
     VoteOutcome.AllAbstained -> stringResource(Res.string.vote_outcome_all_abstained)
 }
+
+private fun buildDisplayNameMap(state: MafiaState): Map<PlayerId, String> =
+    buildMap(state.public.roster.size + state.players.size) {
+        state.players.forEach { put(it.id, it.displayName) }
+        state.public.roster.forEach { put(it.playerId, it.displayName) }
+    }
 
 internal fun displayNameOf(state: MafiaState, id: PlayerId): String? =
     state.public.roster.firstOrNull { it.playerId == id }?.displayName

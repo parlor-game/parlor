@@ -19,13 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
@@ -81,6 +83,7 @@ fun RevealStageScreen(
     onAcknowledge: (() -> Unit)?,
     waitingLabel: String? = null,
     modifier: Modifier = Modifier,
+    caseDirection: TextDirection = TextDirection.Content,
 ) {
     val colors = ParlorTheme.colors
     val reduced = ParlorTheme.reducedMotion
@@ -119,7 +122,7 @@ fun RevealStageScreen(
     var stage by remember { mutableStateOf(if (reduced) 2 else 0) }
     var cardAccessible by remember { mutableStateOf(reduced) }
     var narrativeAccessible by remember { mutableStateOf(reduced) }
-    LaunchedEffect(reduced) {
+    LaunchedEffect(reduced, verdict) {
         if (reduced) {
             stage = 2
             cardAccessible = true
@@ -140,7 +143,7 @@ fun RevealStageScreen(
         narrativeAccessible = true
     }
 
-    val accentLineProgress by animateFloatAsState(
+    val accentLineProgressState = animateFloatAsState(
         targetValue = if (stage >= 1) 1f else 0f,
         animationSpec = tween(
             durationMillis = motion.durationSlow,
@@ -148,7 +151,7 @@ fun RevealStageScreen(
         ),
         label = "reveal-accent-line",
     )
-    val cardAlpha by animateFloatAsState(
+    val cardAlphaState = animateFloatAsState(
         targetValue = if (stage >= 1) 1f else 0f,
         animationSpec = tween(
             durationMillis = motion.durationSlow,
@@ -156,7 +159,7 @@ fun RevealStageScreen(
         ),
         label = "reveal-card-alpha",
     )
-    val narrativeAlpha by animateFloatAsState(
+    val narrativeAlphaState = animateFloatAsState(
         targetValue = if (stage >= 2) 1f else 0f,
         animationSpec = tween(
             durationMillis = motion.durationSlow,
@@ -176,11 +179,15 @@ fun RevealStageScreen(
                 color = accentColor,
                 modifier = Modifier.semantics { heading() },
             )
-            // Accent line — amber bar that draws in from zero width.
+            // Accent line — amber bar that draws in via draw-phase scaleX (zero relayout).
             Box(
                 modifier = Modifier
-                    .width(ParlorTheme.spacing.xxl * accentLineProgress)
+                    .width(ParlorTheme.spacing.xxl)
                     .height(ParlorTheme.spacing.xxs)
+                    .graphicsLayer {
+                        scaleX = accentLineProgressState.value
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
                     .background(colors.accentEmber),
             )
             Text(
@@ -193,13 +200,13 @@ fun RevealStageScreen(
         ParlorCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(cardAlpha)
+                .graphicsLayer { alpha = cardAlphaState.value }
                 .then(
                     if (cardAccessible) {
                         Modifier
                     } else {
                         Modifier.clearAndSetSemantics { }
-                    }
+                    },
                 ),
             contentPadding = ParlorTheme.spacing.l,
             hero = true,
@@ -209,7 +216,7 @@ fun RevealStageScreen(
                 EyebrowLabel(text = stringResource(Res.string.reveal_stage_killer_was_label))
                 Text(
                     text = killerDisplayName,
-                    style = ParlorTheme.typography.headingLarge,
+                    style = ParlorTheme.typography.headingLarge.copy(textDirection = caseDirection),
                     color = colors.textPrimary,
                     modifier = Modifier.semantics {
                         // This node enters the tree only after the card has
@@ -219,10 +226,10 @@ fun RevealStageScreen(
                 )
                 Text(
                     text = revealNarrative,
-                    style = ParlorTheme.typography.bodyLarge,
+                    style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
                     color = colors.textSecondary,
                     modifier = Modifier
-                        .alpha(narrativeAlpha)
+                        .graphicsLayer { alpha = narrativeAlphaState.value }
                         .then(
                             if (narrativeAccessible) {
                                 Modifier.semantics {
@@ -230,7 +237,7 @@ fun RevealStageScreen(
                                 }
                             } else {
                                 Modifier.clearAndSetSemantics { }
-                            }
+                            },
                         ),
                 )
             }

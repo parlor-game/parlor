@@ -18,6 +18,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import com.parlor.games.mafia.resources.vote_public_label
 import com.parlor.games.mafia.ui.components.MafiaTable
 import org.jetbrains.compose.resources.stringResource
 
+@Immutable
 data class PickableTarget(
     val id: PlayerId,
     val name: String,
@@ -83,17 +85,23 @@ fun TargetPickerScreen(
     privateSelection: Boolean = true,
     eliminated: List<String> = emptyList(),
 ) {
-    val selectableTargetIds = targets.filter(PickableTarget::enabled).map(PickableTarget::id)
+    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val selectableTargetIds = remember(targets) {
+        targets.filter(PickableTarget::enabled).map(PickableTarget::id)
+    }
     var selected: PlayerId? by remember(selectableTargetIds) { mutableStateOf(null) }
     val validSelection = validTargetSelection(selected, targets)
+    val choices = remember(allowSkip) { if (allowSkip) listOf(false, true) else listOf(true) }
     InPlaceBackHandler(selected != null) { selected = null }
 
     MafiaTable(
         modifier = modifier,
         night = privateSelection,
         actions = {
-            val choices = if (allowSkip) listOf(false, true) else listOf(true)
-            AdaptiveCardGrid(choices, columns = choices.size) { confirm ->
+            AdaptiveCardGrid(
+                choices,
+                columns = if (compactTypography) 1 else choices.size,
+            ) { confirm ->
                 val label = if (confirm) submitLabel else skipLabel
                 ParlorButton(
                     label = label,
@@ -113,7 +121,13 @@ fun TargetPickerScreen(
                 tone = ParlorContextTone.Private,
             )
         }
-        PhaseCard(eyebrow, headline, instructions, night = privateSelection)
+        PhaseCard(
+            eyebrow = eyebrow,
+            headline = headline,
+            instructions = instructions,
+            night = privateSelection,
+            compactTypography = compactTypography,
+        )
         if (!privateSelection) {
             ContextRibbon(
                 label = stringResource(Res.string.vote_public_label),
@@ -132,14 +146,16 @@ fun TargetPickerScreen(
             if (!privateSelection) Text(stringResource(Res.string.discussion_alive_card),
                 color = ParlorTheme.colors.textSecondary, style = ParlorTheme.typography.labelMedium)
             val columns = when {
-                privateSelection || targets.size < 3 -> 1
+                privateSelection || compactTypography || targets.size < 3 -> 1
                 targets.size == 4 -> 2
                 else -> 3
             }
+            val portrait = !privateSelection && targets.size >= 3 && !compactTypography
             AdaptiveCardGrid(targets, columns = columns) { target ->
                 TargetRow(
                     target = target,
-                    portrait = !privateSelection && targets.size >= 3 && LocalDensity.current.fontScale < COMPACT_FONT_SCALE_LIMIT,
+                    portrait = portrait,
+                    compactTypography = compactTypography,
                     selected = target.id == validSelection,
                     onClick = { selected = target.id },
                 )
@@ -154,11 +170,17 @@ fun TargetPickerScreen(
 }
 
 @Composable
-private fun PhaseCard(eyebrow: String, headline: String, instructions: String, night: Boolean) {
-    val paper = if (night) Color(0xFF362C70) else ParlorArtwork.Moon.pigment
-    val ink = if (night) Color(0xFFFCFAFF) else ParlorTheme.colors.textOnPaper
+private fun PhaseCard(
+    eyebrow: String,
+    headline: String,
+    instructions: String,
+    night: Boolean,
+    compactTypography: Boolean,
+) {
+    val paper = if (night) NightPhasePaper else ParlorArtwork.Moon.pigment
+    val ink = if (night) NightPhaseInk else ParlorTheme.colors.textOnPaper
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(paper).padding(16.dp),
+        Modifier.fillMaxWidth().clip(PhaseCardShape).background(paper).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +188,9 @@ private fun PhaseCard(eyebrow: String, headline: String, instructions: String, n
                 Text(eyebrow, color = ink, style = ParlorTheme.typography.labelMedium)
                 Text(headline, color = ink, style = ParlorTheme.typography.headingLarge, modifier = Modifier.semantics { heading() })
             }
-            CatalogArtworkBadge(ParlorArtwork.Moon, Modifier.size(62.dp))
+            if (!compactTypography) {
+                CatalogArtworkBadge(ParlorArtwork.Moon, Modifier.size(62.dp))
+            }
         }
         Text(instructions, color = ink, style = ParlorTheme.typography.bodyMedium)
     }
@@ -184,11 +208,12 @@ internal fun validTargetSelection(
 private fun TargetRow(
     target: PickableTarget,
     portrait: Boolean,
+    compactTypography: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(ParlorTheme.radii.card)
-    val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
+    val cardRadius = ParlorTheme.radii.card
+    val shape = remember(cardRadius) { RoundedCornerShape(cardRadius) }
     val borderColor = if (selected) ParlorTheme.colors.accentEmber else ParlorTheme.colors.borderSubtle
     val borderWidth = if (selected) ParlorTheme.borders.regular else ParlorTheme.borders.hairline
     val backgroundColor = if (selected) {
@@ -260,5 +285,8 @@ private fun TargetRow(
     }
 }
 
+private val PhaseCardShape = RoundedCornerShape(24.dp)
+private val NightPhasePaper = Color(0xFF362C70)
+private val NightPhaseInk = Color(0xFFFCFAFF)
 private const val COMPACT_FONT_SCALE_LIMIT = 1.3f
 private const val SELECTED_BG_ALPHA = 0.12f

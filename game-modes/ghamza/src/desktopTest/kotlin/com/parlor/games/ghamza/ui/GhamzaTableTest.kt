@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.parlor.core.ids.CaseId
 import com.parlor.designsystem.theme.ThemeMode
 import com.parlor.designsystem.localization.AppLanguage
 import com.parlor.designsystem.localization.asBidiArgument
@@ -171,7 +173,11 @@ class GhamzaTableTest {
         assertEquals(GhamzaPhase.FinalGuess, state.phase)
         val lastReport = state.public.recentReports.last()
         val reportedName = state.players.first { it.id == lastReport.player }.displayName.asBidiArgument()
-        onNodeWithText(localized("$reportedName was winked at · attempt ${lastReport.attempt}", "$reportedName اتغمزله · محاولة ${lastReport.attempt}")).assertExists()
+        val reportLabel = localized(
+            "$reportedName was winked at · life ${lastReport.attempt}",
+            "$reportedName اتغمزله · حياة ${lastReport.attempt}",
+        )
+        onNodeWithText(reportLabel).assertExists()
         val winker = state.players.first { it.id == state.hostOnly.winker }
         onNodeWithText(winker.displayName).reachable().performClick()
         onNodeWithText(localized("Lock my guess", "ثبّت تخميني")).reachable().performClick()
@@ -184,13 +190,64 @@ class GhamzaTableTest {
         onNodeWithText("SCORES").assertDoesNotExist()
         onNodeWithText(localized("Everyone returns with full lives", "الكل يرجع بحياة كاملة"), substring = true)
             .assertDoesNotExist()
-        onNodeWithText(localized("${winker.displayName.asBidiArgument()} is eliminated this round", "${winker.displayName.asBidiArgument()} خرج من الجولة دي")).assertExists()
+        val eliminatedLabel = localized(
+            "${winker.displayName.asBidiArgument()} is eliminated this round",
+            "${winker.displayName.asBidiArgument()} خرج من الجولة دي",
+        )
+        onNodeWithText(eliminatedLabel).assertExists()
         onNodeWithText(localized("Play again · new roles", "العبوا تاني · أدوار جديدة")).reachable().performClick()
         assertEquals(GhamzaPhase.Reveal, state.phase)
         assertTrue(state.public.reports.values.all { it == 0 })
         capturePublicGameFrame("ghamza", "rematch-covered-${language.tag}-${themeMode.name.lowercase()}-2.0")
         assertPrimaryControlInViewport(localized("Reveal my role", "اكشف دوري"))
         onNodeWithText(localized("Reveal my role", "اكشف دوري")).reachable().assertIsEnabled()
+    }
+
+    @Test
+    fun winker_social_screen_matches_guest_cta_without_dispatching_a_report() = runComposeUiTest {
+        val reducer = GhamzaReducer()
+        val initial = reducer.initial(uiPlayers(4), GhamzaSettings(2, 1), 2)
+        val social = initial.players.fold(initial) { current, player ->
+            reducer.apply(current, GhamzaAction.Ready(player.id, current.public.token))
+        }
+        val winker = checkNotNull(social.hostOnly.winker)
+        var sent: GhamzaAction? = null
+        val back = InPlaceBackOwner()
+        setContent {
+            GameUiFrame(width = 320, height = 740, fontScale = 2f, backOwner = back) {
+                GhamzaTable(GhamzaProjection.toPlayer(social, winker).state, winker, false, true, 0, { sent = it }, {})
+            }
+        }
+        onNodeWithText("I was winked at").reachable().assertIsEnabled().performClick()
+        onNodeWithText("Only guests report winks").assertExists()
+        assertEquals(null, sent)
+        runOnIdle { assertTrue(back.handleBack()) }
+        onNodeWithText("Only guests report winks").assertDoesNotExist()
+        onNodeWithText("I was winked at").reachable().assertIsEnabled()
+    }
+
+    @Test
+    fun unhydrated_peer_placeholder_blocks_reveal_instead_of_claiming_guest() = runComposeUiTest {
+        val state = GhamzaReducer().initial(uiPlayers(3), GhamzaSettings(), 42)
+        val self = checkNotNull(state.hostOnly.winker)
+        val placeholder = GhamzaProjection.toPublic(state).state
+        setContent {
+            GameUiFrame {
+                GhamzaTable(placeholder, self, false, true, 0, {}, {})
+            }
+        }
+        onNodeWithText("Reveal my role").reachable().assertIsNotEnabled()
+        onNodeWithText("You are a guest").assertDoesNotExist()
+    }
+
+    @Test
+    fun settings_content_falls_back_cleanly_on_unrecognized_case_id() = runComposeUiTest {
+        setContent {
+            GameUiFrame {
+                GhamzaSettingsContent(caseId = CaseId("unknown-future-preset"), enabled = true, onChange = {})
+            }
+        }
+        onNodeWithText("Circle settings").assertExists()
     }
 
     private fun ComposeUiTest.assertPrimaryControlInViewport(text: String) {

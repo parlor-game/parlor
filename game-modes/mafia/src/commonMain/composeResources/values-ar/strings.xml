@@ -62,6 +62,8 @@
     <!-- Player entry -->
     <string name="player_entry_headline">من سيلعب؟</string>
     <string name="player_entry_field_format">اللاعب %1$d</string>
+    <string name="player_entry_error_required">أدخل اسمًا</string>
+    <string name="player_entry_error_duplicate">يجب أن يكون لكل لاعب اسم مختلف</string>
     <string name="player_entry_continue">متابعة</string>
     <string name="player_entry_continue_description">المتابعة إلى الإعدادات</string>
 
@@ -103,6 +105,7 @@
     <string name="settings_error_max_revotes_above_maximum_format">يجب ألا يتجاوز عدد إعادات التصويت %1$d (كان %2$d).</string>
     <string name="settings_error_timers_not_supported">المراحل المؤقتة غير متاحة في هذا الإصدار.</string>
     <string name="settings_error_duration_too_short_format">مدة %1$s يجب أن تكون %2$d ثوانٍ على الأقل.</string>
+    <string name="settings_duration_discussion">النقاش</string>
 
     <!-- Role reveal -->
     <string name="reveal_your_job">مهمتك</string>
@@ -192,12 +195,6 @@
     <string name="postgame_exit">العودة إلى الصفحة الرئيسية</string>
     <string name="postgame_exit_description">الخروج من لعبة حرامية وظباط</string>
 
-    <!-- Multi-device host lobby -->
-
-    <!-- استرداد المضيف عند انقطاع لاعب -->
-
-    <!-- Multi-device peer lobby -->
-
     <string name="discussion_public_table">ناقشوا معًا</string>
     <string name="discussion_host_next">افتح التصويت بعد أن يأخذ الجميع فرصتهم في الكلام.</string>
     <string name="discussion_peer_next">يفتح المضيف التصويت عند انتهاء النقاش.</string>
@@ -205,7 +202,7 @@
     <string name="vote_public_label">تصويت علني</string>
     <string name="vote_public_detail">اختيارك ظاهر للجميع.</string>
     <string name="setup_standard">مقترح</string>
-    <string name="setup_classic">مافيا فقط</string>
+    <string name="setup_classic">حرامية فقط</string>
 
     <!-- Catalog & party presentation -->
     <string name="mafia_title">حرامية وظباط</string>
@@ -215,5 +212,5 @@
     <string name="mafia_open">افتح حرامية وظباط</string>
     <string name="mafia_open_description">افتح لعبة حرامية وظباط.</string>
     <string name="mafia_genre">أدوار سرية</string>
-    <string name="mafia_party_rules">المافيا الكلاسيكية بأدوار تناسب عدد اللاعبين المتصلين. يصوّت أهل المدينة نهارًا وتتحرك المافيا ليلًا.</string>
+    <string name="mafia_party_rules">حرامية وظباط الكلاسيكية بأدوار تناسب عدد اللاعبين المتصلين. يصوّت الظباط نهارًا ويتحرك الحرامية ليلًا.</string>
 </resources>

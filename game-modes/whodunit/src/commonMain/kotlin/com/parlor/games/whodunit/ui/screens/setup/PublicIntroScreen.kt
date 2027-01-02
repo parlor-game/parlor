@@ -13,8 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import com.parlor.designsystem.components.CatalogArtworkBadge
 import com.parlor.designsystem.components.EyebrowLabel
 import com.parlor.designsystem.components.ParlorButton
@@ -37,6 +41,9 @@ fun PublicIntroScreen(
     bedrockClues: List<String>,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    caseDirection: TextDirection = TextDirection.Content,
+    waitingMessage: String? = null,
+    continueEnabled: Boolean = true,
 ) {
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
     WhodunitTable(
@@ -60,7 +67,7 @@ fun PublicIntroScreen(
                 EyebrowLabel(text = stringResource(Res.string.setup_intro_read_aloud_eyebrow))
                 Text(
                     text = title,
-                    style = ParlorTheme.typography.headingLarge,
+                    style = ParlorTheme.typography.headingLarge.copy(textDirection = caseDirection),
                     color = ParlorTheme.colors.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -68,7 +75,7 @@ fun PublicIntroScreen(
         }
         Text(
             text = intro,
-            style = ParlorTheme.typography.bodyLarge,
+            style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
             color = ParlorTheme.colors.textSecondary,
         )
         ParlorCard(
@@ -89,17 +96,29 @@ fun PublicIntroScreen(
                     }
                     Text(
                         text = stringResource(Res.string.round_clue_bullet_format, clue),
-                        style = ParlorTheme.typography.bodyLarge,
+                        style = ParlorTheme.typography.bodyLarge.copy(textDirection = caseDirection),
                         color = ParlorTheme.colors.textPrimary,
                     )
                 }
             }
+        }
+        if (waitingMessage != null) {
+            Text(
+                text = waitingMessage,
+                style = ParlorTheme.typography.bodyMedium,
+                color = ParlorTheme.colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         Spacer(Modifier.height(ParlorTheme.spacing.s))
         ParlorButton(
             label = stringResource(Res.string.setup_intro_continue),
             contentDescription = stringResource(Res.string.setup_intro_continue_description),
             onClick = onContinue,
+            enabled = continueEnabled,
             modifier = Modifier.fillMaxWidth(),
         )
     }

@@ -17,7 +17,9 @@ object LastLightSnapshotRecovery {
     const val PLAY_MODE_KEY: String = "playMode"
     const val PASS_AND_PLAY_MODE: String = "PassAndPlay"
 
-    private val validator = LastLightCanonicalStateValidator(LastLightReducer(LastLightRandom::forRound))
+    private val validator = LastLightCanonicalStateValidator(
+        LastLightReducer(LastLightRandom::forRound, certifyCanonical = true),
+    )
 
     fun metadata(): Map<String, String> = mapOf(PLAY_MODE_KEY to PASS_AND_PLAY_MODE)
 

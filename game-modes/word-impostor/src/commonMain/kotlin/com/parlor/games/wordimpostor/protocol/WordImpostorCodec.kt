@@ -2,6 +2,7 @@ package com.parlor.games.wordimpostor.protocol
 
 import com.parlor.core.ids.PlayerId
 import com.parlor.engine.state.Player
+import com.parlor.games.wordimpostor.WordImpostorIds
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorActionValidation
 import com.parlor.games.wordimpostor.domain.WordImpostorAuthority
@@ -12,7 +13,6 @@ import com.parlor.games.wordimpostor.domain.WordImpostorProjection
 import com.parlor.games.wordimpostor.domain.WordImpostorPublic
 import com.parlor.games.wordimpostor.domain.WordImpostorState
 import com.parlor.games.wordimpostor.domain.WordImpostorValidation
-import com.parlor.games.wordimpostor.protocol.WordImpostorWireFormat.Companion.SCHEMA_VERSION
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.codec.SdkWireBounds
 import com.parlor.sdk.codec.VersionedEnvelopeWireCodec
@@ -25,7 +25,7 @@ object WordImpostorCodec {
 
     val wireCodec: GameWireCodec<WordImpostorState, WordImpostorAction> =
         VersionedEnvelopeWireCodec(
-            schemaVersion = SCHEMA_VERSION,
+            schemaVersion = WordImpostorIds.VERSION,
             actionSerializer = WordImpostorAction.serializer(),
             publicSerializer = PublicPayload.serializer(),
             privateSerializer = WordImpostorPrivate.serializer(),

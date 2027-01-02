@@ -120,7 +120,7 @@ that name. Case variants are distinct labels; all authorization remains bound
 to authenticated player IDs.
 
 Starting gameplay uses the reliable protocol-4.x transaction introduced in
-4.0 and retained by 4.2:
+4.0 and retained by 4.3:
 
 ```text
 SessionStarting(startId) -> SessionStartReady(startId)
@@ -156,7 +156,7 @@ never trusted. Duplicate command IDs are idempotent; stale revisions and
 sequence gaps are rejected and trigger snapshot revalidation, not blind replay.
 Every `PlayerSnapshot` carries `nextExpectedClientSequence`; a newly created or
 resumed peer installs that value atomically with the snapshot before enabling
-the next command. This protocol-4.2 field prevents a retained host from treating
+the next command. This protocol-4.3 field prevents a retained host from treating
 the resumed peer's first legitimate action as a duplicate.
 
 Legacy `JoinRequest`, `ActionSubmit`, split public/private snapshots, and JSON

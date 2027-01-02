@@ -71,14 +71,14 @@ the entire operational pipeline is skipped on pushes.
    image/installer/runtime/notices verification, not a weaker alternate packager.
 2. The seal job downloads every platform, verifies exact-source attestations and
    hashes, then freezes and attests the complete seven-file test bundle.
-3. Run **full Production verification** at the same SHA. All six mandatory jobs
-   must pass in one run; focused/historical results cannot substitute.
+3. Run **full Production verification** at the same SHA. All five mandatory check
+   groups must pass in one run; focused/historical results cannot substitute.
 4. Dispatch `mode=publish`, the successful test `test_run`, and
    `acknowledge_test_limits=true` on that **same source**. Only this job has
    `contents: write`; no production signing secrets are used anywhere in this
    workflow. Explicit maintainer dispatch is testing publication authorization,
    not a fabricated production environment/physical acceptance receipt.
-5. Publication validates the build run, all six verification jobs, every byte
+5. Publication validates the build run, all five verification check groups, every byte
    and all seven attestations. It creates an immutable
    `github-test-v<version>-b<build>-r<build-run>` tag at the exact source, uploads
    a draft, reads every asset back, then exposes a **prerelease, never Latest**.

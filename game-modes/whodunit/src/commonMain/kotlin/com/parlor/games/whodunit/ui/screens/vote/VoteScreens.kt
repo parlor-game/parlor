@@ -36,12 +36,14 @@ import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.whodunit.resources.Res
 import com.parlor.games.whodunit.resources.private_player_only_format
 import com.parlor.games.whodunit.resources.private_screen_label
+import com.parlor.games.whodunit.resources.reveal_handoff_self_subtitle
 import com.parlor.games.whodunit.resources.reveal_handoff_subtitle
 import com.parlor.games.whodunit.resources.reveal_handoff_title_format
 import com.parlor.games.whodunit.resources.vote_ballot_headline_format
 import com.parlor.games.whodunit.resources.vote_ballot_instruction
 import com.parlor.games.whodunit.resources.vote_ballot_refuse
 import com.parlor.games.whodunit.resources.vote_ballot_refuse_description
+import com.parlor.games.whodunit.resources.vote_handoff_self_title_format
 import com.parlor.games.whodunit.resources.vote_lock
 import com.parlor.games.whodunit.resources.vote_tied_begin_revote
 import com.parlor.games.whodunit.resources.vote_tied_begin_revote_description
@@ -124,10 +126,25 @@ fun VoteHandoffScreen(
     nextVoterName: String,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    isMultiDevice: Boolean = false,
 ) {
+    val isolatedName = nextVoterName.asBidiArgument()
     CandlelitCover(
-        title = stringResource(Res.string.reveal_handoff_title_format, nextVoterName.asBidiArgument()),
-        subtitle = stringResource(Res.string.reveal_handoff_subtitle),
+        title = stringResource(
+            if (isMultiDevice) {
+                Res.string.vote_handoff_self_title_format
+            } else {
+                Res.string.reveal_handoff_title_format
+            },
+            isolatedName,
+        ),
+        subtitle = stringResource(
+            if (isMultiDevice) {
+                Res.string.reveal_handoff_self_subtitle
+            } else {
+                Res.string.reveal_handoff_subtitle
+            },
+        ),
         onDismiss = onContinue,
         modifier = modifier,
     )

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,6 +44,7 @@ import com.parlor.designsystem.localization.asBidiArgument
 import com.parlor.designsystem.theme.ParlorTheme
 import com.parlor.games.wordimpostor.domain.WordImpostorAction
 import com.parlor.games.wordimpostor.domain.WordImpostorPhase
+import com.parlor.games.wordimpostor.domain.WordImpostorPrivate
 import com.parlor.games.wordimpostor.domain.WordImpostorState
 import com.parlor.games.wordimpostor.domain.WordRole
 import com.parlor.games.wordimpostor.resources.Res
@@ -51,6 +52,7 @@ import com.parlor.games.wordimpostor.resources.wi_answer_hint
 import com.parlor.games.wordimpostor.resources.wi_answered
 import com.parlor.games.wordimpostor.resources.wi_close_help
 import com.parlor.games.wordimpostor.resources.wi_close_help_compact
+import com.parlor.games.wordimpostor.resources.wi_content_unavailable
 import com.parlor.games.wordimpostor.resources.wi_discussion
 import com.parlor.games.wordimpostor.resources.wi_discussion_hint
 import com.parlor.games.wordimpostor.resources.wi_full_rules
@@ -90,6 +92,20 @@ import com.parlor.games.wordimpostor.resources.wi_title
 import com.parlor.games.wordimpostor.resources.wi_voting
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * UI-layer stability wrapper over immutable [WordImpostorState] so internal phase composables
+ * stay Compose-skippable while keeping `domain/` pure Kotlin with zero Compose imports.
+ */
+@Immutable
+internal data class WordStateHolder(val state: WordImpostorState)
+
+private val RE_REVEAL_PHASES = setOf(
+    WordImpostorPhase.Questions,
+    WordImpostorPhase.Discussion,
+    WordImpostorPhase.Voting,
+)
+private val SecretCardShape = RoundedCornerShape(20.dp)
+
 @Composable
 fun WordImpostorTable(
     state: WordImpostorState,
@@ -102,6 +118,7 @@ fun WordImpostorTable(
     modifier: Modifier = Modifier,
     isPartyMatch: Boolean = false,
 ) {
+    val holder = WordStateHolder(state)
     var help by remember(state.public.token, privacyEpoch) { mutableStateOf(false) }
     var fullRules by remember(state.public.token, privacyEpoch, help) { mutableStateOf(false) }
     val compact = LocalDensity.current.fontScale >= 1.5f
@@ -147,13 +164,13 @@ fun WordImpostorTable(
             WordImpostorHelp(fullRules = fullRules, onToggleRules = { fullRules = !fullRules })
         } else {
             when (state.phase) {
-                WordImpostorPhase.Reveal -> WordSecretCard(state, self, enabled, privacyEpoch, true, onAction)
-                WordImpostorPhase.Questions -> WordQuestions(state, self, enabled, onAction)
-                WordImpostorPhase.Discussion -> WordDiscussion(state, isHost, enabled, onAction)
-                WordImpostorPhase.Voting -> WordVoting(state, self, enabled, target) { vote = it }
-                WordImpostorPhase.Guessing -> WordGuessing(state, self, enabled, privacyEpoch, onAction)
+                WordImpostorPhase.Reveal -> WordSecretCard(holder, self, enabled, privacyEpoch, true, onAction)
+                WordImpostorPhase.Questions -> WordQuestions(holder, self, enabled, onAction)
+                WordImpostorPhase.Discussion -> WordDiscussion(state.public.token, isHost, enabled, onAction)
+                WordImpostorPhase.Voting -> WordVoting(holder, self, enabled, target) { vote = it }
+                WordImpostorPhase.Guessing -> WordGuessing(holder, self, enabled, privacyEpoch, onAction)
                 WordImpostorPhase.RoundResult, WordImpostorPhase.MatchResult -> WordResults(
-                    state = state,
+                    holder = holder,
                     host = isHost,
                     enabled = enabled,
                     onAction = onAction,
@@ -162,8 +179,8 @@ fun WordImpostorTable(
                 )
                 WordImpostorPhase.Aborted -> Unit // Public-only termination is owned by the shared session shell.
             }
-            if (state.phase in listOf(WordImpostorPhase.Questions, WordImpostorPhase.Discussion, WordImpostorPhase.Voting)) {
-                WordSecretCard(state, self, enabled, privacyEpoch, false, onAction)
+            if (state.phase in RE_REVEAL_PHASES) {
+                WordSecretCard(holder, self, enabled, privacyEpoch, false, onAction)
             }
         }
     }
@@ -179,6 +196,8 @@ private fun WordImpostorHeader(
     onToggleHelp: () -> Unit,
 ) {
     if (!compact) {
+        val subtleRadius = ParlorTheme.radii.subtle
+        val badgeShape = remember(subtleRadius) { RoundedCornerShape(subtleRadius) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,11 +212,11 @@ private fun WordImpostorHeader(
                 artwork = ParlorArtwork.Conversation,
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
+                    .clip(badgeShape)
                     .border(
                         ParlorTheme.borders.hairline,
                         ParlorTheme.colors.borderSubtle,
-                        RoundedCornerShape(ParlorTheme.radii.subtle),
+                        badgeShape,
                     ),
             )
             WordHeaderAction(
@@ -260,81 +279,81 @@ private fun WordImpostorHelp(fullRules: Boolean, onToggleRules: () -> Unit) {
 
 @Composable
 private fun WordSecretCard(
-    state: WordImpostorState,
+    holder: WordStateHolder,
     self: PlayerId,
     enabled: Boolean,
     privacyEpoch: Long,
     readiness: Boolean,
     onAction: (WordImpostorAction) -> Unit,
 ) {
+    val state = holder.state
+    val own = state.privatePerPlayer[self]
     // Deliberately not saveable: recovery, backgrounding and phase changes re-cover the secret.
     var revealed by remember(state.public.token, privacyEpoch, state.phase) { mutableStateOf(false) }
-    InPlaceBackHandler(revealed) { revealed = false }
-    if (!readiness && !revealed) {
+    val showingSecret = revealed && own != null
+    val canReveal = enabled && own != null
+    InPlaceBackHandler(showingSecret) { revealed = false }
+    if (!readiness && !showingSecret) {
         WordBody(stringResource(Res.string.wi_reveal_hint))
-        WordButton(stringResource(Res.string.wi_reveal), enabled, secondary = true) { revealed = true }
+        WordButton(stringResource(Res.string.wi_reveal), canReveal, secondary = true) { revealed = true }
         return
     }
-    val own = state.privatePerPlayer.getValue(self)
-    val shape = RoundedCornerShape(20.dp)
+    val colors = ParlorTheme.colors
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(ParlorTheme.colors.surfaceElevated)
-            .border(2.dp, ParlorTheme.colors.accentEmber, shape).padding(14.dp),
+        Modifier.fillMaxWidth().clip(SecretCardShape).background(colors.surfaceElevated)
+            .border(2.dp, colors.accentEmber, SecretCardShape).padding(14.dp),
     ) {
         Column(
             Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {
-            if ((readiness && !revealed) || (revealed && own.role == WordRole.Impostor)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    TablePill(stringResource(WordContentResources.title(state.public.settings.topic)),
-                        Color(0xFF204BB7), Color.White)
-                    Text("W.", Modifier.clearAndSetSemantics {}.rotate(-8f), color = ParlorTheme.colors.accentEmber,
-                        style = ParlorTheme.typography.displayMedium)
+            if ((readiness && !showingSecret) || (showingSecret && own?.role == WordRole.Impostor)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TablePill(
+                        stringResource(WordContentResources.title(state.public.settings.topic)),
+                        colors.accentEmber,
+                        colors.textOnAccent,
+                    )
+                    Text(
+                        "W.",
+                        Modifier.clearAndSetSemantics {}.rotate(-8f),
+                        color = colors.accentEmber,
+                        style = ParlorTheme.typography.displayMedium,
+                    )
                 }
             }
-            if (!revealed) {
+            if (!revealed || own == null) {
                 WordTitle(stringResource(Res.string.wi_reveal_title), textAlign = TextAlign.Center)
                 WordBody(stringResource(Res.string.wi_reveal_hint), textAlign = TextAlign.Center)
                 WordButton(
                     text = stringResource(Res.string.wi_reveal),
-                    enabled = enabled,
+                    enabled = canReveal,
                     secondary = !readiness,
                 ) { revealed = true }
             } else {
-                if (own.role == WordRole.Impostor) {
-                    EyebrowLabel(text = stringResource(Res.string.wi_phase_reveal), accent = true)
-                    WordTitle(stringResource(Res.string.wi_impostor), textAlign = TextAlign.Center)
-                    WordBody(stringResource(Res.string.wi_impostor_hint), textAlign = TextAlign.Center)
-                    WordBody(
-                        text = if (own.teammates.isEmpty()) stringResource(Res.string.wi_solo_impostor)
-                            else stringResource(Res.string.wi_teammates, state.names(own.teammates)),
-                        emphasized = true,
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    WordCollectorFace(
-                        player = state.rawName(self),
-                        progress = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
-                        topic = stringResource(WordContentResources.title(state.public.settings.topic)),
-                        word = stringResource(WordContentResources.word(checkNotNull(own.wordId))),
-                    )
-                }
-                if (readiness && self !in state.public.ready) {
-                    WordButton(stringResource(Res.string.wi_ready), enabled) {
+                WordSecretContent(
+                    state = state,
+                    self = self,
+                    own = own,
+                    enabled = enabled,
+                    readiness = readiness,
+                    onReady = {
                         revealed = false
                         onAction(WordImpostorAction.Ready(self, state.public.token))
-                    }
-                }
-                // Concealing local private content never waits for a host acknowledgement.
-                WordButton(stringResource(Res.string.wi_hide), secondary = true) { revealed = false }
+                    },
+                    onHide = { revealed = false },
+                )
             }
             if (readiness) {
                 WordStatusPill(
                     text = stringResource(Res.string.wi_ready_count, state.public.ready.size, state.players.size),
                     accent = false,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -342,14 +361,56 @@ private fun WordSecretCard(
 }
 
 @Composable
-private fun WordQuestions(
+private fun WordSecretContent(
     state: WordImpostorState,
+    self: PlayerId,
+    own: WordImpostorPrivate,
+    enabled: Boolean,
+    readiness: Boolean,
+    onReady: () -> Unit,
+    onHide: () -> Unit,
+) {
+    if (own.role == WordRole.Impostor) {
+        EyebrowLabel(text = stringResource(Res.string.wi_phase_reveal), accent = true)
+        WordTitle(stringResource(Res.string.wi_impostor), textAlign = TextAlign.Center)
+        WordBody(stringResource(Res.string.wi_impostor_hint), textAlign = TextAlign.Center)
+        WordBody(
+            text = if (own.teammates.isEmpty()) stringResource(Res.string.wi_solo_impostor)
+                else stringResource(Res.string.wi_teammates, state.names(own.teammates)),
+            emphasized = true,
+            textAlign = TextAlign.Center,
+        )
+    } else {
+        val wordId = own.wordId
+        if (wordId != null) {
+            WordCollectorFace(
+                player = state.rawName(self),
+                progress = stringResource(Res.string.wi_round, state.public.round, state.public.settings.rounds),
+                topic = stringResource(WordContentResources.title(state.public.settings.topic)),
+                word = stringResource(WordContentResources.word(wordId)),
+            )
+        } else {
+            WordBody(stringResource(Res.string.wi_content_unavailable), textAlign = TextAlign.Center)
+        }
+    }
+    if (readiness && self !in state.public.ready) {
+        WordButton(stringResource(Res.string.wi_ready), enabled, onClick = onReady)
+    }
+    // Concealing local private content never waits for a host acknowledgement.
+    WordButton(stringResource(Res.string.wi_hide), secondary = true, onClick = onHide)
+}
+
+@Composable
+private fun WordQuestions(
+    holder: WordStateHolder,
     self: PlayerId,
     enabled: Boolean,
     onAction: (WordImpostorAction) -> Unit,
 ) {
-    val pair = state.public.interactions[state.public.questionIndex]
+    val state = holder.state
+    val pair = state.public.interactions.getOrNull(state.public.questionIndex) ?: return
     val isAsker = self == pair.asker
+    val questionId = state.privatePerPlayer[self]?.questionId
     val question = stringResource(Res.string.wi_pair, state.name(pair.asker), state.name(pair.answerer))
     Row(
         Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp),
@@ -367,10 +428,10 @@ private fun WordQuestions(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     )
     WordPanel(hero = isAsker) {
-        if (isAsker) {
+        if (isAsker && questionId != null) {
             EyebrowLabel(text = stringResource(Res.string.wi_question_prompt), accent = true)
             Text(
-                text = stringResource(WordContentResources.question(checkNotNull(state.privatePerPlayer[self]?.questionId))),
+                text = stringResource(WordContentResources.question(questionId)),
                 style = ParlorTheme.typography.headingLarge,
                 color = ParlorTheme.colors.textPrimary,
             )
@@ -378,7 +439,7 @@ private fun WordQuestions(
                 onAction(WordImpostorAction.Answered(self, state.public.token, state.public.questionIndex))
             }
         } else {
-            WordEmblem(false, Modifier.align(Alignment.CenterHorizontally))
+            WordEmblem(Modifier.align(Alignment.CenterHorizontally))
             WordBody(
                 text = stringResource(if (self == pair.answerer) Res.string.wi_answer_hint else Res.string.wi_question_wait),
                 emphasized = self == pair.answerer,
@@ -391,7 +452,7 @@ private fun WordQuestions(
 
 @Composable
 private fun WordDiscussion(
-    state: WordImpostorState,
+    token: Long,
     host: Boolean,
     enabled: Boolean,
     onAction: (WordImpostorAction) -> Unit,
@@ -401,11 +462,12 @@ private fun WordDiscussion(
         WordBody(stringResource(Res.string.wi_discussion_hint))
         if (host) {
             WordButton(stringResource(Res.string.wi_open_vote), enabled) {
-                onAction(WordImpostorAction.OpenVoting(state.public.token))
+                onAction(WordImpostorAction.OpenVoting(token))
             }
         } else {
             val colors = ParlorTheme.colors
-            val noticeShape = RoundedCornerShape(ParlorTheme.radii.subtle)
+            val subtleRadius = ParlorTheme.radii.subtle
+            val noticeShape = remember(subtleRadius) { RoundedCornerShape(subtleRadius) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -424,7 +486,9 @@ private fun WordDiscussion(
     }
 }
 
-internal fun WordImpostorState.rawName(id: PlayerId): String = players.first { it.id == id }.displayName
+internal fun WordImpostorState.rawName(id: PlayerId): String =
+    players.firstOrNull { it.id == id }?.displayName ?: id.raw
+
 internal fun WordImpostorState.name(id: PlayerId): String = rawName(id).asBidiArgument()
 internal fun WordImpostorState.names(ids: Set<PlayerId>): String =
     players.filter { it.id in ids }.joinToString(" · ") { it.displayName.asBidiArgument() }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import com.parlor.games.mafia.resources.role_detective_brief
 import com.parlor.games.mafia.resources.role_doctor
 import com.parlor.games.mafia.resources.role_doctor_brief
 import com.parlor.games.mafia.resources.role_mafia
+import com.parlor.games.mafia.resources.settings_duration_discussion
 import com.parlor.games.mafia.resources.settings_error_detective_above_max_format
 import com.parlor.games.mafia.resources.settings_error_detective_negative_format
 import com.parlor.games.mafia.resources.settings_error_doctor_above_max_format
@@ -100,6 +102,8 @@ import com.parlor.games.mafia.resources.settings_vote_tie_tied_only
 import com.parlor.games.mafia.resources.setup_classic
 import com.parlor.games.mafia.resources.setup_eyebrow
 import com.parlor.games.mafia.resources.setup_standard
+import com.parlor.games.mafia.resources.waiting_night_eyebrow
+import com.parlor.games.mafia.resources.waiting_vote_eyebrow
 import com.parlor.games.mafia.ui.components.MafiaTable
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,12 +125,12 @@ fun MafiaSetupScreen(
     onStart: (MafiaSettings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var draft by remember(initialSettings) {
+    var draft by rememberSaveable(initialSettings, stateSaver = MafiaSetupDraft.Saver) {
         mutableStateOf(MafiaSetupDraft.from(initialSettings))
     }
 
-    val settings = draft.applyTo(initialSettings)
-    val validation = settings.validate(playerCount)
+    val settings = remember(initialSettings, draft) { draft.applyTo(initialSettings) }
+    val validation = remember(settings, playerCount) { settings.validate(playerCount) }
     val canStart = validation is MafiaSettingsValidation.Valid
     val compactTypography = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE_LIMIT
 
@@ -138,12 +142,13 @@ fun MafiaSetupScreen(
                 contentDescription = stringResource(Res.string.settings_start_description),
                 onClick = { onStart(settings) },
                 enabled = canStart,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
     ) {
         val colors = ParlorTheme.colors
-        val pillShape = RoundedCornerShape(ParlorTheme.radii.pill)
+        val pillRadius = ParlorTheme.radii.pill
+        val pillShape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -188,19 +193,27 @@ fun MafiaSetupScreen(
             }
         }
 
-        var rules by remember { mutableStateOf(false) }
+        var rules by rememberSaveable { mutableStateOf(false) }
+        val rolesTabLabel = stringResource(Res.string.settings_roles_card)
+        val rulesTabLabel = stringResource(Res.string.settings_rules_card)
+        val tabOptions = remember(rolesTabLabel, rulesTabLabel) {
+            listOf(rolesTabLabel, rulesTabLabel)
+        }
         ParlorTabs(
-            options = listOf(stringResource(Res.string.settings_roles_card), stringResource(Res.string.settings_rules_card)),
+            options = tabOptions,
             selectedIndex = if (rules) 1 else 0,
             onSelect = { rules = it == 1 },
         )
         if (!rules) {
-            val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
-            val presets = listOf(standard, standard.copy(doctor = 0, detective = 0))
-            val presetLabels = listOf(
-                stringResource(Res.string.setup_standard),
-                stringResource(Res.string.setup_classic),
-            )
+            val presets = remember(playerCount) {
+                val standard = MafiaSettingsPresets.forPlayerCount(playerCount).roleCounts
+                listOf(standard, standard.copy(doctor = 0, detective = 0))
+            }
+            val standardLabel = stringResource(Res.string.setup_standard)
+            val classicLabel = stringResource(Res.string.setup_classic)
+            val presetLabels = remember(standardLabel, classicLabel) {
+                listOf(standardLabel, classicLabel)
+            }
             if (compactTypography) {
                 ParlorOptionChipRow(
                     options = presetLabels,
@@ -549,9 +562,17 @@ private fun validationErrorText(error: MafiaSettingsError): String = when (error
         stringResource(Res.string.settings_error_timers_not_supported)
     is MafiaSettingsError.DurationTooShort -> stringResource(
         Res.string.settings_error_duration_too_short_format,
-        error.kind,
+        localizedDurationKind(error.kind),
         error.seconds,
     )
+}
+
+@Composable
+private fun localizedDurationKind(kind: String): String = when (kind) {
+    "night" -> stringResource(Res.string.waiting_night_eyebrow)
+    "discussion" -> stringResource(Res.string.settings_duration_discussion)
+    "vote" -> stringResource(Res.string.waiting_vote_eyebrow)
+    else -> kind
 }
 
 @Composable

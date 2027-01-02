@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -60,34 +61,50 @@ fun HideScreen(
     footer: (@Composable () -> Unit)? = null,
 ) {
     ForceDarkStatusBar()
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(ParlorTheme.colors.coverScreen)
-            .then(
-                if (onTap != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onTap)
-                } else {
-                    Modifier
-                },
-            ),
-        contentAlignment = Alignment.Center,
+            .parlorSafeContentPadding(ParlorTheme.spacing.xxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .parlorSafeContentPadding(ParlorTheme.spacing.xxl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xl),
+                .weight(1f)
+                .then(
+                    if (onTap != null) {
+                        Modifier.clickable(role = Role.Button, onClick = onTap)
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = line,
-                style = ParlorTheme.typography.bodyLarge,
-                color = ParlorTheme.colors.coverScreenTextTertiary,
-                textAlign = TextAlign.Center,
-            )
-            footer?.invoke()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = line,
+                    style = ParlorTheme.typography.bodyLarge,
+                    color = ParlorTheme.colors.coverScreenTextTertiary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (footer != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = ParlorTheme.spacing.l),
+                contentAlignment = Alignment.Center,
+            ) {
+                footer()
+            }
         }
     }
 }

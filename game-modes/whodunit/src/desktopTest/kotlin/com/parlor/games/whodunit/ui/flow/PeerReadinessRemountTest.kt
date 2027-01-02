@@ -80,7 +80,7 @@ class PeerReadinessRemountTest {
         }
         onNodeWithTag(COVER_TAG).assertExists()
         runOnIdle { fixture.routerVisible = true }
-        onNodeWithContentDescription("Hide the dossier and pass the phone.").assertExists()
+        onNodeWithContentDescription("Hide your dossier.").assertExists()
     }
 
     @Test
@@ -102,7 +102,7 @@ class PeerReadinessRemountTest {
             )
             fixture.publishSnapshot()
         }
-        onNodeWithContentDescription("Hide the dossier and pass the phone.").assertExists()
+        onNodeWithContentDescription("Hide your dossier.").assertExists()
     }
 
     @Test

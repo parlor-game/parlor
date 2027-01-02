@@ -68,7 +68,7 @@ internal fun LastLightLocalTable(
         }
     }
 
-    val model = buildLocalTableModel(session, currentTurn, readyTurn, privacyChanged)
+    val model = rememberLocalTableModel(session, currentTurn, readyTurn, privacyChanged)
     val cover = model.handoffPlayerName?.let { name ->
         localHandoffCover(
             playerName = name,
@@ -163,7 +163,8 @@ private fun isLocalVisibilityCurrent(
     return current.isForeground && !current.privateContentCovered && current.privacyEpoch == composedHostEpoch
 }
 
-private fun buildLocalTableModel(
+@Composable
+private fun rememberLocalTableModel(
     session: LocalTableSession<LastLightState, LastLightAction>,
     currentTurn: LocalTurnKey?,
     readyTurn: LocalTurnKey?,
@@ -176,7 +177,7 @@ private fun buildLocalTableModel(
         readyTurn == currentTurn &&
         session.activeViewer == currentTurn.playerId
     val viewerId = currentTurn?.playerId?.takeIf { viewerReady }
-    val view = LastLightProjectionPolicy.viewFor(state, viewerId)
+    val view = remember(state, viewerId) { LastLightProjectionPolicy.viewFor(state, viewerId) }
     val handoffPlayerName = currentTurn?.takeIf { !viewerReady }?.let { turn ->
         state.players.firstOrNull { it.id == turn.playerId }?.displayName
     }

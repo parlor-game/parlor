@@ -578,4 +578,43 @@ object WordTopicBank {
         "people_q17",
         "people_q18",
     )
+
+    private val wordIdsByTopic: Map<WordTopic, Set<String>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        WordTopic.entries.associateWith { topic -> words(topic).mapTo(mutableSetOf()) { it.id } }
+    }
+
+    private val wordGroupByTopic: Map<WordTopic, Map<String, String>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        WordTopic.entries.associateWith { topic -> words(topic).associate { it.id to it.group } }
+    }
+
+    private val wordsByGroupByTopic: Map<WordTopic, Map<String, List<TopicWord>>> by lazy(
+        LazyThreadSafetyMode.PUBLICATION,
+    ) {
+        WordTopic.entries.associateWith { topic -> words(topic).groupBy { it.group } }
+    }
+
+    private val minGroupSizeByTopic: Map<WordTopic, Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        WordTopic.entries.associateWith { topic ->
+            wordsByGroupByTopic.getValue(topic).values.minOfOrNull { it.size } ?: 0
+        }
+    }
+
+    private val questionIdsByTopic: Map<WordTopic, Set<String>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        WordTopic.entries.associateWith { topic -> questions(topic).toSet() }
+    }
+
+    val allWordIds: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        wordIdsByTopic.values.flatten().toSet()
+    }
+
+    fun wordIds(topic: WordTopic): Set<String> = wordIdsByTopic.getValue(topic)
+
+    fun wordGroup(topic: WordTopic, wordId: String): String? = wordGroupByTopic.getValue(topic)[wordId]
+
+    fun wordsInGroup(topic: WordTopic, group: String): List<TopicWord> =
+        wordsByGroupByTopic.getValue(topic)[group].orEmpty()
+
+    fun minGroupSize(topic: WordTopic): Int = minGroupSizeByTopic.getValue(topic)
+
+    fun questionIds(topic: WordTopic): Set<String> = questionIdsByTopic.getValue(topic)
 }

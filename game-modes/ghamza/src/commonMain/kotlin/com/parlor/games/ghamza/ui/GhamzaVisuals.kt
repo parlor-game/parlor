@@ -2,7 +2,6 @@ package com.parlor.games.ghamza.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,15 +31,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -52,11 +51,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.backdrop.TablePrint
 import com.parlor.designsystem.backdrop.tableScene
 import com.parlor.designsystem.components.ParlorActionLabel
-import com.parlor.designsystem.components.ParlorCard
+import com.parlor.designsystem.components.StickyActionLayout
 import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
@@ -68,11 +68,14 @@ import com.parlor.designsystem.tokens.actionPressTint
 import com.parlor.designsystem.tokens.secondaryActionEdge
 import com.parlor.designsystem.tokens.secondaryActionFill
 import com.parlor.designsystem.tokens.secondaryPressTint
+import com.parlor.sdk.ui.GameBodyText
+import com.parlor.sdk.ui.GamePanel
 
 @Composable
 internal fun GhamzaFrame(
     modifier: Modifier,
     resetKey: String,
+    bottomActions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = ParlorAccentScope(ParlorAccent.Crimson) {
     // A new phase, round or help surface starts at its next-action header, not the previous ballot's scroll position.
@@ -86,23 +89,47 @@ internal fun GhamzaFrame(
             .tableScene(TablePrint.Orbit, colors.accentEmber),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier
-                .widthIn(max = 680.dp)
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .parlorSafeContentPadding(spacing.m),
-            verticalArrangement = Arrangement.spacedBy(spacing.s),
-            content = content,
-        )
-        GhamzaEdgeScrims()
+        val body: @Composable () -> Unit = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val columnModifier = if (bottomActions != null) {
+                    Modifier.widthIn(max = GHAMZA_MAX_WIDTH).fillMaxWidth()
+                } else {
+                    Modifier.widthIn(max = GHAMZA_MAX_WIDTH).fillMaxSize()
+                }
+                Column(
+                    columnModifier
+                        .verticalScroll(scroll)
+                        .parlorSafeContentPadding(spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
+                    content = content,
+                )
+            }
+        }
+        if (bottomActions != null) {
+            StickyActionLayout(
+                content = { body() },
+                actions = {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(
+                            modifier = Modifier.widthIn(max = GHAMZA_MAX_WIDTH).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(spacing.s),
+                            content = bottomActions,
+                        )
+                    }
+                },
+            )
+        } else {
+            body()
+        }
+        GhamzaEdgeScrims(drawBottomScrim = bottomActions == null)
     }
 }
 
 @Composable
-private fun BoxScope.GhamzaEdgeScrims() {
+private fun BoxScope.GhamzaEdgeScrims(drawBottomScrim: Boolean = true) {
     val canvas = ParlorTheme.colors.surfaceCanvas
-    val transparent = canvas.copy(alpha = 0f)
+    val topBrush = remember(canvas) { Brush.verticalGradient(listOf(canvas, canvas.copy(alpha = 0f))) }
+    val bottomBrush = remember(canvas) { Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas)) }
     Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
         Spacer(
             modifier = Modifier
@@ -120,49 +147,39 @@ private fun BoxScope.GhamzaEdgeScrims() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(GHAMZA_TOP_FADE_HEIGHT)
-                .background(Brush.verticalGradient(listOf(canvas, transparent))),
+                .background(topBrush),
         )
     }
-    Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(GHAMZA_BOTTOM_FADE_HEIGHT)
-                .background(Brush.verticalGradient(listOf(transparent, canvas))),
-        )
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                .background(canvas),
-        )
+    if (drawBottomScrim) {
+        Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(GHAMZA_BOTTOM_FADE_HEIGHT)
+                    .background(bottomBrush),
+            )
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                    .background(canvas),
+            )
+        }
     }
 }
 
+private val GHAMZA_MAX_WIDTH = 680.dp
 private val GHAMZA_TOP_SOLID_BUFFER = 4.dp
 private val GHAMZA_TOP_FADE_HEIGHT = 14.dp
 private val GHAMZA_BOTTOM_FADE_HEIGHT = 12.dp
+private val GhamzaButtonShape = RoundedCornerShape(16.dp)
+private const val EYE_ANIMATION_MS = 280
 
 @Composable
 internal fun GhamzaPanel(
     hero: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) {
-    val compact = LocalDensity.current.fontScale >= 1.5f
-    val spacing = ParlorTheme.spacing
-    ParlorCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = ParlorTheme.radii.elevated,
-        contentPadding = if (compact) spacing.m else spacing.l,
-        hero = hero,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(if (compact) spacing.s else spacing.m),
-            content = content,
-        )
-    }
-}
+) = GamePanel(hero = hero, content = content)
 
 @Composable
 internal fun GhamzaStatusPill(
@@ -171,7 +188,8 @@ internal fun GhamzaStatusPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pillRadius = ParlorTheme.radii.pill
+    val shape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     Box(
         modifier = modifier
             .clip(shape)
@@ -200,8 +218,11 @@ internal fun GhamzaTitle(
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Use a semantic heading tier on compact enlarged-text layouts; never cap the user's font scale.
-        val style = if (maxWidth / fontScale < 180.dp) ParlorTheme.typography.headingLarge
-            else ParlorTheme.typography.displayMedium
+        val style = if (maxWidth / fontScale < 180.dp) {
+            ParlorTheme.typography.headingLarge
+        } else {
+            ParlorTheme.typography.displayMedium
+        }
         Text(
             text = text,
             style = style,
@@ -218,16 +239,7 @@ internal fun GhamzaBody(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
     textAlign: TextAlign? = null,
-) {
-    val colors = ParlorTheme.colors
-    Text(
-        text = text,
-        style = if (emphasized) ParlorTheme.typography.labelLarge else ParlorTheme.typography.bodyMedium,
-        color = if (emphasized) colors.textPrimary else colors.textSecondary,
-        textAlign = textAlign,
-        modifier = modifier,
-    )
-}
+) = GameBodyText(text = text, modifier = modifier, emphasized = emphasized, textAlign = textAlign)
 
 @Composable
 internal fun GhamzaButton(
@@ -240,51 +252,53 @@ internal fun GhamzaButton(
     val colors = ParlorTheme.colors
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(16.dp)
+    val pressedState = interaction.collectIsPressedAsState()
 
     val containerColor = when {
         !enabled && secondary -> colors.surfaceInset
         !enabled -> colors.surfaceCanvas
         secondary -> colors.secondaryActionFill
-        report -> Color(0xFF814461)
+        report -> colors.accentEmber
         else -> colors.actionFill
     }
     val contentColor = when {
         !enabled -> colors.textTertiary
         secondary -> colors.textPrimary
-        report -> Color(0xFFFFFFFF)
+        report -> colors.textOnAccent
         else -> colors.actionInk
     }
     val borderColor = when {
         !enabled -> colors.borderSubtle
         secondary -> colors.secondaryActionEdge
-        report -> Color(0xFFD2A5BD)
+        report -> colors.borderAccent
         else -> colors.transparent
     }
-    val pressedTint = if (pressed && enabled) {
-        if (secondary) colors.secondaryPressTint.copy(alpha = 0.12f)
-        else colors.actionPressTint
+    val activePressedTint = if (secondary) {
+        colors.secondaryPressTint.copy(alpha = 0.12f)
     } else {
-        colors.transparent
+        colors.actionPressTint
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(shape)
+            .clip(GhamzaButtonShape)
             .background(containerColor)
-            .background(pressedTint)
-            .libraryFocusOutline(shape)
-            .border(ParlorTheme.borders.hairline, borderColor, shape)
+            .drawBehind {
+                if (pressedState.value && enabled) {
+                    drawRect(activePressedTint)
+                }
+            }
+            .libraryFocusOutline(GhamzaButtonShape)
+            .border(ParlorTheme.borders.hairline, borderColor, GhamzaButtonShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (!secondary) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onClick()
                 },
             )
@@ -304,7 +318,9 @@ internal fun GhamzaHeaderAction(
     modifier: Modifier = Modifier,
 ) {
     val colors = ParlorTheme.colors
-    val shape = RoundedCornerShape(ParlorTheme.radii.pill)
+    val pillRadius = ParlorTheme.radii.pill
+    val shape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
+    val customDescription = contentDescription != label
     Box(
         modifier = modifier
             .widthIn(min = 48.dp)
@@ -313,11 +329,17 @@ internal fun GhamzaHeaderAction(
             .background(if (accent) colors.surfaceHero else colors.transparent)
             .libraryFocusOutline(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
+            .then(
+                if (customDescription) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        Box(if (contentDescription != label) Modifier.clearAndSetSemantics {} else Modifier) {
+        Box(if (customDescription) Modifier.clearAndSetSemantics {} else Modifier) {
             ParlorActionLabel(
                 label,
                 if (accent) colors.accentEmber else colors.textPrimary,
@@ -329,25 +351,47 @@ internal fun GhamzaHeaderAction(
 
 /** Code-native eye artwork; no secret role is embedded in its accessibility semantics. */
 @Composable
-internal fun GhamzaEye(open: Boolean, modifier: Modifier = Modifier) {
-    val colors = ParlorTheme.colors
-    val openness by animateFloatAsState(if (open) 1f else 0f, tween(if (ParlorTheme.reducedMotion) 0 else 280))
-    val artworkSize = if (LocalDensity.current.fontScale >= 1.5f) 60.dp else 120.dp
-    Canvas(modifier.size(artworkSize).clearAndSetSemantics {}) {
-        val path = Path().apply {
-            moveTo(size.width * 0.1f, center.y)
-            quadraticTo(center.x, size.height * 0.12f, size.width * 0.9f, center.y)
-            quadraticTo(center.x, size.height * (0.12f + 0.76f * openness), size.width * 0.1f, center.y)
-        }
-        drawPath(path, colors.accentEmber, style = Stroke(3.5.dp.toPx()))
-        if (openness > 0f) {
-            drawCircle(colors.accentEmber.copy(alpha = 0.18f * openness), size.width * 0.20f * openness)
-            drawCircle(colors.accentEmber.copy(alpha = openness), size.width * 0.11f * openness)
-            drawCircle(
-                colors.textOnAccent.copy(alpha = openness),
-                size.width * 0.036f * openness,
-                center + Offset(size.width * 0.025f, -size.height * 0.025f),
-            )
-        }
-    }
+internal fun GhamzaEye(
+    open: Boolean,
+    modifier: Modifier = Modifier,
+    artworkSize: Dp = if (LocalDensity.current.fontScale >= 1.5f) 60.dp else 120.dp,
+) {
+    val accent = ParlorTheme.colors.accentEmber
+    val highlight = ParlorTheme.colors.textOnAccent
+    val opennessState = animateFloatAsState(
+        targetValue = if (open) 1f else 0f,
+        animationSpec = tween(if (ParlorTheme.reducedMotion) 0 else EYE_ANIMATION_MS),
+    )
+    Spacer(
+        modifier = modifier
+            .size(artworkSize)
+            .clearAndSetSemantics {}
+            .drawWithCache {
+                val path = Path()
+                val stroke = Stroke(3.5.dp.toPx())
+                val startX = size.width * 0.1f
+                val endX = size.width * 0.9f
+                val centerX = size.width * 0.5f
+                val centerY = size.height * 0.5f
+                val topControlY = size.height * 0.12f
+                val pupilOffset = Offset(size.width * 0.025f, -size.height * 0.025f)
+                onDrawBehind {
+                    val openness = opennessState.value
+                    path.reset()
+                    path.moveTo(startX, centerY)
+                    path.quadraticTo(centerX, topControlY, endX, centerY)
+                    path.quadraticTo(centerX, size.height * (0.12f + 0.76f * openness), startX, centerY)
+                    drawPath(path, accent, style = stroke)
+                    if (openness > 0f) {
+                        drawCircle(accent.copy(alpha = 0.18f * openness), size.width * 0.20f * openness)
+                        drawCircle(accent.copy(alpha = openness), size.width * 0.11f * openness)
+                        drawCircle(
+                            highlight.copy(alpha = openness),
+                            size.width * 0.036f * openness,
+                            center + pupilOffset,
+                        )
+                    }
+                }
+            },
+    )
 }

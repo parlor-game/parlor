@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -56,16 +57,21 @@ fun PrivacyConcernAffordance(
 ) {
     val openLabel = stringResource(Res.string.privacy_open)
     val openDescription = stringResource(Res.string.privacy_open_description)
-    Text(
-        text = openLabel.uppercase(),
-        style = ParlorTheme.typography.labelSmall,
-        color = ParlorTheme.colors.coverScreenTextSecondary,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
+            .widthIn(min = ParlorTheme.spacing.xxl)
             .heightIn(min = ParlorTheme.spacing.xxl)
-            .semantics { contentDescription = openDescription }
+            .semantics(mergeDescendants = true) { contentDescription = openDescription }
             .clickable(role = Role.Button, onClick = onOpen)
             .padding(ParlorTheme.spacing.s),
-    )
+    ) {
+        Text(
+            text = openLabel.uppercase(),
+            style = ParlorTheme.typography.labelSmall,
+            color = ParlorTheme.colors.coverScreenTextSecondary,
+        )
+    }
 }
 
 /**

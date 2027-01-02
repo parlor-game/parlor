@@ -64,10 +64,12 @@ object MafiaSnapshotRecovery {
 
 /** Rejects structurally impossible or cross-player-contaminated local snapshots. */
 @Suppress("CyclomaticComplexMethod", "ComplexCondition") // Independent fail-closed state invariants; mutation tests cover each clause.
-internal fun MafiaState.isValidRecoveryState(): Boolean {
+internal fun MafiaState.isValidRecoveryState(
+    observableAlreadyValidated: Boolean = false,
+): Boolean {
     val playerIds = players.map { it.id }
     val playerIdSet = playerIds.toSet()
-    if (!MafiaObservableStateValidator.isValid(this)) return false
+    if (!observableAlreadyValidated && !MafiaObservableStateValidator.isValid(this)) return false
 
     // Only local pass-and-play snapshots are resumable through this path.
     // Connection chrome is a multi-device concern and can never be produced by
@@ -410,22 +412,37 @@ private fun MafiaState.hasValidResolutionHistory(): Boolean {
     var winnerReached = WinCheck.evaluate(alive, hostOnly.fullRoleMap) != null
     var previousDoctorProtect: com.parlor.core.ids.PlayerId? = null
     var hasPreviousDoctorRecord = false
-    val days = (nights.map { it.day } + votes.map { it.day }).distinct().sorted()
-    for (day in days) {
-        nights.firstOrNull { it.day == day }?.let { record ->
-            if (winnerReached) return false
-            if (!isValidNightRecord(record, alive, previousDoctorProtect, hasPreviousDoctorRecord)) {
+    val doctorId = hostOnly.fullRoleMap.entries.singleOrNull { it.value == Role.Doctor }?.key
+    val detectiveId = hostOnly.fullRoleMap.entries.singleOrNull { it.value == Role.Detective }?.key
+    val firstNightDay = nights.firstOrNull()?.day
+    val firstVoteDay = votes.firstOrNull()?.day
+    val firstDay = minOf(firstNightDay ?: Int.MAX_VALUE, firstVoteDay ?: Int.MAX_VALUE)
+    val lastDay = maxOf(nights.lastOrNull()?.day ?: Int.MIN_VALUE, votes.lastOrNull()?.day ?: Int.MIN_VALUE)
+    for (day in firstDay..lastDay) {
+        val nightRecord = firstNightDay?.let { nights.getOrNull(day - it) }
+        if (nightRecord != null) {
+            if (
+                winnerReached ||
+                !isValidNightRecord(
+                    record = nightRecord,
+                    alive = alive,
+                    previousDoctorProtect = previousDoctorProtect,
+                    hasPreviousDoctorRecord = hasPreviousDoctorRecord,
+                    doctorId = doctorId,
+                    detectiveId = detectiveId,
+                )
+            ) {
                 return false
             }
-            previousDoctorProtect = record.doctorProtect
+            previousDoctorProtect = nightRecord.doctorProtect
             hasPreviousDoctorRecord = true
-            record.killedPlayerId?.let { alive -= it }
+            nightRecord.killedPlayerId?.let { alive -= it }
             winnerReached = WinCheck.evaluate(alive, hostOnly.fullRoleMap) != null
         }
-        votes.firstOrNull { it.day == day }?.let { record ->
-            if (winnerReached) return false
-            if (!isValidVoteRecord(record, alive)) return false
-            record.eliminatedPlayerId?.let { alive -= it }
+        val voteRecord = firstVoteDay?.let { votes.getOrNull(day - it) }
+        if (voteRecord != null) {
+            if (winnerReached || !isValidVoteRecord(voteRecord, alive)) return false
+            voteRecord.eliminatedPlayerId?.let { alive -= it }
             winnerReached = WinCheck.evaluate(alive, hostOnly.fullRoleMap) != null
         }
     }
@@ -457,6 +474,8 @@ private fun MafiaState.isValidNightRecord(
     alive: Set<com.parlor.core.ids.PlayerId>,
     previousDoctorProtect: com.parlor.core.ids.PlayerId?,
     hasPreviousDoctorRecord: Boolean,
+    doctorId: com.parlor.core.ids.PlayerId?,
+    detectiveId: com.parlor.core.ids.PlayerId?,
 ): Boolean {
     val roles = hostOnly.fullRoleMap
     val mafiaTarget = record.mafiaTarget
@@ -474,7 +493,6 @@ private fun MafiaState.isValidNightRecord(
         }
     }
 
-    val doctorId = roles.entries.singleOrNull { it.value == Role.Doctor }?.key
     record.doctorProtect?.let { target ->
         if (doctorId == null || doctorId !in alive || target !in alive) return false
         if (!public.settings.doctorCanSelfHeal && target == doctorId) return false
@@ -487,7 +505,6 @@ private fun MafiaState.isValidNightRecord(
         }
     }
 
-    val detectiveId = roles.entries.singleOrNull { it.value == Role.Detective }?.key
     record.detectiveInspect?.let { target ->
         if (detectiveId == null || detectiveId !in alive || target !in alive) return false
         if (!public.settings.detectiveCanInspectSelf && target == detectiveId) return false

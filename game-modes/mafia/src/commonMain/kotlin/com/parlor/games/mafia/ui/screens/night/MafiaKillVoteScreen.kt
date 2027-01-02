@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.parlor.core.ids.PlayerId
@@ -65,15 +66,18 @@ private fun PreviousTallyCard(
     tally: Map<PlayerId, Int>,
     targetNameLookup: (PlayerId) -> String,
 ) {
+    val sortedEntries = remember(tally) {
+        tally.entries.sortedWith(
+            compareByDescending<Map.Entry<PlayerId, Int>> { it.value }.thenBy { it.key.raw },
+        )
+    }
     ParlorCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.xs),
         ) {
             EyebrowLabel(text = stringResource(Res.string.night_mafia_round_one_tally), accent = false)
-            tally.entries
-                .sortedByDescending { it.value }
-                .forEach { (id, count) ->
+            sortedEntries.forEach { (id, count) ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.s),

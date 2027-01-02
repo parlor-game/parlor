@@ -12,7 +12,7 @@ import com.parlor.games.dominoes.domain.DominoProjection
 import com.parlor.games.dominoes.domain.DominoPublic
 import com.parlor.games.dominoes.domain.DominoState
 import com.parlor.games.dominoes.domain.DominoValidation
-import com.parlor.games.dominoes.protocol.DominoWireFormat.Companion.SCHEMA_VERSION
+import com.parlor.games.dominoes.DominoIds
 import com.parlor.sdk.codec.GameWireCodec
 import com.parlor.sdk.codec.VersionedEnvelopeWireCodec
 import kotlinx.serialization.Serializable
@@ -23,7 +23,7 @@ object DominoCodec {
     const val MAX_PROJECTION_BYTES: Int = 32_768
 
     val wireCodec: GameWireCodec<DominoState, DominoAction> = VersionedEnvelopeWireCodec(
-        schemaVersion = SCHEMA_VERSION,
+        schemaVersion = DominoIds.VERSION,
         actionSerializer = DominoAction.serializer(),
         publicSerializer = PublicPayload.serializer(),
         privateSerializer = DominoPrivate.serializer(),

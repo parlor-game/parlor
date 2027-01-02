@@ -10,6 +10,7 @@ import com.parlor.games.lastlight.domain.model.PlayerView
 import com.parlor.games.lastlight.domain.model.PublicClaim
 import com.parlor.games.lastlight.domain.model.RoundOutcome
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Canonical state has three privacy buckets. The snapshot codec is for local
@@ -23,6 +24,14 @@ data class LastLightState(
     override val phase: GamePhase,
     override val players: List<Player>,
 ) : GameState {
+    /**
+     * Non-serialized provenance marker set only on states produced by a canonical
+     * reducer transition or verified by full replay. Excluded from `copy()`,
+     * `equals()`, `hashCode()`, and wire serialization.
+     */
+    @Transient
+    internal var canonicalVerified: Boolean = false
+
     override fun toString(): String = "LastLightState(phase=$phase, playerCount=${players.size})"
 }
 
