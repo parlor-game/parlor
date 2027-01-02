@@ -519,7 +519,8 @@ class ClassicGamesMultiplayerHardeningTest {
                 assertTrue(alice in fixture.hostRoom.retired)
                 assertTrue(alice in state.public.droppedPlayers)
                 assertTrue(alice !in fixture.spec.disconnected(state))
-                assertEquals(WhodunitPhase.PostGame, state.phase)
+                // After roles are assigned, retiring a seat ends the case early with the killer reveal.
+                assertEquals(WhodunitPhase.Reveal, state.phase)
                 assertNull(fixture.host.terminalReason.value)
                 assertNull(fixture.peers.getValue(bob).terminalReason.value)
                 assertEquals(
