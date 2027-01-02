@@ -105,15 +105,17 @@ internal fun WordFrame(
         contentAlignment = Alignment.TopCenter,
     ) {
         val body: @Composable () -> Unit = {
-            Column(
-                Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(scroll)
-                    .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
-                verticalArrangement = Arrangement.spacedBy(spacing.s),
-                content = content,
-            )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
+                    content = content,
+                )
+            }
         }
         if (ballotAction != null) StickyActionLayout(content = { body() }, actions = { ballotAction() }) else body()
         Column(
@@ -438,11 +440,13 @@ internal fun WordHeaderAction(
             .padding(horizontal = ParlorTheme.spacing.s, vertical = ParlorTheme.spacing.s),
         contentAlignment = Alignment.Center,
     ) {
-        ParlorActionLabel(
-            label,
-            if (accent) colors.accentEmber else colors.textPrimary,
-            ParlorTheme.typography.labelLarge,
-        )
+        Box(if (contentDescription != label) Modifier.clearAndSetSemantics {} else Modifier) {
+            ParlorActionLabel(
+                label,
+                if (accent) colors.accentEmber else colors.textPrimary,
+                ParlorTheme.typography.labelLarge,
+            )
+        }
     }
 }
 

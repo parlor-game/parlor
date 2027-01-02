@@ -66,7 +66,7 @@ internal fun DominoBoard(
     val rail = Color(0xFFABC3E8)
     val title = stringResource(Res.string.dom_table)
     val duration = if (ParlorTheme.reducedMotion) 0 else 280
-    val origin = remember(motion) { BoardOrigin() }
+    val origin = remember { BoardOrigin() }
     val wellShape = RoundedCornerShape(ParlorTheme.radii.card)
     val frameModifier = if (embeddedInFelt) {
         modifier.fillMaxWidth()

@@ -536,7 +536,7 @@
     <string name="wi_need_players">This setting needs at least %1$d players.</string>
     <string name="wi_champions">Party champions: %1$s</string>
     <string name="wi_votes_tab">Votes</string>
-    <string name="wi_scoreboard">SCOREBOARD</string>
+    <string name="wi_scoreboard">Scoreboard</string>
     <plurals name="wi_impostor_option">
         <item quantity="one">%1$d impostor</item>
         <item quantity="other">%1$d impostors</item>

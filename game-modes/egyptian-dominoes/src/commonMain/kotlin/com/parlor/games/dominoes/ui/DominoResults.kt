@@ -110,7 +110,7 @@ internal fun DominoResults(
             DominoBody(stringResource(Res.string.dom_shutout))
         }
         when {
-            match && isPartyMatch -> DominoButton(stringResource(Res.string.dom_party_exit), onClick = onLeave)
+            match && isPartyMatch -> DominoButton(stringResource(Res.string.dom_party_exit), enabled, onClick = onLeave)
             host -> DominoButton(stringResource(if (match) Res.string.dom_rematch else Res.string.dom_next), enabled) {
                 onAction(if (match) DominoAction.Rematch(state.public.token) else DominoAction.NextRound(state.public.token))
             }
@@ -124,7 +124,8 @@ internal fun DominoResults(
             Column(Modifier.fillMaxWidth()) {
                 rankedSides.forEachIndexed { index, (side, members) ->
                     val score = state.public.scores.getValue(side)
-                    val leader = index == 0
+                    val rank = rankedSides.indexOfFirst { state.public.scores.getValue(it.key) == score } + 1
+                    val leader = rank == 1
                     val sideAccent = if (leader) colors.accentEmber else dominoSideColor(DominoScoring.teamNumber(state, side))
                     val rowWash = if (leader) {
                         Brush.horizontalGradient(listOf(colors.accentEmber.copy(alpha = 0.12f), colors.transparent))
@@ -161,7 +162,7 @@ internal fun DominoResults(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "${index + 1}",
+                                        text = "$rank",
                                         style = ParlorTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = if (leader) colors.textOnAccent else colors.textSecondary,
                                     )

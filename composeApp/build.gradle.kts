@@ -808,7 +808,12 @@ val macosDesktopSkikoRuntime: Configuration by configurations.creating {
     isTransitive = false
 }
 val reviewedSkikoVersion: String = Regex("\"skiko\": \"([0-9.]+)\"")
-    .find(rootProject.file("config/third-party-notices.json").readText())
+    .find(
+        providers
+            .fileContents(rootProject.layout.projectDirectory.file("config/third-party-notices.json"))
+            .asText
+            .get(),
+    )
     ?.groupValues
     ?.get(1)
     ?: error("config/third-party-notices.json lacks the reviewed Skiko version")

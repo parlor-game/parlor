@@ -201,17 +201,19 @@ private fun GhamzaHeader(
     onToggleHelp: () -> Unit,
 ) {
     if (!compact) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             GhamzaHeaderAction(
                 label = leaveDescription,
                 contentDescription = leaveDescription,
                 onClick = onLeave,
-                modifier = Modifier.align(Alignment.CenterStart),
             )
             CatalogArtworkBadge(
                 artwork = ParlorArtwork.Wink,
                 modifier = Modifier
-                    .align(Alignment.Center)
                     .size(36.dp)
                     .clip(RoundedCornerShape(ParlorTheme.radii.subtle))
                     .border(
@@ -225,7 +227,6 @@ private fun GhamzaHeader(
                 contentDescription = helpDescription,
                 onClick = onToggleHelp,
                 accent = help,
-                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
         return
@@ -335,23 +336,34 @@ private fun GhamzaSocial(
 
     GhamzaTitle(stringResource(Res.string.gh_social))
     GhamzaBody(stringResource(Res.string.gh_social_hint))
-    if (isGuest) {
-        GhamzaPanel(hero = canReport) {
-            if (used < state.public.settings.attempts) {
-                val attempts = state.public.settings.attempts
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts - used))
-                    GhamzaAttemptMarks(attempts - used, attempts)
-                }
-                GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
-            } else {
-                GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
+    // Render the same resting card silhouette for every seat so the Winker's
+    // screen cannot be spotted across the table from shoulder-surfing.
+    GhamzaPanel(hero = canReport) {
+        val attempts = state.public.settings.attempts
+        if (isGuest && used < attempts) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts - used))
+                GhamzaAttemptMarks(attempts - used, attempts)
             }
+            GhamzaButton(stringResource(Res.string.gh_winked), enabled, report = true) { confirming = true }
+        } else if (isGuest) {
+            GhamzaStatusPill(text = stringResource(Res.string.gh_out), accent = false)
+        } else {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                GhamzaStatusPill(stringResource(Res.string.gh_attempts_left, attempts))
+                GhamzaAttemptMarks(attempts, attempts)
+            }
+            GhamzaBody(stringResource(Res.string.gh_social_hint))
         }
     }
 
@@ -454,7 +466,7 @@ private fun GhamzaResults(
         )
     }
     when {
-        matchFinished && isPartyMatch -> GhamzaButton(stringResource(Res.string.gh_party_exit), onClick = onLeave)
+        matchFinished && isPartyMatch -> GhamzaButton(stringResource(Res.string.gh_party_exit), enabled, onClick = onLeave)
         host -> GhamzaButton(stringResource(if (matchFinished) Res.string.gh_rematch else Res.string.gh_next), enabled) {
             onAction(
                 if (matchFinished) GhamzaAction.Rematch(state.public.token)
