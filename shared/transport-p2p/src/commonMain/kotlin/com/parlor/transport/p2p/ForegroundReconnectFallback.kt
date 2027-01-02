@@ -28,5 +28,10 @@ internal class ForegroundReconnectFallback(scope: CoroutineScope, resume: suspen
         const val P2P_NATIVE_RECONNECT_MAX_ATTEMPTS: Int = 10
         const val P2P_NATIVE_RECONNECT_RETRY_DELAY_MS: Long = 1_000L
         const val NATIVE_RECONNECT_GRACE_MS: Long = 4_000L
+
+        // Detect silent Wi-Fi drops and half-open TCP sockets within <=10s
+        // (strictly inside the 15s brief-background retention window).
+        const val P2P_KEEPALIVE_PING_INTERVAL_MS: Long = 3_000L
+        const val P2P_KEEPALIVE_TIMEOUT_MS: Long = 10_000L
     }
 }
