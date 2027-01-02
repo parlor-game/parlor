@@ -3,6 +3,7 @@ package com.parlor.designsystem.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,7 @@ class ParlorThemeStabilityTest {
         var accent by mutableStateOf(ParlorAccent.Amber)
         val observedSchemes = mutableListOf<ColorScheme>()
         val observedColors = mutableListOf<ParlorColors>()
-        var observerRecompositions = 0
+        val counter = RecompositionCounter()
 
         setContent {
             val currentTick = tick
@@ -41,7 +42,7 @@ class ParlorThemeStabilityTest {
                         observedSchemes.add(scheme)
                         observedColors.add(colors)
                     }
-                    SchemeConsumer { observerRecompositions += 1 }
+                    SchemeConsumer(counter)
                 }
             }
         }
@@ -49,25 +50,25 @@ class ParlorThemeStabilityTest {
         waitForIdle()
         val firstAmberScheme = observedSchemes.last()
         val firstAmberColors = observedColors.last()
-        assertEquals(1, observerRecompositions)
+        assertEquals(1, counter.count)
 
         runOnIdle { tick += 1 }
         waitForIdle()
         assertSame(firstAmberScheme, observedSchemes.last())
         assertSame(firstAmberColors, observedColors.last())
-        assertEquals(1, observerRecompositions)
+        assertEquals(1, counter.count)
 
         runOnIdle { accent = ParlorAccent.Crimson }
         waitForIdle()
         val crimsonScheme = observedSchemes.last()
         assertNotSame(firstAmberScheme, crimsonScheme)
-        assertEquals(2, observerRecompositions)
+        assertEquals(2, counter.count)
 
         runOnIdle { accent = ParlorAccent.Amber }
         waitForIdle()
         assertSame(firstAmberScheme, observedSchemes.last())
         assertSame(firstAmberColors, observedColors.last())
-        assertEquals(3, observerRecompositions)
+        assertEquals(3, counter.count)
     }
 
     @Test
@@ -90,11 +91,16 @@ class ParlorThemeStabilityTest {
     }
 }
 
+@Stable
+private class RecompositionCounter {
+    var count: Int = 0
+}
+
 @Composable
-private fun SchemeConsumer(onComposed: () -> Unit) {
+private fun SchemeConsumer(counter: RecompositionCounter) {
     // Reading MaterialTheme.colorScheme subscribes to LocalColorScheme.
     val primary = MaterialTheme.colorScheme.primary
     if (primary.alpha >= 0f) {
-        onComposed()
+        counter.count += 1
     }
 }

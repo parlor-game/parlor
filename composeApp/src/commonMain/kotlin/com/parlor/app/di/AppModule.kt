@@ -79,7 +79,6 @@ private fun createMultiplayerSessionScope(
     val exceptionHandler = CoroutineExceptionHandler { _, _ ->
         // Prevent uncaught background observer failures from terminating the process
         // and never log exception messages that could contain private session data.
-        Unit
     }
     return CoroutineScope(dispatcher + SupervisorJob() + exceptionHandler + recorder)
 }
