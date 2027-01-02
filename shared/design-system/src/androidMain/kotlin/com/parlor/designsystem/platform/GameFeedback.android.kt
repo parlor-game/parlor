@@ -115,7 +115,9 @@ private class AndroidGameFeedbackHost(
             }
             soundPool = pool
             pool.setOnLoadCompleteListener { completedPool, sampleId, status ->
-                if (!closed && soundPool === completedPool && status == 0) loadedSamples.add(sampleId)
+                mainHandler.post {
+                    if (!closed && soundPool === completedPool && status == 0) loadedSamples.add(sampleId)
+                }
             }
             for (clip in clipList) {
                 if (!loadClip(pool, clip)) return@launch

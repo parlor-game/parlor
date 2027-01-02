@@ -24,7 +24,8 @@ class PlatformAppLocaleLoadingContractTest {
                 "ProvideAppLanguage.kt")
             .readText()
 
-        assertTrue("Surface(modifier = Modifier.fillMaxSize()) {}" in source)
+        assertTrue("Surface(modifier = Modifier.fillMaxSize(), color = canvas) {}" in source)
+        assertTrue("isSystemInDarkTheme()" in source)
     }
 
     @Test

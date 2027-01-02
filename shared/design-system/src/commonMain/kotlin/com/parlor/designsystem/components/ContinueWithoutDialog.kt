@@ -68,9 +68,9 @@ fun ContinueWithoutDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(ParlorTheme.radii.elevated))
                 .background(colors.surfaceElevated)
+                .verticalScroll(rememberScrollState())
                 .padding(dialogPadding),
             verticalArrangement = Arrangement.spacedBy(ParlorTheme.spacing.m),
         ) {

@@ -45,6 +45,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import com.parlor.designsystem.components.ParlorActionLabel
 import com.parlor.designsystem.components.ParlorCard
 import com.parlor.designsystem.components.StickyActionLayout
+import com.parlor.designsystem.components.dismissKeyboardOnTap
+import com.parlor.designsystem.components.libraryFocusOutline
 import com.parlor.designsystem.components.parlorSafeContentPadding
 import com.parlor.designsystem.theme.ParlorAccent
 import com.parlor.designsystem.theme.ParlorAccentScope
@@ -93,19 +96,21 @@ fun GameScrollFrame(
         val colors = ParlorTheme.colors
         val spacing = ParlorTheme.spacing
         Box(
-            modifier = modifier.fillMaxSize().background(colors.surfaceCanvas),
+            modifier = modifier.fillMaxSize().background(colors.surfaceCanvas).dismissKeyboardOnTap(),
             contentAlignment = Alignment.TopCenter,
         ) {
             val body: @Composable () -> Unit = {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = maxWidth)
-                        .fillMaxWidth()
-                        .verticalScroll(scroll)
-                        .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
-                    verticalArrangement = Arrangement.spacedBy(spacing.s),
-                    content = content,
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = maxWidth)
+                            .fillMaxWidth()
+                            .verticalScroll(scroll)
+                            .parlorSafeContentPadding(spacing.m, bottom = spacing.s),
+                        verticalArrangement = Arrangement.spacedBy(spacing.s),
+                        content = content,
+                    )
+                }
             }
             if (bottomActions != null) {
                 StickyActionLayout(content = { body() }, actions = { bottomActions() })
@@ -308,6 +313,7 @@ fun GameActionButton(
             .background(containerColor)
             .background(pressedTint)
             .border(ParlorTheme.borders.hairline, borderColor, shape)
+            .libraryFocusOutline(shape)
             .semantics {
                 if (trailingBadge != null) {
                     contentDescription = text
@@ -402,6 +408,7 @@ fun GameHeaderAction(
                 text = label,
                 style = ParlorTheme.typography.labelMedium,
                 color = contentColor,
+                modifier = if (contentDescription != label) Modifier.clearAndSetSemantics {} else Modifier,
             )
         }
     }

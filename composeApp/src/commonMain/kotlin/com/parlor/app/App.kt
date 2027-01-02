@@ -480,11 +480,7 @@ internal fun App(
                             onCancel = { request?.let(resumeDeletion::cancel) },
                         )
                     }
-                    val toastBottomPadding = if (showBottomDock) {
-                        with(LocalDensity.current) { navBarHeightPx.toDp() }
-                    } else {
-                        0.dp
-                    }
+                    val toastBottomPadding = if (showBottomDock) navBarHeight else 0.dp
                     ParlorToastHost(
                         state = toastState,
                         modifier = Modifier

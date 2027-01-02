@@ -18,7 +18,10 @@ data class ReplaySnapshotPayload<Config, A>(
     val schemaVersion: Int,
     val config: Config,
     val history: List<A>,
-)
+) {
+    override fun toString(): String =
+        "ReplaySnapshotPayload(schemaVersion=$schemaVersion, historySize=${history.size}, payload=<redacted>)"
+}
 
 /**
  * Deterministic history-replay [SnapshotCodec] for authority persistence.

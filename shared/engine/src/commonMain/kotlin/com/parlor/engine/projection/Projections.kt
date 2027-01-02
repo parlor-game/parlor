@@ -14,7 +14,9 @@ sealed interface Projection<S : GameState> {
     val state: S
 }
 
-data class PublicProjection<S : GameState>(override val state: S) : Projection<S>
+data class PublicProjection<S : GameState>(override val state: S) : Projection<S> {
+    override fun toString(): String = "PublicProjection(phase=${state.phase.id})"
+}
 
 data class PrivateProjection<S : GameState>(
     override val state: S,
