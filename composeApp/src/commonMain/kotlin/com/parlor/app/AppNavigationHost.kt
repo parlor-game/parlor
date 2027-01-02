@@ -47,6 +47,7 @@ internal fun AppNavDisplay(
     onBack: (AppRoute) -> Unit,
     modifier: Modifier = Modifier,
     partyContent: @Composable () -> Unit = {},
+    busyRecovery: Boolean = false,
 ) {
     val latestPartyContent = rememberUpdatedState(partyContent)
     val latestHomeContent = rememberUpdatedState(homeContent)
@@ -98,7 +99,12 @@ internal fun AppNavDisplay(
         AppTopLevelDestination.Profile -> profileEntries
         AppTopLevelDestination.Settings -> settingsEntries
     }
-    val visibleEntries = visibleEntriesForBack(currentRoute, activeEntries, navigator.isPartyFlowGuarded)
+    val visibleEntries = visibleEntriesForBack(
+        currentRoute,
+        activeEntries,
+        navigator.isPartyFlowGuarded,
+        busyRecovery = busyRecovery,
+    )
     val layoutDirection = LocalLayoutDirection.current
     val reducedMotion = ParlorTheme.reducedMotion
     val motion = ParlorTheme.motion

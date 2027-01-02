@@ -3,6 +3,7 @@ package com.parlor.app.storage
 import android.content.Context
 import com.parlor.storage.snapshot.FileBackedSnapshotStore
 import com.parlor.storage.snapshot.SnapshotProtectionException
+import com.parlor.storage.snapshot.SnapshotProtectionUnavailableException
 import com.parlor.storage.snapshot.SnapshotFileSystem
 import com.parlor.storage.snapshot.isSafeSnapshotFileName
 import com.parlor.storage.snapshot.requireSafeSnapshotFileName
@@ -19,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** A failed directory read is unavailable storage, not an empty snapshot inventory. */
 internal fun requireSnapshotDirectoryListing(files: Array<File>?): Array<File> =
-    files ?: throw SnapshotProtectionException()
+    files ?: throw SnapshotProtectionUnavailableException()
 
 /**
  * Android snapshot storage with authenticated encryption.
@@ -76,6 +77,8 @@ class AndroidSnapshotFileSystem(
             if (protected.exists() && !protected.delete()) {
                 throw IllegalStateException("Couldn't remove protected snapshot")
             }
+            val temporary = File(baseDir, "$name.tmp")
+            if (temporary.exists()) temporary.delete()
             deleteLegacy(name)
         }
     }
@@ -187,7 +190,7 @@ class AndroidSnapshotFileSystem(
         } catch (failure: SnapshotProtectionException) {
             throw failure
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            throw SnapshotProtectionException(cause = failure)
+            throw SnapshotProtectionUnavailableException(cause = failure)
         }
     }
 
@@ -222,7 +225,7 @@ class AndroidSnapshotFileSystem(
         } catch (failure: SnapshotProtectionException) {
             throw failure
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            throw SnapshotProtectionException(cause = failure)
+            throw SnapshotProtectionUnavailableException(cause = failure)
         }
     }
 

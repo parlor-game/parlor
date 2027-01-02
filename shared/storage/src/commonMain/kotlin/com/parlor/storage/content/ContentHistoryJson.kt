@@ -1,6 +1,7 @@
 package com.parlor.storage.content
 
 import com.parlor.content.pack.ContentPackMetadata
+import com.parlor.core.serialization.requireBoundedJsonNesting
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -24,8 +25,11 @@ internal object ContentHistoryJson {
     fun decode(raw: String?): Map<String, Set<Int>> {
         if (raw.isNullOrEmpty() || raw.length > MAX_LENGTH) return emptyMap()
         val envelope = try {
+            requireBoundedJsonNesting(raw.encodeToByteArray())
             Json.decodeFromString<Envelope>(raw)
         } catch (_: SerializationException) {
+            return emptyMap()
+        } catch (_: IllegalArgumentException) {
             return emptyMap()
         }
         if (envelope.version !in LEGACY_SCHEMA..CURRENT_SCHEMA || envelope.packs.size > MAX_PACK_HISTORIES) {

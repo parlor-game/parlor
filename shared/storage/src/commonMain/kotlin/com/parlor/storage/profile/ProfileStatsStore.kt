@@ -52,8 +52,12 @@ class PersistentProfileStatsStore(
 
     override suspend fun reset(): Boolean = writes.withLock {
         loadLocked()
-        // Keep anonymous receipts across normal resets so rejoin cannot restore erased history.
-        persist(StoredProfile(receipts = saved?.receipts.orEmpty()))
+        // Keep anonymous receipts across normal resets so rejoin cannot restore erased history,
+        // but clear a full receipt index so explicit reset recovers from ProfileHistoryStatus.Full.
+        val preservedReceipts = saved?.receipts
+            ?.takeIf { it.size < MAX_RECEIPTS }
+            .orEmpty()
+        persist(StoredProfile(receipts = preservedReceipts))
     }
 
     private suspend fun update(change: (StoredProfile) -> StoredProfile) = writes.withLock {
