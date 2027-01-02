@@ -128,6 +128,7 @@ private class AndroidGameFeedbackHost(
         }
     }
 
+    @Suppress("RedundantSuspendModifier") // withContext is a real suspension point; KMP Detekt false-positive.
     private suspend fun buildSoundPool(): SoundPool? = try {
         withContext(soundPoolDispatcher) {
             if (closed) return@withContext null
