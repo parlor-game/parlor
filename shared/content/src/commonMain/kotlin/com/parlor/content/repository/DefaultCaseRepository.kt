@@ -96,11 +96,7 @@ class DefaultCaseRepository(
         }
 
         bundled.loadBundled(id)?.let { bundledEnvelope ->
-            return validate(id, bundledEnvelope, payloadValidator).also { validated ->
-                if (validated is Result.Success) {
-                    cache.put(validated.data.envelope)
-                }
-            }
+            return validate(id, bundledEnvelope, payloadValidator)
         }
         return Result.Failure(remoteValidationFailure ?: DataError.NotFound)
     }

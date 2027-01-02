@@ -7,6 +7,7 @@ import com.parlor.content.datasource.RemoteCaseDataSource
 import com.parlor.content.schema.CaseEnvelope
 import com.parlor.content.schema.CaseSummary
 import com.parlor.content.schema.IntRangePair
+import com.parlor.content.schema.toSummary
 import com.parlor.content.validation.CaseValidator
 import com.parlor.content.validation.PayloadValidator
 import com.parlor.content.validation.ValidatedCase
@@ -136,8 +137,37 @@ class DefaultCaseRepositoryTest {
 
         val loaded = assertIs<Result.Success<ValidatedCase<Unit>>>(result)
         assertEquals(envelope, loaded.data.envelope)
-        assertEquals(1, cache.putCount)
-        assertEquals(envelope, cache.value)
+        assertEquals(0, cache.putCount)
+        assertNull(cache.value)
+    }
+
+    @Test
+    fun loading_one_bundled_case_does_not_shadow_remaining_bundled_cases_in_list_cases() = runTest {
+        val second = envelope.copy(caseId = "second-case", title = "Second Case")
+        val cache = InMemoryCachedCaseDataSource()
+        val repository = DefaultCaseRepository(
+            remote = StubRemote(
+                listResult = Result.Failure(NetworkError.Unreachable),
+                fetchResult = Result.Failure(NetworkError.Unreachable),
+            ),
+            cache = cache,
+            bundled = object : BundledFallbackCaseDataSource {
+                override suspend fun availableCases(): List<CaseSummary> =
+                    listOf(summary, second.toSummary())
+
+                override suspend fun loadBundled(id: CaseId): CaseEnvelope? = when (id) {
+                    caseId -> envelope
+                    CaseId(second.caseId) -> second
+                    else -> null
+                }
+            },
+            validator = AcceptingValidator(),
+            json = json,
+        )
+
+        assertIs<Result.Success<ValidatedCase<Unit>>>(repository.loadCase(caseId, UnitPayloadValidator))
+        val listed = assertIs<Result.Success<List<CaseSummary>>>(repository.listCases(gameId))
+        assertEquals(listOf(caseId.raw, second.caseId), listed.data.map { it.caseId })
     }
 
     @Test
