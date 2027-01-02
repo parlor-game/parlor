@@ -130,7 +130,7 @@ class CaseSummaryValidatorTest {
         val ok = valid.copy(
             gameId = definition.id.raw,
             supportedPlayerCounts = IntRangePair(
-                definition.supportedPlayerCounts.first,
+                maxOf(definition.supportedPlayerCounts.first, 3),
                 definition.supportedPlayerCounts.last,
             ),
             supportedModes = listOf(definition.supportedModes.first().id.raw),

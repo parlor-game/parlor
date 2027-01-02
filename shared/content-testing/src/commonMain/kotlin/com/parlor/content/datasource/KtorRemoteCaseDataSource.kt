@@ -11,7 +11,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -44,25 +44,27 @@ class KtorRemoteCaseDataSource(
 
     override suspend fun listCases(gameId: GameId): Result<List<CaseSummary>, NetworkError> = try {
         if (!SAFE_CONTENT_ID.matches(gameId.raw)) {
-            return Result.Failure(NetworkError.Serialization("invalid game id"))
+            Result.Failure(NetworkError.Serialization("invalid game id"))
+        } else {
+            client.prepareGet("$normalizedBaseUrl/games/${gameId.raw}/cases").execute { response ->
+                // Explicit status check: the injected client does NOT set expectSuccess,
+                // so Ktor never throws ClientRequestException/ServerResponseException —
+                // a non-2xx would otherwise reach decoding and look like corrupt JSON.
+                if (!response.status.isSuccess()) {
+                    response.bodyAsChannel().cancel(null)
+                    return@execute Result.Failure(statusToError(response.status))
+                }
+                val bytes = when (val body = response.readBounded(MAX_CASE_LIST_RESPONSE_BYTES)) {
+                    is Result.Success -> body.data
+                    is Result.Failure -> return@execute body
+                }
+                val summaries = withContext(decodeContext) {
+                    bytes.requireBoundedJsonForContent()
+                    json.decodeFromString<List<CaseSummary>>(bytes.decodeUtf8StrictForContent())
+                }
+                Result.Success(summaries)
+            }
         }
-        val response = client.get("$normalizedBaseUrl/games/${gameId.raw}/cases")
-        // Explicit status check: the injected client does NOT set expectSuccess,
-        // so Ktor never throws ClientRequestException/ServerResponseException —
-        // a non-2xx would otherwise reach decoding and look like corrupt JSON.
-        if (!response.status.isSuccess()) {
-            response.bodyAsChannel().cancel(null)
-            return Result.Failure(statusToError(response.status))
-        }
-        val bytes = when (val body = response.readBounded(MAX_CASE_LIST_RESPONSE_BYTES)) {
-            is Result.Success -> body.data
-            is Result.Failure -> return body
-        }
-        val summaries = withContext(decodeContext) {
-            bytes.requireBoundedJsonForContent()
-            json.decodeFromString<List<CaseSummary>>(bytes.decodeUtf8StrictForContent())
-        }
-        Result.Success(summaries)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -71,22 +73,24 @@ class KtorRemoteCaseDataSource(
 
     override suspend fun fetchCase(id: CaseId): Result<CaseEnvelope, NetworkError> = try {
         if (!SAFE_CONTENT_ID.matches(id.raw)) {
-            return Result.Failure(NetworkError.Serialization("invalid case id"))
+            Result.Failure(NetworkError.Serialization("invalid case id"))
+        } else {
+            client.prepareGet("$normalizedBaseUrl/cases/${id.raw}").execute { response ->
+                if (!response.status.isSuccess()) {
+                    response.bodyAsChannel().cancel(null)
+                    return@execute Result.Failure(statusToError(response.status))
+                }
+                val bytes = when (val body = response.readBounded(MAX_CASE_RESPONSE_BYTES)) {
+                    is Result.Success -> body.data
+                    is Result.Failure -> return@execute body
+                }
+                val envelope = withContext(decodeContext) {
+                    bytes.requireBoundedJsonForContent()
+                    json.decodeFromString(CaseEnvelope.serializer(), bytes.decodeUtf8StrictForContent())
+                }
+                Result.Success(envelope)
+            }
         }
-        val response = client.get("$normalizedBaseUrl/cases/${id.raw}")
-        if (!response.status.isSuccess()) {
-            response.bodyAsChannel().cancel(null)
-            return Result.Failure(statusToError(response.status))
-        }
-        val bytes = when (val body = response.readBounded(MAX_CASE_RESPONSE_BYTES)) {
-            is Result.Success -> body.data
-            is Result.Failure -> return body
-        }
-        val envelope = withContext(decodeContext) {
-            bytes.requireBoundedJsonForContent()
-            json.decodeFromString(CaseEnvelope.serializer(), bytes.decodeUtf8StrictForContent())
-        }
-        Result.Success(envelope)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
